@@ -73,6 +73,33 @@ verdict all consume Script Boolean values. The surrounding VM still needs to
 enforce version-specific minimal-if and clean-stack rules.
 [Lean rule](Bool.lean) · [Vectors](../../Tests/GoldenVectors.lean) · [Bitcoin Core v28.0 reference](https://github.com/bitcoin/bitcoin/blob/v28.0/src/script/interpreter.cpp#L46-L63)
 
+## Script numbers
+
+Arithmetic opcodes read a stack item as a little-endian signed-magnitude
+integer: the top bit of the last byte is the sign, and the empty string is
+zero. `ScriptNum.encode` produces the one minimal encoding of each integer,
+and `ScriptNum.read` applies the operand length limit and, when the active
+rules demand it, the minimal-encoding test.
+
+Checked claims:
+
+- `ScriptNum.decode_encode`: decoding the minimal encoding of an integer
+  returns that integer.
+- `ScriptNum.isMinimal_iff_exists_encode` and
+  `ScriptNum.encode_decode_of_isMinimal`: the minimal byte strings are exactly
+  the encodings, and re-encoding a minimal string returns it unchanged.
+- `ScriptNum.encode_length_le` and `ScriptNum.abs_decode_lt`: an integer fits
+  in `k` bytes exactly when its magnitude is below `2 ^ (8 * k - 1)`.
+- `ScriptNum.castToBool_eq_decide_decode_ne_zero`: a stack item is true
+  exactly when it decodes to a nonzero number, for every byte string.
+- `ScriptNum.read_eq_some_iff` and `ScriptNum.read_eq_none_iff`: a read
+  succeeds exactly when the length limit and the requested minimality hold.
+
+Why it matters: every arithmetic, comparison, lock-time and multisig-count
+opcode goes through this decoding, and the 4-byte operand limit with 5-byte
+results is where implementations have historically diverged.
+[Lean rule](Num.lean) · [Vectors](../../Tests/ScriptNum.lean)
+
 ## Tapscript success opcodes
 
 Once the Taproot commitment has been checked, BIP342 looks for a success

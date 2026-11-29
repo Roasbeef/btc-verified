@@ -14,6 +14,7 @@ import BtcVerified.Crypto.Merkle
 import BtcVerified.Script.Script
 import BtcVerified.Script.Token
 import BtcVerified.Script.Bool
+import BtcVerified.Script.Num
 import BtcVerified.Script.OpSuccess
 import BtcVerified.Transaction.OutPoint
 import BtcVerified.Transaction.TxIn
