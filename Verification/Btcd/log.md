@@ -505,3 +505,31 @@ table as expected. Independent review found one missing axiom-audit
 registration for the saved-frame composition. It is now registered, and
 `lake build Tests.AxiomAudit` passes without warnings. The reviewer found
 no remaining actionable defect.
+
+## 2026-11-29: Parallel proof issues and static-allocation scope
+
+The [Loom pilot](https://github.com/Roasbeef/btc-verified/issues/3) and
+[two-track Script spend plan](https://github.com/Roasbeef/btc-verified/issues/4)
+are filed. The pilot measures accepted proof packets from disjoint worktrees;
+the two tracks build an independent executable `ScriptCheck` and a theorem
+about the authenticated btcd instructions. Neither issue changes the full
+spend acceptance gate.
+
+The pinned ELF reports Go 1.26.11 and `txscript/v2` v2.0.0. In that module,
+`successOpcodes` is a map of 87 byte keys, and `ScriptHasOpSuccess` queries it
+after each successful tokenizer step. A static 256-bit lookup could remove this
+particular map initialization and lookup from a rebuilt executable. The same
+source still stores pointer-bearing tokenizer fields, appends to Script stacks,
+dispatches through prevout and signature-verifier interfaces, and uses maps
+for signature and sighash caches. These are source observations, not a measured
+before/after call graph. [Static pilot](https://github.com/Roasbeef/btc-verified/issues/2) ·
+[Go runtime write barrier](https://github.com/golang/go/blob/go1.26.11/src/runtime/mwbbuf.go)
+
+The recommended first experiment is the static success lookup, followed by an
+ELF rebuild and a comparison of reachable runtime symbols. If it cuts the
+scanner proof surface, the next candidate is a tokenizer representation that
+stores an opcode index and byte offsets. A broader fixed-storage engine needs
+its own measurement and source-equivalence proof. The existing instruction
+theorems remain bound to the unchanged ELF; a modified ELF needs separate
+authentication and refinement, with reuse possible for unchanged symbols and
+premises. [Artifact decision](decisions.md#d2--share-the-bitcoin-rule-and-verify-each-executable)

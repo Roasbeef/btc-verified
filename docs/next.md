@@ -44,6 +44,10 @@ The [lab notebook](../Verification/Btcd/log.md#2026-11-29--probing-the-opcode-ma
 The [decision register](../Verification/Btcd/decisions.md) records the rationale,
 the consequences for subsequent proofs, and evidence that would justify revisiting
 a choice. Keep old entries when a choice changes and link to its successor.
+The [two-track Script spend issue](https://github.com/Roasbeef/btc-verified/issues/4)
+tracks the independent Lean verdict and the pinned btcd instruction proof. The
+[Loom pilot](https://github.com/Roasbeef/btc-verified/issues/3) measures
+parallel proof packets before increasing concurrency.
 
 | Extension | Relationship to the current goal | Evidence needed to pursue it |
 | --- | --- | --- |
@@ -51,6 +55,7 @@ a choice. Keep old entries when a choice changes and link to its successor.
 | Linux/amd64 and Bitcoin Core binaries | Each implementation/ISA pair has its own compiled code and ABI. The Lean consensus rule can be shared. | Pin each additional executable and prove its actual reachable instructions and frame against the same rule. [Target matrix](../reports/Bitcoin%20consensus%20verification%20roadmap.md) |
 | Serialized block transition | It composes the per-input spend rule with transaction, UTXO and chain-context checks. | Specify canonical input decoding, activation history and state updates, then prove all call sites supply the spend rule’s preconditions. [Block boundary](../Verification/Btcd/ScriptVM/README.md) |
 | Upstream proof leaves | The roadmap inventories upstream candidate PRs, including the two BIP68 leaves. | Refresh each PR against the fork's base and rerun its build before using its declarations. [Recorded candidates](../reports/Bitcoin%20consensus%20verification%20roadmap.md#follow-finality-into-block-validation) |
+| Static btcd verifier pilot | A fixed OP_SUCCESS table could remove the scanner's map initialization and lookup path. Pointer writes, dynamic stacks, interfaces and caches remain in the spend path. A modified fork gets its own ELF identity and instruction proof. | Prove the table agrees for all 256 bytes, rebuild and authenticate the new ELF, and compare reachable runtime calls before changing more of the VM. [Pilot issue](https://github.com/Roasbeef/btc-verified/issues/2) · [Artifact rule](../Verification/Btcd/decisions.md#d2--share-the-bitcoin-rule-and-verify-each-executable) |
 
 ## How to verify and update
 

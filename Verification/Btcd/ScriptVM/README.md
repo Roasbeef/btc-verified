@@ -8,6 +8,13 @@ The final proof must cover both rejection and success, finite execution and
 caller-visible memory. Use the same authenticated ELF and instruction-fetch
 discipline as the finality pilot. [Binary baseline](../RiscV/README.md)
 
+The [two-track issue](https://github.com/Roasbeef/btc-verified/issues/4) joins
+an independent executable `ScriptCheck` with the linked machine proof. A
+[Loom pilot](https://github.com/Roasbeef/btc-verified/issues/3) will test
+parallel proof packets against the same acceptance gate. The
+[static-allocation experiment](https://github.com/Roasbeef/btc-verified/issues/2)
+has a separate artifact and source-equivalence obligation.
+
 ## What the VM sees
 
 The existing Lean interface is `ScriptCheck := List Coin → Nat → Tx → Bool`.

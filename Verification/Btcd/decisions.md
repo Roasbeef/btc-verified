@@ -22,6 +22,10 @@ linked image, fetches instructions and proves the ABI-level result. An ISA or
 compiler change requires replay against the new artifact. A checked compiler
 or ISA correspondence theorem could discharge some of that work. The current
 trusted ISA is the local fragment described in the architecture guide.
+Changing btcd source likewise produces a new executable identity. An unchanged
+symbol theorem can be reused after checking its instruction bytes and calling
+premises in the new ELF; a Go source equivalence proof alone does not establish
+that either compiled executable follows the source semantics.
 [Finality layers](README.md) · [ISA and ABI](RiscV/architecture.md)
 
 ## D3 · Keep the pinned btcd release unchanged
