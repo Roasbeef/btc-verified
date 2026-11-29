@@ -38,7 +38,7 @@ The Go-side behaviour in findings 3 and 5 was confirmed by executing the fork. T
 
 BIP340 verification fails if `s >= n`, and Bitcoin Core does. btcec v2.5.0's `schnorr.ParseSignature` checks the overflow result of `SetByteSlice` for `r` and discards it for `s`, so an oversized `s` is reduced modulo `n` and the signature can verify. A valid signature `(r, s)` with `s < 2^256 - n` has a second accepted encoding `(r, s + n)`. That needs `s` below about 2^128, an event of probability about 2^-128 per signature.
 
-Upstream btcd fixed this in commit `83d081a` (7 July 2026), the commit directly after the v0.26.0 pin, released in btcec v2.5.1. The fork rejects `s >= n` inside the boundary whichever btcec is linked (`8bd1354`). The btcec bump itself is blocked by an unrelated vet failure ([issue #9](https://github.com/Roasbeef/btc-verified/issues/9)). [Decision D14](decisions.md#d14--fix-the-two-bip-deviations-in-the-fork-rather-than-model-them) · [Lean rule](../../BtcVerified/Crypto/Secp256k1/Schnorr.lean)
+Upstream btcd fixed this in commit `83d081a` (7 July 2026), the commit directly after the v0.26.0 pin, released in btcec v2.5.1. The fork rejects `s >= n` inside the boundary whichever btcec is linked (`8bd1354`). The btcec bump itself is blocked by an unrelated vet failure ([issue #9](https://github.com/Roasbeef/btc-verified/issues/9)). [Decision D14](decisions.md#d14--align-the-fork-with-the-bips-where-the-library-differs) · [Lean rule](../../BtcVerified/Crypto/Secp256k1/Schnorr.lean)
 
 ## 2 · A TapTweak at or above `n` is reduced modulo `n`
 
@@ -121,3 +121,19 @@ The verdict under consensus flags is the same, because the order changes only wh
 ## 17 · `OP_CHECKMULTISIG` checks the dummy element first
 
 btcd checks the extra stack element that `OP_CHECKMULTISIG` consumes (it must be empty under the NULLDUMMY flag, BIP147) before it removes the signatures from the script code and before any signature is verified. Core checks it after the verification loop. If the element is non-empty under the flag, both fail the script: btcd immediately, Core either earlier in the loop on another error or at the dummy check. If it is empty, both take the same path. So only the error reported can differ. The fork was left unchanged. The proof of `opcodeCheckMultiSig` must show the orders agree at verdict level. Found in the same comparison as finding 16. Not executed against Core.
+
+## 18 · BIP143 sighash: the input index must name an input
+
+`calcWitnessSignatureHashRaw` returns an error for an index past the last input, and its triple assumes the index is not negative; the Lean `witnessV0` is total and returns the constant `one` there. This is a precondition of the triple, not a difference in the rule: the engine passes its own input index, which always names an input. Proved in `wpCalcWitnessSignatureHashRaw`. [Triple](Txscript/Sighash/WitnessV0.lean)
+
+## 19 · BIP143 sighash: the script code of a P2WPKH program
+
+The Go function accepts either the 22-byte P2WPKH program or its 25-byte P2PKH script code and hashes the latter in both cases; the Lean `witnessV0` takes the script code as given. The triple states the Go behaviour through `witnessScriptCode`, which is the identity on every script code the engine passes. [Triple](Txscript/Sighash/WitnessV0.lean)
+
+## 20 · Legacy sighash: the input index must name an input
+
+For an index past the last input, outside the SIGHASH_SINGLE case both sides define, the Go function has no meaningful result and the Lean `legacy` returns `one`. The triple for `calcSignatureHash`, not yet written, will assume the index names an input, as the engine guarantees. Read from the Go source; not machine-checked.
+
+## 21 · Taproot sighash: one spent output per input
+
+The Lean `taproot` returns `none` unless the list of spent outputs has one entry per input. The Go function does not check the length; it relies on the prevout fetcher supplying every entry. The triples take `ownPrevOuts` with a list of that length as a precondition, which the engine-setup proof must establish. Read from the Go source; not machine-checked. [Predicates](Txscript/Sighash/Repr.lean)
