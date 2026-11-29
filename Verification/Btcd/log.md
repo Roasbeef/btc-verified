@@ -319,3 +319,41 @@ boundaries on its first key, then executes all 87 insertions; the complete
 one-byte scanner checks still pass on the resulting heap. These local
 theorems do not yet establish the inserted table invariant or compose a
 single assignment entry theorem. [Vacancy proof](../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignVacancy.lean) · [Guest checkpoint](RiscV/successscan/initialize.go)
+
+## 2026-11-29 — Cursor, copy-call and buffer-reset continuations
+
+For the concrete three-byte script `02 aa bb`, the linked tokenizer proof now
+composes the payload-bound fallthrough with its cursor store and reaches
+`Next+244` with cursor three. It stops before the barrier flag read or token
+publication. The pinned guest replay checks the two prior frame stores, the
+cursor store, full register file, unchanged script bytes and no published
+token. A legal mutation replaces `C.ADD x6,x12` at +238 with `C.ADD x6,x11`;
+the altered decode compiles but the unchanged cursor theorem fails at its
+postcondition. [Cursor theorem](../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectPayload.lean) · [Replay](RiscV/tokenizer/direct_push.go) · [Negative control](RiscV/negative/main.go)
+
+The first empty map insertion now has a composed +604-to-`typedmemmove` theorem.
+The linked suffix chooses lane zero and passes the key type, inline destination
+and original key pointer to the callee. It records two ordered stack writes
+and stops before copy effects. The guest replay snapshots the map heap before
+that call, checks its registers and writes, then resumes all 87 insertions and
+complete scanner cases. The earlier assignment prefix and later insertion
+invariant remain separate obligations. [Composed call](../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignFirstCopyCall.lean) · [Guest checkpoint](RiscV/successscan/initialize.go)
+
+The ordinary GC processor suffix saves two registers and resets `P.wbBuf.next`.
+A composed theorem reaches this reset at `wbBufFlush1+78` from entry for a
+computed count at most 512, with explicit text, stack and P cursor separation.
+The guest replay checks the reset after three supplied words; 513 words take
+the other branch. A caller still must prove cursor validity before interpreting
+the computed count as occupancy. The shading check, buffered-pointer scan and
+reservation retry remain open. [Composed processor](../../BtcVerified/Impl/Btcd/RiscV/FlushWorkThroughReset.lean) · [Guest checkpoint](RiscV/onebyte/flush.go)
+
+The integrated second tranche passed `lake build` (1,095 jobs), `lake test`
+(block 481824), `lake lint`, `lake exe module-audit`, Go vet, and the
+artifact/Lean replay against ELF SHA-256
+`58bdb794f95c2457032324fda5c4a92ee9740222de6a2e687c39bdb4d0c4eaa5`.
+All ten negative controls passed, including the new direct-push C.ADD change.
+The pinned Unicorn `onebyte`, `tokenizer` and `successscan` drivers passed with
+the new +78, +244 and key-copy-call checkpoints. Independent review found no
+actionable proof or replay defect. It prompted tighter wording: the map theorem
+assumes only a selected empty group and growth count, and the GC theorem
+computes a word count without proving its cursor is valid. Publication remains.

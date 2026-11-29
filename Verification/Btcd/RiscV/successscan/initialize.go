@@ -65,6 +65,7 @@ func initializeMap(a *artifact.Artifact, images []artifact.Image, keys artifact.
 			"initializer key %d: wrong table selection", i)
 		resume := assign.Address + 282
 		var probeWrites []unicorn.Store
+		var slotWrites []unicorn.Store
 		if i == 0 {
 			group := (hash >> 7) & (groupCount - 1)
 			selectedGroup := groupArray + group*groupSize
@@ -101,7 +102,25 @@ func initializeMap(a *artifact.Artifact, images []artifact.Image, keys artifact.
 				available.Regs[22] == 0x8080808080808080 &&
 				available.Regs[27] == goroutine && len(available.Writes) == 0,
 				"initializer first key: wrong vacancy selection")
-			resume = assign.Address + 820
+			heapBeforeCopy := slices.Concat(
+				vm.Read(fixtureMap, 48), vm.Read(directory, 8),
+				vm.Read(tableObject, 32), vm.Read(groupArray, groupCount*groupSize),
+			)
+			destination := selectedGroup + slotCount
+			slot := vm.Run(assign.Address+820, 0, 0, copyABI.Address, 40)
+			slotWrites = slot.Writes
+			require(slot.PC == copyABI.Address && slot.Regs[1] == assign.Address+976 &&
+				slot.Regs[2] == assignSP && slot.Regs[10] == 0x490620 &&
+				slot.Regs[11] == destination && slot.Regs[12] == keys.Address &&
+				slot.Regs[14] == 0 && slot.Regs[16] == selectedGroup &&
+				slot.Regs[27] == goroutine && slices.Equal(slot.Writes, []unicorn.Store{
+				{Address: assignSP + 80, Size: 8, Value: 0},
+				{Address: assignSP + 104, Size: 8, Value: destination},
+			}) && slices.Equal(heapBeforeCopy, slices.Concat(
+				vm.Read(fixtureMap, 48), vm.Read(directory, 8),
+				vm.Read(tableObject, 32), vm.Read(groupArray, groupCount*groupSize),
+			)), "initializer first key: wrong first key-copy call")
+			resume = copyABI.Address
 		}
 		got := vm.Run(resume, 0, copyBytes.Address, afterAssign, 2000)
 		require(got.PC == afterAssign && got.Regs[1] == afterAssign && got.Regs[2] == initFrame &&
@@ -109,7 +128,8 @@ func initializeMap(a *artifact.Artifact, images []artifact.Image, keys artifact.
 		require(got.Watched && got.WatchRegs[10] == got.Regs[10]-1 &&
 			got.WatchRegs[11] == keys.Address+uint64(i) && got.WatchRegs[12] == 1,
 			"initializer key %d: native key copy did not receive the exact source and destination", i)
-		for _, store := range slices.Concat(call.Writes, hashed.Writes, selected.Writes, probeWrites, got.Writes) {
+		for _, store := range slices.Concat(call.Writes, hashed.Writes, selected.Writes,
+			probeWrites, slotWrites, got.Writes) {
 			require(store.Address+uint64(store.Size) <= successMapSlot || store.Address >= successMapSlot+8,
 				"initializer key %d: map slot was written before publication", i)
 		}

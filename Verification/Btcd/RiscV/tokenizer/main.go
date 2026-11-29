@@ -185,6 +185,8 @@ func main() {
 
 	table := binary.Symbol(artifact.OpcodeTableName, artifact.OpcodeTableDigest,
 		elf.STT_OBJECT, elf.PF_R|elf.PF_W)
+	runDirectPushCheckpoint(image, table)
+	fmt.Println("The bounded 02 aa bb direct push reached +244 with cursor three and no publication.")
 	for op := range 256 {
 		// One prior two-byte push ends at offset three with ordinal zero.
 		script := []byte{2, 0xaa, 0xbb, byte(op)}

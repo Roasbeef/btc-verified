@@ -122,6 +122,19 @@ var controls = []control{
 		result: "Mutated C.ADDI decoded. The one-byte cursor proof failed as expected.",
 	},
 	{
+		image: "TokenizerImage", symbol: artifact.TokenizerName, digest: artifact.TokenizerDigest,
+		namespace:     namespace + ".Tokenizer",
+		mutation:      instruction{238, 2, 0x9332, 0x932e},
+		prerequisites: []string{"Tokenizer", "TokenizerLookup", "TokenizerDirectPush"},
+		target:        "TokenizerDirectPayload",
+		edits: []edit{
+			{"token_step 238 2 (.add 6 6 12)", "token_step 238 2 (.add 6 6 11)"},
+			{"rw [h6, h12]", "rw [h6]"},
+		},
+		check:  "exact ⟨_, .refl, rfl, rfl, rfl⟩",
+		result: "Mutated C.ADD decoded. The direct-push cursor proof failed as expected.",
+	},
+	{
 		image: "BarrierReserveImage", symbol: artifact.ReserveName, digest: artifact.ReserveDigest,
 		namespace: namespace + ".WriteBarrier.Reserve",
 		mutation:  instruction{38, 4, 0x00bfef63, 0x01f5ff63},

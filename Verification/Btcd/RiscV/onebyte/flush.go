@@ -148,4 +148,27 @@ func replayWorkPrefix(f fixture, words uint64) {
 	require(bytes.Equal(vm.Read(processor, len(probe)), probe) &&
 		binary.LittleEndian.Uint64(vm.Read(bufferNext, 8)) == next,
 		"processor with %d words changed its P-local input", words)
+
+	if words != 3 {
+		return
+	}
+
+	// Resume the same guest state through the ordinary successor's first
+	// heap write. The first two stores save x10 and x5 on the stack; the
+	// third resets P.wbBuf.next before the shading-flag read at +78.
+	ordinary := vm.Run(entry+66, 0, 0, entry+78, 8)
+	require(ordinary.PC == entry+78, "ordinary processor reached %#x, want %#x", ordinary.PC, entry+78)
+	assertRegisters(words, "buffer processor cursor reset", ordinary.Regs, regs)
+	wantOrdinary := []unicorn.Store{
+		{Address: stack + 8, Size: 8, Value: processor},
+		{Address: stack - 40, Size: 8, Value: words},
+		{Address: bufferNext, Size: 8, Value: 0},
+	}
+	require(slices.Equal(ordinary.Writes, wantOrdinary),
+		"ordinary processor wrote %+x, want %+x", ordinary.Writes, wantOrdinary)
+	require(binary.LittleEndian.Uint64(vm.Read(stack+8, 8)) == processor &&
+		binary.LittleEndian.Uint64(vm.Read(stack-40, 8)) == words &&
+		binary.LittleEndian.Uint64(vm.Read(bufferNext, 8)) == 0 &&
+		bytes.Equal(vm.Read(processor, len(probe)), probe),
+		"ordinary processor changed the saved registers or failed to reset P.wbBuf.next")
 }

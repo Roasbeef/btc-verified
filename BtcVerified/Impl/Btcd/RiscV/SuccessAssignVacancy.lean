@@ -38,7 +38,7 @@ structure Input (r : Nat → Word) (m : Memory) (table selected : Word) : Prop w
   deBruijn : readLE m ProbeData.deBruijnAddr 8 = ProbeData.deBruijn
   /-- The linked trailing-zero table is mapped. -/
   trailing : Text.Mapped ProbeData.tableAddr ProbeData.table m
-  /-- The empty 128-slot table has all 112 growth slots available. -/
+  /-- The selected table reports 112 available growth slots. -/
   growthLeft : readLE m (table + 4) 2 = 112
 
 private theorem firstLane (m : Memory)
@@ -59,7 +59,8 @@ theorem reaches_growth_available (r : Nat → Word) (m : Memory) (table selected
     (v : Input r m table selected) :
     Arrives ⟨MapAssign.entry + 604, r, m⟩ (fun s =>
       s.pc = MapAssign.entry + 820 ∧ s.regs 2 = r 2 ∧ s.regs 5 = table ∧
-      s.regs 6 = 112 ∧ s.regs 13 = ProbeData.tableAddr ∧
+      s.regs 6 = 112 ∧ s.regs 9 = r 9 ∧ s.regs 11 = r 11 ∧
+      s.regs 13 = ProbeData.tableAddr ∧
       s.regs 14 = 0 ∧ s.regs 16 = selected ∧ s.regs 18 = ProbeData.highBits ∧
       s.regs 21 = ProbeData.highBits ∧ s.regs 22 = ProbeData.highBits ∧
       s.regs 27 = r 27 ∧ s.mem = m) := by
@@ -114,7 +115,7 @@ theorem reaches_growth_available (r : Nat → Word) (m : Memory) (table selected
   symbol_step (MapAssign.entry, MapAssign.image, v.code) 812 4 (.load 6 5 2 4)
   erw [v.growthLeft]
   symbol_step (MapAssign.entry, MapAssign.image, v.code) 816 4 (.beq 6 0 (-584))
-  exact ⟨_, .refl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
+  exact ⟨_, .refl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
     v.registers.2.2.2, rfl, rfl, rfl, rfl⟩
 
 end BtcVerified.Impl.Btcd.RiscV.SuccessScan.AssignVacancy

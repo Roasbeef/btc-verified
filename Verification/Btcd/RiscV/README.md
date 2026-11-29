@@ -69,10 +69,17 @@ The artifact extractor, proof replay, and negative controls use the Go standard 
 The `onebyte` driver also stops the real `runtime.wbBufFlush1` at its first
 capacity branch. Fixtures with three and 513 buffered words check the +66 and
 +714 successors, two ordered return-address stores, the register file and the
-unchanged P cursor. The fixtures set valid cursors; the local theorem itself
-only computes the word count from the supplied cursor. This is a finite guest replay of the processor prefix;
-the separate Lean theorem states the general local machine result.
-[Replay](onebyte/flush.go) · [Machine theorem](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkPrefix.lean)
+unchanged P cursor. The three-word fixture resumes the same guest state to
++78 and checks two more stack stores and the P cursor reset. The fixtures
+set valid cursors; the local branch theorem itself only computes the word
+count from the supplied cursor. A composed theorem checks processor entry
+through the ordinary +78 reset with explicit separation premises.
+[Replay](onebyte/flush.go) · [Branch theorem](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkPrefix.lean) · [Reset theorem](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkThroughReset.lean)
+
+The `tokenizer` driver replays the concrete `02 aa bb` direct-push branch
+from `Next+206` to +244. It checks both frame stores, cursor three, exact
+registers, unchanged script bytes and no token publication before the barrier
+read. [Replay](tokenizer/direct_push.go) · [Cursor theorem](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectPayload.lean)
 
 ## Check the strict boundary independently
 
@@ -85,7 +92,7 @@ go -C Verification/Btcd/RiscV run ./finality "$elf"
 go -C Verification/Btcd/RiscV run ./successscan "$elf"
 ```
 
-The `successscan` driver runs the linked opcode map initializer on an empty, preallocated 128-slot table. For each of its 87 assignments, it checks the byte hash at `mapassign +96`, the table pointer and exact two writes at +282, then resumes the same guest VM through key copy and publication. On the first insertion, it also checks the empty-group branch at +604 and all eight stack writes from +282. It then checks lane-zero vacancy selection, 112 available growth slots, and unchanged memory at +820. It runs every complete one-byte script on the resulting heap. With the fixture's seed, opcodes `0x54` and `0x89` have the same seven-bit tag, `0x49`. The linked comparison rejects the former and accepts the latter. The driver changes `memequal8+12` from `SLTIU x10,x5,1` to `ADDI x10,x0,1` and reruns the same input and heap. The scanner now returns true for `0x54`. The `negative` command applies the same change to the Lean image and checks that the proof fails at byte equality. [Initializer checkpoints](successscan/initialize.go) · [Vacancy theorem](../../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignVacancy.lean) · [Nonempty replay](successscan/nonempty.go) · [Equality theorem](../../../BtcVerified/Impl/Btcd/RiscV/SuccessProbeKey.lean)
+The `successscan` driver runs the linked opcode map initializer on an empty, preallocated 128-slot table. For each of its 87 assignments, it checks the byte hash at `mapassign +96`, the table pointer and exact two writes at +282, then resumes the same guest VM through key copy and publication. On the first insertion, it also checks the empty-group branch at +604 and all eight stack writes from +282. It then checks lane-zero vacancy selection, 112 available growth slots, and unchanged memory at +820. The same guest execution reaches the first `typedmemmove` call with its key type, destination and source, exactly two stack writes, and unchanged map heap before the callee. It then resumes all 87 insertions and runs every complete one-byte script on the resulting heap. With the fixture's seed, opcodes `0x54` and `0x89` have the same seven-bit tag, `0x49`. The linked comparison rejects the former and accepts the latter. The driver changes `memequal8+12` from `SLTIU x10,x5,1` to `ADDI x10,x0,1` and reruns the same input and heap. The scanner now returns true for `0x54`. The `negative` command applies the same change to the Lean image and checks that the proof fails at byte equality. [Initializer checkpoints](successscan/initialize.go) · [Vacancy theorem](../../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignVacancy.lean) · [Copy-call theorem](../../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignSlot.lean) · [Nonempty replay](successscan/nonempty.go) · [Equality theorem](../../../BtcVerified/Impl/Btcd/RiscV/SuccessProbeKey.lean)
 
 The negative control changes the signed branch from `BLT x6,x7` to
 `BGE x7,x6` in a temporary image and updates its decode annotation.

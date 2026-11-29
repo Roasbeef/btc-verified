@@ -60,9 +60,11 @@ the initialized table pointer and the mapped length fields.
 For the concrete script `02 aa bb`, `Tokenizer.directPushTwo_reaches_payload`
 continues from the selected width at `Next+206` to the successful payload
 fallthrough at `Next+238`. It checks the two frame stores and exact register
-file. It stops before the cursor or token payload is published. The compressed
-shift and subtract instructions on this path are decoded from the pinned ELF.
-[Direct-push prefix](TokenizerDirectPush.lean) · [ISA model](../../../../wiki/isa-models.md)
+file. A second theorem composes the following two instructions and reaches
+`Next+244` after writing cursor three. The path still stops before the barrier
+read, token payload publication or return. The compressed shift and subtract
+instructions on this path are decoded from the pinned ELF.
+[Direct-push prefix](TokenizerDirectPush.lean) · [Cursor store](TokenizerDirectPayload.lean) · [ISA model](../../../../wiki/isa-models.md)
 
 ## One-byte tokens and Go's write barrier
 
@@ -109,8 +111,12 @@ entry through its 96-byte frame, P probe and buffer cursor read. It reaches
 the ordinary successor at +66 when the computed word count is at most 512,
 or the oversize successor at +714 above that value. The caller must establish
 that P's cursor is valid before treating this count as buffer occupancy. Its
-only memory change is the return-PC spill. The processor body and reservation retry still separate these calls
-from a theorem for a completed short-buffer write. [Work prefix](FlushWorkPrefix.lean) · [Stack switch](SystemStackDispatch.lean) · [Callback](FlushCallback.lean) · [Restoration](SystemStackRestore.lean)
+only memory change is the return-PC spill. From the ordinary +66 successor,
+another theorem saves two registers on the stack and resets the P-local buffer
+cursor at +78. A composed theorem reaches that reset from processor entry
+when the computed count is at most 512 and the stated text, stack and P cursor
+regions are separate. The shading check, processor scan and reservation retry
+remain open. [Work prefix](FlushWorkPrefix.lean) · [Cursor reset](FlushWorkOrdinary.lean) · [Entry through reset](FlushWorkThroughReset.lean) · [Stack switch](SystemStackDispatch.lean) · [Callback](FlushCallback.lean) · [Restoration](SystemStackRestore.lean)
 
 ## Tapscript success scanner
 
@@ -132,4 +138,10 @@ The seven-bit hash tag selects possible keys among eight control bytes. The look
 
 The scanner must classify every opcode even when unequal keys have the same tag. The spend proof also needs the relationship between insertion, the live table, and the BIP342 success set. [Script proof map](../../../../Verification/Btcd/ScriptVM/README.md#the-tapscript-success-scan)
 
-The linked insertion prologue reaches `runtime.memhash8` on a nonnil idle map, including when the map has zero entries. It passes the key pointer and live seed after four exact frame writes. The hasher, thunk and fallback return to `runtime.mapassign +96` with the byte hash computed from the entry byte, seed and process keys. From +96, another theorem saves that hash, sets the writing byte, follows a nonnil one-entry directory and loads its table at +282. For an all-empty selected group, a third theorem computes a zero candidate mask and reaches vacancy search at +604 with eight exact stack writes. From that state, a fourth local theorem uses the linked de Bruijn table to select vacant lane zero and observes 112 available growth slots at +820 without changing memory. These local theorems retain explicit heap layout and separation premises and are not yet composed into an entry-to-+820 theorem. The insertion writes, table growth and loop preservation remain open. [Hasher return](SuccessAssignHashReturn.lean) · [Table selection](SuccessAssignTableEntry.lean) · [Empty-group probe](SuccessAssignEmptyGroup.lean) · [Vacancy selection](SuccessAssignVacancy.lean) · [Initializer call](SuccessMapInit.lean)
+The linked insertion prologue reaches `runtime.memhash8` on a nonnil idle map, including when the map has zero entries. It passes the key pointer and live seed after four exact frame writes. The hasher, thunk and fallback return to `runtime.mapassign +96` with the byte hash computed from the entry byte, seed and process keys. From +96, another theorem saves that hash, sets the writing byte, follows a nonnil one-entry directory and loads its table at +282. For an all-empty selected group, a third theorem computes a zero candidate mask and reaches vacancy search at +604 with eight exact stack writes. From that state, a fourth local theorem uses the linked de Bruijn table to select vacant lane zero and observes 112 available growth slots at +820 without changing memory. A fifth theorem forms the lane-zero destination and reaches the linked `typedmemmove` entry with the key type, destination and original key pointer. It stops before the copy executes. These local theorems retain explicit heap layout and separation premises and are not yet composed into an assignment-entry-to-copy theorem. The insertion writes, table growth and loop preservation remain open. [Hasher return](SuccessAssignHashReturn.lean) · [Table selection](SuccessAssignTableEntry.lean) · [Empty-group probe](SuccessAssignEmptyGroup.lean) · [Vacancy selection](SuccessAssignVacancy.lean) · [Copy call](SuccessAssignSlot.lean) · [Initializer call](SuccessMapInit.lean)
+
+`SuccessScan.AssignFirstCopyCall.reaches_first_key_copy` composes the +604
+vacancy selection and +820 destination formation into a single linked path to
+`typedmemmove`. It retains the caller's key pointer, type fields, and exact
+two stack writes. The earlier assignment prefix and heap layout still need to
+be connected to this theorem. [Composed copy call](SuccessAssignFirstCopyCall.lean)
