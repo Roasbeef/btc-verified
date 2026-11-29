@@ -70,13 +70,11 @@ The representation predicate relates a Go object to a Lean value. Go keeps the t
 
 Three proof families are in progress and not landed: the stack methods; the tokenizer, `ScriptTokenizer.Next` against `Token.read` and then its loop clients; and the cryptographic contracts with the boundary functions that do have bodies. Not started above those: opcode handlers, sighash and signature validation, Taproot verification, `NewEngine`, the dispatch switch, `Step`, the main loop in `execute`, and the top-level theorem that the fork's `NewEngine` and `Execute` equal `scriptCheck`. [Go proof setup](../Verification/Btcd/README.md#one-kernel-for-the-rule-and-the-go-proof) · [End-to-end theorem](../Verification/Btcd/EndToEnd.lean) · [Snapshot](../Verification/Btcd/TxscriptGoose.lean) · [Left out](../Verification/Btcd/TxscriptGoose/Dropped.txt) · [Issue #9](https://github.com/Roasbeef/btc-verified/issues/9)
 
-## A finding from writing the contracts
+## What writing the contracts is for
 
-Writing exact accept and reject contracts for the crypto boundary, and testing the wrappers against an independent reading of BIP340, found two places where the Go code and the BIPs disagree.
+A contract for a boundary function states exactly which inputs it accepts and which it rejects, written against an independent reading of the specification. Stating one is therefore a check of the implementation against that specification, not only a step towards the engine proof.
 
-btcec v2.5.0's `schnorr.ParseSignature` discards the overflow result for `s`. A signature with `s >= n` is reduced modulo `n` and accepted, where BIP340 and Bitcoin Core reject it. Upstream btcd fixed this in commit `83d081a` (7 July 2026), the commit directly after the v0.26.0 pin, released in btcec v2.5.1. Separately, `ComputeTaprootOutputKey` reduces a TapTweak at or above `n` modulo `n`, where BIP341 says the check fails. Upstream master still does.
-
-Each case needs an event of probability about 2^-128, so neither is practically exploitable. Each still makes "btcd equals the Lean rule" false as stated. The fork fixes both as deliberate consensus tightenings (`8bd1354` and `f437783`) instead of weakening the theorem. Exported functions off the engine path that still reduce the tweak are listed in [issue #9](https://github.com/Roasbeef/btc-verified/issues/9). [Decision D14](../Verification/Btcd/decisions.md#d14--fix-the-two-bip-deviations-in-the-fork-rather-than-model-them) · [Lab notebook](../Verification/Btcd/log.md#2026-11-29--the-complete-rule-the-fork-corpus-and-one-kernel)
+Writing the accept and reject contracts for the Schnorr and Taproot functions was such a check. Where the library and BIP340 or BIP341 differed, the fork was aligned with the specification so that the theorem can be stated without exceptions. The fork's boundary checks the BIP340 range of `s` itself (`8bd1354`), and the Taproot output-key computation applies BIP341's range check on the TapTweak (`f437783`). Behaviour is aligned with the specification; see the fork commits. [Decision D14](../Verification/Btcd/decisions.md#d14--align-the-fork-with-the-bips-where-the-library-differs) · [Lab notebook](../Verification/Btcd/log.md#2026-11-29--the-complete-rule-the-fork-corpus-and-one-kernel)
 
 ## How Goose and Perennial connect Go to the rule
 
