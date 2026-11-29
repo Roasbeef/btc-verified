@@ -77,6 +77,8 @@ go -C Verification/Btcd/RiscV run ./finality "$elf"
 go -C Verification/Btcd/RiscV run ./successscan "$elf"
 ```
 
+The `successscan` driver runs the linked opcode map initializer on an empty, preallocated 128-slot table. It observes all 87 assignments and publication, then runs every complete one-byte script on the resulting heap. With the fixture's seed, opcodes `0x54` and `0x89` have the same seven-bit tag, `0x49`. The linked comparison rejects the former and accepts the latter. The driver changes `memequal8+12` from `SLTIU x10,x5,1` to `ADDI x10,x0,1` and reruns the same input and heap. The scanner now returns true for `0x54`. The `negative` command applies the same change to the Lean image and checks that the proof fails at byte equality. [Nonempty replay](successscan/nonempty.go) · [Equality theorem](../../../BtcVerified/Impl/Btcd/RiscV/SuccessProbeKey.lean)
+
 The negative control changes the signed branch from `BLT x6,x7` to
 `BGE x7,x6` in a temporary image and updates its decode annotation.
 Both instructions are legal. The altered one accepts equality. The command also checks the inclusive
