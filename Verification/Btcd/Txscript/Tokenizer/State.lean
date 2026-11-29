@@ -61,9 +61,9 @@ variable [opcode.TypeAssumptions]
 noncomputable instance opcode_typed_pointsto :
     TypedPointsto (GF := GF) github_com.btcsuite.btcd.txscript.v2.opcode where
   typedPointstoDef l v dq := iprop(
-    "value" ∷ typedPointsto (structFieldRef github_com.btcsuite.btcd.txscript.v2.opcode go!"value" l) v.value' dq ∗
-    "name" ∷ typedPointsto (structFieldRef github_com.btcsuite.btcd.txscript.v2.opcode go!"name" l) v.name' dq ∗
-    "length" ∷ typedPointsto (structFieldRef github_com.btcsuite.btcd.txscript.v2.opcode go!"length" l) v.length' dq ∗
+    "value" ∷ typedPointsto (structFieldRef opcode go!"value" l) v.value' dq ∗
+    "name" ∷ typedPointsto (structFieldRef opcode go!"name" l) v.name' dq ∗
+    "length" ∷ typedPointsto (structFieldRef opcode go!"length" l) v.length' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -263,6 +263,7 @@ noncomputable def isOpcodeTable (tbl : Loc) : IProp GF :=
 instance instPersistentIsOpcodeTable (tbl : Loc) : Persistent (isOpcodeTable (GF := GF) tbl) := by
   unfold isOpcodeTable; infer_instance
 
+omit [GooseSemantics] [GooseInterp] [GoGlobalContext] in
 /-- Entry `i` of the table value is the opcode with value `i` and `length`
 metadata `opcodeLength i`. -/
 theorem opcodeTableVal_lookup (names : Nat → GoString) (b : w8) :
@@ -275,6 +276,7 @@ theorem opcodeTableVal_lookup (names : Nat → GoString) (b : w8) :
   apply BitVec.eq_of_toNat_eq
   simp [W8]
 
+omit [txscript.v2.opcode.TypeAssumptions] in
 /-- The opcode table gives read-only access to the global `opcodeArrayRef` and
 to the fields of the entry for any byte `b`: its value is `b` and its `length`
 is `opcodeLength b`. -/
@@ -295,6 +297,7 @@ theorem isOpcodeTable_entry (tbl : Loc) (b : w8) :
   iexists names b.toNat
   iframe Hglob value name length
 
+omit [txscript.v2.opcode.TypeAssumptions] in
 /-- A read-only slice gives read-only ownership of any in-bounds subslice: the
 elements from `low` up to `high`. -/
 theorem ownSlice_slice_discard (s : GoSlice) (vs : List w8) (low high : w64)
@@ -316,9 +319,9 @@ theorem ownSlice_slice_nat (s : GoSlice) (vs : List w8) (low high : Nat)
   have hh : sint.Z (W64 (high : Int)) = high := sint_W64 _ ⟨by omega, by omega⟩
   have hn : sint.nat s.len = (sint.Z s.len).toNat := rfl
   have e1 : sint.nat (W64 (low : Int)) = low := by
-    show (sint.Z (W64 (low : Int))).toNat = low; omega
+    change (sint.Z (W64 (low : Int))).toNat = low; omega
   have e2 : sint.nat (W64 (high : Int)) = high := by
-    show (sint.Z (W64 (high : Int))).toNat = high; omega
+    change (sint.Z (W64 (high : Int))).toNat = high; omega
   have e : (vs.drop low).take (high - low) =
       subslice (sint.nat (W64 (low : Int))) (sint.nat (W64 (high : Int))) vs := by
     rw [e1, e2, subslice, List.drop_take]
@@ -332,7 +335,8 @@ noncomputable def ownLastToken (tbl op : Loc) (data : GoSlice) (last : Option (w
     IProp GF :=
   match last with
   | none => iprop(⌜op = null ∧ data = slice.nil⌝)
-  | some (b, bytes) => iprop(⌜op = arrayIndexRef txscript.v2.opcode (uint.Z b) tbl⌝ ∗ (data ↦*□ bytes : IProp GF))
+  | some (b, bytes) => iprop(⌜op = arrayIndexRef txscript.v2.opcode (uint.Z b) tbl⌝ ∗
+      (data ↦*□ bytes : IProp GF))
 
 variable [txscript.v2.ScriptTokenizer.TypeAssumptions]
 

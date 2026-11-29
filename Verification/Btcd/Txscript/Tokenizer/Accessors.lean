@@ -35,10 +35,12 @@ theorem wpErr (t : Loc) (st : TokenizerState) :
     {{ (ownTokenizer t st : IProp GF) }}
       (App (Val (t @!! go.GoType.PointerType txscript.v2.ScriptTokenizer.ty @!! go!"Err"))
         (Val #()))
-    {{ (err : GoInterface), RET #err; ownTokenizer t st ∗ ⌜err = interface.nil ↔ st.failed = false⌝ }} := by
+    {{ (err : GoInterface), RET #err; ownTokenizer t st ∗ ⌜err = interface.nil ↔
+        st.failed = false⌝ }} := by
   wp_start as Hown
   unfold ownTokenizer
-  icases Hown with ⟨%sl, %tbl, %op, %data, %err, #Htbl, Hs, #Hsl, Hver, Hoff, Hpos, Hop, Hdata, Herr, Hlast, %Hwf⟩
+  icases Hown with ⟨%sl, %tbl, %op, %data, %err, #Htbl, Hs, #Hsl, Hver, Hoff, Hpos, Hop, Hdata,
+      Herr, Hlast, %Hwf⟩
   wp_auto
   iapply HΦ
   isplitl
@@ -50,14 +52,16 @@ theorem wpErr (t : Loc) (st : TokenizerState) :
 
 /-- After a token with opcode byte `b`, `Opcode` returns `b` (read from the
 opcode table entry) and changes nothing. -/
-theorem wpOpcode (t : Loc) (st : TokenizerState) (b : w8) (d : List w8) (h : st.last = some (b, d)) :
+theorem wpOpcode (t : Loc) (st : TokenizerState) (b : w8) (d : List w8) (h : st.last = some (b,
+    d)) :
     {{ (ownTokenizer t st : IProp GF) }}
       (App (Val (t @!! go.GoType.PointerType txscript.v2.ScriptTokenizer.ty @!! go!"Opcode"))
         (Val #()))
     {{ RET #b; ownTokenizer t st }} := by
   wp_start as Hown
   unfold ownTokenizer
-  icases Hown with ⟨%sl, %tbl, %op, %data, %err, #Htbl, Hs, #Hsl, Hver, Hoff, Hpos, Hop, Hdata, Herr, Hlast, %Hwf⟩
+  icases Hown with ⟨%sl, %tbl, %op, %data, %err, #Htbl, Hs, #Hsl, Hver, Hoff, Hpos, Hop, Hdata,
+      Herr, Hlast, %Hwf⟩
   rw [h]
   unfold ownLastToken
   icases Hlast with ⟨%Hop', #Hd⟩
@@ -84,7 +88,8 @@ theorem wpData (t : Loc) (st : TokenizerState) :
     {{ (d : GoSlice), RET #d; ownTokenizer t st ∗ d ↦*□ st.lastData }} := by
   wp_start as Hown
   unfold ownTokenizer
-  icases Hown with ⟨%sl, %tbl, %op, %data, %err, #Htbl, Hs, #Hsl, Hver, Hoff, Hpos, Hop, Hdata, Herr, Hlast, %Hwf⟩
+  icases Hown with ⟨%sl, %tbl, %op, %data, %err, #Htbl, Hs, #Hsl, Hver, Hoff, Hpos, Hop, Hdata,
+      Herr, Hlast, %Hwf⟩
   wp_auto
   iapply HΦ
   cases hl : st.last with
@@ -126,7 +131,8 @@ theorem wpByteIndex (t : Loc) (st : TokenizerState) :
     {{ RET #(W32 (st.offset : Int)); ownTokenizer t st }} := by
   wp_start as Hown
   unfold ownTokenizer
-  icases Hown with ⟨%sl, %tbl, %op, %data, %err, #Htbl, Hs, #Hsl, Hver, Hoff, Hpos, Hop, Hdata, Herr, Hlast, %Hwf⟩
+  icases Hown with ⟨%sl, %tbl, %op, %data, %err, #Htbl, Hs, #Hsl, Hver, Hoff, Hpos, Hop, Hdata,
+      Herr, Hlast, %Hwf⟩
   wp_auto
   iapply HΦ
   iexists sl, tbl, op, data, err
@@ -139,12 +145,14 @@ omit [txscript.v2.opcode.TypeAssumptions] in
 nothing. -/
 theorem wpOpcodePosition (t : Loc) (st : TokenizerState) :
     {{ (ownTokenizer t st : IProp GF) }}
-      (App (Val (t @!! go.GoType.PointerType txscript.v2.ScriptTokenizer.ty @!! go!"OpcodePosition"))
+      (App (Val (t @!! go.GoType.PointerType txscript.v2.ScriptTokenizer.ty @!!
+        go!"OpcodePosition"))
         (Val #()))
     {{ RET #(W32 st.position); ownTokenizer t st }} := by
   wp_start as Hown
   unfold ownTokenizer
-  icases Hown with ⟨%sl, %tbl, %op, %data, %err, #Htbl, Hs, #Hsl, Hver, Hoff, Hpos, Hop, Hdata, Herr, Hlast, %Hwf⟩
+  icases Hown with ⟨%sl, %tbl, %op, %data, %err, #Htbl, Hs, #Hsl, Hver, Hoff, Hpos, Hop, Hdata,
+      Herr, Hlast, %Hwf⟩
   wp_auto
   iapply HΦ
   iexists sl, tbl, op, data, err
@@ -162,7 +170,8 @@ theorem wpScript (t : Loc) (st : TokenizerState) :
     {{ (s : GoSlice), RET #s; ownTokenizer t st ∗ s ↦*□ st.script }} := by
   wp_start as Hown
   unfold ownTokenizer
-  icases Hown with ⟨%sl, %tbl, %op, %data, %err, #Htbl, Hs, #Hsl, Hver, Hoff, Hpos, Hop, Hdata, Herr, Hlast, %Hwf⟩
+  icases Hown with ⟨%sl, %tbl, %op, %data, %err, #Htbl, Hs, #Hsl, Hver, Hoff, Hpos, Hop, Hdata,
+      Herr, Hlast, %Hwf⟩
   wp_auto
   iapply HΦ
   isplitl

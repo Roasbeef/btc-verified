@@ -28,7 +28,8 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [go.Semantics]
 variable [txscript.v2.opcode.TypeAssumptions] [txscript.v2.ScriptTokenizer.TypeAssumptions]
 variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
-variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl] [SliceInt32Semantics] [SliceInt32LowSemantics]
+variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]
+variable [SliceInt32Semantics] [SliceInt32LowSemantics]
 variable [FuncUnfold txscript.v2.MakeScriptTokenizer [] txscript.v2.MakeScriptTokenizer.impl]
 
 /-- Given the fork's opcode table and a read-only script `bs` shorter than
@@ -40,11 +41,13 @@ theorem wpCheckScriptParses (le16 : LittleEndianUint16Spec (GF := GF))
     {{ (isOpcodeTable tbl ∗ sl ↦*□ bs : IProp GF) }}
       (App (App (Val txscript.v2.checkScriptParses.impl) (Val #ver)) (Val #sl))
     {{ (err : GoInterface), RET #err;
-       ⌜err = interface.nil ↔ ver = W16 0 ∧ (Token.tokenize (bs.map UInt8.ofBitVec)).isSome⌝ }} := by
+       ⌜err = interface.nil ↔ ver = W16 0 ∧
+           (Token.tokenize (bs.map UInt8.ofBitVec)).isSome⌝ }} := by
   wp_start as ⟨#Htbl, #Hsl⟩
   wp_auto
   wp_apply wpMakeScriptTokenizer as %err0 %Herr0
-  ihave Htok := ownTokenizer_init tokenizer_ptr tbl sl bs ver err0 Herr0 hlen $$ [$Htbl $Hsl $tokenizer]
+  ihave Htok := ownTokenizer_init tokenizer_ptr tbl sl bs ver err0 Herr0 hlen $$
+      [$Htbl $Hsl $tokenizer]
   ihave IH : iprop(∃ st : TokenizerState,
       "Htok" ∷ ownTokenizer tokenizer_ptr st ∗
       "%Hinv" ∷ ⌜st.script = bs ∧ ((ver = W16 0 ∧ (Token.tokenize (bs.map UInt8.ofBitVec)).isSome) ↔
@@ -57,7 +60,8 @@ theorem wpCheckScriptParses (le16 : LittleEndianUint16Spec (GF := GF))
   wp_for IH
   obtain ⟨Hscript, Hiff⟩ := Hinv
   have hw := wpNext (GF := GF) le16 le32 tokenizer_ptr st
-  rcases next_cases st with ⟨hf, hn⟩ | ⟨hf, hr, hn⟩ | ⟨hf, op, tail, tok, hr, hread, h1, hf2, hs2, -, -, -⟩ |
+  rcases next_cases st with ⟨hf, hn⟩ | ⟨hf, hr, hn⟩ | ⟨hf, op, tail, tok, hr, hread, h1, hf2, hs2,
+      -, -, -⟩ |
       ⟨hf, op, tail, hr, hread, hn⟩
   · -- Sticky error: the loop stops and `Err` returns it.
     rw [hn] at hw

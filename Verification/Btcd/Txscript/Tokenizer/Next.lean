@@ -157,7 +157,8 @@ theorem wpDone (t : Loc) (st : TokenizerState) :
     {{ RET #(st.failed || decide (st.script.length ≤ st.offset)); ownTokenizer t st }} := by
   wp_start as Hown
   unfold ownTokenizer
-  icases Hown with ⟨%sl, %tbl, %op, %data, %err, #Htbl, Hs, #Hsl, Hver, Hoff, Hpos, Hop, Hdata, Herr, Hlast, %Hwf⟩
+  icases Hown with ⟨%sl, %tbl, %op, %data, %err, #Htbl, Hs, #Hsl, Hver, Hoff, Hpos, Hop, Hdata,
+      Herr, Hlast, %Hwf⟩
   ihave %Hlen := ownSlice_len $$ Hsl
   obtain ⟨Herr, Hbound, Hoff, Hp1, Hp2⟩ := Hwf
   cases err <;> wp_auto
@@ -191,8 +192,10 @@ theorem wpDone (t : Loc) (st : TokenizerState) :
     exact ⟨Herr, Hbound, Hoff, Hp1, Hp2⟩
 
 variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
-variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl] [SliceInt32Semantics] [SliceInt32LowSemantics]
+variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]
+variable [SliceInt32Semantics] [SliceInt32LowSemantics]
 
+-- The proof walks all five opcode classes of the translated `Next` in one declaration.
 set_option maxHeartbeats 1600000 in
 /-- `Next` on a represented tokenizer returns `st.next.1` and leaves it
 representing `st.next.2`: unchanged when the error is set or nothing remains;
@@ -213,10 +216,14 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
     rw [next_of_done st hd]
     iapply HΦ $$ Hown
   unfold ownTokenizer
-  icases Hown with ⟨%sl, %tbl, %op, %data, %err, #Htbl, Hs, #Hsl, Hver, Hoff, Hpos, Hop, Hdata, Herr, Hlast, %Hwf⟩
+  icases Hown with ⟨%sl, %tbl, %op, %data, %err, #Htbl, Hs, #Hsl, Hver, Hoff, Hpos, Hop, Hdata,
+      Herr, Hlast, %Hwf⟩
   ihave %Hlen := ownSlice_len $$ Hsl
   obtain ⟨Herr, Hbound, Hoff, Hp1, Hp2⟩ := Hwf
-  have hf : st.failed = false := by simp at hd; exact hd.1
+  have hf : st.failed = false := by
+    cases h : st.failed
+    · rfl
+    · rw [h] at hd; simp at hd
   have hlt : st.offset < st.script.length := by simp at hd; omega
   have Hp3 := Hp2.2 hf
   have hpos : W32 st.position + W32 1 = W32 (st.position + 1) := by word
@@ -243,7 +250,8 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
     iapply HΦ
     iexists sl, tbl, _, _, err
     have hoff : W32 (st.offset : Int) + W32 1 =
-        W32 ((st.script.length - ((st.script.drop (st.offset + 1)).map UInt8.ofBitVec).length : Nat) : Int) := by
+        W32 ((st.script.length - ((st.script.drop (st.offset +
+            1)).map UInt8.ofBitVec).length : Nat) : Int) := by
       simp only [List.length_map, List.length_drop]
       rw [show st.script.length - (st.script.length - (st.offset + 1)) = st.offset + 1 by omega]
       word
@@ -262,7 +270,8 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
     wp_auto
     wp_if_destruct
     · 
-      exact absurd ((W64_inj ((b.toNat : Int) + 1) 1 ⟨by omega, by omega⟩ ⟨by omega, by omega⟩).mp (by simpa using Hif)) (by omega)
+      exact absurd ((W64_inj ((b.toNat : Int) + 1) 1 ⟨by omega, by omega⟩ ⟨by omega,
+          by omega⟩).mp (by simpa using Hif)) (by omega)
     have hS1 : sint.Z (W64 1) = 1 := rfl
     have hSL : sint.Z (W64 ((b.toNat : Int) + 1)) = b.toNat + 1 := sint_W64 _ ⟨by omega, by omega⟩
     simp only [hS1, hSL]
@@ -339,7 +348,7 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
         rw [e1, e2, subslice, List.drop_take]
         congr 1; omega
       rw [hsub]
-      simp only [List.map_map, Function.comp_def, UInt8.toBitVec_ofBitVec, List.map_id']
+      simp only [List.map_map, Function.comp_def, List.map_id']
       iframe
       iframe Htbl
       isplitl []
@@ -361,7 +370,8 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
     simp only [Hsb, _root_.and_self, ↓reduceIte]
     wp_auto
     simp only [Hoff1]
-    have HremZ : sint.Z (sl.len - W64 ((st.offset : Int) + 1)) = st.script.length - (st.offset + 1) := by
+    have HremZ : sint.Z (sl.len - W64 ((st.offset : Int) + 1)) = st.script.length - (st.offset +
+        1) := by
       word
     have hneg : sint.Z (-W64 (-1)) = 1 := rfl
     simp only [HremZ, hneg]
@@ -402,10 +412,12 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
       have hm1 : sint.Z (-W64 (-1)) = 1 := rfl
       have hrem : sint.Z (W64 (st.script.length : Int) - W64 ((st.offset + 1 : Nat) : Int)) =
           st.script.length - (st.offset + 1) := by word
-      have hcap1 : sint.Z (sl.cap - W64 ((st.offset + 1 : Nat) : Int)) = sint.Z sl.cap - (st.offset + 1) := by
+      have hcap1 : sint.Z (sl.cap - W64 ((st.offset + 1 : Nat) : Int)) =
+          sint.Z sl.cap - (st.offset + 1) := by
         word
       have Hs2 : 0 ≤ sint.Z (-W64 (-1)) ∧
-          sint.Z (-W64 (-1)) ≤ sint.Z (W64 (st.script.length : Int) - W64 ((st.offset + 1 : Nat) : Int)) ∧
+          sint.Z (-W64 (-1)) ≤ sint.Z (W64 (st.script.length : Int) - W64 ((st.offset +
+              1 : Nat) : Int)) ∧
           sint.Z (W64 (st.script.length : Int) - W64 ((st.offset + 1 : Nat) : Int)) ≤
             sint.Z (sl.cap - W64 ((st.offset + 1 : Nat) : Int)) := by
         rw [hm1, hrem, hcap1]; omega
@@ -415,13 +427,15 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
         have h1 : st.offset + 1 < st.script.length := by omega
         rw [List.drop_eq_getElem_cons h1]
         congr
-        have := List.getElem?_eq_getElem (l := st.script.drop (st.offset + 1)) (i := 0) (by simp; omega)
+        have := List.getElem?_eq_getElem (l := st.script.drop (st.offset + 1)) (i :=
+            0) (by simp; omega)
         simp only [List.getElem_drop, Nat.add_zero] at this
         rw [ha] at this
         exact (Option.some.inj this).symm
       have hcomb : LittleEndian.combine ((st.script.drop (st.offset + 1)).take 1) = a.toNat := by
         rw [hrest_eq]; simp [LittleEndian.combine]
-      have hlen2 : sint.Z (W32 (sint.Z (W64 (st.script.length : Int) - W64 ((st.offset + 1 : Nat) : Int) -
+      have hlen2 : sint.Z (W32 (sint.Z (W64 (st.script.length : Int) - W64 ((st.offset +
+          1 : Nat) : Int) -
           -W64 (-1)))) = st.script.length - (st.offset + 2) := by word
       have ha32 : sint.Z (W32 (uint.Z a)) = a.toNat := by word
       simp only [hlen2, ha32]
@@ -457,7 +471,8 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
         have Hd2 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (W32 (uint.Z a)) := by omega
         simp only [Hd, Hd2, _root_.and_self, ↓reduceIte]
         wp_auto
-        have hdslice : slice.slice (slice.slice sl w8 (W64 ((st.offset + 1 : Nat) : Int) + -W64 (-1))
+        have hdslice : slice.slice (slice.slice sl w8 (W64 ((st.offset + 1 : Nat) : Int) +
+            -W64 (-1))
               (W64 ((st.offset + 1 : Nat) : Int) +
                 (W64 (st.script.length : Int) - W64 ((st.offset + 1 : Nat) : Int))))
               w8 (W64 0) (W64 (sint.Z (W32 (uint.Z a)))) =
@@ -470,10 +485,10 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
           ⟨by omega, by omega⟩ Hlen (by omega) $$ Hsl
         iapply HΦ
         iexists sl, tbl, _, _, err
-        simp only [← hpos, List.drop_drop, List.map_map, Function.comp_def, UInt8.toBitVec_ofBitVec,
-          List.map_id', List.length_map, List.length_drop]
+        simp only [← hpos, List.drop_drop, List.map_map, Function.comp_def,           List.map_id', List.length_map, List.length_drop]
         have hoff : W32 (st.offset : Int) + (W32 1 + W32 (sint.Z (-W64 (-1))) + W32 (uint.Z a)) =
-            W32 ((st.script.length - (st.script.length - (st.offset + 1 + 1 + a.toNat)) : Nat) : Int) := by
+            W32 ((st.script.length - (st.script.length - (st.offset + 1 + 1 +
+                a.toNat)) : Nat) : Int) := by
           rw [show st.script.length - (st.script.length - (st.offset + 1 + 1 + a.toNat)) =
             st.offset + 2 + a.toNat by omega]
           word
@@ -500,7 +515,8 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
     simp only [Hsb, _root_.and_self, ↓reduceIte]
     wp_auto
     simp only [Hoff1]
-    have HremZ : sint.Z (sl.len - W64 ((st.offset : Int) + 1)) = st.script.length - (st.offset + 1) := by
+    have HremZ : sint.Z (sl.len - W64 ((st.offset : Int) + 1)) = st.script.length - (st.offset +
+        1) := by
       word
     have hneg : sint.Z (-W64 (-2)) = 2 := rfl
     simp only [HremZ, hneg]
@@ -536,7 +552,8 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
       simp only [Hs2, _root_.and_self, ↓reduceIte]
       have hfield : slice.slice (slice.slice sl w8 (W64 ((st.offset + 1 : Nat) : Int))
           (W64 (st.script.length : Int))) w8 (W64 0) (W64 2) =
-          slice.slice sl w8 (W64 ((st.offset + 1 : Nat) : Int)) (W64 ((st.offset + 1 + 2 : Nat) : Int)) := by
+          slice.slice sl w8 (W64 ((st.offset + 1 : Nat) : Int)) (W64 ((st.offset + 1 +
+              2 : Nat) : Int)) := by
         rw [slice_slice _ _ _ _ _ ⟨by word, by word⟩]
         congr 1 <;> word
       rw [hfield]
@@ -549,7 +566,8 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
       have hnb := LittleEndian.combine_bound ((st.script.drop (st.offset + 1)).take 2)
       have htl : ((st.script.drop (st.offset + 1)).take 2).length = 2 := by simp; omega
       rw [htl] at hnb
-      generalize hn : LittleEndian.combine ((st.script.drop (st.offset + 1)).take 2) = n at hnb hread
+      generalize hn : LittleEndian.combine ((st.script.drop (st.offset + 1)).take 2) =
+          n at hnb hread
       have hD : uint.Z (BitVec.ofNat 16 n) = (n : Int) := by
         simp only [uint.Z, BitVec.toNat_ofNat]
         rw [Nat.mod_eq_of_lt (by simpa using hnb)]
@@ -558,13 +576,15 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
       have hrem : sint.Z (W64 (st.script.length : Int) - W64 ((st.offset + 1 : Nat) : Int)) =
           st.script.length - (st.offset + 1) := by word
       have Hs3 : 0 ≤ sint.Z (-W64 (-2)) ∧
-          sint.Z (-W64 (-2)) ≤ sint.Z (W64 (st.script.length : Int) - W64 ((st.offset + 1 : Nat) : Int)) ∧
+          sint.Z (-W64 (-2)) ≤ sint.Z (W64 (st.script.length : Int) - W64 ((st.offset +
+              1 : Nat) : Int)) ∧
           sint.Z (W64 (st.script.length : Int) - W64 ((st.offset + 1 : Nat) : Int)) ≤
             sint.Z (sl.cap - W64 ((st.offset + 1 : Nat) : Int)) := by
         rw [hm1, hrem, hcap1]; omega
       simp only [Hs3, _root_.and_self, ↓reduceIte]
       wp_auto
-      have hlen2 : sint.Z (W32 (sint.Z (W64 (st.script.length : Int) - W64 ((st.offset + 1 : Nat) : Int) -
+      have hlen2 : sint.Z (W32 (sint.Z (W64 (st.script.length : Int) - W64 ((st.offset +
+          1 : Nat) : Int) -
           -W64 (-2)))) = st.script.length - (st.offset + 3) := by word
       have hn32 : sint.Z (W32 (n : Int)) = n := sint_W32 _ ⟨by omega, by simp at hnb; omega⟩
       simp only [hlen2, hn32]
@@ -599,7 +619,8 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
         have Hd2 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (W32 (n : Int)) := by omega
         simp only [Hd, Hd2, _root_.and_self, ↓reduceIte]
         wp_auto
-        have hdslice : slice.slice (slice.slice sl w8 (W64 ((st.offset + 1 : Nat) : Int) + -W64 (-2))
+        have hdslice : slice.slice (slice.slice sl w8 (W64 ((st.offset + 1 : Nat) : Int) +
+            -W64 (-2))
               (W64 ((st.offset + 1 : Nat) : Int) +
                 (W64 (st.script.length : Int) - W64 ((st.offset + 1 : Nat) : Int))))
               w8 (W64 0) (W64 (sint.Z (W32 (n : Int)))) =
@@ -612,10 +633,10 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
           ⟨by omega, by omega⟩ Hlen (by omega) $$ Hsl
         iapply HΦ
         iexists sl, tbl, _, _, err
-        simp only [← hpos, List.drop_drop, List.map_map, Function.comp_def, UInt8.toBitVec_ofBitVec,
-          List.map_id', List.length_map, List.length_drop]
+        simp only [← hpos, List.drop_drop, List.map_map, Function.comp_def,           List.map_id', List.length_map, List.length_drop]
         have hoff : W32 (st.offset : Int) + (W32 1 + W32 (sint.Z (-W64 (-2))) + W32 (n : Int)) =
-            W32 ((st.script.length - (st.script.length - (st.offset + 1 + 2 + n)) : Nat) : Int) := by
+            W32 ((st.script.length - (st.script.length - (st.offset + 1 + 2 + n)) : Nat) : Int) :=
+                by
           rw [show st.script.length - (st.script.length - (st.offset + 1 + 2 + n)) =
             st.offset + 3 + n by omega]
           word
@@ -642,7 +663,8 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
     simp only [Hsb, _root_.and_self, ↓reduceIte]
     wp_auto
     simp only [Hoff1]
-    have HremZ : sint.Z (sl.len - W64 ((st.offset : Int) + 1)) = st.script.length - (st.offset + 1) := by
+    have HremZ : sint.Z (sl.len - W64 ((st.offset : Int) + 1)) = st.script.length - (st.offset +
+        1) := by
       word
     have hneg : sint.Z (-W64 (-4)) = 4 := rfl
     simp only [HremZ, hneg]
@@ -678,7 +700,8 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
       simp only [Hs2, _root_.and_self, ↓reduceIte]
       have hfield : slice.slice (slice.slice sl w8 (W64 ((st.offset + 1 : Nat) : Int))
           (W64 (st.script.length : Int))) w8 (W64 0) (W64 4) =
-          slice.slice sl w8 (W64 ((st.offset + 1 : Nat) : Int)) (W64 ((st.offset + 1 + 4 : Nat) : Int)) := by
+          slice.slice sl w8 (W64 ((st.offset + 1 : Nat) : Int)) (W64 ((st.offset + 1 +
+              4 : Nat) : Int)) := by
         rw [slice_slice _ _ _ _ _ ⟨by word, by word⟩]
         congr 1 <;> word
       rw [hfield]
@@ -691,20 +714,23 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
       have hnb := LittleEndian.combine_bound ((st.script.drop (st.offset + 1)).take 4)
       have htl : ((st.script.drop (st.offset + 1)).take 4).length = 4 := by simp; omega
       rw [htl] at hnb
-      generalize hn : LittleEndian.combine ((st.script.drop (st.offset + 1)).take 4) = n at hnb hread
+      generalize hn : LittleEndian.combine ((st.script.drop (st.offset + 1)).take 4) =
+          n at hnb hread
       have hD : BitVec.ofNat 32 n = W32 (n : Int) := by simp [W32]
       rw [hD]
       have hm1 : sint.Z (-W64 (-4)) = 4 := rfl
       have hrem : sint.Z (W64 (st.script.length : Int) - W64 ((st.offset + 1 : Nat) : Int)) =
           st.script.length - (st.offset + 1) := by word
       have Hs3 : 0 ≤ sint.Z (-W64 (-4)) ∧
-          sint.Z (-W64 (-4)) ≤ sint.Z (W64 (st.script.length : Int) - W64 ((st.offset + 1 : Nat) : Int)) ∧
+          sint.Z (-W64 (-4)) ≤ sint.Z (W64 (st.script.length : Int) - W64 ((st.offset +
+              1 : Nat) : Int)) ∧
           sint.Z (W64 (st.script.length : Int) - W64 ((st.offset + 1 : Nat) : Int)) ≤
             sint.Z (sl.cap - W64 ((st.offset + 1 : Nat) : Int)) := by
         rw [hm1, hrem, hcap1]; omega
       simp only [Hs3, _root_.and_self, ↓reduceIte]
       wp_auto
-      have hlen2 : sint.Z (W32 (sint.Z (W64 (st.script.length : Int) - W64 ((st.offset + 1 : Nat) : Int) -
+      have hlen2 : sint.Z (W32 (sint.Z (W64 (st.script.length : Int) - W64 ((st.offset +
+          1 : Nat) : Int) -
           -W64 (-4)))) = st.script.length - (st.offset + 5) := by word
       have hnb' : n < 2 ^ 32 := by simpa using hnb
       have hlo : n < 2 ^ 31 → sint.Z (W32 (n : Int)) = n := fun h =>
@@ -724,7 +750,11 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
       wp_if_destruct
       · -- The declared payload runs past the end of the script (or the length is negative
         -- as an `int32`, which also exceeds the script).
-        rw [hfail (by by_cases h : n < 2 ^ 31 <;> [have := hlo h; have := hhi (by omega)] <;> omega)]
+        have hgt : ¬ (n ≤ st.script.length - (st.offset + 1) - 4) := by
+          by_cases h : n < 2 ^ 31
+          · have := hlo h; omega
+          · have := hhi (by omega); omega
+        rw [hfail hgt]
         wp_apply wpScriptError
         iapply HΦ
         iexists sl, tbl, op, data, _
@@ -737,7 +767,11 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
       · wp_if_destruct
         · -- A length field of `2 ^ 31` or more is negative as an `int32`.
           have hneg32 : sint.Z (W32 (n : Int)) < 0 := by simpa using Hif
-          rw [hfail (by by_cases h : n < 2 ^ 31 <;> [have := hlo h; have := hhi (by omega)] <;> omega)]
+          have hgt : ¬ (n ≤ st.script.length - (st.offset + 1) - 4) := by
+            by_cases h : n < 2 ^ 31
+            · have := hlo h; omega
+            · have := hhi (by omega); omega
+          rw [hfail hgt]
           wp_apply wpScriptError
           iapply HΦ
           iexists sl, tbl, op, data, _
@@ -766,7 +800,8 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
         have Hd2 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (W32 (n : Int)) := by omega
         simp only [Hd, Hd2, _root_.and_self, ↓reduceIte]
         wp_auto
-        have hdslice : slice.slice (slice.slice sl w8 (W64 ((st.offset + 1 : Nat) : Int) + -W64 (-4))
+        have hdslice : slice.slice (slice.slice sl w8 (W64 ((st.offset + 1 : Nat) : Int) +
+            -W64 (-4))
               (W64 ((st.offset + 1 : Nat) : Int) +
                 (W64 (st.script.length : Int) - W64 ((st.offset + 1 : Nat) : Int))))
               w8 (W64 0) (W64 (sint.Z (W32 (n : Int)))) =
@@ -779,10 +814,10 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
           ⟨by omega, by omega⟩ Hlen (by omega) $$ Hsl
         iapply HΦ
         iexists sl, tbl, _, _, err
-        simp only [← hpos, List.drop_drop, List.map_map, Function.comp_def, UInt8.toBitVec_ofBitVec,
-          List.map_id', List.length_map, List.length_drop]
+        simp only [← hpos, List.drop_drop, List.map_map, Function.comp_def,           List.map_id', List.length_map, List.length_drop]
         have hoff : W32 (st.offset : Int) + (W32 1 + W32 (sint.Z (-W64 (-4))) + W32 (n : Int)) =
-            W32 ((st.script.length - (st.script.length - (st.offset + 1 + 4 + n)) : Nat) : Int) := by
+            W32 ((st.script.length - (st.script.length - (st.offset + 1 + 4 + n)) : Nat) : Int) :=
+                by
           rw [show st.script.length - (st.script.length - (st.offset + 1 + 4 + n)) =
             st.offset + 5 + n by omega]
           word

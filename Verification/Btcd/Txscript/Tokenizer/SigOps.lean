@@ -53,7 +53,8 @@ theorem Token.sigOpsFrom_cons (precise : Bool) (prev : UInt8) (acc : Nat) (op : 
     (tail : List UInt8) :
     Token.sigOpsFrom precise prev acc (op :: tail) = match Token.read op tail with
       | none => acc
-      | some (_, rest) => Token.sigOpsFrom precise op (acc + Token.sigOpWeight precise prev op) rest := by
+      | some (_, rest) => Token.sigOpsFrom precise op (acc +
+          Token.sigOpWeight precise prev op) rest := by
   rw [Token.sigOpsFrom]
   split <;> simp_all
 
@@ -132,7 +133,8 @@ theorem wpCountSigOpsV0 (le16 : LittleEndianUint16Spec (GF := GF))
   wp_for IH
   obtain ⟨Hscript, hf, Hcount⟩ := Hinv
   have hw := wpNext (GF := GF) le16 le32 tokenizer_ptr st
-  rcases next_cases st with ⟨hf', hn⟩ | ⟨-, hr, hn⟩ | ⟨-, op, tail, tok, hr, hread, h1, hf2, hs2, -, hlast, -⟩ |
+  rcases next_cases st with ⟨hf', hn⟩ | ⟨-, hr, hn⟩ | ⟨-, op, tail, tok, hr, hread, h1, hf2, hs2,
+      -, hlast, -⟩ |
       ⟨-, op, tail, hr, hread, hn⟩
   · rw [hf] at hf'; cases hf'
   · rw [hn] at hw
@@ -158,7 +160,8 @@ theorem wpCountSigOpsV0 (le16 : LittleEndianUint16Spec (GF := GF))
       · intro h; have := congrArg BitVec.toNat h; simp [W8] at this; simp [this]; omega
       · intro h; apply BitVec.eq_of_toNat_eq; simp [W8, ← h]
     have hw1 : W64 (n : Int) + W64 1 = W64 ((n + 1 : Nat) : Int) := by rw [W64_add]; push_cast; rfl
-    have hw20 : W64 (n : Int) + W64 20 = W64 ((n + 20 : Nat) : Int) := by rw [W64_add]; push_cast; rfl
+    have hw20 : W64 (n : Int) + W64 20 = W64 ((n + 20 : Nat) : Int) :=
+        by rw [W64_add]; push_cast; rfl
     wp_if_destruct
     · have hv := (hbn 173 (by norm_num)).mp Hif
       have HW : Token.sigOpWeight precise (UInt8.ofBitVec prev) op = 1 := by

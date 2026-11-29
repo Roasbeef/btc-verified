@@ -90,7 +90,8 @@ theorem successTableVal_lookup (b : w8) :
 
 variable [txscript.v2.opcode.TypeAssumptions] [txscript.v2.ScriptTokenizer.TypeAssumptions]
 variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
-variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl] [SliceInt32Semantics] [SliceInt32LowSemantics]
+variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]
+variable [SliceInt32Semantics] [SliceInt32LowSemantics]
 variable [FuncUnfold txscript.v2.MakeScriptTokenizer [] txscript.v2.MakeScriptTokenizer.impl]
 
 /-- Given the fork's opcode and OP_SUCCESS tables and a read-only script `bs`
@@ -119,7 +120,8 @@ theorem wpScriptHasOpSuccess (le16 : LittleEndianUint16Spec (GF := GF))
   wp_for IH
   obtain ⟨Hscript, hf, Hscan⟩ := Hinv
   have hw := wpNext (GF := GF) le16 le32 tokenizer_ptr st
-  rcases next_cases st with ⟨hf', hn⟩ | ⟨-, hr, hn⟩ | ⟨-, op, tail, tok, hr, hread, h1, hf2, hs2, -, hlast, -⟩ |
+  rcases next_cases st with ⟨hf', hn⟩ | ⟨-, hr, hn⟩ | ⟨-, op, tail, tok, hr, hread, h1, hf2, hs2,
+      -, hlast, -⟩ |
       ⟨-, op, tail, hr, hread, hn⟩
   · rw [hf] at hf'; cases hf'
   · -- The whole script was read without an OP_SUCCESSx.
