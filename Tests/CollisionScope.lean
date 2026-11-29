@@ -30,10 +30,10 @@ open BtcVerified BtcVerified.Serialize
 
 /-- SHA-256d has distinct finite byte-list inputs with the same digest. -/
 theorem global_collision_exists : ∃ a b, Sha256.Collision a b := by
-  letI : Finite UInt8 := Finite.of_injective UInt8.toFin (by
+  let : Finite UInt8 := Finite.of_injective UInt8.toFin (by
     intro a b h
     exact UInt8.toFin_inj.mp h)
-  letI : Fintype UInt8 := Fintype.ofFinite UInt8
+  let : Fintype UInt8 := Fintype.ofFinite UInt8
   let f : Nat → List.Vector UInt8 32 := fun n =>
     ⟨Sha256.sha256d (List.replicate n 0), Sha256.sha256d_length _⟩
   obtain ⟨a, b, hne, heq⟩ := Finite.exists_ne_map_eq_of_infinite f

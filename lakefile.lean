@@ -15,7 +15,11 @@ package «btc-verified» where
   license := "Apache-2.0"
   testDriver := "tests"
   lintDriver := "batteries/runLinter"
-  leanOptions := #[⟨`weak.linter.mathlibStandardSet, true⟩]
+  -- Mathlib's header linter now also runs outside Mathlib and demands its
+  -- copyright banner. Modules here open with a `/-!` header instead (AGENTS.md),
+  -- so keep the pre-4.34 behaviour, where this linter never fired downstream.
+  leanOptions := #[⟨`weak.linter.mathlibStandardSet, true⟩,
+    ⟨`weak.linter.style.header, false⟩]
   -- Sanitizer-dependent objects must never replace ordinary Lake artifacts.
   buildDir := if (get_config? transactionCoverage) == some "true" then
     ".lake/conformance/verified-build"

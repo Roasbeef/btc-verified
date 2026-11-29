@@ -1,3 +1,4 @@
+import Batteries.Tactic.Lint.Misc
 import Tests.ModuleAuditFixtures.RefinedClass
 /-!
   # A generic target declared by abbreviation
@@ -12,6 +13,8 @@ namespace Tests.ModuleAuditFixtures
 abbrev Box (α : Type) := { values : List α // values = values }
 
 /-- A library abbreviation's instance lives with that abbreviation. -/
+-- The dictionary binder is the fixture's point: the audit must open it.
+@[nolint unusedArguments]
 instance instFixtureClassBox {α : Type} [FixtureClass α] : FixtureClass (Box α) where
   witness := trivial
 
