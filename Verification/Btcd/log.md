@@ -575,3 +575,55 @@ primary btcd claim to Go source of the fork, and treat the binary proofs as
 later rungs with Go runtime paths as named contracts. The instruction level
 remains the end claim. The Lean toolchain migration to Perennial's version is on
 a separate branch and is not yet merged. [Verification ladder](../../wiki/verification-ladder.md) · [Decisions D7 to D13](decisions.md#d7--write-the-independent-rule-before-extending-machine-proofs) · [Fork route](ScriptVM/README.md#the-fork-route)
+
+## 2026-11-29 — The complete rule, the fork corpus and one kernel
+
+Later the same day, the independent rule, the fork and the Go proof setup all
+advanced. The earlier entry recorded the interpreter core, ECDSA and BIP341 as
+in progress; they have landed, with the spend modes.
+
+**Complete rule against Bitcoin Core v28.0.** The rule agrees with Core on 750
+of 750 runnable rows of `script_tests.json` (verdict and error name), 120 of
+120 rows of `tx_valid.json`, 70 of 70 script-decided rows of `tx_invalid.json`,
+and 4,136 of 4,136 checks over all 2,244 entries of `script_assets_test.json`
+(Taproot script paths, annexes, Tapscript signatures). The interpreter layer
+alone agrees on the 767 `script_tests.json` rows that need only it. ECDSA has
+66 Wycheproof rows in the build. The BIP341 wallet vectors agree on every
+entry. The build keeps a 22-entry asset sample; the full asset run is manual
+and takes about an hour and a half. Not judged: 457 `script_tests.json` rows
+that expect failure only under a policy flag. After the spend-modes
+merge, `lake build` (1,494 jobs, with the axiom audit), `lake exe module-audit`
+(66 types, no violations) and `lake test` passed on Lean 4.34.1.
+
+**Fork corpus.** The fork's ten refactors and two fixes are twelve commits
+ending at `f437783`. A verdict corpus test records the exact verdict of all
+6,735 spends in `script_tests.json`, `tx_valid.json`, `tx_invalid.json` and the
+Taproot reference tests, against a golden file generated from untouched
+v0.26.0. Every commit matches it, and txscript's own tests stayed green at each
+step. Goose still translates the package with zero errors.
+
+**A finding in btcec.** Exact accept and reject contracts for the crypto
+boundary, tested against an independent reading of BIP340, showed that btcec
+v2.5.0's `schnorr.ParseSignature` discards the overflow result for `s`. A
+signature with `s >= n` is reduced modulo `n` and accepted, where BIP340 and
+Core reject it. Upstream btcd fixed this in `83d081a` (7 July 2026), the commit
+directly after the v0.26.0 pin, released in btcec v2.5.1. Separately,
+`ComputeTaprootOutputKey` reduces a TapTweak at or above `n` modulo `n` where
+BIP341 says fail, and upstream master still does. Each needs about a 2^-128
+event. The fork fixes both (`8bd1354`, `f437783`); the decision is
+[D14](decisions.md#d14--fix-the-two-bip-deviations-in-the-fork-rather-than-model-them).
+
+**One kernel.** `wpIsFinalizedTransaction_isLockTimeSatisfied` in
+`EndToEnd.lean` checks the translated `IsFinalizedTransaction` against
+`TxBody.isLockTimeSatisfied` in one kernel; its axioms are the standard three.
+The Perennial subset of `lake build GoProof` took 1,503 jobs in about 9.3
+minutes on 4 cores, with about 4.2 GB peak memory.
+
+**Snapshot.** The Goose snapshot of the spend path at `f437783` has about 25.3K
+lines, 235 txscript function bodies and 18 modules. The generator drops 40
+declarations (`TxscriptGoose/Dropped.txt`). Goose rejected nothing. Ten
+boundary function bodies are absent because they call btcec, secp256k1 or
+ripemd160. The first Script triples are proved: `wpAsBool`,
+`wpCheckMinimalDataEncoding`, `wpMakeScriptNum` and `wpPushByteArray`. The
+stack methods, the tokenizer and the cryptographic contracts are in progress.
+[Decisions D14 to D16](decisions.md#d14--fix-the-two-bip-deviations-in-the-fork-rather-than-model-them) · [Go proof setup](README.md#one-kernel-for-the-rule-and-the-go-proof)

@@ -5,9 +5,13 @@
 **Active goal.** Prove that a btcd fork's `NewEngine` and `Execute` return the
 same verdict as an independent Lean `ScriptCheck`, then prove the same rule
 about compiled binaries, starting with Linux/riscv64. The rule comes first: it
-is in progress, and the machine proofs below refine it once it exists. The
+is complete as a specification and agrees with Bitcoin Core v28.0 data, the
+proofs about the fork's Go source have started, and the machine proofs below
+refine the same rule. The
 earlier target, the full input-spend verdict of the unchanged v0.26.0 ELF, is
-now a later rung; its checked leaves remain. [Verification ladder](../../../wiki/verification-ladder.md) · [Decisions D7 to D13](../decisions.md#d7--write-the-independent-rule-before-extending-machine-proofs) · [Binary baseline](../RiscV/README.md)
+now a later rung; its checked leaves remain. The Go proofs have proved their first
+triples; the stack methods, the tokenizer and the cryptographic contracts are
+in progress, and everything above them is not started. [Verification ladder](../../../wiki/verification-ladder.md) · [Decisions D7 to D13](../decisions.md#d7--write-the-independent-rule-before-extending-machine-proofs) · [Binary baseline](../RiscV/README.md)
 
 The [two-track issue](https://github.com/Roasbeef/btc-verified/issues/4) joins
 an independent executable `ScriptCheck` with the proofs about btcd. A
@@ -62,18 +66,29 @@ full block-state transition are separate targets. [Lab notebook](../log.md)
 ## Building the independent verdict
 
 `ScriptCheck.lean` defines the per-input function type and two widening
-adapters. It does not yet define an interpreter or a consensus verdict. Several
-independent leaves have landed on branch `ccr-5951c268-m40tlj`, and the
-interpreter core is in progress. The specification leaves make one executable
-`ScriptCheck` value from them:
+adapters. The specification leaves, all on branch `ccr-5951c268-m40tlj`, make
+one executable `scriptCheck (flags : Flags) : ScriptCheck` from them. Every
+layer has landed. The spend-modes merge is in, and the full build, the axiom audit, the module audit and `lake test` pass on Lean 4.34.1.
 
 | Layer | Required result | Status |
 | --- | --- | --- |
-| Values and operations | Script Boolean and signed-magnitude number decoding, minimal encoding, stack and alt-stack operations, conditional execution, opcode limits, disabled and reserved opcodes, and version-specific errors. | Boolean and script-number leaves landed ([Num](../../../BtcVerified/Script/Num.lean)). The interpreter core, a port of Core's `EvalScript` that is parametric in signature checking, is in progress. |
-| Evaluation | Consume raw script bytes one token at a time. On successful token reads, use `Token.read_progress` to prove termination. Preserve the distinction between a malformed token, a false final stack, and early Tapscript success. | Token reader and success scan landed; the evaluator is in progress with the interpreter core. |
-| Spend modes | Compose scriptSig, scriptPubKey and redeem/witness programs under the active consensus flags. Include legacy, P2SH, SegWit v0 and Taproot's key, script and upgrade paths. | Not started. |
-| Cryptography | The exact sighash bytes and signature checks used at each spend mode, then the byte-level primitives and cache entries connected to those mathematical results. | SHA-1, RIPEMD-160, HASH160, secp256k1 key parsing and BIP340 verification landed; all 19 official BIP340 vectors pass. Legacy and BIP143 sighashes landed; all 500 rows of Core's `sighash.json` and every BIP143 example agree. ECDSA with strict and lax DER and the BIP341 signature message and Taproot commitment are in progress. |
-| Boundary | Instantiate `ScriptCheck` with the active rules, transaction, input index and ordered spent coins. Prove the verdict of the fork, and later of the binaries, refines it. | Not started. |
+| Values and operations | Script Boolean and signed-magnitude number decoding, minimal encoding, stack and alt-stack operations, conditional execution, opcode limits, disabled and reserved opcodes, and version-specific errors. | Landed. [Boolean](../../../BtcVerified/Script/Bool.lean) · [Num](../../../BtcVerified/Script/Num.lean) · [Interpreter operations](../../../BtcVerified/Script/Interpreter/) |
+| Evaluation | Consume raw script bytes one token at a time. On successful token reads, use `Token.read_progress` to prove termination. Preserve the distinction between a malformed token, a false final stack, and early Tapscript success. | Landed. A total `eval` follows Core's `EvalScript` with policy flags off, parametric in a `SignatureChecker`; the 767 `script_tests.json` rows that need only this layer agree on verdict and error name. [Token reader](../../../BtcVerified/Script/Token.lean) · [Interpreter](../../../BtcVerified/Script/Interpreter/) |
+| Spend modes | Compose scriptSig, scriptPubKey and redeem/witness programs under the active consensus flags. Include legacy, P2SH, SegWit v0 and Taproot's key, script and upgrade paths. | Landed. `verifyScript`, `verifyWitnessProgram`, `SpendContext.signatureChecker` and `scriptCheck`. [Spend](../../../BtcVerified/Script/Spend/) |
+| Cryptography | The exact sighash bytes and signature checks used at each spend mode, then the byte-level primitives and cache entries connected to those mathematical results. | Landed. SHA-1, RIPEMD-160, HASH160, secp256k1 with key parsing and BIP340 (all 19 official vectors); ECDSA with strict and lax DER (66 Wycheproof rows; consensus accepts both `s` and `n - s`, proved); legacy and BIP143 sighashes (all 500 rows of `sighash.json`); the BIP341 signature message with the BIP342 extension and the Taproot script-path commitment (every BIP341 wallet vector). [Crypto](../../../BtcVerified/Crypto/README.md) · [Sighash](../../../BtcVerified/Script/Sighash/) · [Taproot](../../../BtcVerified/Script/Taproot/) |
+| Boundary | Instantiate `ScriptCheck` with the active rules, transaction, input index and ordered spent coins. Prove the verdict of the fork, and later of the binaries, refines it. | The Lean instantiation is landed. The refinement of the fork is started (first triples proved); the binaries are not started. |
+
+Agreement of the complete rule with Bitcoin Core v28.0 data: 750 of 750
+runnable rows of `script_tests.json` (verdict and error name), 120 of 120 rows
+of `tx_valid.json`, 70 of 70 script-decided rows of `tx_invalid.json`, and
+4,136 of 4,136 checks over all 2,244 entries of `script_assets_test.json`
+(Taproot script paths, annexes and Tapscript signatures). The build keeps a
+22-entry asset sample; the full asset run is manual and takes about an hour and
+a half. Not judged: 457 `script_tests.json` rows that expect failure only under
+a policy flag. The remaining evidence gaps are
+[issue #8](https://github.com/Roasbeef/btc-verified/issues/8); the open curve
+obligations are [issue #5](https://github.com/Roasbeef/btc-verified/issues/5).
+[Vectors and harness](../../../Tests/ScriptSpend/) · [Full run](../../../Tests/ScriptSpend/FullRun.lean)
 
 This specification must remain independent of btcd's opcode table and linked
 control flow. Bitcoin Core comparisons provide finite cross-checks; they do
@@ -96,27 +111,54 @@ copies `*f = *val` and one function-literal initialiser) and
 no model for 13 of the 28 imported packages and no total-correctness logic.
 [Notebook entry](../log.md#2026-11-29--goose-spike-and-the-strategy-change)
 
-Ten refactors prepare the engine. Each has an equivalence test, and Core's
-`script_tests.json` replay stays green.
+Ten refactors prepare the engine, and two conformance fixes follow them. All
+twelve commits are pushed, ending at `f437783`. Every step kept txscript's
+tests green, and Goose still translates the package with zero errors.
 
-| Step | Change | Status |
+| Step | Change | Commit |
 | --- | --- | --- |
-| 1 | `halfOrder` as a 32-byte constant | Committed and pushed (`d5bdddc`) |
-| 2 | Remove trace logging from the engine | Committed and pushed (`a638321`) |
-| 3 | OP_SUCCESS set as a static `[256]bool` | Committed and pushed (`b981b8c`) |
-| 4 | Switch dispatch instead of the opcode function field | Committed and pushed (`45c8ec0`) |
-| 5 | Concrete signature-verifier selection instead of an interface | In progress |
-| 6 | A narrow byte-slice crypto boundary package | In progress |
-| 7 | Prevouts from an indexed slice instead of the fetcher interface | In progress |
-| 8 | Verified path independent of the signature cache | In progress |
-| 9 | Error codes without formatted strings on the verified path | In progress |
-| 10 | Fixed-capacity stacks | In progress |
+| 1 | `halfOrder` as a 32-byte constant | `d5bdddc` |
+| 2 | Remove trace logging from the engine | `a638321` |
+| 3 | OP_SUCCESS set as a static `[256]bool` | `b981b8c` |
+| 4 | Switch dispatch instead of the opcode function field | `45c8ec0` |
+| 5 | Signature verifiers as tagged structs instead of an interface | `2269762` |
+| 6 | Crypto routed through `internal/scriptcrypto`, a narrow byte-slice boundary | `baa57d9` |
+| 7 | Prevouts resolved once into a slice instead of the fetcher interface | `72b8c47` |
+| 8 | Signature cache confined to one wrapper | `2093e14` |
+| 9 | Error descriptions without `fmt` | `dccd2be` |
+| 10 | Preallocated stacks | `106975b` |
+| Fix | Reject Schnorr signatures with `s >= n` | `8bd1354` |
+| Fix | Fail the Taproot commitment when the TapTweak is `>= n` | `f437783` |
+
+A verdict corpus test records the exact verdict of all 6,735 spends in Core's
+`script_tests.json`, `tx_valid.json` and `tx_invalid.json` and in the Taproot
+reference tests, against a golden file generated from untouched v0.26.0. Every
+commit matches it, including the two fixes.
+
+The two fixes come from a finding. Writing exact accept and reject contracts
+for the crypto boundary and testing the wrappers against an independent reading
+of BIP340 showed that btcec v2.5.0's `schnorr.ParseSignature` discards the
+overflow result for `s`, so a signature with `s >= n` is reduced modulo `n`
+and accepted, where BIP340 and Bitcoin Core reject it. Upstream btcd fixed this
+in commit `83d081a` (7 July 2026, directly after the v0.26.0 pin), released in
+btcec v2.5.1. Separately, `ComputeTaprootOutputKey` reduces a TapTweak at or
+above `n` modulo `n` where BIP341 says fail; upstream master still does. Each
+needs about a 2^-128 event, so neither is practically exploitable, but each
+makes "btcd equals the Lean rule" false as stated. The fork fixes both rather
+than weakening the theorem. [Decision D14](../decisions.md#d14--fix-the-two-bip-deviations-in-the-fork-rather-than-model-them) · [Notebook](../log.md#2026-11-29--the-complete-rule-the-fork-corpus-and-one-kernel)
 
 The cryptographic boundary is a set of byte-slice functions that the Go proof
-assumes return what the Lean specification says; discharging it is
-[issue #5](https://github.com/Roasbeef/btc-verified/issues/5). The machine
-proofs in this document are about the unchanged v0.26.0 ELF and do not describe
-the fork. [Fork decision](../decisions.md#d9--modify-btcd-in-the-roasbeefbtcd-fork) · [Verification ladder](../../../wiki/verification-ladder.md)
+assumes return what the Lean specification says. Exactly ten function bodies of
+the translated spend path are absent because they call btcec, secp256k1 or
+ripemd160: `Ripemd160`, `ECDSAPubKeyParses`, `ECDSASignatureParsesBER`,
+`ECDSASignatureParsesDER`, `ecdsaVerify`, `SchnorrPubKeyParse`,
+`SchnorrSignatureParse`, `SchnorrVerify`, `TaprootOutputKey` and
+`taprootOutputKeyFromTweak`. Discharging them is
+[issue #5](https://github.com/Roasbeef/btc-verified/issues/5); exported
+functions off the engine path that still reduce the tweak are listed in
+[issue #9](https://github.com/Roasbeef/btc-verified/issues/9). The machine
+proofs elsewhere in this document are about the unchanged v0.26.0 ELF and do
+not describe the fork. [Fork decision](../decisions.md#d9--modify-btcd-in-the-roasbeefbtcd-fork) · [Go proof setup and snapshot](../README.md#one-kernel-for-the-rule-and-the-go-proof) · [Verification ladder](../../../wiki/verification-ladder.md)
 
 ### Reducing the linked runtime surface
 
