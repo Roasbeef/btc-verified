@@ -259,6 +259,25 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcVerified.Script.CodeSeparator.executed_byteAfter
 #assert_axioms BtcVerified.Script.CodeSeparator.executed_tapPosition
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.CodeSeparator.returns_executed
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.stopped_iff_error_or_empty
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.reaches_stopping_or_opcode
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.returns_false_of_stopped
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.advances_ordinal_before_lookup
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.OpcodeTable.width_eq
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.OpcodeTable.read_of_width_one
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.lookup_selects_width
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.entry_selects_width
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.oneByte_barrier_choice
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.oneByte_fills_barrier
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.oneByte_epilogue
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.ReturnedOne.scriptView
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.returns_one_of_barrier_disabled
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.WriteBarrier.enters_reservation
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.WriteBarrier.reserves_three
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.WriteBarrier.returns_from_trampoline
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.read_after_barrier_token
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.returns_one_of_barrier_room
+
 /-! ## Bitcoin Core's ComputeMerkleRoot -/
 
 #assert_axioms BtcVerified.Impl.BitcoinCore.computeRoot_eq_root
