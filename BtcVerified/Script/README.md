@@ -174,6 +174,45 @@ Why it matters: Taproot spends are decided by these two computations before
 any script runs.
 [Signature message](Sighash/Taproot.lean) · [Commitment](Taproot/) · [Vectors](../../Tests/Taproot.lean) · [BIP341](https://bips.dev/341/)
 
+## The interpreter
+
+`eval` runs one script against a stack and returns the final stack or an
+error, one token at a time, with termination from `Token.read_progress`
+rather than a step budget. It is written from Bitcoin Core's `EvalScript`
+with every policy-only flag off, and it takes signature checking as a
+parameter: a `SignatureChecker` answers the ECDSA, Schnorr, lock-time and
+sequence questions, so the signature hashes and curve checks plug in from
+outside. Stacks are lists with the top element first.
+
+Checked claims:
+
+- `Interpreter.eval_nil`: the empty script returns its input stack.
+- `Interpreter.eval_of_length_gt`: before Tapscript, a script longer than
+  10,000 bytes fails.
+- `Interpreter.eval_stackCount_le`, `Interpreter.eval_fits` and
+  `Interpreter.run_fits`: from a stack of at most 1,000 elements of at most
+  520 bytes, every intermediate and final stack stays within both limits.
+- `Interpreter.eval_directPush` and `Interpreter.eval_dup_drop`: a direct
+  push appends exactly its data, and `OP_DUP OP_DROP` leaves a nonempty stack
+  unchanged.
+- `Interpreter.run_skipped` and `Interpreter.run_zero_if_endIf`: an
+  unexecuted branch over ordinary opcodes changes nothing, and
+  `OP_0 OP_IF … OP_ENDIF` skips its body.
+- `Interpreter.eval_congr_checker`: two checkers that answer every question
+  alike give the same result.
+
+Of the 1,207 tests in Bitcoin Core's `script_tests.json`, 767 need only this
+layer: no witness, no P2SH, no signature opcode and no policy flag. All 767
+agree on both the verdict and Core's error name. The remaining entries wait
+on the spend modes and a real signature checker. The multisignature walk and
+the interpreter's own `findAndDelete` are exercised by hand-written cases
+only, and the list-of-Booleans condition stack is argued, not proved, equal
+to Core's compact form.
+
+Why it matters: this is the function a spend verdict is built from, and the
+one the btcd engine proof will be stated against.
+[Interpreter](Interpreter/) · [Vectors and harness](../../Tests/ScriptInterpreter/) · [Bitcoin Core v28.0 `EvalScript`](https://github.com/bitcoin/bitcoin/blob/v28.0/src/script/interpreter.cpp#L406)
+
 ## Tapscript success opcodes
 
 Once the Taproot commitment has been checked, BIP342 looks for a success

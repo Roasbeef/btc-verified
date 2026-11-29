@@ -334,6 +334,16 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcVerified.Script.Sighash.Taproot.taproot_eq_none_of_isValidHashType_eq_false
 #assert_axioms BtcVerified.Script.Sighash.Taproot.taproot_anyoneCanPay_eq
 #assert_axioms BtcVerified.Script.Sighash.Taproot.taproot_none_eq
+#assert_axioms BtcVerified.Script.Interpreter.eval_nil
+#assert_axioms BtcVerified.Script.Interpreter.eval_of_length_gt
+#assert_axioms BtcVerified.Script.Interpreter.eval_stackCount_le
+#assert_axioms BtcVerified.Script.Interpreter.eval_fits
+#assert_axioms BtcVerified.Script.Interpreter.run_fits
+#assert_axioms BtcVerified.Script.Interpreter.eval_congr_checker
+#assert_axioms BtcVerified.Script.Interpreter.eval_directPush
+#assert_axioms BtcVerified.Script.Interpreter.eval_dup_drop
+#assert_axioms BtcVerified.Script.Interpreter.run_skipped
+#assert_axioms BtcVerified.Script.Interpreter.run_zero_if_endIf
 #assert_axioms BtcVerified.Script.read_of_isOpSuccess
 #assert_axioms BtcVerified.Script.OpSuccessScan.scan_eq_iff
 #assert_axioms BtcVerified.Script.OpSuccessScan.scan_eq_found_iff
