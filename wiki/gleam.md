@@ -25,9 +25,23 @@ The proofs would then be plain Lean. "This Gleam function equals this specificat
 | Bit arrays, floats, dynamic values | Each needs a model that matches the chosen target. |
 | Processes, mailboxes, supervision | Concurrent actors need a real program logic, closer to Perennial's concurrency rules than to anything the Script proofs use. This is the hard part. |
 
-## What would be trusted
+## What would be trusted, and which layer to translate
 
-The translator, the Gleam compiler, and the runtime: on the Erlang target, a large virtual machine with its own garbage collector and scheduler. A stronger variant would translate the compiler's Core Erlang output instead of Gleam source, which removes the Gleam compiler from the trusted set. That is the same idea as the LLVM IR evaluation for Go and C++, and there is academic work on formal semantics for Core Erlang to build on. [LLVM IR evaluation, issue #6](https://github.com/Roasbeef/btc-verified/issues/6)
+Gleam does not run directly. The Gleam compiler emits Erlang source, and the Erlang compiler lowers that in stages: to Core Erlang, a small functional intermediate language; then to instructions for the BEAM register machine; and, on virtual machines that use the just-in-time compiler, to native code. A translator can read any of those layers. Each step down removes a compiler stage from what is trusted and makes the proofs harder.
+
+| Layer translated | Removed from the trusted set | Cost of proofs |
+| --- | --- | --- |
+| Gleam source | Nothing | Lowest. Types and structure are intact, so proofs are plain Lean about functions. |
+| Core Erlang | The Gleam compiler and the front end of the Erlang compiler | Moderate. The language is small, about a dozen constructs, but untyped, so a proof must carry the type facts Gleam had. |
+| BEAM instructions | The rest of the Erlang compiler | High. Well over a hundred instructions, no official formal specification, and a format that changes between releases. |
+
+The BEAM instructions are a poor target for four reasons. Structure is gone: a pattern match becomes jumps over registers, which brings back the instruction-by-instruction stepping the RISC-V proofs in this repository are trying to leave behind. The hard parts are not in the instructions: processes, mailboxes, garbage collection and scheduling live in the runtime, so they stay trusted whichever layer is translated. The instructions are not the last layer either, since the just-in-time compiler turns them into native code. And the payoff is weaker than for RISC-V, which has an official machine-readable model and is the instruction set proof-of-execution systems run; BEAM has neither. [Why RISC-V is the end claim here](verification-ladder.md) · [Binary framework, issue #7](https://github.com/Roasbeef/btc-verified/issues/7)
+
+Core Erlang is the reasonable middle. It is close to a lambda calculus, the compiler can print it for any module, and there is academic work giving it a machine-checked semantics to start from. It plays the part LLVM IR plays in the evaluation for Go and C++: one layer below source that takes the language's own compiler out of the trusted set. [LLVM IR evaluation, issue #6](https://github.com/Roasbeef/btc-verified/issues/6)
+
+The order that follows is the one this project uses for btcd. Translate source first; that is where the specifications and invariants get written, and it is cheap. Add Core Erlang only if the Gleam compiler must leave the trusted set. For pure code the check "this Core Erlang function equals that Lean function" could be largely automated per function, so nothing proved at source level would be redone by hand. Go to the instructions only if someone needs that claim.
+
+The comparison of layers is from general knowledge of the Erlang toolchain. None of it was tested for this page.
 
 ## Verdict
 
