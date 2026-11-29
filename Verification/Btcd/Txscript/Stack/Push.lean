@@ -1,6 +1,40 @@
 import Txscript.Stack.Peek
 import BtcVerified.Script.Interpreter.Operations
 
+/-!
+  # Pushing Booleans and numbers
+
+  `PushBool` pushes `fromBool(val)`: a fresh `[]byte{1}` for true and the nil
+  slice for false, the interpreter's `encodeBool`. `PushInt` pushes
+  `val.Bytes()`, the fork's minimal Script number encoding of an `int64`.
+
+  `Bytes` returns nil for zero; otherwise it negates a negative value, appends
+  the low byte and shifts right by eight while the value is positive, and
+  then either appends a sign byte (`0x80` or `0x00`) when the top byte's high
+  bit is set, or sets that bit for a negative value. The loop invariant: the
+  bytes so far followed by the magnitude bytes of what is left of the value
+  are the magnitude bytes of `|n|`; the termination measure is the remaining
+  value, which a backedge replaces by its quotient by 256. After the loop the
+  bytes are `magnitudeBytes |n|`, and the sign handling is the case split of
+  `ScriptNum.encode`.
+
+  `Bytes` panics on `math.MinInt64`: `-n` overflows to itself, the loop does
+  not run, and `result[len(result)-1]` indexes an empty slice. `ScriptNum.encode`
+  is total, so the triples assume `n ≠ -2 ^ 63`; Script arithmetic stays far
+  below that bound.
+
+  Checked claims:
+  * `fromBool b` returns a slice holding `boolBytes b`, which maps to
+    `encodeBool b`.
+  * `PushBool b` pushes `boolBytes b`.
+  * One iteration of the encoding loop: the low byte of a positive value,
+    then the magnitude of the value shifted right by eight, is the value's
+    magnitude.
+  * `encode` splits on the magnitude's top byte.
+  * `Bytes` on `n ≠ -2 ^ 63` returns a slice holding bytes that map to
+    `ScriptNum.encode n`; `PushInt n` pushes those bytes.
+-/
+
 namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
@@ -22,6 +56,8 @@ variable [FuncUnfold txscript.v2.fromBool [] txscript.v2.fromBool.impl]
 
 attribute [-instance] go.SliceSemantics.composite_literal_slice
 
+omit [txscript.v2.stack.TypeAssumptions] in
+/-- `fromBool b` returns a read-only slice holding `boolBytes b`. -/
 theorem wpFromBool (b : Bool) :
     {{ (True : IProp GF) }}
       (App (Val #(functions txscript.v2.fromBool [])) (Val #b))
@@ -41,6 +77,7 @@ theorem wpFromBool (b : Bool) :
     iapply HΦ
     iexact Hsingle
 
+/-- `PushBool b` on a represented stack pushes `boolBytes b`. -/
 theorem wpPushBool (s : Loc) (minimal : Bool) (items : List (List w8)) (b : Bool) :
     {{ (ownStack s minimal items : IProp GF) }}
       (App (Val (s @!! go.GoType.PointerType txscript.v2.stack.ty @!! go!"PushBool"))
@@ -103,7 +140,8 @@ theorem magnitudeBytes_step (c : w64) (hc : 0 < sint.Z c) :
     · rw [BitVec.msb_eq_false_iff_two_mul_lt, hand]
       omega
   refine ⟨by rw [h1]; omega, ?_⟩
-  rw [h1, h2, ofBitVec_W8 _ (by omega), magnitudeBytes_of_ne_zero (n := (sint.Z c).toNat) (by omega)]
+  rw [h1, h2, ofBitVec_W8 _ (by omega),
+    magnitudeBytes_of_ne_zero (n := (sint.Z c).toNat) (by omega)]
   congr 2 <;> omega
 
 /-- `encode` in terms of the magnitude's top byte: a top byte below `0x80`
@@ -134,6 +172,9 @@ variable [txscript.v2.stack.TypeAssumptions] [txscript.v2.scriptNum.TypeAssumpti
 
 attribute [-instance] go.SliceSemantics.composite_literal_slice
 
+omit [txscript.v2.stack.TypeAssumptions] in
+/-- For `n ≠ -2 ^ 63`, the translated `scriptNum.Bytes` on `n` returns a fully
+owned slice whose bytes map to `ScriptNum.encode n`. -/
 theorem wpBytes (n : w64) (notMin : sint.Z n ≠ -2 ^ 63) :
     {{ (True : IProp GF) }}
       (App (Val #(methods txscript.v2.scriptNum.ty go!"Bytes" #n))
@@ -378,6 +419,9 @@ class search does not unfold; resolving a method of a named integer type such
 as `scriptNum` needs it. -/
 instance notInterface_int64 : go.NotInterface go.int64 := ⟨by unfold go.int64; trivial⟩
 
+omit [txscript.v2.stack.TypeAssumptions] in
+/-- `Bytes` called through a pointer `p ↦ n` (as `PushInt` does for its
+parameter) returns what `wpBytes` says and gives back `p ↦ n`. -/
 theorem wpPtrBytes (p : Loc) (n : w64) (notMin : sint.Z n ≠ -2 ^ 63) :
     {{ (p ↦ n : IProp GF) }}
       (App (Val #(methods (go.GoType.PointerType txscript.v2.scriptNum.ty) go!"Bytes" #p))
@@ -390,6 +434,8 @@ theorem wpPtrBytes (p : Loc) (n : w64) (notMin : sint.Z n ≠ -2 ^ 63) :
   iapply HΦ
   iframe
 
+/-- For `n ≠ -2 ^ 63`, `PushInt n` on a represented stack pushes bytes that map
+to `ScriptNum.encode n`. -/
 theorem wpPushInt (s : Loc) (minimal : Bool) (items : List (List w8)) (n : w64)
     (notMin : sint.Z n ≠ -2 ^ 63) :
     {{ (ownStack s minimal items : IProp GF) }}

@@ -1,8 +1,57 @@
 import Txscript.Stack.Pop
 
+/-!
+  # The counted stack operations
+
+  `DropN`, `DupN`, `OverN`, `SwapN` and `RotN` reject `n < 1` and then run a
+  counted loop of `n` pops, peeks or nips, each followed by a push. Each loop
+  invariant says how many iterations `k` have run (the counter is `n - k`)
+  and which list the stack holds after them; the termination measure is the
+  counter, which every backedge decreases by one from a positive value.
+
+  Results, top first, as the interpreter states its rearrangements:
+  * `DropN n`: `items.drop n` (`OP_DROP`, `OP_2DROP`);
+  * `DupN n`: `items.take n ++ items` (`OP_DUP`, `OP_2DUP`, `OP_3DUP`);
+  * `OverN n`: items `n .. 2n - 1` copied on top (`OP_OVER`, `OP_2OVER`);
+  * `SwapN n`: items `n .. 2n - 1`, then `0 .. n - 1`, then the rest
+    (`OP_SWAP`, `OP_2SWAP`);
+  * `RotN n`: items `2n .. 3n - 1`, then `0 .. 2n - 1`, then the rest
+    (`OP_ROT`, `OP_2ROT`).
+
+  On a stack that is too short each fails with
+  `stackError "index is invalid for stack size"`: `DupN`, `OverN`, `SwapN`
+  and `RotN` fail in their first iteration and leave the stack unchanged;
+  `DropN` fails after popping every item and leaves the stack empty, as Go
+  does.
+
+  `OverN`, `SwapN` and `RotN` compute the index `2n - 1` or `3n - 1` in
+  `int32`. For `2n - 1` the wrap is harmless: above `2 ^ 30` the index is
+  negative and the call fails, as it must since no stack below `2 ^ 31` items
+  has `2n` of them. For `3n - 1` it is not: for `n` in
+  `[1431655766, 2 ^ 31 - 1]` the wrapped index is small and positive, so Go
+  would rotate a short stack instead of failing. `wpRotN` therefore assumes
+  `3 * n ≤ 2 ^ 31`; the engine only calls `RotN(1)` and `RotN(2)`.
+
+  Checked claims:
+  * `int32` arithmetic: `2 * n - 1` is exact up to `n = 2 ^ 30` and negative
+    above.
+  * `DropN`, `DupN`, `OverN`, `SwapN`, `RotN`: the error for `n < 1`, the
+    resulting list when the stack has enough items, and the error and the
+    stack left behind when it does not.
+-/
+
 namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
+
+/-- `2 * n - 1` in `int32` arithmetic, for a positive `n`: exactly `2n - 1`
+when `n ≤ 2 ^ 30`, and negative (wrapped) above. -/
+theorem sint_two_mul_sub_one (n : w32) (h : 1 ≤ sint.Z n) :
+    (sint.Z n ≤ 2 ^ 30 ∧ sint.Z (W32 2 * n - W32 1) = 2 * sint.Z n - 1) ∨
+      (2 ^ 30 < sint.Z n ∧ sint.Z (W32 2 * n - W32 1) < 0) := by
+  by_cases hs : sint.Z n ≤ 2 ^ 30
+  · left; exact ⟨hs, by word⟩
+  · right; exact ⟨by omega, by word⟩
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
@@ -12,6 +61,11 @@ variable [txscript.v2.stack.TypeAssumptions]
 variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
 variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]
 
+/-- On a represented stack of fewer than `2 ^ 31` items, `DropN(n)` returns
+`stackError "attempt to drop fewer than one item from stack"` and leaves the
+stack unchanged when `n < 1`; drops the top `n` items with the nil error when
+there are that many; and otherwise returns the `ErrInvalidStackOperation` error
+with the stack emptied. -/
 theorem wpDropN (s : Loc) (minimal : Bool) (items : List (List w8)) (n : w32)
     (fits : items.length < 2 ^ 31) :
     {{ (ownStack s minimal items : IProp GF) }}
@@ -94,6 +148,11 @@ theorem wpDropN (s : Loc) (minimal : Bool) (items : List (List w8)) (n : w32)
     ipureintro; rfl
 
 omit [SliceInt32Semantics] in
+/-- On a represented stack with `2 * length < 2 ^ 31`, `DupN(n)` returns
+`stackError "attempt to dup fewer than one stack item"` and leaves the stack
+unchanged when `n < 1`; pushes a copy of the top `n` items (in order) with the
+nil error when there are that many; and otherwise returns the
+`ErrInvalidStackOperation` error with the stack unchanged. -/
 theorem wpDupN (s : Loc) (minimal : Bool) (items : List (List w8)) (n : w32)
     (fits : 2 * items.length < 2 ^ 31) :
     {{ (ownStack s minimal items : IProp GF) }}
@@ -195,16 +254,12 @@ theorem wpDupN (s : Loc) (minimal : Bool) (items : List (List w8)) (n : w32)
     iframe
     ipureintro; rfl
 
-/-- `2 * n - 1` in `int32` arithmetic, for a positive `n`: exactly `2n - 1`
-when `n ≤ 2 ^ 30`, and negative (wrapped) above. -/
-theorem sint_two_mul_sub_one (n : w32) (h : 1 ≤ sint.Z n) :
-    (sint.Z n ≤ 2 ^ 30 ∧ sint.Z (W32 2 * n - W32 1) = 2 * sint.Z n - 1) ∨
-      (2 ^ 30 < sint.Z n ∧ sint.Z (W32 2 * n - W32 1) < 0) := by
-  by_cases hs : sint.Z n ≤ 2 ^ 30
-  · left; exact ⟨hs, by word⟩
-  · right; exact ⟨by omega, by word⟩
-
 omit [SliceInt32Semantics] in
+/-- On a represented stack with `2 * length < 2 ^ 31`, `OverN(n)` returns
+`stackError "attempt to perform over on fewer than one stack item"` and leaves
+the stack unchanged when `n < 1`; pushes copies of items `n .. 2n - 1` (in
+order) with the nil error when there are `2n` items; and otherwise returns the
+`ErrInvalidStackOperation` error with the stack unchanged. -/
 theorem wpOverN (s : Loc) (minimal : Bool) (items : List (List w8)) (n : w32)
     (fits : 2 * items.length < 2 ^ 31) :
     {{ (ownStack s minimal items : IProp GF) }}
@@ -315,6 +370,11 @@ theorem wpOverN (s : Loc) (minimal : Bool) (items : List (List w8)) (n : w32)
     iframe
     ipureintro; rfl
 
+/-- On a represented stack of fewer than `2 ^ 31` items, `SwapN(n)` returns
+`stackError "attempt to swap fewer than one stack item"` and leaves the stack
+unchanged when `n < 1`; swaps the top `n` items with the `n` below them, with
+the nil error, when there are `2n` items; and otherwise returns the
+`ErrInvalidStackOperation` error with the stack unchanged. -/
 theorem wpSwapN (s : Loc) (minimal : Bool) (items : List (List w8)) (n : w32)
     (fits : items.length < 2 ^ 31) :
     {{ (ownStack s minimal items : IProp GF) }}
@@ -434,6 +494,12 @@ theorem wpSwapN (s : Loc) (minimal : Bool) (items : List (List w8)) (n : w32)
     iframe
     ipureintro; rfl
 
+/-- On a represented stack of fewer than `2 ^ 31` items, and for `3n ≤ 2 ^ 31`
+so that `3n - 1` does not wrap, `RotN(n)` returns
+`stackError "attempt to rotate fewer than one stack item"` and leaves the
+stack unchanged when `n < 1`; moves items `2n .. 3n - 1` above items
+`0 .. 2n - 1`, with the nil error, when there are `3n` items; and otherwise
+returns the `ErrInvalidStackOperation` error with the stack unchanged. -/
 theorem wpRotN (s : Loc) (minimal : Bool) (items : List (List w8)) (n : w32)
     (fits : items.length < 2 ^ 31) (small : 3 * sint.Z n ≤ 2 ^ 31) :
     {{ (ownStack s minimal items : IProp GF) }}
@@ -464,7 +530,6 @@ theorem wpRotN (s : Loc) (minimal : Bool) (items : List (List w8)) (n : w32)
     have : sint.Z (W32 1) = 1 := rfl
     omega
   simp only [Hpos, ↓reduceIte]
-
   -- Loop invariant: after `k` iterations the counter `i` is `n - k` and the
   -- top `3 * n` items are rotated by `k` places: the original items
   -- `3 * n - k .. 3 * n - 1` are on top of the items `0 .. 3 * n - k - 1`. An

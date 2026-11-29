@@ -2,6 +2,44 @@ import Txscript.Stack.Peek
 import Txscript.Stack.SliceInt32
 import Txscript.Stack.ListLemmas
 
+/-!
+  # Removing an item: `nipN`
+
+  `nipN(idx)` is the one stack method that reslices. After the same bounds
+  check as `PeekByteArray` it reads `so := s.stk[sz-idx-1]` and removes that
+  slot in one of three ways:
+
+  * `idx == 0`: `s.stk = s.stk[:sz-1]`;
+  * `idx == sz-1`: `copy(s.stk, s.stk[1:])` shifts the slots down in place,
+    then `s.stk = s.stk[:sz-1]`;
+  * otherwise `s.stk = append(s.stk[:sz-idx-1], s.stk[sz-idx:sz]...)`, an
+    in-place deletion through overlapping slices.
+
+  Each branch leaves `slots.eraseIdx (sz-1-idx)`, which in the interpreter's
+  top-first order is `items.eraseIdx idx`. The proofs use Perennial's
+  `wp_slice_copy_within` (overlapping `copy`) and `wp_slice_delete_range`
+  (overlapping `append`), and `ownSlice_slice_with_cap` to hand the cut-off
+  slots back to the capacity, which `ownStack` owns in full.
+
+  The bounds `sz-1`, `sz-idx-1` and `sz-idx` are `int32`, and Goose passes
+  them to the slice instruction unconverted; `SliceInt32Semantics` supplies
+  the Go rule for those (see `SliceInt32.lean`). The stack keeps ownership of
+  every item, so removing one only drops a persistent pair from the item
+  conjunction.
+
+  Checked claims:
+  * A slot slice with one slot erased, with the original items' ownership,
+    represents the items with the matching item erased.
+  * `copy(s, s[1:])` shifts a slice's elements down by one place.
+  * `ownStack` unfolds to and folds from its struct fields, slot slice and
+    item ownership.
+  * `nipN(idx)` on a represented stack of fewer than `2 ^ 31` items returns
+    item `idx` and the nil error and leaves `items.eraseIdx idx` when
+    `0 ≤ idx < len`, and returns the nil slice and
+    `stackError "index is invalid for stack size"` with the stack unchanged
+    otherwise.
+-/
+
 namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd

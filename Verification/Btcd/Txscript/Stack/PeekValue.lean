@@ -1,6 +1,22 @@
 import Txscript.Stack.Nip
 import TxscriptAsBool
 
+/-!
+  # Reading an item as a Boolean or a number
+
+  `PeekBool(idx)` and `PeekInt(idx)` are `PeekByteArray(idx)` followed by the
+  conversions `PopBool` and `PopInt` use: `castToBool`, and
+  `ScriptNum.read minimal 4` under the stack's `verifyMinimalData` flag. The
+  stack is unchanged.
+
+  Checked claims:
+  * `PeekBool(idx)` returns `castToBool items[idx]` and the nil error when
+    item `idx` exists, and `(false, stackError …)` otherwise.
+  * `PeekInt(idx)` returns the decoded number and the nil error, or `0` and a
+    non-nil error, as `ScriptNum.read minimal 4 items[idx]` succeeds or fails;
+    for a missing item `(0, stackError …)`.
+-/
+
 namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
@@ -14,6 +30,10 @@ variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumpti
 variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]
 variable [FuncUnfold txscript.v2.asBool [] txscript.v2.asBool.impl]
 
+/-- On a represented stack of fewer than `2 ^ 31` items, `PeekBool(idx)` leaves
+the stack unchanged and returns `castToBool` of item `idx` and the nil error
+when that item exists, and `false` and the `ErrInvalidStackOperation` error
+otherwise. -/
 theorem wpPeekBool (s : Loc) (minimal : Bool) (items : List (List w8)) (idx : w32)
     (fits : items.length < 2 ^ 31) :
     {{ (ownStack s minimal items : IProp GF) }}
@@ -54,6 +74,11 @@ variable [FuncUnfold txscript.v2.checkMinimalDataEncoding []
 variable [FuncUnfold txscript.v2.MakeScriptNum [] txscript.v2.MakeScriptNum.impl]
 
 omit [FuncUnfold txscript.v2.asBool [] txscript.v2.asBool.impl] in
+/-- On a represented stack of fewer than `2 ^ 31` items, `PeekInt(idx)` leaves
+the stack unchanged; when item `idx` exists it returns `(n, nil)` with `n`
+signed-equal to the value of `ScriptNum.read minimal 4` on it, or `(0, err)`
+with a non-nil `err` when that fails; when the item is missing it returns `0`
+and the `ErrInvalidStackOperation` error. -/
 theorem wpPeekInt (s : Loc) (minimal : Bool) (items : List (List w8)) (idx : w32)
     (fits : items.length < 2 ^ 31) :
     {{ (ownStack s minimal items : IProp GF) }}

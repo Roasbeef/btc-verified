@@ -17,7 +17,10 @@ import Iris.BI.BigOp.BigSepList
   * Zipping two equally long lists commutes with erasing the same index from
     both.
   * `DupN n`'s loop step: the item it reads after `k` iterations, and the
-    stack one push later.
+    stack one push later (`OverN` is the same step on the top `2n` items).
+  * The nip-and-push step of `RotN`/`SwapN` (a rotation of the top `m`
+    items): the item it reads after `k` iterations, the stack one step later,
+    and its unchanged length.
   * A big separating conjunction of affine resources entails the one over any
     sublist.
 -/
@@ -94,13 +97,12 @@ theorem cons_eraseIdx_rotatePrefix {α : Type _} (items : List α) (m k : Nat) (
   have hA : ((items.take m).drop (m - k)).length = k := by simp; omega
   rw [eraseIdx_append_of_length_le (by omega), hA,
     eraseIdx_append_of_lt_length (by simp; omega),
-    eraseIdx_eq_dropLast (by simp; omega), dropLast_take,
+    eraseIdx_eq_dropLast (by simp; omega), dropLast_take (by omega),
     show m - k - 1 = m - (k + 1) by omega]
   have h1 : m - (k + 1) < (items.take m).length := by rw [length_take]; omega
   rw [drop_eq_getElem_cons h1, getElem_take, cons_append,
     show m - (k + 1) + 1 = m - k by omega]
-  · simp only [show m - (k + 1) = m - 1 - k by omega]
-  · omega
+  simp only [show m - (k + 1) = m - 1 - k by omega]
 
 /-- The length of a stack during a rotation of its top `m` items. -/
 theorem length_rotatePrefix {α : Type _} (items : List α) (m k : Nat) (hk : k ≤ m)

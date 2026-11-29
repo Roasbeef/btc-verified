@@ -1,6 +1,34 @@
 import Txscript.Stack.Nip
 import TxscriptAsBool
 
+/-!
+  # Popping items
+
+  `PopByteArray` is `nipN(0)` and `NipN(idx)` is `nipN(idx)` without the
+  returned slice. `PopBool` and `PopInt` pop and then convert: `PopBool`
+  returns `asBool` of the item, which `wpAsBool` proves is `castToBool`;
+  `PopInt` returns `MakeScriptNum(item, s.verifyMinimalData,
+  maxScriptNumLen)` with `maxScriptNumLen = 4`, which `wpMakeScriptNum`
+  proves is `ScriptNum.read minimal 4`. The interpreter's `readNumber` is
+  `ScriptNum.read false 4`; the fork passes the stack's flag instead, so the
+  two agree exactly when the flag is off (MINIMALDATA is policy).
+
+  The item is popped before it is converted, so a failed number conversion
+  still leaves the stack without its top item, as in Go.
+
+  Checked claims:
+  * `PopByteArray` on a nonempty stack returns the top item and the nil error
+    and leaves the rest; on an empty stack it returns the nil slice and
+    `stackError "index is invalid for stack size"`.
+  * `NipN(idx)` leaves `items.eraseIdx idx` with the nil error when item
+    `idx` exists, and the same error and an unchanged stack otherwise.
+  * `PopBool` returns `castToBool` of the top item and the nil error and
+    leaves the rest; on an empty stack `(false, stackError …)`.
+  * `PopInt` leaves the rest of a nonempty stack and returns `(n, nil)` with
+    `n` the value `ScriptNum.read minimal 4` decodes, or `(0, err)` with a
+    non-nil `err` when it fails; on an empty stack `(0, stackError …)`.
+-/
+
 namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
@@ -13,6 +41,10 @@ variable [txscript.v2.stack.TypeAssumptions]
 variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
 variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]
 
+/-- On a represented stack of fewer than `2 ^ 31` items, `PopByteArray`
+returns the top item and the nil error and leaves the rest of the stack; on an
+empty stack it returns the nil slice and the `ErrInvalidStackOperation`
+error. -/
 theorem wpPopByteArray (s : Loc) (minimal : Bool) (items : List (List w8))
     (fits : items.length < 2 ^ 31) :
     {{ (ownStack s minimal items : IProp GF) }}
@@ -35,6 +67,10 @@ theorem wpPopByteArray (s : Loc) (minimal : Bool) (items : List (List w8))
       List.eraseIdx_zero, List.tail_cons]
     iexact Hpost
 
+/-- On a represented stack of fewer than `2 ^ 31` items, `NipN(idx)` returns
+the nil error and leaves the items with item `idx` erased when that item
+exists, and otherwise returns the `ErrInvalidStackOperation` error and leaves
+the stack unchanged. -/
 theorem wpNipN (s : Loc) (minimal : Bool) (items : List (List w8)) (idx : w32)
     (fits : items.length < 2 ^ 31) :
     {{ (ownStack s minimal items : IProp GF) }}
@@ -63,6 +99,10 @@ theorem wpNipN (s : Loc) (minimal : Bool) (items : List (List w8)) (idx : w32)
 
 variable [FuncUnfold txscript.v2.asBool [] txscript.v2.asBool.impl]
 
+/-- On a represented stack of fewer than `2 ^ 31` items, `PopBool` returns
+`castToBool` of the top item and the nil error and leaves the rest of the
+stack; on an empty stack it returns `false` and the `ErrInvalidStackOperation`
+error. -/
 theorem wpPopBool (s : Loc) (minimal : Bool) (items : List (List w8))
     (fits : items.length < 2 ^ 31) :
     {{ (ownStack s minimal items : IProp GF) }}
@@ -103,6 +143,12 @@ variable [FuncUnfold txscript.v2.checkMinimalDataEncoding []
   txscript.v2.checkMinimalDataEncoding.impl]
 variable [FuncUnfold txscript.v2.MakeScriptNum [] txscript.v2.MakeScriptNum.impl]
 
+omit [FuncUnfold txscript.v2.asBool [] txscript.v2.asBool.impl] in
+/-- On a nonempty represented stack of fewer than `2 ^ 31` items, `PopInt`
+leaves the rest of the stack and returns `(n, nil)` with `n` signed-equal to
+the value of `ScriptNum.read minimal 4` on the top item when that succeeds, and
+`(0, err)` with a non-nil `err` when it fails; on an empty stack it returns
+`0` and the `ErrInvalidStackOperation` error. -/
 theorem wpPopInt (s : Loc) (minimal : Bool) (items : List (List w8))
     (fits : items.length < 2 ^ 31) :
     {{ (ownStack s minimal items : IProp GF) }}

@@ -1,6 +1,28 @@
 import Txscript.Stack.Depth
 import TxscriptScriptNum
 
+/-!
+  # Reading an item below the top
+
+  `PeekByteArray(idx)` computes `sz := int32(len(s.stk))`, rejects
+  `idx < 0 || idx >= sz` with `scriptError(ErrInvalidStackOperation, …)`, and
+  otherwise returns the slot `s.stk[sz-idx-1]`. In the interpreter's top-first
+  list that is `items[idx]`; `stackItem items idx` is that lookup with the
+  signed check. The triple assumes fewer than `2 ^ 31` items, so `sz` is the
+  exact count and `sz - idx - 1` does not wrap.
+
+  The error is pinned: `stackError d` is the `error` interface holding the
+  `Error` struct with code 28 (`ErrInvalidStackOperation`) and description
+  `d`. The returned slot aliases the stack: the caller gets the item's bytes
+  at the persistent read-only fraction, the stack keeps its own.
+
+  Checked claims:
+  * `PeekByteArray(idx)` on a represented stack returns the nil error and a
+    slice holding `items[idx]` when `0 ≤ idx < len`, and the nil slice and
+    `stackError "index is invalid for stack size"` otherwise; the stack is
+    unchanged either way.
+-/
+
 namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
@@ -23,6 +45,10 @@ variable [txscript.v2.stack.TypeAssumptions]
 variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
 variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]
 
+/-- On a represented stack of fewer than `2 ^ 31` items, `PeekByteArray(idx)`
+returns the nil error and a read-only slice holding item `idx` (counted from the
+top) when there is one, and otherwise the nil slice and the
+`ErrInvalidStackOperation` error; the stack is unchanged either way. -/
 theorem wpPeekByteArray (s : Loc) (minimal : Bool) (items : List (List w8)) (idx : w32)
     (fits : items.length < 2 ^ 31) :
     {{ (ownStack s minimal items : IProp GF) }}
