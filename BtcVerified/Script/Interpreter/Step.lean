@@ -167,21 +167,31 @@ def countOpcode (ctx : Context) (opcode : UInt8) (s : ExecState) :
     else .ok { s with opCount := s.opCount + 1 }
   else .ok s
 
-/-- One iteration of the `EvalScript` loop on a parsed token, `nextByte`
-being the script offset just after it (`interpreter.cpp:438-1223`). -/
-def step (ctx : Context) (token : Token) (nextByte : Nat) (s : ExecState) :
+/-- Everything one loop iteration does before the stack-size check: the
+push-size limit, the opcode count, the disabled-opcode rule, and running or
+skipping the opcode. -/
+def dispatch (ctx : Context) (token : Token) (nextByte : Nat) (s : ExecState) :
     Except ScriptError ExecState := do
   if 520 < token.data.length then .error .pushSize else
   let s ← countOpcode ctx token.opcode s
   let op := Opcode.ofByte token.opcode
   if op.isDisabled then .error .disabledOpcode else
-  let executing := s.conditions.all id
-  let s ←
-    if executing then execute ctx token.data nextByte op s
-    else if op.isConditional then conditional ctx op false s
-    else .ok s
+  if s.conditions.all id then execute ctx token.data nextByte op s
+  else if op.isConditional then conditional ctx op false s
+  else .ok s
+
+/-- The end of each loop iteration: more than 1,000 elements on the stack and
+altstack together fail (`interpreter.cpp:1220-1222`); otherwise advance the
+opcode position. -/
+def checkStackSize (s : ExecState) : Except ScriptError ExecState :=
   if 1000 < s.stack.length + s.altStack.length then .error .stackSize
   else .ok { s with opcodePosition := s.opcodePosition + 1 }
+
+/-- One iteration of the `EvalScript` loop on a parsed token, `nextByte`
+being the script offset just after it (`interpreter.cpp:438-1223`). -/
+def step (ctx : Context) (token : Token) (nextByte : Nat) (s : ExecState) :
+    Except ScriptError ExecState :=
+  dispatch ctx token nextByte s >>= checkStackSize
 
 end Interpreter
 

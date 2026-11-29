@@ -11,6 +11,7 @@ import BtcVerified.Script.Interpreter.Operations
 import BtcVerified.Script.Interpreter.Signature
 import BtcVerified.Script.Interpreter.Step
 import BtcVerified.Script.Interpreter.Eval
+import BtcVerified.Script.Interpreter.Properties
 
 /-!
   # The Script interpreter core
