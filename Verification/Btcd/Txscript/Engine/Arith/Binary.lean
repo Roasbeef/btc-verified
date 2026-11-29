@@ -1,9 +1,35 @@
 import Txscript.Engine.Numeric
 
 /-!
-  # Binary numeric handlers
+  # Binary numeric handlers: `OP_SUB`, `OP_BOOLAND`, `OP_BOOLOR`, `OP_NUMEQUAL`,
+  `OP_NUMNOTEQUAL`, `OP_LESSTHAN`, `OP_GREATERTHAN`, `OP_LESSTHANOREQUAL`,
+  `OP_GREATERTHANOREQUAL`, `OP_MIN`, `OP_MAX`
 
-  HDR
+  Each handler pops `v0` (the top) and then `v1` with `PopInt` and pushes a
+  number with `PushInt`, as `opcodeAdd` (`Numeric.lean`, whose proof these
+  follow). The Lean rule's operands are `a = v1` (the lower item) and
+  `b = v0` (the top), so `OP_SUB` pushes `v1 - v0` and the comparisons test
+  `v1 < v0` and so on; `Min` and `Max` push `v1` when `v1 < v0` (respectively
+  `v1 > v0`) and `v0` otherwise. Operands are below `2 ^ 31` in magnitude, so
+  the difference is exact in `int64` and never reaches `-2 ^ 63`. The
+  Boolean-valued handlers push `0` or `1` (each branch of the Go `if` pushes
+  a constant). The cover is `dstackMinimal = false`, as in `Numeric.lean`.
+
+  Snapshot bodies unfolded: `opcodeSub`, `opcodeBoolAnd`, `opcodeBoolOr`,
+  `opcodeNumEqual`, `opcodeNumNotEqual`, `opcodeLessThan`,
+  `opcodeGreaterThan`, `opcodeLessThanOrEqual`, `opcodeGreaterThanOrEqual`,
+  `opcodeMin`, `opcodeMax`; through the stack triples `stack.PopInt` and
+  `stack.PushInt`.
+
+  Checked claims:
+  * `refines_opcodeSub` (`0x94`), `refines_opcodeBoolAnd` (`0x9a`),
+    `refines_opcodeBoolOr` (`0x9b`), `refines_opcodeNumEqual` (`0x9c`),
+    `refines_opcodeNumNotEqual` (`0x9e`), `refines_opcodeLessThan` (`0x9f`),
+    `refines_opcodeGreaterThan` (`0xa0`),
+    `refines_opcodeLessThanOrEqual` (`0xa1`),
+    `refines_opcodeGreaterThanOrEqual` (`0xa2`), `refines_opcodeMin` (`0xa3`),
+    `refines_opcodeMax` (`0xa4`): the Go handler agrees with the Lean
+    `binary` rule, including the error cases.
 -/
 
 namespace Perennial
@@ -969,6 +995,576 @@ theorem refines_opcodeNumNotEqual
     HandlerRefines I X (fun F _ => F.mode.dstackMinimal = false) txscript.v2.opcodeNumNotEqual
       (· = W8 0x9e) :=
   refines_of_stackHandler I X stackHandler_opcodeNumNotEqual
+    (by intro v hv; subst hv; decide)
+    (by
+      intro v hv ctx data nextByte s; subst hv
+      exact binary_eq_liftStack _ s)
+
+theorem stackHandler_opcodeBoolAnd
+    [FuncUnfold txscript.v2.opcodeBoolAnd [] txscript.v2.opcodeBoolAnd.impl] :
+    StackHandler (GF := GF) (· = false) txscript.v2.opcodeBoolAnd
+      (binaryStack (fun a b => boolNumber (a ≠ 0 ∧ b ≠ 0))) := by
+  intro vm opp dataSl minimal st value name data hmin hsmall
+  subst hmin
+  wp_start as ⟨Hd, #Hop, #Hdata⟩
+  wp_auto
+  wp_apply wpPopInt (dstackRef vm) false (st.map ofU8) (by simp only [List.length_map]; omega)
+    $$ [$Hd] as %n0 %err Hpost
+  unfold binaryStack StackPost
+  cases st with
+  | nil =>
+    simp only [List.map_nil]
+    icases Hpost with ⟨%Herr, Hd⟩
+    obtain ⟨rfl, rfl⟩ := Herr
+    simp only [stackError]
+    wp_auto
+    iapply HΦ
+    isplitr
+    · ipureintro; exact stackError_ne_nil _
+    · iexists _; iexact Hd
+  | cons x2 rest =>
+    simp only [List.map_cons]
+    icases Hpost with ⟨%Hres, Hd⟩
+    simp only [toU8_ofU8] at Hres
+    have hsmall' : rest.length < 2 ^ 30 := by simp at hsmall; omega
+    cases hread2 : _root_.BtcVerified.Script.ScriptNum.read false 4 x2 with
+    | none =>
+      rw [hread2] at Hres
+      obtain ⟨rfl, Herr⟩ := Hres
+      cases err
+      all_goals first | exact absurd rfl Herr | skip
+      wp_auto
+      iapply HΦ
+      cases rest with
+      | nil =>
+        isplitr
+        · ipureintro; exact Herr
+        · iexists _; iexact Hd
+      | cons x1 rest' =>
+        have hr2 : readNumber x2 = .error .invalidNumber := by simp [readNumber, hread2]
+        simp only [hr2]
+        cases readNumber x1 with
+        | ok a =>
+          isplitr
+          · ipureintro; exact Herr
+          · iexists _; iexact Hd
+        | error e =>
+          isplitr
+          · ipureintro; exact Herr
+          · iexists _; iexact Hd
+    | some b =>
+      rw [hread2] at Hres
+      obtain ⟨rfl, Hn0⟩ := Hres
+      wp_auto
+      wp_apply wpPopInt (dstackRef vm) false (rest.map ofU8)
+        (by simp only [List.length_map]; omega) $$ [$Hd] as %n1 %err Hpost
+      cases rest with
+      | nil =>
+        simp only [List.map_nil]
+        icases Hpost with ⟨%Herr, Hd⟩
+        obtain ⟨rfl, rfl⟩ := Herr
+        simp only [stackError]
+        wp_auto
+        iapply HΦ
+        isplitr
+        · ipureintro; exact stackError_ne_nil _
+        · iexists _; iexact Hd
+      | cons x1 rest' =>
+        simp only [List.map_cons]
+        icases Hpost with ⟨%Hres, Hd⟩
+        simp only [toU8_ofU8] at Hres
+        have hr2 : readNumber x2 = .ok b := by simp [readNumber, hread2]
+        simp only [hr2]
+        unfold readNumber
+        cases hread1 : _root_.BtcVerified.Script.ScriptNum.read false 4 x1 with
+        | none =>
+          rw [hread1] at Hres
+          obtain ⟨rfl, Herr⟩ := Hres
+          cases err
+          all_goals first | exact absurd rfl Herr | skip
+          wp_auto
+          iapply HΦ
+          isplitr
+          · ipureintro; exact Herr
+          · iexists _; iexact Hd
+        | some a =>
+          rw [hread1] at Hres
+          obtain ⟨rfl, Hn1⟩ := Hres
+          have ha := abs_lt_of_readNumber hread1
+          have hb := abs_lt_of_readNumber hread2
+          have ha' : -2 ^ 31 < sint.Z n1 ∧ sint.Z n1 < 2 ^ 31 := by
+            rw [Hn1]; exact abs_lt.mp ha
+          have hb' : -2 ^ 31 < sint.Z n0 ∧ sint.Z n0 < 2 ^ 31 := by
+            rw [Hn0]; exact abs_lt.mp hb
+          wp_auto
+          wp_if_destruct
+          · have hc : ¬ (a ≠ 0 ∧ b ≠ 0) := by
+              intro h; apply h.2; rw [← Hn0]; word
+            wp_apply wpPushInt (dstackRef vm) false (rest'.map ofU8) (W64 0)
+              (by simp [sint.Z]) $$ [$Hd] as ⟨%bs, %Hbs, Hd⟩
+            iapply HΦ
+            isplitr
+            · ipureintro; rfl
+            · iExactEq Hd
+              have h1 : sint.Z (W64 0) = 0 := by word
+              rw [h1] at Hbs
+              simp only [boolNumber, hc, ↓reduceIte]
+              rw [List.map_cons, ← Hbs, TxscriptCrypto.ofU8_toU8]
+          · wp_if_destruct
+            · have hc : ¬ (a ≠ 0 ∧ b ≠ 0) := by
+                intro h; apply h.1; rw [← Hn1]; word
+              wp_apply wpPushInt (dstackRef vm) false (rest'.map ofU8) (W64 0)
+                (by simp [sint.Z]) $$ [$Hd] as ⟨%bs, %Hbs, Hd⟩
+              iapply HΦ
+              isplitr
+              · ipureintro; rfl
+              · iExactEq Hd
+                have h1 : sint.Z (W64 0) = 0 := by word
+                rw [h1] at Hbs
+                simp only [boolNumber, hc, ↓reduceIte]
+                rw [List.map_cons, ← Hbs, TxscriptCrypto.ofU8_toU8]
+            · have hc : a ≠ 0 ∧ b ≠ 0 := by
+                refine ⟨?_, ?_⟩
+                · rw [← Hn1]; intro h; apply Hif; word
+                · rw [← Hn0]; intro h; apply ‹¬ n0 = W64 0›; word
+              wp_apply wpPushInt (dstackRef vm) false (rest'.map ofU8) (W64 1)
+                (by simp [sint.Z]) $$ [$Hd] as ⟨%bs, %Hbs, Hd⟩
+              iapply HΦ
+              isplitr
+              · ipureintro; rfl
+              · iExactEq Hd
+                have h1 : sint.Z (W64 1) = 1 := by word
+                rw [h1] at Hbs
+                simp only [boolNumber, if_pos hc]
+                rw [List.map_cons, ← Hbs, TxscriptCrypto.ofU8_toU8]
+
+
+/-- `opcodeBoolAnd` refines `OP_BOOLAND` with MINIMALDATA off. -/
+theorem refines_opcodeBoolAnd
+    [FuncUnfold txscript.v2.opcodeBoolAnd [] txscript.v2.opcodeBoolAnd.impl]
+    (I : TokenizerRep GF) (X : ExtrasRep GF) :
+    HandlerRefines I X (fun F _ => F.mode.dstackMinimal = false) txscript.v2.opcodeBoolAnd
+      (· = W8 0x9a) :=
+  refines_of_stackHandler I X stackHandler_opcodeBoolAnd
+    (by intro v hv; subst hv; decide)
+    (by
+      intro v hv ctx data nextByte s; subst hv
+      exact binary_eq_liftStack _ s)
+
+theorem stackHandler_opcodeBoolOr
+    [FuncUnfold txscript.v2.opcodeBoolOr [] txscript.v2.opcodeBoolOr.impl] :
+    StackHandler (GF := GF) (· = false) txscript.v2.opcodeBoolOr
+      (binaryStack (fun a b => boolNumber (a ≠ 0 ∨ b ≠ 0))) := by
+  intro vm opp dataSl minimal st value name data hmin hsmall
+  subst hmin
+  wp_start as ⟨Hd, #Hop, #Hdata⟩
+  wp_auto
+  wp_apply wpPopInt (dstackRef vm) false (st.map ofU8) (by simp only [List.length_map]; omega)
+    $$ [$Hd] as %n0 %err Hpost
+  unfold binaryStack StackPost
+  cases st with
+  | nil =>
+    simp only [List.map_nil]
+    icases Hpost with ⟨%Herr, Hd⟩
+    obtain ⟨rfl, rfl⟩ := Herr
+    simp only [stackError]
+    wp_auto
+    iapply HΦ
+    isplitr
+    · ipureintro; exact stackError_ne_nil _
+    · iexists _; iexact Hd
+  | cons x2 rest =>
+    simp only [List.map_cons]
+    icases Hpost with ⟨%Hres, Hd⟩
+    simp only [toU8_ofU8] at Hres
+    have hsmall' : rest.length < 2 ^ 30 := by simp at hsmall; omega
+    cases hread2 : _root_.BtcVerified.Script.ScriptNum.read false 4 x2 with
+    | none =>
+      rw [hread2] at Hres
+      obtain ⟨rfl, Herr⟩ := Hres
+      cases err
+      all_goals first | exact absurd rfl Herr | skip
+      wp_auto
+      iapply HΦ
+      cases rest with
+      | nil =>
+        isplitr
+        · ipureintro; exact Herr
+        · iexists _; iexact Hd
+      | cons x1 rest' =>
+        have hr2 : readNumber x2 = .error .invalidNumber := by simp [readNumber, hread2]
+        simp only [hr2]
+        cases readNumber x1 with
+        | ok a =>
+          isplitr
+          · ipureintro; exact Herr
+          · iexists _; iexact Hd
+        | error e =>
+          isplitr
+          · ipureintro; exact Herr
+          · iexists _; iexact Hd
+    | some b =>
+      rw [hread2] at Hres
+      obtain ⟨rfl, Hn0⟩ := Hres
+      wp_auto
+      wp_apply wpPopInt (dstackRef vm) false (rest.map ofU8)
+        (by simp only [List.length_map]; omega) $$ [$Hd] as %n1 %err Hpost
+      cases rest with
+      | nil =>
+        simp only [List.map_nil]
+        icases Hpost with ⟨%Herr, Hd⟩
+        obtain ⟨rfl, rfl⟩ := Herr
+        simp only [stackError]
+        wp_auto
+        iapply HΦ
+        isplitr
+        · ipureintro; exact stackError_ne_nil _
+        · iexists _; iexact Hd
+      | cons x1 rest' =>
+        simp only [List.map_cons]
+        icases Hpost with ⟨%Hres, Hd⟩
+        simp only [toU8_ofU8] at Hres
+        have hr2 : readNumber x2 = .ok b := by simp [readNumber, hread2]
+        simp only [hr2]
+        unfold readNumber
+        cases hread1 : _root_.BtcVerified.Script.ScriptNum.read false 4 x1 with
+        | none =>
+          rw [hread1] at Hres
+          obtain ⟨rfl, Herr⟩ := Hres
+          cases err
+          all_goals first | exact absurd rfl Herr | skip
+          wp_auto
+          iapply HΦ
+          isplitr
+          · ipureintro; exact Herr
+          · iexists _; iexact Hd
+        | some a =>
+          rw [hread1] at Hres
+          obtain ⟨rfl, Hn1⟩ := Hres
+          have ha := abs_lt_of_readNumber hread1
+          have hb := abs_lt_of_readNumber hread2
+          have ha' : -2 ^ 31 < sint.Z n1 ∧ sint.Z n1 < 2 ^ 31 := by
+            rw [Hn1]; exact abs_lt.mp ha
+          have hb' : -2 ^ 31 < sint.Z n0 ∧ sint.Z n0 < 2 ^ 31 := by
+            rw [Hn0]; exact abs_lt.mp hb
+          wp_auto
+          wp_if_destruct
+          · wp_if_destruct
+            · have hc : ¬ (a ≠ 0 ∨ b ≠ 0) := by
+                rintro (h | h)
+                · apply h; rw [← Hn1]; word
+                · apply h; rw [← Hn0]; word
+              wp_apply wpPushInt (dstackRef vm) false (rest'.map ofU8) (W64 0)
+                (by simp [sint.Z]) $$ [$Hd] as ⟨%bs, %Hbs, Hd⟩
+              iapply HΦ
+              isplitr
+              · ipureintro; rfl
+              · iExactEq Hd
+                have h1 : sint.Z (W64 0) = 0 := by word
+                rw [h1] at Hbs
+                simp only [boolNumber, if_neg hc]
+                rw [List.map_cons, ← Hbs, TxscriptCrypto.ofU8_toU8]
+            · have hc : a ≠ 0 ∨ b ≠ 0 := by
+                exact Or.inl (by rw [← Hn1]; intro h; apply Hif; word)
+              wp_apply wpPushInt (dstackRef vm) false (rest'.map ofU8) (W64 1)
+                (by simp [sint.Z]) $$ [$Hd] as ⟨%bs, %Hbs, Hd⟩
+              iapply HΦ
+              isplitr
+              · ipureintro; rfl
+              · iExactEq Hd
+                have h1 : sint.Z (W64 1) = 1 := by word
+                rw [h1] at Hbs
+                simp only [boolNumber, if_pos hc]
+                rw [List.map_cons, ← Hbs, TxscriptCrypto.ofU8_toU8]
+          · have hc : a ≠ 0 ∨ b ≠ 0 := by
+              exact Or.inr (by rw [← Hn0]; intro h; apply Hif; word)
+            wp_apply wpPushInt (dstackRef vm) false (rest'.map ofU8) (W64 1)
+              (by simp [sint.Z]) $$ [$Hd] as ⟨%bs, %Hbs, Hd⟩
+            iapply HΦ
+            isplitr
+            · ipureintro; rfl
+            · iExactEq Hd
+              have h1 : sint.Z (W64 1) = 1 := by word
+              rw [h1] at Hbs
+              simp only [boolNumber, if_pos hc]
+              rw [List.map_cons, ← Hbs, TxscriptCrypto.ofU8_toU8]
+
+
+/-- `opcodeBoolOr` refines `OP_BOOLOR` with MINIMALDATA off. -/
+theorem refines_opcodeBoolOr
+    [FuncUnfold txscript.v2.opcodeBoolOr [] txscript.v2.opcodeBoolOr.impl]
+    (I : TokenizerRep GF) (X : ExtrasRep GF) :
+    HandlerRefines I X (fun F _ => F.mode.dstackMinimal = false) txscript.v2.opcodeBoolOr
+      (· = W8 0x9b) :=
+  refines_of_stackHandler I X stackHandler_opcodeBoolOr
+    (by intro v hv; subst hv; decide)
+    (by
+      intro v hv ctx data nextByte s; subst hv
+      exact binary_eq_liftStack _ s)
+
+theorem stackHandler_opcodeMin
+    [FuncUnfold txscript.v2.opcodeMin [] txscript.v2.opcodeMin.impl] :
+    StackHandler (GF := GF) (· = false) txscript.v2.opcodeMin
+      (binaryStack (fun a b => if a < b then a else b)) := by
+  intro vm opp dataSl minimal st value name data hmin hsmall
+  subst hmin
+  wp_start as ⟨Hd, #Hop, #Hdata⟩
+  wp_auto
+  wp_apply wpPopInt (dstackRef vm) false (st.map ofU8) (by simp only [List.length_map]; omega)
+    $$ [$Hd] as %n0 %err Hpost
+  unfold binaryStack StackPost
+  cases st with
+  | nil =>
+    simp only [List.map_nil]
+    icases Hpost with ⟨%Herr, Hd⟩
+    obtain ⟨rfl, rfl⟩ := Herr
+    simp only [stackError]
+    wp_auto
+    iapply HΦ
+    isplitr
+    · ipureintro; exact stackError_ne_nil _
+    · iexists _; iexact Hd
+  | cons x2 rest =>
+    simp only [List.map_cons]
+    icases Hpost with ⟨%Hres, Hd⟩
+    simp only [toU8_ofU8] at Hres
+    have hsmall' : rest.length < 2 ^ 30 := by simp at hsmall; omega
+    cases hread2 : _root_.BtcVerified.Script.ScriptNum.read false 4 x2 with
+    | none =>
+      rw [hread2] at Hres
+      obtain ⟨rfl, Herr⟩ := Hres
+      cases err
+      all_goals first | exact absurd rfl Herr | skip
+      wp_auto
+      iapply HΦ
+      cases rest with
+      | nil =>
+        isplitr
+        · ipureintro; exact Herr
+        · iexists _; iexact Hd
+      | cons x1 rest' =>
+        have hr2 : readNumber x2 = .error .invalidNumber := by simp [readNumber, hread2]
+        simp only [hr2]
+        cases readNumber x1 with
+        | ok a =>
+          isplitr
+          · ipureintro; exact Herr
+          · iexists _; iexact Hd
+        | error e =>
+          isplitr
+          · ipureintro; exact Herr
+          · iexists _; iexact Hd
+    | some b =>
+      rw [hread2] at Hres
+      obtain ⟨rfl, Hn0⟩ := Hres
+      wp_auto
+      wp_apply wpPopInt (dstackRef vm) false (rest.map ofU8)
+        (by simp only [List.length_map]; omega) $$ [$Hd] as %n1 %err Hpost
+      cases rest with
+      | nil =>
+        simp only [List.map_nil]
+        icases Hpost with ⟨%Herr, Hd⟩
+        obtain ⟨rfl, rfl⟩ := Herr
+        simp only [stackError]
+        wp_auto
+        iapply HΦ
+        isplitr
+        · ipureintro; exact stackError_ne_nil _
+        · iexists _; iexact Hd
+      | cons x1 rest' =>
+        simp only [List.map_cons]
+        icases Hpost with ⟨%Hres, Hd⟩
+        simp only [toU8_ofU8] at Hres
+        have hr2 : readNumber x2 = .ok b := by simp [readNumber, hread2]
+        simp only [hr2]
+        unfold readNumber
+        cases hread1 : _root_.BtcVerified.Script.ScriptNum.read false 4 x1 with
+        | none =>
+          rw [hread1] at Hres
+          obtain ⟨rfl, Herr⟩ := Hres
+          cases err
+          all_goals first | exact absurd rfl Herr | skip
+          wp_auto
+          iapply HΦ
+          isplitr
+          · ipureintro; exact Herr
+          · iexists _; iexact Hd
+        | some a =>
+          rw [hread1] at Hres
+          obtain ⟨rfl, Hn1⟩ := Hres
+          have ha := abs_lt_of_readNumber hread1
+          have hb := abs_lt_of_readNumber hread2
+          have ha' : -2 ^ 31 < sint.Z n1 ∧ sint.Z n1 < 2 ^ 31 := by
+            rw [Hn1]; exact abs_lt.mp ha
+          have hb' : -2 ^ 31 < sint.Z n0 ∧ sint.Z n0 < 2 ^ 31 := by
+            rw [Hn0]; exact abs_lt.mp hb
+          wp_auto
+          wp_if_destruct
+          · have hc : a < b := by
+              rw [← Hn1, ← Hn0]; exact Hif
+            wp_apply wpPushInt (dstackRef vm) false (rest'.map ofU8) n1
+              (by omega) $$ [$Hd] as ⟨%bs, %Hbs, Hd⟩
+            iapply HΦ
+            isplitr
+            · ipureintro; rfl
+            · iExactEq Hd
+              rw [Hn1] at Hbs
+              simp only [if_pos hc]
+              rw [List.map_cons, ← Hbs, TxscriptCrypto.ofU8_toU8]
+          · have hc : ¬ a < b := by
+              rw [← Hn1, ← Hn0]; exact Hif
+            wp_apply wpPushInt (dstackRef vm) false (rest'.map ofU8) n0
+              (by omega) $$ [$Hd] as ⟨%bs, %Hbs, Hd⟩
+            iapply HΦ
+            isplitr
+            · ipureintro; rfl
+            · iExactEq Hd
+              rw [Hn0] at Hbs
+              simp only [if_neg hc]
+              rw [List.map_cons, ← Hbs, TxscriptCrypto.ofU8_toU8]
+
+
+/-- `opcodeMin` refines `OP_MIN` with MINIMALDATA off. -/
+theorem refines_opcodeMin
+    [FuncUnfold txscript.v2.opcodeMin [] txscript.v2.opcodeMin.impl]
+    (I : TokenizerRep GF) (X : ExtrasRep GF) :
+    HandlerRefines I X (fun F _ => F.mode.dstackMinimal = false) txscript.v2.opcodeMin
+      (· = W8 0xa3) :=
+  refines_of_stackHandler I X stackHandler_opcodeMin
+    (by intro v hv; subst hv; decide)
+    (by
+      intro v hv ctx data nextByte s; subst hv
+      exact binary_eq_liftStack _ s)
+
+theorem stackHandler_opcodeMax
+    [FuncUnfold txscript.v2.opcodeMax [] txscript.v2.opcodeMax.impl] :
+    StackHandler (GF := GF) (· = false) txscript.v2.opcodeMax
+      (binaryStack (fun a b => if a > b then a else b)) := by
+  intro vm opp dataSl minimal st value name data hmin hsmall
+  subst hmin
+  wp_start as ⟨Hd, #Hop, #Hdata⟩
+  wp_auto
+  wp_apply wpPopInt (dstackRef vm) false (st.map ofU8) (by simp only [List.length_map]; omega)
+    $$ [$Hd] as %n0 %err Hpost
+  unfold binaryStack StackPost
+  cases st with
+  | nil =>
+    simp only [List.map_nil]
+    icases Hpost with ⟨%Herr, Hd⟩
+    obtain ⟨rfl, rfl⟩ := Herr
+    simp only [stackError]
+    wp_auto
+    iapply HΦ
+    isplitr
+    · ipureintro; exact stackError_ne_nil _
+    · iexists _; iexact Hd
+  | cons x2 rest =>
+    simp only [List.map_cons]
+    icases Hpost with ⟨%Hres, Hd⟩
+    simp only [toU8_ofU8] at Hres
+    have hsmall' : rest.length < 2 ^ 30 := by simp at hsmall; omega
+    cases hread2 : _root_.BtcVerified.Script.ScriptNum.read false 4 x2 with
+    | none =>
+      rw [hread2] at Hres
+      obtain ⟨rfl, Herr⟩ := Hres
+      cases err
+      all_goals first | exact absurd rfl Herr | skip
+      wp_auto
+      iapply HΦ
+      cases rest with
+      | nil =>
+        isplitr
+        · ipureintro; exact Herr
+        · iexists _; iexact Hd
+      | cons x1 rest' =>
+        have hr2 : readNumber x2 = .error .invalidNumber := by simp [readNumber, hread2]
+        simp only [hr2]
+        cases readNumber x1 with
+        | ok a =>
+          isplitr
+          · ipureintro; exact Herr
+          · iexists _; iexact Hd
+        | error e =>
+          isplitr
+          · ipureintro; exact Herr
+          · iexists _; iexact Hd
+    | some b =>
+      rw [hread2] at Hres
+      obtain ⟨rfl, Hn0⟩ := Hres
+      wp_auto
+      wp_apply wpPopInt (dstackRef vm) false (rest.map ofU8)
+        (by simp only [List.length_map]; omega) $$ [$Hd] as %n1 %err Hpost
+      cases rest with
+      | nil =>
+        simp only [List.map_nil]
+        icases Hpost with ⟨%Herr, Hd⟩
+        obtain ⟨rfl, rfl⟩ := Herr
+        simp only [stackError]
+        wp_auto
+        iapply HΦ
+        isplitr
+        · ipureintro; exact stackError_ne_nil _
+        · iexists _; iexact Hd
+      | cons x1 rest' =>
+        simp only [List.map_cons]
+        icases Hpost with ⟨%Hres, Hd⟩
+        simp only [toU8_ofU8] at Hres
+        have hr2 : readNumber x2 = .ok b := by simp [readNumber, hread2]
+        simp only [hr2]
+        unfold readNumber
+        cases hread1 : _root_.BtcVerified.Script.ScriptNum.read false 4 x1 with
+        | none =>
+          rw [hread1] at Hres
+          obtain ⟨rfl, Herr⟩ := Hres
+          cases err
+          all_goals first | exact absurd rfl Herr | skip
+          wp_auto
+          iapply HΦ
+          isplitr
+          · ipureintro; exact Herr
+          · iexists _; iexact Hd
+        | some a =>
+          rw [hread1] at Hres
+          obtain ⟨rfl, Hn1⟩ := Hres
+          have ha := abs_lt_of_readNumber hread1
+          have hb := abs_lt_of_readNumber hread2
+          have ha' : -2 ^ 31 < sint.Z n1 ∧ sint.Z n1 < 2 ^ 31 := by
+            rw [Hn1]; exact abs_lt.mp ha
+          have hb' : -2 ^ 31 < sint.Z n0 ∧ sint.Z n0 < 2 ^ 31 := by
+            rw [Hn0]; exact abs_lt.mp hb
+          wp_auto
+          wp_if_destruct
+          · have hc : a > b := by
+              rw [← Hn1, ← Hn0]; exact Hif
+            wp_apply wpPushInt (dstackRef vm) false (rest'.map ofU8) n1
+              (by omega) $$ [$Hd] as ⟨%bs, %Hbs, Hd⟩
+            iapply HΦ
+            isplitr
+            · ipureintro; rfl
+            · iExactEq Hd
+              rw [Hn1] at Hbs
+              simp only [if_pos hc]
+              rw [List.map_cons, ← Hbs, TxscriptCrypto.ofU8_toU8]
+          · have hc : ¬ a > b := by
+              rw [← Hn1, ← Hn0]; exact Hif
+            wp_apply wpPushInt (dstackRef vm) false (rest'.map ofU8) n0
+              (by omega) $$ [$Hd] as ⟨%bs, %Hbs, Hd⟩
+            iapply HΦ
+            isplitr
+            · ipureintro; rfl
+            · iExactEq Hd
+              rw [Hn0] at Hbs
+              simp only [if_neg hc]
+              rw [List.map_cons, ← Hbs, TxscriptCrypto.ofU8_toU8]
+
+
+/-- `opcodeMax` refines `OP_MAX` with MINIMALDATA off. -/
+theorem refines_opcodeMax
+    [FuncUnfold txscript.v2.opcodeMax [] txscript.v2.opcodeMax.impl]
+    (I : TokenizerRep GF) (X : ExtrasRep GF) :
+    HandlerRefines I X (fun F _ => F.mode.dstackMinimal = false) txscript.v2.opcodeMax
+      (· = W8 0xa4) :=
+  refines_of_stackHandler I X stackHandler_opcodeMax
     (by intro v hv; subst hv; decide)
     (by
       intro v hv ctx data nextByte s; subst hv
