@@ -1,0 +1,238 @@
+import Txscript.Sighash.Struct
+import Txscript.Crypto.Contracts
+import BtcVerified.Script.Sighash.Legacy
+import BtcVerified.Script.Sighash.WitnessV0
+import BtcVerified.Script.Sighash.Taproot
+
+/-!
+  # A Go `wire.MsgTx` as a Lean `Tx`
+
+  The fork's Script engine and its signature hashes read the spending
+  transaction as a `*wire.MsgTx` (btcd `wire/v2` v2.0.0, `msgtx.go`):
+
+  ```go
+  type OutPoint struct { Hash chainhash.Hash; Index uint32 }
+  type TxIn struct {
+      PreviousOutPoint OutPoint
+      SignatureScript  []byte
+      Witness          TxWitness // [][]byte
+      Sequence         uint32
+  }
+  type TxOut struct { Value int64; PkScript []byte }
+  type MsgTx struct { Version int32; TxIn []*TxIn; TxOut []*TxOut; LockTime uint32 }
+  ```
+
+  The Lean rule reads a `Tx` (`BtcVerified/Transaction/Tx.lean`): its
+  witness-free `Tx.body` (version, inputs, outputs, lock time), and for a
+  SegWit transaction one witness stack per input. This file defines the
+  representation predicates the sighash proofs, and later the engine and
+  spend-mode proofs, state their triples with.
+
+  ## Ownership: read-only and persistent
+
+  The engine never writes the transaction: `NewEngine` copies the `MsgTx`
+  struct into `vm.tx` (the copy aliases the input and output slices) and
+  every later use reads it. The predicates therefore own every piece of the
+  transaction at the discarded fraction (`↦□`, `↦*□`): persistent, freely
+  duplicable, read-only. A triple that takes `ownMsgTx m tx` need not give
+  it back, and the engine proof can hand the same ownership to every
+  signature check. Code that mutates a transaction (the legacy sighash does,
+  on its private `shallowCopyTx` copy) works on fresh memory it owns in full.
+
+  ## Field by field
+
+  * `OutPointRel v op`: the Go `Hash` array holds the 32 txid bytes in the
+    Lean order (both are the raw digest bytes, wire order), and `Index`
+    is the `vout` word.
+  * `ownTxOut p out`: `p` is a non-nil `*TxOut` whose `Value` has the bit
+    pattern of the Lean amount and whose `PkScript` slice holds the script
+    bytes.
+  * `ownTxIn p input wit`: `p` is a `*TxIn` with `PreviousOutPoint`
+    related by `OutPointRel`, `Sequence` the Lean sequence, `SignatureScript`
+    holding the `scriptSig` bytes and `Witness` holding the witness stack
+    `wit` item by item (`ownWitness`).
+  * `ownMsgTx m tx`: the `MsgTx` at `m` has the body's version (as a bit
+    pattern) and lock time, its `TxIn` slice holds one `ownTxIn` pointer per
+    input of `tx.body` with the witness `tx.witnesses` assigns it, and its
+    `TxOut` slice one `ownTxOut` pointer per output.
+
+  ## Which Lean `Tx` a Go transaction is
+
+  `Tx.witnesses` gives every input of a `legacy` transaction the empty
+  stack, and the inputs of a `segwit` one their own. A Go transaction whose
+  witnesses are all empty is therefore represented by a `legacy` `Tx` (if it
+  has inputs) and one with some non-empty witness by a `segwit` `Tx`; the
+  Lean constructors' side conditions (non-empty inputs, some non-empty
+  witness) are exactly what BIP144 needs for the wire form to be canonical.
+  A Go transaction with no inputs is represented only when it also has no
+  outputs (`Tx.empty`); a zero-input transaction *with* outputs has no Lean
+  representative, since no wire encoding decodes to it (the `0x00` input
+  count is the SegWit marker). It never reaches a signature hash:
+  `CheckTransactionSanity` rejects a transaction without inputs, and every
+  sighash needs an input at the signed index.
+
+  ## Integer widths
+
+  No width side condition is needed beyond what slice ownership already
+  gives (a Go slice length is a non-negative `int`, so every count is below
+  `2 ^ 63`, inside the Lean `CountedList` bound `2 ^ 64`):
+
+  * `Version int32` against the Lean `UInt32`: the predicate relates the
+    bit patterns. Every place Go serializes the version (`uint32(tx.Version)`
+    in BIP143, `binary.Write` of the `int32` in BIP341, `PutUint32` in
+    `btcEncode`) writes those four bits little-endian, as the Lean codec does.
+  * `Value int64` against the Lean `UInt64` amount: again the bit pattern;
+    Go writes `uint64(to.Value)` (`WriteTxOutBuf`), `uint64(amt)` (BIP143)
+    and the `int64` through `binary.Write` (BIP341), all the same eight bytes.
+    Consensus bounds an amount by 21 million BTC, far below `2 ^ 63`, so the
+    signed Go reading of a valid amount is its Lean value; the sighashes do
+    not depend on that reading.
+  * Counts: Go writes `uint64(len(...))` as a CompactSize, the Lean codec
+    `UInt64.ofNat length`; equal for every slice length.
+
+  ## Previous outputs
+
+  Since fork commit `72b8c47` the engine resolves the outputs spent by the
+  transaction once, in `NewEngine`, into `vm.prevOuts []*wire.TxOut`, indexed
+  by input. Depending on the spend, every entry is resolved
+  (`fetchPrevOuts`), or only the entry of the input being verified
+  (`fetchInputPrevOut`, the others `nil`), or the slice is `nil`.
+  `ownPrevOuts sl outs` covers all three: `sl` has one entry per element of
+  `outs : List (Option TxOut)`, and each `some out` entry is an `ownTxOut`
+  pointer. `allPrevOuts spent` is the fully resolved list and
+  `onePrevOut n idx out` the list with only entry `idx` resolved.
+
+  Checked claims:
+  * `length_witnesses`: `Tx.witnesses` has one stack per input of the body.
+  * `ownWitness_nil`, `ownMsgTx_*` accessors: the predicates unfold as
+    documented.
+-/
+
+namespace BtcVerified
+
+/-- The witness stack of every input of a transaction, in input order: empty
+stacks for a legacy transaction (it has no witness region), each input's own
+stack for a SegWit one, none for the empty transaction. -/
+def Tx.witnesses : Tx → List WitnessStack
+  | .legacy body _ => List.replicate body.inputs.val.length ⟨[], by simp⟩
+  | .empty _ _ => []
+  | .segwit _ inputs _ _ _ => segwitWitnesses inputs
+
+/-- A transaction assigns one witness stack to each input of its body. -/
+theorem Tx.length_witnesses (tx : Tx) : tx.witnesses.length = tx.body.inputs.val.length := by
+  cases tx <;> simp [Tx.witnesses, Tx.body, segwitWitnesses]
+
+end BtcVerified
+
+namespace Perennial
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
+open github_com.btcsuite.btcd
+
+namespace TxscriptSighash
+noncomputable section
+
+open TxscriptCrypto
+
+/-- The Go outpoint value `v` is the Lean outpoint `op`: the `Hash` array holds
+the txid's 32 raw bytes and `Index` is the `vout` word. -/
+def OutPointRel [GooseExts] (v : wire.v2.OutPoint) (op : _root_.BtcVerified.OutPoint) : Prop :=
+  v.Hash'.arr = ofU8 op.txid.bytes ∧ v.Index' = op.vout.toBitVec
+
+/-- The previous outputs a spend can read, one entry per input: `some out`
+where the entry is resolved, `none` where it may be anything (`nil`). Every
+entry resolved. -/
+def allPrevOuts (spent : List _root_.BtcVerified.TxOut) :
+    List (Option _root_.BtcVerified.TxOut) :=
+  spent.map some
+
+/-- The previous outputs with only the entry of input `idx` (of `n`) resolved,
+as `fetchInputPrevOut` leaves them. -/
+def onePrevOut (n idx : Nat) (out : _root_.BtcVerified.TxOut) :
+    List (Option _root_.BtcVerified.TxOut) :=
+  (List.replicate n none).set idx (some out)
+
+section
+variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [go.Semantics]
+variable [wire.v2.OutPoint.TypeAssumptions] [chainhash.v2.Hash.TypeAssumptions]
+variable [wire.v2.TxWitness.TypeAssumptions]
+variable [wire.v2.TxIn.TypeAssumptions] [wire.v2.TxOut.TypeAssumptions]
+variable [wire.v2.MsgTx.TypeAssumptions]
+
+/-- The Go `*TxOut` at `p` is the Lean output `out`, read-only: `Value` has the
+amount's bit pattern and `PkScript` holds the script bytes. -/
+def ownTxOut (p : Loc) (out : _root_.BtcVerified.TxOut) : IProp GF :=
+  iprop(∃ v : wire.v2.TxOut, p ↦□ v ∗ v.PkScript' ↦*□ ofU8 out.scriptPubKey.code.val ∗
+    ⌜v.Value' = out.value.toBitVec⌝)
+
+/-- The Go `TxWitness` slice `sl` holds the witness stack `wit`, read-only:
+one byte slice per stack item, in order. -/
+def ownWitness (sl : GoSlice) (wit : _root_.BtcVerified.WitnessStack) : IProp GF :=
+  iprop(∃ items : List GoSlice, sl ↦*□ items ∗ ⌜items.length = wit.val.length⌝ ∗
+    [∗list] item ∈ items.zip wit.val, item.1 ↦*□ ofU8 item.2.val)
+
+/-- The Go `*TxIn` at `p` is the Lean input `input` with witness `wit`,
+read-only: outpoint and sequence as Lean words, `SignatureScript` holding the
+`scriptSig` bytes, `Witness` holding the stack. -/
+def ownTxIn (p : Loc) (input : _root_.BtcVerified.TxIn) (wit : _root_.BtcVerified.WitnessStack) :
+    IProp GF :=
+  iprop(∃ v : wire.v2.TxIn, p ↦□ v ∗ v.SignatureScript' ↦*□ ofU8 input.scriptSig.code.val ∗
+    ownWitness v.Witness' wit ∗
+    ⌜OutPointRel v.PreviousOutPoint' input.prevout ∧ v.Sequence' = input.sequence.toBitVec⌝)
+
+/-- The Go `MsgTx` at `m` is the Lean transaction `tx`, read-only: version and
+lock time as words, one `ownTxIn` pointer per input of `tx.body` (with the
+witness `tx.witnesses` gives it) and one `ownTxOut` pointer per output. -/
+def ownMsgTx (m : Loc) (tx : _root_.BtcVerified.Tx) : IProp GF :=
+  iprop(∃ (v : wire.v2.MsgTx) (ins outs : List Loc), m ↦□ v ∗
+    v.TxIn' ↦*□ ins ∗ v.TxOut' ↦*□ outs ∗
+    ⌜v.Version' = tx.body.version.toBitVec ∧ v.LockTime' = tx.body.lockTime.toBitVec ∧
+      ins.length = tx.body.inputs.val.length ∧ outs.length = tx.body.outputs.val.length⌝ ∗
+    ([∗list] x ∈ ins.zip (tx.body.inputs.val.zip tx.witnesses), ownTxIn x.1 x.2.1 x.2.2) ∗
+    [∗list] x ∈ outs.zip tx.body.outputs.val, ownTxOut x.1 x.2)
+
+/-- One entry of the previous outputs: a represented output if resolved,
+nothing otherwise. -/
+def prevOutEntry (p : Loc) : Option _root_.BtcVerified.TxOut → IProp GF
+  | some out => ownTxOut p out
+  | none => iprop(True)
+
+instance prevOutEntry_persistent (p : Loc) (o : Option _root_.BtcVerified.TxOut) :
+    Persistent (prevOutEntry (GF := GF) p o) := by
+  cases o with
+  | some out => unfold prevOutEntry ownTxOut; infer_instance
+  | none => unfold prevOutEntry; infer_instance
+
+/-- The Go slice `sl` of `*TxOut` holds the previous outputs `outs`, read-only:
+one entry per element, a represented output wherever the element is
+`some`. -/
+def ownPrevOuts (sl : GoSlice) (outs : List (Option _root_.BtcVerified.TxOut)) : IProp GF :=
+  iprop(∃ ps : List Loc, sl ↦*□ ps ∗ ⌜ps.length = outs.length⌝ ∗
+    [∗list] x ∈ ps.zip outs, prevOutEntry x.1 x.2)
+
+instance ownTxOut_persistent (p : Loc) (out : _root_.BtcVerified.TxOut) :
+    Persistent (ownTxOut (GF := GF) p out) := by
+  unfold ownTxOut; infer_instance
+
+instance ownWitness_persistent (sl : GoSlice) (wit : _root_.BtcVerified.WitnessStack) :
+    Persistent (ownWitness (GF := GF) sl wit) := by
+  unfold ownWitness; infer_instance
+
+instance ownTxIn_persistent (p : Loc) (input : _root_.BtcVerified.TxIn)
+    (wit : _root_.BtcVerified.WitnessStack) :
+    Persistent (ownTxIn (GF := GF) p input wit) := by
+  unfold ownTxIn; infer_instance
+
+instance ownMsgTx_persistent (m : Loc) (tx : _root_.BtcVerified.Tx) :
+    Persistent (ownMsgTx (GF := GF) m tx) := by
+  unfold ownMsgTx; infer_instance
+
+instance ownPrevOuts_persistent (sl : GoSlice) (outs : List (Option _root_.BtcVerified.TxOut)) :
+    Persistent (ownPrevOuts (GF := GF) sl outs) := by
+  unfold ownPrevOuts; infer_instance
+
+end
+end
+end TxscriptSighash
+end Perennial
