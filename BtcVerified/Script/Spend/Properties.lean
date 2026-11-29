@@ -17,7 +17,8 @@ import BtcVerified.Script.Spend.VerifyScript
     every version other than 0, except a 32-byte non-P2SH version 1 program,
     succeeds whatever the witness; so does the latter with TAPROOT off.
   * `eval_witnessProgramScript`: a scriptPubKey `OP_n <program>` leaves the
-    program on top of the number `n`.
+    program on top of the number `n` (with the helpers `read_directPush`
+    and `Opcode.ofByte_of_smallNumber`).
   * `verifyScript_upgradable`: under WITNESS, a native witness program of
     version 1 to 16 that is not an active Taproot output is spent by an
     empty scriptSig with any witness, provided the program bytes are true as
@@ -28,7 +29,9 @@ import BtcVerified.Script.Spend.VerifyScript
     defined, and `Schnorr.verify` of the output key accepts the body on it.
   * `verifyWitnessProgram_opSuccess`: a Taproot script-path spend of a leaf
     of version `0xc0` whose pre-scan finds an `OP_SUCCESSx` verifies for
-    every witness that passes the commitment check.
+    every witness that passes the commitment check
+    (`Taproot.ControlBlock.parse_leafVersion`: the leaf version is the first
+    control byte with its parity bit cleared).
 -/
 
 namespace BtcVerified.Script
@@ -223,7 +226,7 @@ theorem verifyWitnessProgram_keyPath_eq_ok_iff {flags : Flags} (htaproot : flags
 
 /-- A parsed control block's leaf version is its first byte with the parity
 bit cleared. -/
-theorem ControlBlock.parse_leafVersion {first : UInt8} {rest : List UInt8}
+theorem Taproot.ControlBlock.parse_leafVersion {first : UInt8} {rest : List UInt8}
     {cb : Taproot.ControlBlock} (h : Taproot.ControlBlock.parse (first :: rest) = some cb) :
     cb.leafVersion = first &&& 0xfe := by
   unfold Taproot.ControlBlock.parse at h
@@ -247,7 +250,7 @@ theorem verifyWitnessProgram_opSuccess {flags : Flags} (htaproot : flags.taproot
     verifyWitnessProgram flags ctx witness 1 program false = .ok () := by
   obtain ⟨-, cb, hcb, -⟩ := (Taproot.verifyScriptPath_eq_true_iff _ _ _).mp hcommit
   have hv : cb.leafVersion = tapscriptLeafVersion :=
-    (ControlBlock.parse_leafVersion hcb).trans hleaf
+    (Taproot.ControlBlock.parse_leafVersion hcb).trans hleaf
   simp [verifyWitnessProgram, hlen, htaproot, verifyTaproot, hstrip, hcb, hcommit, hv,
     executeWitnessScript, hscan]
 
