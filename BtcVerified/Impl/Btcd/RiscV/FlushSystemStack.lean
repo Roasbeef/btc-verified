@@ -40,7 +40,7 @@ theorem calls_systemStack (r : Nat → Word) (m : Memory)
   symbol_step (Flush.entry, Flush.image, code) 66 4 (.jal 1 0x34ade)
   refine ⟨_, .refl, rfl, ?_, rfl, readLE_store64 _ _ _, ?_⟩
   · funext i
-    simp (config := { contextual := true }) [put, Flush.entry, Flush.callbackDescriptor]
+    simp (config := { contextual := true }) [put, Flush.entry.eq_1, Flush.callbackDescriptor.eq_1]
   · exact (closureSafe.read_store m Flush.callbackDescriptor).trans closure
 
 /-- Starting at the flush entry with a nonpositive dying field reaches the linked
@@ -63,13 +63,13 @@ theorem reaches_systemStack_of_nonpositive (r : Nat → Word) (m : Memory) (mach
       Apart (flushFrame (r 2)) a n := fun j hj => le_trans (by decide : 8 ≤ 16) (safe j hj)
   have branch := selects_flush_path r m machine dying mapped (first textSafe) g gSafe
     field fieldSafe
-  rw [if_pos normal] at branch
+  rw [ite_eq_left normal] at branch
   apply Arrives.prepend branch
   apply calls_systemStack _ _ (mapped.afterStore 8 _ (first textSafe))
-  · simpa (config := { decide := true }) only [put_apply, ↓reduceIte] using
+  · simpa (config := { decide := true }) only [put_apply, ↓reduceIte] using!
       textSafe.storeField 8 8 (by decide)
   · exact ((first closureSafe).read_store m (r 1)).trans closure
-  · simpa (config := { decide := true }) only [put_apply, ↓reduceIte] using
+  · simpa (config := { decide := true }) only [put_apply, ↓reduceIte] using!
       closureSafe.storeField 8 8 (by decide)
 
 end BtcVerified.Impl.Btcd.RiscV.WriteBarrier

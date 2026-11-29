@@ -83,10 +83,11 @@ theorem returns_byte_hash (r : Nat → Word) (m : Memory)
   rw [show entry + 0#64 + 0xaf7000 + 0x310 = hashKey by decide]
   symbol_step (entry, image, mapped) 8 4 (.bxor 5 5 11)
   symbol_step (entry, image, mapped) 12 4 (.beq 12 0 460)
-  rw [length, if_neg (by decide : ¬ (((1 : Word) == 0) = true))]
+  rw [length, ite_eq_right (by decide : ¬ (((1 : Word) == 0) = true))]
   symbol_step (entry, image, mapped) 16 2 (.addi 6 0 4)
   symbol_step (entry, image, mapped) 18 4 (.bltu 12 6 412)
-  rw [length, zeroAdd, if_pos (by decide : decide ((1 : Word).toNat < (4 : Word).toNat) = true)]
+  rw [length, zeroAdd,
+    ite_eq_left (by decide : decide ((1 : Word).toNat < (4 : Word).toNat) = true)]
   symbol_step (entry, image, mapped) 430 4 (.load 6 10 1 0)
   symbol_step (entry, image, mapped) 434 4 (.srli 8 12 1)
   rw [length, show (1 : Word) >>> 1 = 0 by decide]

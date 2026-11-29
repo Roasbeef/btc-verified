@@ -141,7 +141,7 @@ theorem reaches_candidate_loop (r : Nat → Word) (m : Memory) (owner table grou
   · simpa only [sp, addr] using pointer
   · change s.mem = store64 (store64 (store64 dir (regs 2 + 48) (regs 11))
       (regs 2 + 56) (regs 7)) (regs 2 + 96) (GroupMatch.groupAddress groups (regs 7)) at memEq
-    simpa only [sp, seq, off] using memEq
+    simpa only [sp, seq, off] using! memEq
 
 /-- The lookup's six writes preserve the saved return address at the bottom of its frame. -/
 theorem read_link (m : Memory) (sp table groups hash : Word) :

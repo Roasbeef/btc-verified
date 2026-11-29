@@ -58,7 +58,7 @@ theorem reaches_cursor_reset (r : Nat → Word) (m : Memory)
   have ordinaryBranch : ¬ (0x200 : Word).toNat < (wordCount p next).toNat :=
     Nat.not_lt.mpr ordinary
   have state : mid = ⟨entry + 66, q, m1⟩ := by
-    simpa only [if_neg ordinaryBranch, ordinaryBranchRegs, q, m1,
+    simpa only [ite_eq_right ordinaryBranch, ordinaryBranchRegs, q, m1,
       show entry + BitVec.ofNat 64 62 + 4 = entry + 66 by decide]
       using midState
   rw [state] at path

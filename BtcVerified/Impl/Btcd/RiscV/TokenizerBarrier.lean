@@ -126,7 +126,7 @@ theorem oneByte_returns_enabled (r : Nat → Word) (m : Memory) (p buf ra : Word
   have codeFilled : Text.Mapped entry image (barrierMemory r next p buf) :=
     codeSecond.afterStore 8 _ (textSafe.2.2.storeField 16 8 (by decide))
   obtain ⟨⟨pc, regsA, mem⟩, beginSteps, same, choice⟩ := oneByte_barrier_choice r m mapped code flag
-  rw [if_neg enabled] at choice
+  rw [ite_eq_right enabled] at choice
   obtain ⟨pcEq, argsEq⟩ := choice
   change pc = WriteBarrier.Trampoline.entry at pcEq
   change regsA = args at argsEq
@@ -217,7 +217,7 @@ theorem returns_one_of_barrier_room (r : Nat → Word) (m : Memory) (data p buf 
   change pc = _ at hpc
   change mem = _ at hm
   change regs = _ at regsEq
-  rw [if_pos one] at hpc
+  rw [ite_eq_left one] at hpc
   subst pc mem regs
   let cur := widthRegs (put r 2 (frame (r 2))) data pos bytes.length bytes[pos]
   let ord := ordinalMemory r m

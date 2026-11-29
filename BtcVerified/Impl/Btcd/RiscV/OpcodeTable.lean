@@ -40,7 +40,7 @@ returns no payload and leaves every following byte untouched. -/
 theorem read_of_width_one (op : UInt8) (tail : List UInt8) (one : width op = 1) :
     Script.Token.read op tail = some (⟨op, []⟩, tail) := by
   by_cases small : op.toNat ≤ 75
-  · simp only [width, Script.Token.directPushLength, if_pos small] at one
+  · simp only [width, Script.Token.directPushLength, ite_eq_left small] at one
     have count := congrArg BitVec.toNat one
     have noWrap : op.toNat + 1 < 2 ^ 64 := by omega
     have zero : op.toNat = 0 := by
@@ -54,7 +54,8 @@ theorem read_of_width_one (op : UInt8) (tail : List UInt8) (one : width op = 1) 
         subst n
         rfl
       simp [Script.Token.read, Script.Token.directPushLength, empty _ field, small]
-    · simp only [width, Script.Token.directPushLength, if_neg small, if_neg field] at one
+    · simp only [width, Script.Token.directPushLength, ite_eq_right small, ite_eq_right field]
+        at one
       unfold Script.Token.lengthFieldSize at one
       split at one
       · contradiction

@@ -127,11 +127,12 @@ private theorem copyByte (m : Memory) (dst src : Word) (n w : Nat) (b : Fin 8)
         rw [BitVec.ofNat_add, BitVec.add_comm, BitVec.add_sub_cancel]]
       have bound : (BitVec.ofNat 64 b.val).toNat = b.val :=
         Nat.mod_eq_of_lt (by have := b.isLt; omega)
-      rw [bound, if_pos b.isLt, byte_of_read m _ b, BitVec.add_assoc]
+      rw [bound, ite_eq_left b.isLt, byte_of_read m _ b, BitVec.add_assoc]
       rw [BitVec.ofNat_add]
     · have disjoint : ∀ (i w : Fin 11) (b : Fin 8), w.val < i.val →
           8 ≤ (BitVec.ofNat 64 (8 * w.val + b.val) - BitVec.ofNat 64 (8 * i.val)).toNat := by decide
-      rw [if_neg (Nat.not_lt.mpr (disjoint ⟨i, by omega⟩ ⟨w, by omega⟩ b (show w < i by omega)))]
+      rw [ite_eq_right
+        (Nat.not_lt.mpr (disjoint ⟨i, by omega⟩ ⟨w, by omega⟩ b (show w < i by omega)))]
       exact ih (by omega) (by omega)
 
 private theorem localRead (m : Memory) (dst src : Word) (off width : Nat)
@@ -269,10 +270,10 @@ private theorem copySteps (r : Nat → Word) (m : Memory) (dst src : Word)
     have size : image.size = 254 := by decide
     have code := copyMapped m dst src mapped safe i (by omega)
     have load := Text.decodedStep (entry := entry) (image := image) (by decide) (86 + 8 * i) 4
-      (.load 5 6 8 (BitVec.ofNat 64 (8 * i))) (by omega) (by decide) (if_pos w1) dec1
+      (.load 5 6 8 (BitVec.ofNat 64 (8 * i))) (by omega) (by decide) (ite_eq_left w1) dec1
       (copyRegs r m src i) _ code
     have store := Text.decodedStep (entry := entry) (image := image) (by decide) (90 + 8 * i) 4
-      (.sd 10 5 (BitVec.ofNat 64 (8 * i))) (by omega) (by decide) (if_pos w2) dec2
+      (.sd 10 5 (BitVec.ofNat 64 (8 * i))) (by omega) (by decide) (ite_eq_left w2) dec2
       (copyRegs r m src (i + 1)) _ code
     have pc1 : entry + BitVec.ofNat 64 (86 + 8 * i) + BitVec.ofNat 64 4 =
         entry + BitVec.ofNat 64 (90 + 8 * i) := by

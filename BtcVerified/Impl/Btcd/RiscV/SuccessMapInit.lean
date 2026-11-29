@@ -115,7 +115,7 @@ theorem advances_after_assign (r : Nat → Word) (m : Memory) (i : Fin 87) (tabl
   · have branch : ∀ j : Fin 87,
         (if (BitVec.ofNat 64 j.val + 1).toInt < (87 : Word).toInt then entry + 92 + (-42)
           else entry + 92 + 4) = (if j.val = 86 then entry + 96 else entry + 50) := by decide
-    simpa only [decide_eq_true_eq] using branch i
+    simpa only [decide_eq_true_eq] using! branch i
   · rw [BitVec.ofNat_add]
     rfl
   · intro j h5 h6 h10

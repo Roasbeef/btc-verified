@@ -1,4 +1,5 @@
 import BtcVerified.Impl.Btcd.RiscV.TokenizerDirectBarrierChoice
+import Std.Tactic.BVDecide
 
 /-!
   # Publishing the direct-push record and payload length
@@ -55,7 +56,7 @@ theorem directPushTwo_publishes_length (r : Nat → Word) (m : Memory)
   token_step 280 4 (.bltu 13 5 1118)
   rw [remaining]
   simp only [decide_eq_true_eq]
-  rw [if_neg (by decide)]
+  rw [ite_eq_right (by decide)]
   token_step 284 2 (.addi 6 0 1)
   token_step 286 4 (.bltu 5 6 1108)
   token_step 290 2 (.addi 5 5 (-1))

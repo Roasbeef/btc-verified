@@ -86,7 +86,7 @@ theorem decodeFixedWidth_encodeFixedWidth (byteWidth minValue : Nat) (n : UInt64
   simp only [encodeFixedWidth, decodeFixedWidth, decodeBitVecLE_encodeBitVecLE,
     Option.bind_eq_bind, Option.bind_some, hw]
   unfold guard
-  rw [if_pos hlo]
+  rw [ite_eq_left hlo]
   simp [setWidth_setWidth_eq_self hhi, UInt64.ofBitVec_toBitVec]
 
 /-- If the fixed-width decoder accepts `bs` as `n` with tail `rest`, then `n`
@@ -104,7 +104,7 @@ theorem decodeFixedWidth_canonical (byteWidth minValue : Nat) (hbw : 8 * byteWid
   dsimp only at hg parses
   unfold guard at hg
   by_cases hw : minValue ≤ w.toNat
-  · rw [if_pos hw] at hg
+  · rw [ite_eq_left hw] at hg
     simp only [Option.pure_def, Option.some.injEq, Prod.mk.injEq] at parses
     obtain ⟨rfl, rfl⟩ := parses
     have hwlt : w.toNat < 2 ^ (8 * byteWidth) := w.isLt
@@ -120,7 +120,7 @@ theorem decodeFixedWidth_canonical (byteWidth minValue : Nat) (hbw : 8 * byteWid
         unfold encodeFixedWidth
         rw [UInt64.toBitVec_ofBitVec, setWidth_setWidth_eq_self hw64]
       rw [hbs, hb]
-  · rw [if_neg hw] at hg
+  · rw [ite_eq_right hw] at hg
     simp at hg
 
 /-- Canonically encodes a `UInt64` as Bitcoin CompactSize bytes.
@@ -171,14 +171,14 @@ theorem decode_encode (n : UInt64) (xs : List UInt8) : decode (encode n ++ xs) =
   · rw [List.cons_append, decode_FD]
     exact decodeFixedWidth_encodeFixedWidth 2 253 n
       (by simpa using UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp h1))
-      (by simpa using UInt64.lt_iff_toNat_lt.mp h2) xs
+      (by simpa using! UInt64.lt_iff_toNat_lt.mp h2) xs
   · rw [List.cons_append, decode_FE]
     exact decodeFixedWidth_encodeFixedWidth 4 (2 ^ 16) n
-      (by simpa using UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp h2))
-      (by simpa using UInt64.lt_iff_toNat_lt.mp h3) xs
+      (by simpa using! UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp h2))
+      (by simpa using! UInt64.lt_iff_toNat_lt.mp h3) xs
   · rw [List.cons_append, decode_FF]
     exact decodeFixedWidth_encodeFixedWidth 8 (2 ^ 32) n
-      (by simpa using UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp h3))
+      (by simpa using! UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp h3))
       n.toBitVec.isLt xs
 
 /-- CompactSize encodings are bounded by the one marker byte plus eight data bytes. -/
@@ -214,22 +214,24 @@ theorem decode_canonical (bs : List UInt8) (n : UInt64) (rest : List UInt8) :
     split_ifs at parses with c1 c2 c3 c4
     · simp only [Option.some.injEq, Prod.mk.injEq] at parses
       obtain ⟨rfl, rfl⟩ := parses
-      have h253 : h.toUInt64 < 253 := by simpa [UInt8.lt_iff_toNat_lt] using c1
+      have h253 : h.toUInt64 < 253 := by simpa [UInt8.lt_iff_toNat_lt] using! c1
       simp [encode, h253]
     · subst c2
       obtain ⟨hlo, hhi, rfl⟩ := decodeFixedWidth_canonical 2 253 (by decide) t n rest parses
       have hn1 : ¬ n < 253 := UInt64.not_lt.mpr (UInt64.le_iff_toNat_le.mpr (by simpa using hlo))
-      have hn2 : n < 2 ^ 16 := UInt64.lt_iff_toNat_lt.mpr (by simpa using hhi)
+      have hn2 : n < 2 ^ 16 := UInt64.lt_iff_toNat_lt.mpr (by simpa using! hhi)
       simp [encode, hn1, hn2]
     · subst c3
       obtain ⟨hlo, hhi, rfl⟩ := decodeFixedWidth_canonical 4 (2 ^ 16) (by decide) t n rest parses
-      have hn1 : ¬ n < 2 ^ 16 := UInt64.not_lt.mpr (UInt64.le_iff_toNat_le.mpr (by simpa using hlo))
-      have hn2 : n < 2 ^ 32 := UInt64.lt_iff_toNat_lt.mpr (by simpa using hhi)
+      have hn1 : ¬ n < 2 ^ 16 :=
+        UInt64.not_lt.mpr (UInt64.le_iff_toNat_le.mpr (by simpa using! hlo))
+      have hn2 : n < 2 ^ 32 := UInt64.lt_iff_toNat_lt.mpr (by simpa using! hhi)
       have hn0 : ¬ n < 253 := fun hc => hn1 (UInt64.lt_trans hc (by decide))
       simp [encode, hn0, hn1, hn2]
     · subst c4
       obtain ⟨hlo, hhi, rfl⟩ := decodeFixedWidth_canonical 8 (2 ^ 32) (by decide) t n rest parses
-      have hn1 : ¬ n < 2 ^ 32 := UInt64.not_lt.mpr (UInt64.le_iff_toNat_le.mpr (by simpa using hlo))
+      have hn1 : ¬ n < 2 ^ 32 :=
+        UInt64.not_lt.mpr (UInt64.le_iff_toNat_le.mpr (by simpa using! hlo))
       have hn2 : ¬ n < 2 ^ 16 := fun hc => hn1 (UInt64.lt_trans hc (by decide))
       have hn0 : ¬ n < 253 := fun hc => hn1 (UInt64.lt_trans hc (by decide))
       simp [encode, hn0, hn2, hn1]

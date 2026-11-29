@@ -69,7 +69,7 @@ private theorem loop (xs : List (BitVec 32)) (r initial : Nat → Word) (m : Mem
   | nil =>
     have stop : (r 5).toInt ≤ (r 7).toInt := by simpa using hlen.le
     rv 128 4 (.bge 7 5 28)
-    simp only [stop, decide_true, if_true]
+    simp only [stop, decide_true, ite_true]
     rv 156 2 (.addi 10 0 1)
     rv_return 158
     have ra := hk.ra
@@ -78,7 +78,7 @@ private theorem loop (xs : List (BitVec 32)) (r initial : Nat → Word) (m : Mem
   | cons x xs ih =>
     have live : (r 7).toInt < (r 5).toInt := by simp at hlen; omega
     rv 128 4 (.bge 7 5 28)
-    simp only [not_le.mpr live, decide_false, Bool.false_eq_true, if_false]
+    simp only [not_le.mpr live, decide_false, Bool.false_eq_true, ite_false]
     rv 132 2 (.add 8 0 6)
     rv 134 4 (.load 6 6 8 0)
     rv 138 4 (.load 6 6 4 88)
@@ -91,10 +91,10 @@ private theorem loop (xs : List (BitVec 32)) (r initial : Nat → Word) (m : Mem
     by_cases final : x = 0xffffffff
     · subst x
       simp only [show ((0xffffffff : BitVec 32).zeroExtend 64 == (0xffffffff : Word)) = true
-        from rfl, if_true]
+        from rfl, ite_true]
       rv 122 4 (.addi 6 8 8)
       rv 126 2 (.addi 7 7 1)
-      rw [scanSequences, if_pos rfl]
+      rw [scanSequences, ite_eq_left rfl]
       apply ih
       · repeat' apply kept_write _ _ _ _ (by decide)
         exact hk
@@ -114,13 +114,13 @@ private theorem loop (xs : List (BitVec 32)) (r initial : Nat → Word) (m : Mem
         change (x.setWidth 64).setWidth 32 = 0xffffffff at h
         simpa only [BitVec.setWidth_setWidth_of_le _ (by decide : 32 ≤ 64),
           BitVec.setWidth_eq] using h
-      simp only [ne, Bool.false_eq_true, if_false]
+      simp only [ne, Bool.false_eq_true, ite_false]
       rv 150 2 (.addi 10 0 0)
       rv_return 152
       have ra := hk.ra
       refine ⟨?_, ?_, rfl, ?_⟩
       · simpa only [ra, addZero] using hr
-      · rw [scanSequences, if_neg final]
+      · rw [scanSequences, ite_eq_right final]
         rfl
       · dsimp only
         repeat' apply kept_write _ _ _ _ (by decide)
@@ -134,12 +134,12 @@ private theorem compareCutoff (xs : List (BitVec 32)) (r initial : Nat → Word)
       (if (r 6).toInt < (r 7).toInt then true else (scanSequences xs).2)) := by
   rv 92 4 (.blt 6 7 18)
   by_cases passed : (r 6).toInt < (r 7).toInt
-  · simp only [passed, decide_true, if_true]
+  · simp only [passed, decide_true, ite_true]
     rv 110 2 (.addi 10 0 1)
     rv_return 112
     have ra := hk.ra
     exact ⟨ra ▸ hr, rfl, rfl, kept_write _ _ 10 _ (by decide) hk⟩
-  · simp only [passed, decide_false, Bool.false_eq_true, if_false]
+  · simp only [passed, decide_false, Bool.false_eq_true, ite_false]
     rv 96 4 (.load 6 5 8 8)
     rv 100 4 (.load 5 5 8 16)
     rv 104 2 (.addi 7 0 0)
@@ -189,7 +189,7 @@ private theorem timeBlock (xs : List (BitVec 32)) (r initial : Nat → Word) (m 
   rv 52 4 (.beq 7 0 26)
   by_cases noMono : r 12 &&& (0x8000000000000000 : Word) = 0
   · have flag : (r 12 &&& ((-1 : Word) <<< 63) == 0) = true := beq_iff_eq.mpr noMono
-    rw [flag, if_pos rfl, unixSecondsOfWords, if_pos noMono]
+    rw [flag, ite_eq_left rfl, unixSecondsOfWords, ite_eq_left noMono]
     apply epochBlock xs
     · exact hm
     · repeat' apply kept_write _ _ _ _ (by decide)
@@ -198,7 +198,7 @@ private theorem timeBlock (xs : List (BitVec 32)) (r initial : Nat → Word) (m 
     · exact hlen
     · exact slots
   · have flag : (r 12 &&& ((-1 : Word) <<< 63) == 0) = false := beq_eq_false_iff_ne.mpr noMono
-    rw [flag, if_neg (by decide : false ≠ true), unixSecondsOfWords, if_neg noMono]
+    rw [flag, ite_eq_right (by decide : false ≠ true), unixSecondsOfWords, ite_eq_right noMono]
     rv 56 4 (.slli 7 12 1)
     rv 60 4 (.srli 7 7 31)
     rv 64 4 (.lui 8 464478208)
@@ -244,7 +244,7 @@ theorem executesFinality (r : Nat → Word) (m : Memory) (lock : BitVec 32) (xs 
   unfold finality
   by_cases zero : lock = 0
   · subst lock
-    rw [if_pos rfl, if_pos (by decide)]
+    rw [ite_eq_left rfl, ite_eq_left (by decide)]
     rv 116 2 (.addi 10 0 1)
     rv_return 118
     refine ⟨hr, rfl, rfl, ?_⟩
@@ -257,7 +257,7 @@ theorem executesFinality (r : Nat → Word) (m : Memory) (lock : BitVec 32) (xs 
       have := congrArg BitVec.toNat eq
       rw [hnat] at this
       exact zero (BitVec.eq_of_toNat_eq this)
-    rw [nz, if_neg (by decide : false ≠ true), if_neg zero, widen]
+    rw [nz, ite_eq_right (by decide : false ≠ true), ite_eq_right zero, widen]
     rv 20 4 (.lui 8 0x1dcd6000)
     rv 24 4 (.addiw 8 8 1280)
     rv 28 4 (.bgeu 7 8 12)
@@ -265,7 +265,7 @@ theorem executesFinality (r : Nat → Word) (m : Memory) (lock : BitVec 32) (xs 
     rw [hnat]
     by_cases low : (lock.toNat : Int) < 500000000
     · have lt : ¬ 500000000 ≤ lock.toNat := by omega
-      rw [if_pos low, decide_eq_false lt, if_neg (by decide : false ≠ true)]
+      rw [ite_eq_left low, decide_eq_false lt, ite_eq_right (by decide : false ≠ true)]
       rv 32 4 (.addiw 7 11 0)
       rv 36 4 (.jal 0 56)
       apply compareCutoff xs
@@ -276,7 +276,7 @@ theorem executesFinality (r : Nat → Word) (m : Memory) (lock : BitVec 32) (xs 
       · exact hlen ▸ hcount
       · exact hdata ▸ hslots
     · have ge : 500000000 ≤ lock.toNat := by omega
-      rw [if_neg low, decide_eq_true ge, if_pos rfl]
+      rw [ite_eq_right low, decide_eq_true ge, ite_eq_left rfl]
       apply timeBlock xs
       · exact hm
       · repeat' apply kept_write _ _ _ _ (by decide)

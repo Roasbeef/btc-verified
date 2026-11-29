@@ -47,7 +47,7 @@ theorem calls_runtime_typed_copy (r : Nat → Word) (m : Memory) (v : Input r m)
     v.code.afterStore 8 (r 1) v.codeSafe
   symbol_step (entry, image, v.code) 0 4 (.load 6 27 8 16)
   symbol_step (entry, image, v.code) 4 4 (.bltu 6 2 24)
-  rw [if_pos (decide_eq_true v.guard)]
+  rw [ite_eq_left (decide_eq_true v.guard)]
   symbol_step (entry, image, v.code) 28 4 (.sd 2 1 (-32))
   symbol_step (entry, image, codeOut) 32 2 (.addi 2 2 (-32))
   symbol_step (entry, image, codeOut) 34 2 (.sd 2 1 0)

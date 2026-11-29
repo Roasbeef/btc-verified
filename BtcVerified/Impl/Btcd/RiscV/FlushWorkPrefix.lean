@@ -51,7 +51,7 @@ theorem reaches_capacity_branch (r : Nat → Word) (m : Memory) (p next probe : 
   have loadCursor := (cursorSafe.read_store m (r 1)).trans cursor
   symbol_step (entry, image, mapped) 0 4 (.load 6 27 8 24)
   symbol_step (entry, image, mapped) 4 4 (.bltu 6 2 16)
-  rw [if_pos (decide_eq_true room)]
+  rw [ite_eq_left (decide_eq_true room)]
   symbol_step (entry, image, mapped) 20 4 (.sd 2 1 (-96))
   symbol_step (entry, image, code) 24 2 (.addi 2 2 (-96))
   symbol_step (entry, image, code) 26 2 (.sd 2 1 0)

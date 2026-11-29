@@ -52,7 +52,7 @@ theorem calls_constructor (r : Nat → Word) (m : Memory) (mapped : Text.Mapped 
   symbol_step (entry, image, mapped) 0 4 (.load 6 27 8 16)
   symbol_step (entry, image, mapped) 4 4 (.addi 7 2 (-96))
   symbol_step (entry, image, mapped) 8 4 (.bltu 6 7 24)
-  rw [if_pos (decide_eq_true stack)]
+  rw [ite_eq_left (decide_eq_true stack)]
   symbol_step (entry, image, mapped) 32 4 (.sd 2 1 (-224))
   symbol_step (entry, image, spilled) 36 2 (.addi 2 2 (-224))
   symbol_step (entry, image, spilled) 38 2 (.sd 2 1 0)
@@ -86,7 +86,7 @@ theorem returns_false_after_next (r : Nat → Word) (m : Memory) (sp ra : Word)
     Finishes ⟨entry + 184, r, m⟩ (Returned sp ra 0 (r 27) m) := by
   symbol_step (entry, image, mapped) 184 4 (.andi 5 10 255)
   symbol_step (entry, image, mapped) 188 4 (.beq 5 0 56)
-  rw [ended, beq_self_eq_true, if_pos rfl]
+  rw [ended, beq_self_eq_true, ite_eq_left rfl]
   symbol_step (entry, image, mapped) 244 2 (.addi 10 0 0)
   symbol_step (entry, image, mapped) 246 2 (.load 1 2 8 0)
   rw [stack, saved]
@@ -106,7 +106,7 @@ theorem returns_true_after_lookup (r : Nat → Word) (m : Memory) (sp ra : Word)
     Finishes ⟨entry + 226, r, m⟩ (Returned sp ra 1 (r 27) m) := by
   symbol_step (entry, image, mapped) 226 4 (.andi 5 11 255)
   symbol_step (entry, image, mapped) 230 4 (.beq 5 0 (-52))
-  rw [if_neg (fun h => present (beq_iff_eq.mp h))]
+  rw [ite_eq_right (fun h => present (beq_iff_eq.mp h))]
   symbol_step (entry, image, mapped) 234 2 (.addi 10 0 1)
   symbol_step (entry, image, mapped) 236 2 (.load 1 2 8 0)
   rw [stack, saved]
@@ -127,7 +127,7 @@ theorem retries_after_lookup (r : Nat → Word) (m : Memory) (mapped : Text.Mapp
     exact reached
   symbol_step (entry, image, mapped) 226 4 (.andi 5 11 255)
   symbol_step (entry, image, mapped) 230 4 (.beq 5 0 (-52))
-  rw [miss, beq_self_eq_true, if_pos rfl]
+  rw [miss, beq_self_eq_true, ite_eq_left rfl]
   exact ⟨_, .refl, rfl⟩
 
 open BtcVerified.Script

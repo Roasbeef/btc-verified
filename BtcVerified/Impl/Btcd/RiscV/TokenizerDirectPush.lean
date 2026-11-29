@@ -39,7 +39,7 @@ theorem directPushTwo_reaches_payload (r : Nat → Word) (m : Memory) (data : Wo
   have opWidth : OpcodeTable.width 2 = 3 := by decide
   rw [opWidth] at pc h12 h13
   change pcNow = _ at pc
-  rw [if_neg (by decide)] at pc
+  rw [ite_eq_right (by decide)] at pc
   subst pcNow
   change mem = m at same
   subst mem
@@ -67,7 +67,7 @@ theorem directPushTwo_reaches_payload (r : Nat → Word) (m : Memory) (data : Wo
   token_step 214 4 (.bge 11 12 334)
   rw [h12]
   simp only [decide_eq_true_eq, BitVec.toInt_ofNat]
-  rw [if_neg (by decide)]
+  rw [ite_eq_right (by decide)]
   token_step 218 4 (.sub 14 8 13)
   rw [h8]
   token_step 222 2 (.srai 14 14 63)
@@ -82,7 +82,7 @@ theorem directPushTwo_reaches_payload (r : Nat → Word) (m : Memory) (data : Wo
   token_step 234 4 (.blt 7 12 118)
   rw [h12]
   simp only [decide_eq_true_eq, BitVec.toInt_ofNat]
-  rw [if_neg (by decide)]
+  rw [ite_eq_right (by decide)]
   refine ⟨_, .refl, rfl, rfl, ?_, byte0, byte1, byte2⟩
   funext i
   by_cases i7 : i = 7 <;> by_cases i9 : i = 9 <;> by_cases i11 : i = 11 <;>

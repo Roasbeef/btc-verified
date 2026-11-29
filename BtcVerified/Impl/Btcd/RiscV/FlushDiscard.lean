@@ -100,7 +100,7 @@ theorem returns_flush_of_dying (r : Nat → Word) (m : Memory) (machine p : Word
     (aligned : r 1 &&& ~~~1 = r 1) :
     Finishes ⟨Flush.entry, r, m⟩ (Discarded r m p) := by
   have prefixSteps := selects_flush_path r m machine dying mapped textSafe g gSafe field fieldSafe
-  rw [if_neg (by omega)] at prefixSteps
+  rw [ite_eq_right (by omega)] at prefixSteps
   exact Finishes.prepend prefixSteps (returns_discard_block r m machine p dying mapped textSafe
     cursorCode proc procSafe nextSafe endSafe aligned)
 

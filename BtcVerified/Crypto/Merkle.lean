@@ -183,7 +183,7 @@ theorem virtualLeaves_ofList_of_length_eq :
     have hpos : 0 < 2 ^ k := Nat.pow_pos (by decide)
     have hpow := Nat.two_pow_succ k
     have hlt : ¬ xs.length ≤ 2 ^ k := by omega
-    rw [ofList, if_neg hlt, Tree.virtualLeaves,
+    rw [ofList, ite_eq_right hlt, Tree.virtualLeaves,
       ih _ (by rw [List.length_take]; omega),
       ih _ (by rw [List.length_drop]; omega),
       List.take_append_drop]
@@ -231,7 +231,7 @@ theorem virtualLeaves_eq_of_root_eq :
     intro xs ys h
     simp only [ofList] at h ⊢
     by_cases hx : xs.length ≤ 2 ^ k <;> by_cases hy : ys.length ≤ 2 ^ k
-    · rw [if_pos hx, if_pos hy] at h ⊢
+    · rw [ite_eq_left hx, ite_eq_left hy] at h ⊢
       rw [Tree.root, Tree.root] at h
       rw [Tree.virtualLeaves, Tree.virtualLeaves]
       rcases combine_binding h with ⟨ha, _⟩ | c
@@ -240,7 +240,7 @@ theorem virtualLeaves_eq_of_root_eq :
         · obtain ⟨⟨p, hp⟩, hc⟩ := c
           exact Or.inr ⟨⟨false :: p, Nat.succ_lt_succ hp⟩, hc⟩
       · exact Or.inr ⟨⟨[], Nat.zero_lt_succ k⟩, c⟩
-    · rw [if_pos hx, if_neg hy] at h ⊢
+    · rw [ite_eq_left hx, ite_eq_right hy] at h ⊢
       rw [Tree.root, Tree.root] at h
       rw [Tree.virtualLeaves, Tree.virtualLeaves]
       rcases combine_binding h with ⟨hl, hr⟩ | c
@@ -252,7 +252,7 @@ theorem virtualLeaves_eq_of_root_eq :
         · obtain ⟨⟨p, hp⟩, hc⟩ := c
           exact Or.inr ⟨⟨false :: p, Nat.succ_lt_succ hp⟩, hc⟩
       · exact Or.inr ⟨⟨[], Nat.zero_lt_succ k⟩, c⟩
-    · rw [if_neg hx, if_pos hy] at h ⊢
+    · rw [ite_eq_right hx, ite_eq_left hy] at h ⊢
       rw [Tree.root, Tree.root] at h
       rw [Tree.virtualLeaves, Tree.virtualLeaves]
       rcases combine_binding h with ⟨hl, hr⟩ | c
@@ -264,7 +264,7 @@ theorem virtualLeaves_eq_of_root_eq :
         · obtain ⟨⟨p, hp⟩, hc⟩ := c
           exact Or.inr ⟨⟨false :: p, Nat.succ_lt_succ hp⟩, hc⟩
       · exact Or.inr ⟨⟨[], Nat.zero_lt_succ k⟩, c⟩
-    · rw [if_neg hx, if_neg hy] at h ⊢
+    · rw [ite_eq_right hx, ite_eq_right hy] at h ⊢
       rw [Tree.root, Tree.root] at h
       rw [Tree.virtualLeaves, Tree.virtualLeaves]
       rcases combine_binding h with ⟨hl, hr⟩ | c
@@ -298,8 +298,8 @@ theorem eq_of_virtualLeaves_eq :
     simp only [ofList] at hcx hcy hvl
     by_cases hxs : xs.length ≤ 2 ^ k <;> by_cases hys : ys.length ≤ 2 ^ k
     · -- pad / pad: equal halves, recurse.
-      rw [if_pos hxs] at hcx hvl
-      rw [if_pos hys] at hcy hvl
+      rw [ite_eq_left hxs] at hcx hvl
+      rw [ite_eq_left hys] at hcy hvl
       rw [Tree.spineCanonical] at hcx hcy
       rw [Tree.virtualLeaves, Tree.virtualLeaves] at hvl
       have hhalf := (List.append_inj hvl (by
@@ -307,8 +307,8 @@ theorem eq_of_virtualLeaves_eq :
       exact ih xs ys h0x hxs h0y hys hcx hcy hhalf
     · -- pad / node: the node side's halves are forced equal — its spine
       -- condition forbids exactly that.
-      rw [if_pos hxs] at hcx hvl
-      rw [if_neg hys] at hcy hvl
+      rw [ite_eq_left hxs] at hcx hvl
+      rw [ite_eq_right hys] at hcy hvl
       rw [Tree.virtualLeaves, Tree.virtualLeaves] at hvl
       simp only [Tree.spineCanonical, Bool.and_eq_true, bne_iff_ne, ne_eq] at hcy
       have hlen : ((ofList xs k).virtualLeaves).length
@@ -317,8 +317,8 @@ theorem eq_of_virtualLeaves_eq :
       obtain ⟨h₁, h₂⟩ := List.append_inj hvl hlen
       exact absurd (h₁.symm.trans h₂) hcy.1
     · -- node / pad: symmetric.
-      rw [if_neg hxs] at hcx hvl
-      rw [if_pos hys] at hcy hvl
+      rw [ite_eq_right hxs] at hcx hvl
+      rw [ite_eq_left hys] at hcy hvl
       rw [Tree.virtualLeaves, Tree.virtualLeaves] at hvl
       simp only [Tree.spineCanonical, Bool.and_eq_true, bne_iff_ne, ne_eq] at hcx
       have hlen : ((ofList (xs.take (2 ^ k)) k).virtualLeaves).length
@@ -327,8 +327,8 @@ theorem eq_of_virtualLeaves_eq :
       obtain ⟨h₁, h₂⟩ := List.append_inj hvl hlen
       exact absurd (h₁.trans h₂.symm) hcx.1
     · -- node / node: left halves are full slices, right halves recurse.
-      rw [if_neg hxs] at hcx hvl
-      rw [if_neg hys] at hcy hvl
+      rw [ite_eq_right hxs] at hcx hvl
+      rw [ite_eq_right hys] at hcy hvl
       rw [Tree.virtualLeaves, Tree.virtualLeaves] at hvl
       simp only [Tree.spineCanonical, Bool.and_eq_true, bne_iff_ne, ne_eq] at hcx hcy
       have htx : (xs.take (2 ^ k)).length = 2 ^ k := by rw [List.length_take]; omega
@@ -427,8 +427,8 @@ theorem root_binding_of_canonical {xs ys : List Hash256}
     rw [hj] at hvl
     rw [Canonical, canonicalCheck, tree, hj] at hcx
     rw [Canonical, canonicalCheck, tree, ← hk, hj] at hcy
-    simp only [ofList, if_neg (by omega : ¬ xs.length ≤ 2 ^ j),
-      if_neg (by omega : ¬ ys.length ≤ 2 ^ j), Tree.virtualLeaves] at hvl hcx hcy
+    simp only [ofList, ite_eq_right (by omega : ¬ xs.length ≤ 2 ^ j),
+      ite_eq_right (by omega : ¬ ys.length ≤ 2 ^ j), Tree.virtualLeaves] at hvl hcx hcy
     obtain ⟨hvl₁, hvl₂⟩ := List.append_inj hvl (by
       rw [length_virtualLeaves_ofList, length_virtualLeaves_ofList])
     have htake : xs.take (2 ^ j) = ys.take (2 ^ j) := by

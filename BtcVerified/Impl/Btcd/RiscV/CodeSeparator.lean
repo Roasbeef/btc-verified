@@ -110,7 +110,7 @@ theorem returns_executed (r : Nat → Word) (m : Memory) (nextByte : Nat)
     · intro i h5 h6 h10 h11
       simp [put_apply, h5]
     · exact ra
-  · rw [if_neg (fun h => null (beq_iff_eq.mp h))]
+  · rw [ite_eq_right (fun h => null (beq_iff_eq.mp h))]
     op_step 16 4 (.lw 6 14 200)
     rw [hp, opRep null]
     op_step 20 4 (.sw 5 6 24)

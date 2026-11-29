@@ -40,7 +40,7 @@ theorem calls_buffer_processor (r : Nat → Word) (m : Memory) (machine p : Word
   have loadP := (procSafe.read_store m (r 1)).trans proc
   symbol_step (entry, image, mapped) 0 4 (.load 6 27 8 16)
   symbol_step (entry, image, mapped) 4 4 (.bltu 6 2 12)
-  rw [if_pos (decide_eq_true room)]
+  rw [ite_eq_left (decide_eq_true room)]
   symbol_step (entry, image, mapped) 16 4 (.sd 2 1 (-16))
   symbol_step (entry, image, code) 20 2 (.addi 2 2 (-16))
   symbol_step (entry, image, code) 22 2 (.sd 2 1 0)

@@ -68,7 +68,7 @@ theorem calls_one_byte_memmove (r : Nat → Word) (m : Memory) (v : Input r m) :
   change Arrives ⟨_, _, store64 (store64 m (r 2 + (-40)) (r 1)) (r 2 + (-40)) (r 1)⟩ _
   rw [store64_twice]
   symbol_step (entry, image, codeOut) 10 4 (.beq 11 12 72)
-  rw [if_neg (fun h => v.distinct (eq_of_beq h))]
+  rw [ite_eq_right (fun h => v.distinct (eq_of_beq h))]
   symbol_step (entry, image, codeOut) 14 4 (.auipc 5 0xaa2000)
   symbol_step (entry, image, codeOut) 18 4 (.load 5 5 1 (-0x626))
   rw [show entry + 14#64 + 0xaa2000 + (-0x626) = barrierFlag by decide, flagOut]

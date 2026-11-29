@@ -106,7 +106,7 @@ theorem reaches_callback_on_user_stack (r : Nat → Word) (m : Memory) (machine 
   have regsEq : switchedRegs (put saveRegs 31 0) sp = switchedRegs
       (put (put (put r 26 WriteBarrier.Flush.callbackDescriptor) 7 (r 27)) 6 g0) sp := by
     funext i
-    simp (config := { contextual := true }) [switchedRegs, saveRegs, dispatchRegs, put]
+    simp (config := { contextual := true }) [switchedRegs, saveRegs, dispatchRegs, put_apply]
   rw [← regsEq]
   exact (path.trans save).trans jump
 

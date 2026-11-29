@@ -16,16 +16,15 @@ private theorem toList_loop (bs : ByteArray) (i : Nat) (r : List UInt8) :
   generalize hfuel : bs.size - i = fuel
   induction fuel generalizing i r with
   | zero =>
-    rw [ByteArray.toList.loop, if_neg (by omega),
+    rw [ByteArray.toList.loop, ite_eq_right (by omega),
       List.drop_eq_nil_of_le (by simpa using Nat.le_of_sub_eq_zero hfuel),
       List.append_nil]
   | succ fuel ih =>
     have hi : i < bs.size := by omega
     have hi' : i < bs.data.toList.length := by simpa using hi
-    rw [ByteArray.toList.loop, if_pos hi, ih (i + 1) _ (by omega),
+    rw [ByteArray.toList.loop, ite_eq_left hi, ih (i + 1) _ (by omega),
       List.drop_eq_getElem_cons hi']
     simp [ByteArray.get!, hi]
-    rfl
 
 /-- The bytes of a `ByteArray`, as produced by `toList`, are the bytes of its
 underlying array. -/

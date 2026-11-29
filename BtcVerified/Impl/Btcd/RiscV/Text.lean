@@ -22,7 +22,7 @@ theorem Mapped.afterStore {entry a : Word} {image : Array (BitVec 8)} {m : Memor
     (apart : ∀ i, i < image.size → width ≤ (entry + BitVec.ofNat 64 i - a).toNat) :
     Mapped entry image (storeLE width m a v) := by
   intro i hi
-  exact (if_neg (Nat.not_lt.mpr (apart i hi))).trans (hm i hi)
+  exact (ite_eq_right (Nat.not_lt.mpr (apart i hi))).trans (hm i hi)
 
 /-- The reference memory for reading the symbol bytes at virtual addresses. -/
 def text (entry : Word) (image : Array (BitVec 8)) (a : Word) : BitVec 8 :=
@@ -62,11 +62,11 @@ theorem decodedStep {entry : Word} {image : Array (BitVec 8)} (fits : image.size
       some (execute op n ⟨entry + BitVec.ofNat 64 off, r, m⟩) := by
   simp only [step, readText fits hm off 2 (by omega)]
   split <;> rename_i hc
-  · simp only [hc, if_true] at hwidth
+  · simp only [hc, ite_true] at hwidth
     subst n
     rw [readText fits hm off 4 hbound]
     simp_all
-  · simp only [hc, if_false] at hwidth
+  · simp only [hc, ite_false] at hwidth
     subst n
     simp_all
 

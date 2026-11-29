@@ -153,7 +153,7 @@ private theorem setWidth_ushiftRight_append {n : Nat} (hi : BitVec (8 * n)) (lo 
   rw [BitVec.getLsbD_setWidth, BitVec.getLsbD_ushiftRight, BitVec.getLsbD_append]
   have h1 : ¬ (8 + i < 8) := by omega
   have h2 : 8 + i - 8 = i := by omega
-  rw [if_neg h1, h2]
+  rw [ite_eq_right h1, h2]
   simp [hin]
 
 /-- A word equals its high `8 * n` bits appended to its low byte. -/
@@ -163,8 +163,8 @@ private theorem append_split {n : Nat} (v : BitVec (8 * (n + 1))) :
   intro i hilt
   rw [BitVec.getLsbD_append]
   by_cases h8 : i < 8
-  · rw [if_pos h8, BitVec.getLsbD_setWidth]; simp [h8]
-  · rw [if_neg h8, BitVec.getLsbD_setWidth, BitVec.getLsbD_ushiftRight]
+  · rw [ite_eq_left h8, BitVec.getLsbD_setWidth]; simp [h8]
+  · rw [ite_eq_right h8, BitVec.getLsbD_setWidth, BitVec.getLsbD_ushiftRight]
     have h1 : i - 8 < 8 * n := by omega
     have h2 : 8 + (i - 8) = i := by omega
     rw [h2]; simp [h1]

@@ -115,7 +115,7 @@ private theorem clearSteps (r : Nat → Word) (m : Memory) (base : Word)
     have sz : image.size = 312 := by decide
     have op := Text.decodedStep (entry := entry) (image := image) (by decide)
       (start + 4*i) 4 (.sd 5 0 (BitVec.ofNat 64 (8*i))) (by omega) (by decide)
-      (if_pos long) decoded r _ (mappedWrites base m _ mapped safe (fitsClears i (by omega)))
+      (ite_eq_left long) decoded r _ (mappedWrites base m _ mapped safe (fitsClears i (by omega)))
     apply (ih (by omega)).tail
     have pc : entry + BitVec.ofNat 64 (start + 4*i) + BitVec.ofNat 64 4 =
         entry + BitVec.ofNat 64 (start + 4*(i+1)) := by
@@ -155,7 +155,7 @@ private theorem loadZero (base : Word) (m : Memory) (xs : Writes) (off n pos wid
   intro j hj
   unfold applyWrites storeLE
   rw [BitVec.add_assoc, ← BitVec.sub_sub, BitVec.add_comm base, BitVec.add_sub_cancel,
-    if_pos (inside ⟨j, hj⟩)]
+    ite_eq_left (inside ⟨j, hj⟩)]
   simp
 
 private theorem reads_result (r : Nat → Word) (m : Memory) :
@@ -192,7 +192,7 @@ theorem returns_initialized (r : Nat → Word) (m : Memory) (mapped : Text.Mappe
   symbol_step (entry, image, mapped) 0 4 (.load 6 27 8 16)
   symbol_step (entry, image, mapped) 4 4 (.addi 7 2 (-48))
   symbol_step (entry, image, mapped) 8 4 (.bltu 6 7 32)
-  rw [if_pos (decide_eq_true stack)]
+  rw [ite_eq_left (decide_eq_true stack)]
   symbol_step (entry, image, mapped) 40 4 (.sd 2 1 (-176))
   symbol_step (entry, image, c1) 44 2 (.addi 2 2 (-176))
   symbol_step (entry, image, c1) 46 2 (.sd 2 1 0)

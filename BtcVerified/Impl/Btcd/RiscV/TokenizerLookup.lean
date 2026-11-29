@@ -74,7 +74,7 @@ theorem lookup_selects_width (r : Nat → Word) (m : Memory) (data : Word)
   token_step 100 4 (.bgeu 8 7 1302)
   rw [show (0 : Word) + BitVec.ofNat 64 pos = BitVec.ofNat 64 pos from BitVec.zero_add _]
   simp only [decide_eq_true_eq]
-  rw [if_neg bound]
+  rw [ite_eq_right bound]
   token_step 104 2 (.load 9 10 8 0)
   rw [view.basePtr]
   token_step 106 4 (.add 12 9 8)
@@ -94,9 +94,9 @@ theorem lookup_selects_width (r : Nat → Word) (m : Memory) (data : Word)
       rw [BitVec.add_neg_eq_sub, BitVec.sub_eq_iff_eq_add]
       rfl
     by_cases h : OpcodeTable.width op = 1
-    · rw [if_pos h, if_neg (fun h' => (bne_iff_ne.mp h') (eq.mpr h))]
+    · rw [ite_eq_left h, ite_eq_right (fun h' => (bne_iff_ne.mp h') (eq.mpr h))]
       rfl
-    · rw [if_neg h, if_pos (bne_iff_ne.mpr (fun h' => h (eq.mp h')))]
+    · rw [ite_eq_right h, ite_eq_left (bne_iff_ne.mpr (fun h' => h (eq.mp h')))]
       rfl
   · intro i h5 h6 h7 h8 h9 h12 h13
     simp [put_apply, h5, h6, h7, h8, h9, h12, h13]
@@ -156,8 +156,8 @@ theorem entry_selects_width (r : Nat → Word) (m : Memory) (data : Word)
         readOrdinal (prefixField 28 4 (by decide)) m]
       exact view.cursor
     · intro i hi
-      exact (if_neg (Nat.not_lt.mpr (backing.2 i hi))).trans
-        ((if_neg (Nat.not_lt.mpr (backing.1 i hi))).trans (view.contents i hi))
+      exact (ite_eq_right (Nat.not_lt.mpr (backing.2 i hi))).trans
+        ((ite_eq_right (Nat.not_lt.mpr (backing.1 i hi))).trans (view.contents i hi))
   obtain ⟨s, tail, pc, same, h5, h6, h7, h8, h9, h12, h13, rest⟩ :=
     lookup_selects_width regs (ordinalMemory r m) data bytes pos inRange fit
       ((mapped.afterStore 8 (r 1) code.1).afterStore 4 _ code.2) afterView

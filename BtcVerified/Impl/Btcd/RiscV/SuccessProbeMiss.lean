@@ -53,7 +53,7 @@ private theorem checkGroup (r : Nat → Word) (m : Memory) (control : Word)
       s.regs 12 = emptyMask control ∧ s.mem = m ∧
       ∀ j, j ≠ 12 → j ≠ 15 → j ≠ 31 → s.regs j = r j) := by
   symbol_step (MapLookup.entry, MapLookup.image, code) 428 4 (.beq 12 0 120)
-  rw [if_pos (beq_iff_eq.mpr done)]
+  rw [ite_eq_left (beq_iff_eq.mpr done)]
   symbol_step (MapLookup.entry, MapLookup.image, code) 548 2 (.load 12 2 8 96)
   symbol_step (MapLookup.entry, MapLookup.image, code) 550 2 (.load 12 12 8 0)
   erw [ctrl]
@@ -84,7 +84,7 @@ theorem returns_miss (r : Nat → Word) (m : Memory) (control : Word)
   subst pc mem
   apply Finishes.prepend path
   symbol_step (MapLookup.entry, MapLookup.image, code) 568 4 (.beq 12 0 (-272))
-  rw [mask, if_neg (fun h => vacant (eq_of_beq h))]
+  rw [mask, ite_eq_right (fun h => vacant (eq_of_beq h))]
   symbol_step (MapLookup.entry, MapLookup.image, code) 572 4 (.jal 0 44)
   symbol_step (MapLookup.entry, MapLookup.image, code) 616 4 (.auipc 10 0xb01000)
   symbol_step (MapLookup.entry, MapLookup.image, code) 620 4 (.addi 10 10 (-0x458))
@@ -115,7 +115,7 @@ theorem retries_group (r : Nat → Word) (m : Memory) (control : Word)
   subst pc mem
   apply Arrives.prepend path
   symbol_step (MapLookup.entry, MapLookup.image, code) 568 4 (.beq 12 0 (-272))
-  rw [if_pos (beq_iff_eq.mpr (mask.trans full))]
+  rw [ite_eq_left (beq_iff_eq.mpr (mask.trans full))]
   symbol_step (MapLookup.entry, MapLookup.image, code) 296 4 (.add 12 11 7)
   symbol_step (MapLookup.entry, MapLookup.image, code) 300 2 (.addi 12 12 1)
   symbol_step (MapLookup.entry, MapLookup.image, code) 302 4 (.band 7 6 12)

@@ -63,7 +63,7 @@ theorem calls_map_with_opcode_preserves_g (r : Nat → Word) (m : Memory) (recor
   have bridge := thunk.afterStore 1 ((m record).zeroExtend 64) safeThunk
   symbol_step (entry, image, mapped) 184 4 (.andi 5 10 255)
   symbol_step (entry, image, mapped) 188 4 (.beq 5 0 56)
-  rw [if_neg (fun h => advanced (eq_of_beq h))]
+  rw [ite_eq_right (fun h => advanced (eq_of_beq h))]
   symbol_step (entry, image, mapped) 192 2 (.load 5 2 8 88)
   rw [current]
   symbol_step (entry, image, mapped) 194 4 (.load 5 5 1 0)

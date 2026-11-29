@@ -43,7 +43,7 @@ private theorem reaches_fallback (r : Nat → Word) (m : Memory)
     exact path
   symbol_step (entry, image, mapped) 0 4 (.load 6 27 8 16)
   symbol_step (entry, image, mapped) 4 4 (.bltu 6 2 20)
-  rw [if_pos (decide_eq_true room)]
+  rw [ite_eq_left (decide_eq_true room)]
   symbol_step (entry, image, mapped) 24 4 (.sd 2 1 (-32))
   symbol_step (entry, image, code) 28 2 (.addi 2 2 (-32))
   symbol_step (entry, image, code) 30 2 (.sd 2 1 0)

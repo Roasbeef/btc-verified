@@ -40,7 +40,7 @@ theorem finality_eq_isLockTimeSatisfied (body : TxBody) (ctx : TxContext)
   · simp [finality, zero]
   have nonzero : body.lockTime.toBitVec ≠ 0 := fun h => zero (UInt32.toBitVec_inj.mp h)
   unfold finality
-  rw [if_neg nonzero, widenLock, scanSequences_result]
+  rw [ite_eq_right nonzero, widenLock, scanSequences_result]
   simp only [zero, false_or]
   let limit := if body.lockTime.toNat < Consensus.lockTimeThreshold then ctx.height
     else ctx.timeFor clock
@@ -51,16 +51,16 @@ theorem finality_eq_isLockTimeSatisfied (body : TxBody) (ctx : TxContext)
     · have small : (body.lockTime.toBitVec.toNat : Int) < 500000000 := by
         change body.lockTime.toBitVec.toNat < 500000000 at low
         omega
-      rw [if_pos small, if_pos low, widenHeight, heightRep]
+      rw [ite_eq_left small, ite_eq_left low, widenHeight, heightRep]
     · have large : ¬ (body.lockTime.toBitVec.toNat : Int) < 500000000 := by
         change ¬ body.lockTime.toBitVec.toNat < 500000000 at low
         omega
-      rw [if_neg large, if_neg low, timeRep]
+      rw [ite_eq_right large, ite_eq_right low, timeRep]
   rw [cutoff]
   change (if (body.lockTime.toNat : Int) < (limit : Int) then true else _) = true ↔
     body.lockTime.toNat < limit ∨ _
   by_cases past : body.lockTime.toNat < limit
   · simp [past, Int.ofNat_lt.mpr past]
-  · simpa only [past, false_or, if_neg (mt Int.ofNat_lt.mp past)] using seqs
+  · simpa only [past, false_or, ite_eq_right (mt Int.ofNat_lt.mp past)] using seqs
 
 end BtcVerified.Impl.Btcd

@@ -158,9 +158,9 @@ theorem ofList_root_foldLevel :
     · have hfold : (foldLevel xs).length ≤ 2 ^ k := by
         rw [foldLevel_length]; omega
       have hL : ofList xs (k + 1 + 1) = .pad (ofList xs (k + 1)) := by
-        rw [ofList, if_pos hsplit]
+        rw [ofList, ite_eq_left hsplit]
       have hR : ofList (foldLevel xs) (k + 1) = .pad (ofList (foldLevel xs) k) := by
-        rw [ofList, if_pos hfold]
+        rw [ofList, ite_eq_left hfold]
       rw [hL, hR, Tree.root, Tree.root, ih xs h0 hsplit]
     · have hsplit' : 2 ^ (k + 1) < xs.length := by omega
       have htake : (xs.take (2 ^ (k + 1))).length = 2 ^ (k + 1) := by
@@ -175,11 +175,11 @@ theorem ofList_root_foldLevel :
       have hL : ofList xs (k + 1 + 1)
           = .node (ofList (xs.take (2 ^ (k + 1))) (k + 1))
               (ofList (xs.drop (2 ^ (k + 1))) (k + 1)) := by
-        rw [ofList, if_neg (by omega)]
+        rw [ofList, ite_eq_right (by omega)]
       have hR : ofList (foldLevel xs) (k + 1)
           = .node (ofList ((foldLevel xs).take (2 ^ k)) k)
               (ofList ((foldLevel xs).drop (2 ^ k)) k) := by
-        rw [ofList, if_neg hfoldLen]
+        rw [ofList, ite_eq_right hfoldLen]
       have htakeF : (foldLevel xs).take (2 ^ k) = foldLevel (xs.take (2 ^ (k + 1))) := by
         rw [hsplitFold, List.take_left' hfoldTake]
       have hdropF : (foldLevel xs).drop (2 ^ k) = foldLevel (xs.drop (2 ^ (k + 1))) := by
@@ -286,14 +286,14 @@ private theorem root_eq_of_virtualLeaves_eq :
     intro xs ys h
     simp only [ofList] at h ⊢
     by_cases hx : xs.length ≤ 2 ^ k <;> by_cases hy : ys.length ≤ 2 ^ k
-    · rw [if_pos hx, if_pos hy] at h ⊢
+    · rw [ite_eq_left hx, ite_eq_left hy] at h ⊢
       rw [Tree.virtualLeaves, Tree.virtualLeaves] at h
       rw [Tree.root, Tree.root]
       have hlen : ((ofList xs k).virtualLeaves).length
           = ((ofList ys k).virtualLeaves).length := by
         rw [length_virtualLeaves_ofList, length_virtualLeaves_ofList]
       rw [ih xs ys (List.append_inj h hlen).1]
-    · rw [if_pos hx, if_neg hy] at h ⊢
+    · rw [ite_eq_left hx, ite_eq_right hy] at h ⊢
       rw [Tree.virtualLeaves, Tree.virtualLeaves] at h
       rw [Tree.root, Tree.root]
       have hlen : ((ofList xs k).virtualLeaves).length
@@ -301,7 +301,7 @@ private theorem root_eq_of_virtualLeaves_eq :
         rw [length_virtualLeaves_ofList, length_virtualLeaves_ofList]
       obtain ⟨h₁, h₂⟩ := List.append_inj h hlen
       rw [← ih xs (ys.take (2 ^ k)) h₁, ← ih xs (ys.drop (2 ^ k)) h₂]
-    · rw [if_neg hx, if_pos hy] at h ⊢
+    · rw [ite_eq_right hx, ite_eq_left hy] at h ⊢
       rw [Tree.virtualLeaves, Tree.virtualLeaves] at h
       rw [Tree.root, Tree.root]
       have hlen : ((ofList (xs.take (2 ^ k)) k).virtualLeaves).length
@@ -309,7 +309,7 @@ private theorem root_eq_of_virtualLeaves_eq :
         rw [length_virtualLeaves_ofList, length_virtualLeaves_ofList]
       obtain ⟨h₁, h₂⟩ := List.append_inj h hlen
       rw [ih (xs.take (2 ^ k)) ys h₁, ih (xs.drop (2 ^ k)) ys h₂]
-    · rw [if_neg hx, if_neg hy] at h ⊢
+    · rw [ite_eq_right hx, ite_eq_right hy] at h ⊢
       rw [Tree.virtualLeaves, Tree.virtualLeaves] at h
       rw [Tree.root, Tree.root]
       have hlen : ((ofList (xs.take (2 ^ k)) k).virtualLeaves).length
@@ -348,9 +348,10 @@ private theorem treeMutation_ofList_succ :
     have hpow2 : 2 ^ (k + 1 + 1) = 2 ^ (k + 1) + 2 ^ (k + 1) := Nat.two_pow_succ (k + 1)
     by_cases hsplit : xs.length ≤ 2 ^ (k + 1)
     · have hfold : (foldLevel xs).length ≤ 2 ^ k := by rw [foldLevel_length]; omega
-      have hL : ofList xs (k + 1 + 1) = .pad (ofList xs (k + 1)) := by rw [ofList, if_pos hsplit]
+      have hL : ofList xs (k + 1 + 1) = .pad (ofList xs (k + 1)) := by
+        rw [ofList, ite_eq_left hsplit]
       have hR : ofList (foldLevel xs) (k + 1) = .pad (ofList (foldLevel xs) k) := by
-        rw [ofList, if_pos hfold]
+        rw [ofList, ite_eq_left hfold]
       rw [hL, hR, treeMutation, treeMutation, ih xs h0 hsplit]
     · have hsplit' : 2 ^ (k + 1) < xs.length := by omega
       have htake : (xs.take (2 ^ (k + 1))).length = 2 ^ (k + 1) := by rw [List.length_take]; omega
@@ -363,11 +364,11 @@ private theorem treeMutation_ofList_succ :
       have hL : ofList xs (k + 1 + 1)
           = .node (ofList (xs.take (2 ^ (k + 1))) (k + 1))
               (ofList (xs.drop (2 ^ (k + 1))) (k + 1)) := by
-        rw [ofList, if_neg (by omega)]
+        rw [ofList, ite_eq_right (by omega)]
       have hR : ofList (foldLevel xs) (k + 1)
           = .node (ofList ((foldLevel xs).take (2 ^ k)) k)
               (ofList ((foldLevel xs).drop (2 ^ k)) k) := by
-        rw [ofList, if_neg hfoldLen]
+        rw [ofList, ite_eq_right hfoldLen]
       have htakeF : (foldLevel xs).take (2 ^ k) = foldLevel (xs.take (2 ^ (k + 1))) := by
         rw [hsplitFold, List.take_left' hfoldTake]
       have hdropF : (foldLevel xs).drop (2 ^ k) = foldLevel (xs.drop (2 ^ (k + 1))) := by
@@ -429,11 +430,11 @@ private theorem spineCanonical_ofList_of_treeMutation :
     intro xs hm
     rw [ofList] at hm ⊢
     by_cases hsplit : xs.length ≤ 2 ^ k
-    · rw [if_pos hsplit] at hm ⊢
+    · rw [ite_eq_left hsplit] at hm ⊢
       rw [treeMutation] at hm
       rw [Tree.spineCanonical]
       exact ih xs hm
-    · rw [if_neg hsplit] at hm ⊢
+    · rw [ite_eq_right hsplit] at hm ⊢
       rw [treeMutation] at hm
       rw [Tree.spineCanonical]
       simp only [Bool.or_eq_false_iff] at hm

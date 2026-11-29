@@ -47,19 +47,19 @@ private theorem cursorState_selects_barrier (r : Nat → Word) (m : Memory)
   rw [flagAddress]
   token_step 252 4 (.beq 6 0 20)
   by_cases disabled : readLE (directPayloadMemory r m) directBarrierFlag 4 = 0
-  · rw [if_pos (beq_iff_eq.mpr disabled)]
+  · rw [ite_eq_left (beq_iff_eq.mpr disabled)]
     refine ⟨_, .refl, rfl, ?_⟩
-    rw [if_pos disabled]
+    rw [ite_eq_left disabled]
     refine ⟨rfl, ?_, ?_⟩
     · simp [put_apply, disabled]
     · intro i h6
       simp [put_apply, h6]
-  · rw [if_neg (fun h => disabled (beq_iff_eq.mp h))]
+  · rw [ite_eq_right (fun h => disabled (beq_iff_eq.mp h))]
     token_step 256 4 (.load 6 10 8 40)
     rw [h10]
     token_step 260 4 (.jal 1 (-0x53d24))
     refine ⟨_, .refl, rfl, ?_⟩
-    rw [if_neg disabled]
+    rw [ite_eq_right disabled]
     refine ⟨rfl, ?_, ?_, ?_⟩
     · change entry + BitVec.ofNat 64 260 + (4 : Word) = entry + 264
       decide

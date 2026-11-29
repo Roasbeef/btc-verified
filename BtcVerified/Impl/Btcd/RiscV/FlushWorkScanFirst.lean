@@ -1,4 +1,5 @@
 import BtcVerified.Impl.Btcd.RiscV.FlushWorkZeroShade
+import Std.Tactic.BVDecide
 
 /-!
   # Zero pointers in the Go buffer scan
@@ -36,7 +37,7 @@ theorem skips_first_zero_word (r : Nat → Word) (m : Memory)
   symbol_step (entry, image, mapped) 184 4 (.bge 12 5 464)
   rw [count, index]
   simp only [decide_eq_true_eq, BitVec.toInt_ofNat]
-  rw [if_neg (by decide)]
+  rw [ite_eq_right (by decide)]
   symbol_step (entry, image, mapped) 188 2 (.load 14 8 8 0)
   rw [cursor, firstWord]
   symbol_step (entry, image, mapped) 190 2 (.lui 13 0x1000)
@@ -71,7 +72,7 @@ theorem skips_zero_word (r : Nat → Word) (m : Memory) (i : Word)
   simp only [decide_eq_true_eq, BitVec.toInt_ofNat]
   norm_num at *
   have hmod : Int.bmod 3 18446744073709551616 = 3 := by decide
-  rw [if_neg (by omega)]
+  rw [ite_eq_right (by omega)]
   symbol_step (entry, image, mapped) 188 2 (.load 14 8 8 0)
   rw [word]
   symbol_step (entry, image, mapped) 190 2 (.lui 13 0x1000)
@@ -155,7 +156,7 @@ theorem three_zero_words_reach_exit (r : Nat → Word) (m : Memory)
     symbol_step (entry, image, mapped) 184 4 (.bge 12 5 464)
     rw [index3, count3]
     simp only [decide_eq_true_eq, BitVec.toInt_ofNat]
-    rw [if_pos (by decide)]
+    rw [ite_eq_left (by decide)]
     refine ⟨_, .refl, ?_, rfl, ?_⟩
     · change entry + 184#64 + 464 = entry + 648
       decide

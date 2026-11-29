@@ -82,21 +82,21 @@ theorem calls_byte_hasher (r : Nat → Word) (m : Memory) (mapped : Text.Mapped 
     b.afterStore 8 (r 12) (codeSafe.storeField 128 8 (by decide))
   symbol_step (entry, image, mapped) 0 4 (.load 6 27 8 16)
   symbol_step (entry, image, mapped) 4 4 (.bltu 6 2 24)
-  rw [if_pos (decide_eq_true room)]
+  rw [ite_eq_left (decide_eq_true room)]
   symbol_step (entry, image, mapped) 28 4 (.sd 2 1 (-104))
   symbol_step (entry, image, saved) 32 4 (.addi 2 2 (-104))
   symbol_step (entry, image, saved) 36 2 (.sd 2 1 0)
   change Arrives ⟨_, _, store64 (store64 m (frame (r 2)) (r 1)) (frame (r 2)) (r 1)⟩ _
   rw [store64_twice]
   symbol_step (entry, image, saved) 38 4 (.beq 11 0 200)
-  rw [if_neg (fun h => nonnull (eq_of_beq h))]
+  rw [ite_eq_right (fun h => nonnull (eq_of_beq h))]
   symbol_step (entry, image, saved) 42 4 (.load 5 11 8 0)
   have safeUsed : Apart (frame (r 2)) (r 11) 8 := by
     simpa only [BitVec.ofNat_eq_ofNat, BitVec.add_zero] using
       (firstSlot mapSafe).field 0 8 (by decide)
   rw [safeUsed.read_store]
   symbol_step (entry, image, saved) 46 4 (.beq 5 0 192)
-  rw [if_neg (fun h => used (eq_of_beq h))]
+  rw [ite_eq_right (fun h => used (eq_of_beq h))]
   symbol_step (entry, image, saved) 50 2 (.sd 2 10 112)
   symbol_step (entry, image, a) 52 2 (.sd 2 11 120)
   symbol_step (entry, image, b) 54 2 (.sd 2 12 128)

@@ -87,21 +87,21 @@ theorem reaches_hash_descriptor (r : Nat → Word) (m : Memory)
   symbol_step (MapAssign.entry, MapAssign.image, code) 8 4 (.bltu 6 7 24)
   have enough := stackRoom room 40 (by decide)
   rw [BitVec.add_neg_eq_sub]
-  erw [if_pos (decide_eq_true enough)]
+  erw [ite_eq_left (decide_eq_true enough)]
   symbol_step (MapAssign.entry, MapAssign.image, code) 32 4 (.sd 2 1 (-168))
   symbol_step (MapAssign.entry, MapAssign.image, c1) 36 4 (.addi 2 2 (-168))
   symbol_step (MapAssign.entry, MapAssign.image, c1) 40 2 (.sd 2 1 0)
   change Arrives ⟨_, _, store64 (store64 m sp (r 1)) sp (r 1)⟩ _
   rw [store64_twice]
   symbol_step (MapAssign.entry, MapAssign.image, c1) 42 4 (.beq 11 0 0x452)
-  rw [if_neg (fun h => live (eq_of_beq h))]
+  rw [ite_eq_right (fun h => live (eq_of_beq h))]
   symbol_step (MapAssign.entry, MapAssign.image, c1) 46 2 (.sd 2 10 176)
   symbol_step (MapAssign.entry, MapAssign.image, c2) 48 2 (.sd 2 11 184)
   symbol_step (MapAssign.entry, MapAssign.image, c3) 50 2 (.sd 2 12 192)
   symbol_step (MapAssign.entry, MapAssign.image, c4) 52 4 (.load 5 11 1 34)
   symbol_step (MapAssign.entry, MapAssign.image, c4) 56 4 (.beq 5 0 24)
   have flag := (read_saved r m _ _ (mapSafe.field 34 1 (by decide))).trans idle
-  erw [if_pos (beq_iff_eq.mpr flag)]
+  erw [ite_eq_left (beq_iff_eq.mpr flag)]
   exact ⟨_, .refl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- From the descriptor load, the linked assignment resolves the one-byte

@@ -270,7 +270,7 @@ private theorem calls_equal (r : Nat → Word) (m : Memory) (group : Word) (i : 
   have word (a : Word) (n : Nat) (ha : DisjointRead (r 2 + 64) 24 a n) :
       readLE first a n = readLE m a n := (firstSafe ha).read_store ..
   symbol_step (MapLookup.entry, MapLookup.image, h.code) 428 4 (.beq 12 0 120)
-  rw [if_neg (fun eq => nonzero (eq_of_beq eq))]
+  rw [ite_eq_right (fun eq => nonzero (eq_of_beq eq))]
   symbol_step (MapLookup.entry, MapLookup.image, h.code) 432 2 (.sd 2 12 64)
   symbol_step (MapLookup.entry, MapLookup.image, after) 434 2 (.load 15 9 8 88)
   rw [h.typeReg, show readLE first (mapType + 88) 8 = _ from
@@ -375,7 +375,7 @@ theorem checks_candidate (r : Nat → Word) (m : Memory) (group : Word) (i : Fin
   split
   next eq =>
     apply Finishes.prepend path
-    rw [if_pos eq] at result
+    rw [ite_eq_left eq] at result
     have ra : readLE saved (regs 2) 8 = readLE m (r 2) 8 := by
       rw [sp]
       apply unchanged
@@ -394,7 +394,7 @@ theorem checks_candidate (r : Nat → Word) (m : Memory) (group : Word) (i : Fin
       goroutine.trans g, pointer.trans (stored ▸ rfl), yes, mem⟩
   next ne =>
     apply Arrives.prepend path
-    rw [if_neg ne] at result
+    rw [ite_eq_right ne] at result
     have mask : readLE saved (regs 2 + 64) 8 = r 12 := by
       rw [sp]
       exact (DisjointRead.read_field _ (r 2) 80 64 key 8 8 (by decide)).trans (readLE_store64 ..)

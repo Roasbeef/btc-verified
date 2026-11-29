@@ -38,7 +38,7 @@ private theorem choose (r : Nat → Word) (m : Memory) (owner : Word)
   erw [saved]
   symbol_step (MapLookup.entry, MapLookup.image, code) 104 4 (.load 6 5 8 24)
   symbol_step (MapLookup.entry, MapLookup.image, code) 108 4 (.beq 6 0 76)
-  rw [if_neg (fun h => ordinary (eq_of_beq h))]
+  rw [ite_eq_right (fun h => ordinary (eq_of_beq h))]
   symbol_step (MapLookup.entry, MapLookup.image, code) 112 2 (.addi 6 6 (-1))
   symbol_step (MapLookup.entry, MapLookup.image, code) 114 4 (.bne 6 0 10)
   by_cases one : readLE m (owner + 24) 8 = 1
@@ -46,19 +46,19 @@ private theorem choose (r : Nat → Word) (m : Memory) (owner : Word)
     simp only [show ((1 : Word) + (-1) != 0) = false by decide, Bool.false_eq_true, ↓reduceIte]
     symbol_step (MapLookup.entry, MapLookup.image, code) 118 2 (.addi 6 0 0)
     symbol_step (MapLookup.entry, MapLookup.image, code) 120 4 (.jal 0 16)
-    exact ⟨_, .refl, rfl, rfl, (if_pos one).symm, rfl, rfl, rfl, rfl, rfl⟩
+    exact ⟨_, .refl, rfl, rfl, (ite_eq_left one).symm, rfl, rfl, rfl, rfl, rfl⟩
   · have nz : readLE m (owner + 24) 8 + (-1) ≠ 0 := by
       intro h
       apply one
       have h' := congrArg (· + (1 : Word)) h
       simpa [BitVec.add_assoc] using h'
-    rw [if_pos (bne_iff_ne.mpr nz)]
+    rw [ite_eq_left (bne_iff_ne.mpr nz)]
     symbol_step (MapLookup.entry, MapLookup.image, code) 124 4 (.load 6 5 1 33)
     symbol_step (MapLookup.entry, MapLookup.image, code) 128 4 (.andi 6 6 63)
     symbol_step (MapLookup.entry, MapLookup.image, code) 132 4 (.srl 6 10 6)
     refine ⟨_, .refl, rfl, rfl, ?_, rfl, rfl, rfl, rfl, rfl⟩
     unfold index
-    rw [if_neg one]
+    rw [ite_eq_right one]
     simp (config := { decide := true }) only [put_apply, ↓reduceIte, BitVec.and_assoc]
     rfl
 

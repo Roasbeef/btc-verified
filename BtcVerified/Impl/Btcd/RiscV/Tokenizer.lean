@@ -108,7 +108,7 @@ theorem reaches_stopping_or_opcode (r : Nat → Word) (m : Memory)
   token_step 0 4 (.load 6 27 8 16)
   token_step 4 4 (.addi 7 2 (-40))
   token_step 8 4 (.bltu 6 7 16)
-  rw [if_pos (decide_eq_true stack)]
+  rw [ite_eq_left (decide_eq_true stack)]
   token_step 24 4 (.sd 2 1 (-168))
   token_step 28 4 (.addi 2 2 (-168))
   token_step 32 2 (.sd 2 1 0)
@@ -117,11 +117,11 @@ theorem reaches_stopping_or_opcode (r : Nat → Word) (m : Memory)
   rw [err]
   token_step 38 4 (.bne 5 0 18)
   by_cases nonnil : readLE m (r 10 + 72) 8 ≠ 0
-  · rw [if_pos (bne_iff_ne.mpr nonnil)]
+  · rw [ite_eq_left (bne_iff_ne.mpr nonnil)]
     refine ⟨_, .refl, Or.inl ⟨Or.inl nonnil, rfl, rfl, rfl, ?_⟩⟩
     intro i h2 h5 h6 h7
     simp [put_apply, h2, h5, h6, h7]
-  · rw [if_neg (fun h => nonnil (bne_iff_ne.mp h))]
+  · rw [ite_eq_right (fun h => nonnil (bne_iff_ne.mp h))]
     token_step 42 4 (.lw 5 10 28)
     rw [cursor]
     token_step 46 4 (.load 6 10 8 8)
@@ -131,14 +131,14 @@ theorem reaches_stopping_or_opcode (r : Nat → Word) (m : Memory)
     simp only [decide_eq_true_eq, BitVec.toInt_signExtend_of_le (by decide : 32 ≤ 64)]
     by_cases more : signed32 (readLE m (r 10 + 28) 4) < signed32 (readLE m (r 10 + 8) 8)
     · unfold signed32 at more
-      rw [if_pos more]
+      rw [ite_eq_left more]
       have live : ¬Stopped m (r 10) := fun stopped =>
         (Int.not_le.mpr more) (stopped.resolve_left nonnil)
       refine ⟨_, .refl, Or.inr ⟨live, rfl, rfl, rfl, ?_⟩⟩
       intro i h2 h5 h6 h7
       simp [put_apply, h2, h5, h6, h7]
     · unfold signed32 at more
-      rw [if_neg more]
+      rw [ite_eq_right more]
       refine ⟨_, .refl, Or.inl ⟨Or.inr (Int.le_of_not_gt more), rfl, rfl, rfl, ?_⟩⟩
       intro i h2 h5 h6 h7
       simp [put_apply, h2, h5, h6, h7]
@@ -170,7 +170,7 @@ private theorem successor_low (v : BitVec 32) :
     apply BitVec.eq_of_getLsbD_eq
     intro i hi
     simp only [BitVec.getLsbD_setWidth, BitVec.getLsbD_signExtend, hi,
-      (by omega : i < 64), decide_true, Bool.true_and, if_true]
+      (by omega : i < 64), decide_true, Bool.true_and, ite_true]
   rw [same]
   rfl
 

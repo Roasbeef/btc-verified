@@ -1,5 +1,6 @@
 import BtcVerified.Impl.Btcd.RiscV.SuccessAssignTableEntry
 import BtcVerified.Impl.Btcd.RiscV.SuccessProbeData
+import Std.Tactic.BVDecide
 
 /-!
   # Probing an empty preallocated map group

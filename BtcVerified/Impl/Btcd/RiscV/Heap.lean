@@ -79,7 +79,7 @@ theorem DisjointRead.read_store {store a : Word} {size n : Nat} (h : DisjointRea
   | zero => rfl
   | succ n ih =>
     have unchanged : storeLE size m store v (a + BitVec.ofNat 64 n) = m (a + BitVec.ofNat 64 n) :=
-      if_neg (Nat.not_lt.mpr (h n (by omega)))
+      ite_eq_right (Nat.not_lt.mpr (h n (by omega)))
     rw [readLE, ih (fun j hj => h j (by omega)), unchanged]
     rfl
 

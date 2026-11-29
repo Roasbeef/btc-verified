@@ -1,5 +1,6 @@
 import BtcVerified.Impl.Btcd.RiscV.SuccessRuntimeTypedCopyPrefix
 import BtcVerified.Impl.Btcd.RiscV.SuccessMemmoveImage
+import Std.Tactic.BVDecide
 
 /-!
   # Linked one-byte Go memory copy
@@ -52,24 +53,24 @@ theorem copies_one_byte_and_returns (r : Nat → Word) (m : Memory) (v : Input r
     have impossible := v.backward
     rw [equal] at impossible
     exact (Nat.lt_irrefl _ impossible)
-  rw [if_neg (fun equal => distinct (beq_iff_eq.mp equal))]
+  rw [ite_eq_right (fun equal => distinct (beq_iff_eq.mp equal))]
   symbol_step (entry, image, v.code) 4 4 (.beq 12 0 808)
   rw [v.oneByte]
   symbol_step (entry, image, v.code) 8 4 (.bltu 11 10 406)
-  rw [if_pos (decide_eq_true v.backward)]
+  rw [ite_eq_left (decide_eq_true v.backward)]
   symbol_step (entry, image, v.code) 414 2 (.add 10 10 12)
   symbol_step (entry, image, v.code) 416 2 (.add 11 11 12)
   symbol_step (entry, image, v.code) 418 2 (.addi 9 0 8)
   symbol_step (entry, image, v.code) 420 4 (.blt 12 9 322)
   rw [v.oneByte]
-  rw [if_pos (by decide)]
+  rw [ite_eq_left (by decide)]
   symbol_step (entry, image, v.code) 742 2 (.addi 9 0 4)
   symbol_step (entry, image, v.code) 744 4 (.blt 12 9 46)
   rw [v.oneByte]
-  rw [if_pos (by decide)]
+  rw [ite_eq_left (by decide)]
   symbol_step (entry, image, v.code) 790 4 (.beq 12 0 22)
   rw [v.oneByte]
-  rw [if_neg (by decide)]
+  rw [ite_eq_right (by decide)]
   symbol_step (entry, image, v.code) 794 2 (.addi 10 10 (-1))
   symbol_step (entry, image, v.code) 796 2 (.addi 11 11 (-1))
   symbol_step (entry, image, v.code) 798 4 (.lb 14 11 0)
@@ -82,7 +83,7 @@ theorem copies_one_byte_and_returns (r : Nat → Word) (m : Memory) (v : Input r
   symbol_step (entry, image, codeOut) 808 4 (.jal 0 (-18))
   symbol_step (entry, image, codeOut) 790 4 (.beq 12 0 22)
   rw [v.oneByte]
-  rw [if_pos (by decide)]
+  rw [ite_eq_left (by decide)]
   change Finishes { pc := entry + 812, regs := _, mem := copyMemory r m } _
   apply retireReturn (Text.decodedStep (entry := entry) (image := image) (by decide)
     812 4 (.jalr 0 1 0) (by decide) (by decide) (by decide) (by decide) _ _ codeOut)
@@ -113,7 +114,7 @@ theorem copies_one_byte_forward_and_returns (r : Nat → Word) (m : Memory)
     have impossible := forward
     rw [equal] at impossible
     exact (Nat.lt_irrefl _ impossible)
-  rw [if_neg (fun equal => distinct (beq_iff_eq.mp equal))]
+  rw [ite_eq_right (fun equal => distinct (beq_iff_eq.mp equal))]
   symbol_step (entry, image, code) 4 4 (.beq 12 0 808)
   rw [oneByte]
   symbol_step (entry, image, code) 8 4 (.bltu 11 10 406)
@@ -125,14 +126,14 @@ theorem copies_one_byte_forward_and_returns (r : Nat → Word) (m : Memory)
   change Finishes { pc := entry + 14, regs := _, mem := m } _
   symbol_step (entry, image, code) 14 4 (.blt 12 9 330)
   rw [oneByte]
-  rw [if_pos (by decide)]
+  rw [ite_eq_left (by decide)]
   symbol_step (entry, image, code) 344 2 (.addi 9 0 4)
   symbol_step (entry, image, code) 346 4 (.blt 12 9 46)
   rw [oneByte]
-  rw [if_pos (by decide)]
+  rw [ite_eq_left (by decide)]
   symbol_step (entry, image, code) 392 4 (.beq 12 0 420)
   rw [oneByte]
-  rw [if_neg (by decide)]
+  rw [ite_eq_right (by decide)]
   symbol_step (entry, image, code) 396 4 (.lb 14 11 0)
   symbol_step (entry, image, code) 400 4 (.sb 10 14 0)
   change Finishes { pc := entry + 404, regs := _, mem := copyMemory r m } _
@@ -142,7 +143,7 @@ theorem copies_one_byte_forward_and_returns (r : Nat → Word) (m : Memory)
   symbol_step (entry, image, codeOut) 410 4 (.jal 0 (-18))
   symbol_step (entry, image, codeOut) 392 4 (.beq 12 0 420)
   rw [oneByte]
-  rw [if_pos (by decide)]
+  rw [ite_eq_left (by decide)]
   change Finishes { pc := entry + 812, regs := _, mem := copyMemory r m } _
   apply retireReturn (Text.decodedStep (entry := entry) (image := image) (by decide)
     812 4 (.jalr 0 1 0) (by decide) (by decide) (by decide) (by decide) _ _ codeOut)

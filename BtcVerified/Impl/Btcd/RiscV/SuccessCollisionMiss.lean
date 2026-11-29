@@ -106,13 +106,13 @@ private theorem after_hash (r : Nat → Word) (m : Memory) (owner table groups c
   subst pc mem
   apply Finishes.prepend path
   have checked := ProbeKey.checks_candidate regs _ _ i candidate
-  rw [if_neg (fun eq => different (query.symm.trans (eq.trans key)))] at checked
+  rw [ite_eq_right (fun eq => different (query.symm.trans (eq.trans key)))] at checked
   obtain ⟨⟨pc, retry, mem⟩, path, hpc, stack, g', left, _, _, writes, reload⟩ := checked
   dsimp only at hpc stack g' left writes reload
   have done : retry 12 = 0 := left.trans ((congrArg ProbeKey.remaining (mask.trans one)).trans
     (lane i).2)
   have memEq : mem = hitMemory m (r 2) table groups (r 10) control i := by
-    simpa only [ProbeKey.candidateMemory, sp, mask] using writes
+    simpa only [ProbeKey.candidateMemory, sp, mask] using! writes
   clear writes
   subst pc mem
   apply Finishes.prepend path

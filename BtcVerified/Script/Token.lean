@@ -68,7 +68,7 @@ theorem Token.read_consumes {op : UInt8} {bytes rest : List UInt8} {t : Token}
     have enough : min n body.length = n ↔ n ≤ body.length := by omega
     simp only [List.length_take, enough] at h
     by_cases hn : n ≤ body.length
-    · rw [if_pos hn] at h
+    · rw [ite_eq_left hn] at h
       cases h
       have input := decodeBitVecLE_canonical _ _ _ _ hf
       have size : (encodeBitVecLE _ field).length = lengthFieldSize op := encodeBitVecLE_length _ _

@@ -125,7 +125,7 @@ theorem saved_arguments (r : Nat → Word) (m : Memory) :
   have reads : readLE out (sp + 0) 8 = r 1 ∧ readLE out (sp + 112) 8 = r 10 ∧
       readLE out (sp + 120) 8 = r 11 ∧ readLE out (sp + 128) 8 = r 12 := by
     simp (disch := decide) only [out, f, DisjointRead.read_field, readLE_store64, and_self]
-  simpa only [out, f, show sp + (0 : Word) = sp from BitVec.add_zero _, sp] using reads
+  simpa only [out, f, show sp + (0 : Word) = sp from BitVec.add_zero _, sp] using! reads
 
 /-- The five stack writes preserve the group selected by the entry hash and table mask. -/
 theorem group_memory (r : Nat → Word) (m : Memory) (table groups control : Word)

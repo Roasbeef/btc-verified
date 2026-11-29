@@ -76,7 +76,7 @@ def CountedList.ofList? {α : Type} (l : List α) : Option (CountedList α) :=
 /-- `ofList?` accepts any list already known to be in range. -/
 theorem CountedList.ofList?_eq_some {α : Type} {l : List α} (h : l.length < 2 ^ 64) :
     CountedList.ofList? l = some ⟨l, h⟩ := by
-  simp only [CountedList.ofList?, dif_pos h]
+  simp only [CountedList.ofList?, dite_eq_left h]
 
 /-- An accepted `ofList?` returns exactly the list it was given. -/
 theorem CountedList.val_of_ofList? {α : Type} {l : List α} {cl : CountedList α}
@@ -128,7 +128,7 @@ theorem decodeElems_encodeElems {α : Type} [Codec α] (xs : List α) (rest : Li
   induction xs generalizing rest with
   | nil => rfl
   | cons x xs ih =>
-    simp only [encodeElems, List.append_assoc, decodeElems, Option.bind_eq_bind,
+    simp only [encodeElems, List.append_assoc, List.length_cons, decodeElems, Option.bind_eq_bind,
       Codec.decode_encode, Option.bind_some, ih, Option.pure_def]
 
 /-- Canonicality for the element sequence: an accepted parse of `n` elements
@@ -338,9 +338,9 @@ theorem abstractParse_readByteList (n : Nat) (s : ByteSlice) :
     abstractParse (readByteList n s) = decodeElems (α := UInt8) n s.toList := by
   rw [readByteList, decodeElems_uint8]
   by_cases h : n ≤ s.size
-  · rw [if_pos h, if_pos (by simpa using h), abstractParse_some]
+  · rw [ite_eq_left h, ite_eq_left (by simpa using h), abstractParse_some]
     simp
-  · rw [if_neg h, if_neg (by simpa using h), abstractParse_none]
+  · rw [ite_eq_right h, ite_eq_right (by simpa using h), abstractParse_none]
 
 /-- The packed codec for byte contents: a `CountedList UInt8` moves as one
 region — count, then a bulk read or append — instead of a codec dispatch

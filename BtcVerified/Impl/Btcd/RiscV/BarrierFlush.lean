@@ -56,13 +56,13 @@ private theorem spillSteps (r : Nat → Word) (m : Memory)
     have size : Reserve.image.size = 168 := by decide
     have stepOp := Text.decodedStep (entry := Reserve.entry) (image := Reserve.image)
       (by decide) (68 + 2 * i) 2 (.sd 2 (spillReg i) (BitVec.ofNat 64 (8 * (i + 1))))
-      (by omega) (by decide) (if_neg short) op r _ (mappedSpills r mapped safe i (by omega))
+      (by omega) (by decide) (ite_eq_right short) op r _ (mappedSpills r mapped safe i (by omega))
     apply (ih (by omega)).tail
     have pc : Reserve.entry + BitVec.ofNat 64 (68 + 2 * i) + BitVec.ofNat 64 2 =
         Reserve.entry + BitVec.ofNat 64 (68 + 2 * (i + 1)) := by
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]
       congr 2
-    simpa (config := { decide := true }) only [execute, reg, if_neg nonzero, pc, flushSpills,
+    simpa (config := { decide := true }) only [execute, reg, ite_eq_right nonzero, pc, flushSpills,
       ↓reduceIte] using stepOp
 
 /-- The short-buffer spill block calls the flush function through its linked ABI
@@ -110,7 +110,7 @@ theorem reaches_flush_of_short (r : Nat → Word) (m : Memory) (machine p start 
   symbol_step (Reserve.entry, Reserve.image, code) 38 4 (.bltu 31 11 30)
   have take : (capacityRegs r p start limit 31).toNat < (capacityRegs r p start limit 11).toNat :=
     short
-  rw [if_pos (decide_eq_true take)]
+  rw [ite_eq_left (decide_eq_true take)]
   exact calls_flush _ _ code textSafe (mappedSaved r thunk thunkSafe) thunkSafe
 
 /-- Address at which the flush prologue saves its return PC. -/

@@ -38,12 +38,12 @@ theorem setWidth_setWidth_eq_self {n m : Nat} {a : BitVec n} (h : a.toNat < 2 ^ 
 -/
 macro "narrow_widen " h:term : tactic =>
   `(tactic|
-    (simp only [int_toBitVec]
+    (simp only [int_toBitVec_meta]
      apply BtcVerified.Serialize.setWidth_setWidth_eq_self
      first
-       | exact by simpa using UInt64.lt_iff_toNat_lt.mp $h
-       | exact by simpa using UInt32.lt_iff_toNat_lt.mp $h
-       | exact by simpa using UInt16.lt_iff_toNat_lt.mp $h
-       | exact by simpa using UInt8.lt_iff_toNat_lt.mp $h))
+       | exact by simpa using! UInt64.lt_iff_toNat_lt.mp $h
+       | exact by simpa using! UInt32.lt_iff_toNat_lt.mp $h
+       | exact by simpa using! UInt16.lt_iff_toNat_lt.mp $h
+       | exact by simpa using! UInt8.lt_iff_toNat_lt.mp $h))
 
 end BtcVerified.Serialize

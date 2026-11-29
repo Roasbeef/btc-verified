@@ -85,22 +85,22 @@ private theorem classify (r : Nat → Word) (m : Memory) (machine signal g0 : Wo
   symbol_step (entry, image, code) 18 4 (.beq 27 6 84)
   simp only [beq_iff_eq]
   by_cases sig : r 27 = signal
-  · simp only [if_pos sig, if_pos (show direct from Or.inl sig)]
+  · simp only [ite_eq_left sig, ite_eq_left (show direct from Or.inl sig)]
     exact ⟨_, .refl, by rw [sig]; rfl⟩
-  · rw [if_neg sig]
+  · rw [ite_eq_right sig]
     symbol_step (entry, image, code) 22 4 (.load 6 5 8 0)
     rw [loadG0]
     symbol_step (entry, image, code) 26 4 (.beq 27 6 76)
     simp only [beq_iff_eq]
     by_cases sched : r 27 = g0
-    · simp only [if_pos sched, if_pos (show direct from Or.inr sched)]
+    · simp only [ite_eq_left sched, ite_eq_left (show direct from Or.inr sched)]
       refine ⟨_, .refl, ?_⟩
       rw [sched]
       congr 1
       funext i
       simp (config := { contextual := true }) [dispatchRegs, frame, put]
     · have user : ¬direct := fun h => h.elim sig sched
-      simp only [if_neg sched, if_neg user]
+      simp only [ite_eq_right sched, ite_eq_right user]
       refine ⟨_, .refl, ?_⟩
       congr 1
       funext i
@@ -118,7 +118,7 @@ theorem reaches_callback_on_system_stack (r : Nat → Word) (m : Memory) (machin
       s.regs = put (put (put r 26 WriteBarrier.Flush.callbackDescriptor) 5 machine)
         6 WriteBarrier.Flush.callbackEntry ∧ s.mem = store64 m (frame (r 2)) (r 1)) := by
   have path := classify r m machine signal g0 call
-  simp only [if_pos direct] at path
+  simp only [ite_eq_left direct] at path
   apply Arrives.prepend path
   have code := call.code.afterStore 8 (r 1) call.textSafe
   have callback := (descriptorSafe.read_store _ (r 1)).trans descriptor
@@ -143,7 +143,7 @@ theorem reaches_save_on_user_stack (r : Nat → Word) (m : Memory) (machine sign
       s.mem = store64 m (frame (r 2)) (r 1)) := by
   have path := classify r m machine signal g0 call
   have user : ¬(r 27 = signal ∨ r 27 = g0) := fun h => h.elim notSignal notScheduler
-  simp only [if_neg user] at path
+  simp only [ite_eq_right user] at path
   apply Arrives.prepend path
   have code := call.code.afterStore 8 (r 1) call.textSafe
   have cur := (currentSafe.read_store _ (r 1)).trans current
@@ -152,7 +152,7 @@ theorem reaches_save_on_user_stack (r : Nat → Word) (m : Memory) (machine sign
   rw [cur]
   symbol_step (entry, image, code) 34 4 (.beq 27 7 16)
   change Arrives ⟨if (r 27 == r 27) then _ else _, _, _⟩ _
-  rw [beq_self_eq_true, if_pos rfl]
+  rw [beq_self_eq_true, ite_eq_left rfl]
   symbol_step (entry, image, code) 50 4 (.jal 1 (-514))
   exact ⟨_, .refl, rfl, rfl, rfl⟩
 

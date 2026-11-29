@@ -58,18 +58,18 @@ theorem oneByte_barrier_choice (r : Nat → Word) (m : Memory) (mapped : Text.Ma
   rw [addr, loadFlag]
   token_step 150 4 (.beq 6 0 28)
   by_cases disabled : readLE m barrierFlag 4 = 0
-  · rw [if_pos (beq_iff_eq.mpr disabled)]
+  · rw [ite_eq_left (beq_iff_eq.mpr disabled)]
     refine ⟨_, .refl, rfl, ?_⟩
-    rw [if_pos disabled]
+    rw [ite_eq_left disabled]
     refine ⟨rfl, ?_⟩
     funext i
     by_cases h : i = 6 <;> simp [put, disabled, h]
-  · rw [if_neg (fun h => disabled (beq_iff_eq.mp h))]
+  · rw [ite_eq_right (fun h => disabled (beq_iff_eq.mp h))]
     token_step 154 4 (.load 6 10 8 40)
     token_step 158 4 (.load 7 10 8 48)
     token_step 162 4 (.jal 1 (-0x4a672))
     refine ⟨_, .refl, rfl, ?_⟩
-    rw [if_neg disabled]
+    rw [ite_eq_right disabled]
     refine ⟨rfl, ?_⟩
     funext i
     by_cases h : i = 6 <;> simp [barrierArgs, advanceCursor, put, h]
@@ -175,14 +175,14 @@ theorem ReturnedOne.scriptView {r : Nat → Word} {m : Memory} {pos : Nat} {op :
     have unaffected (off n : Nat) (fits : off + n ≤ 88) (value : Word) (before : Memory) :
         storeLE n before (r 10 + BitVec.ofNat 64 off) value (data + BitVec.ofNat 64 i) =
         before (data + BitVec.ofNat 64 i) :=
-      if_neg (Nat.not_lt.mpr ((backing.storeField off n fits) i hi))
+      ite_eq_right (Nat.not_lt.mpr ((backing.storeField off n fits) i hi))
     rw [mem]
     dsimp only [publishOne, ordinalMemory, advanceCursor, store64]
     exact (unaffected 48 8 (by decide) _ _).trans <|
       (unaffected 64 8 (by decide) _ _).trans <| (unaffected 56 8 (by decide) _ _).trans <|
       (unaffected 40 8 (by decide) _ _).trans <| (unaffected 28 4 (by decide) _ _).trans <|
       (unaffected 32 4 (by decide) _ _).trans <|
-      (if_neg (Nat.not_lt.mpr (spill i hi))).trans (view.contents i hi)
+      (ite_eq_right (Nat.not_lt.mpr (spill i hi))).trans (view.contents i hi)
 
 /-- Incrementing a natural cursor within the positive int32 range preserves its signed value. -/
 theorem signedSuccessor (pos : Nat) (bound : pos + 1 < 2 ^ 31) :
@@ -217,7 +217,7 @@ theorem returns_one_of_barrier_disabled (r : Nat → Word) (m : Memory) (data : 
     entry_selects_width r m data bytes pos inRange fit mapped view stack live object code backing
       slot slotSafe table records
   change pc = _ at pcEq
-  rw [if_pos one] at pcEq
+  rw [ite_eq_left one] at pcEq
   subst pc
   have tok : regs 10 = r 10 := kept 10 (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide)
@@ -236,7 +236,7 @@ theorem returns_one_of_barrier_disabled (r : Nat → Word) (m : Memory) (data : 
   have stepChoice := oneByte_barrier_choice regs ord afterOrd (tok ▸ textSafe) (tok ▸ flagObject)
   dsimp only at stepChoice
   obtain ⟨⟨pc, regs', mem'⟩, prefixSteps, rfl, choice⟩ := stepChoice
-  rw [if_pos flagOrd] at choice
+  rw [ite_eq_left flagOrd] at choice
   obtain ⟨rfl, rfl⟩ := choice
   let next := advanceCursor ord (r 10) (BitVec.ofNat 64 pos)
   rw [tok, cursorEq] at prefixSteps

@@ -386,9 +386,10 @@ theorem abstractParse_readBytes (n : Nat) (s : ByteSlice) :
     abstractParse (readBytes n s) = decodeBytes n s.toList := by
   rw [readBytes, decodeBytes]
   by_cases h : n ≤ s.size
-  · rw [dif_pos h, dif_pos (by rw [ByteSlice.length_toList]; exact h), abstractParse_some]
+  · rw [dite_eq_left h, dite_eq_left (by rw [ByteSlice.length_toList]; exact h), abstractParse_some]
     simp [ByteSlice.toList_take, ByteSlice.toList_drop]
-  · rw [dif_neg h, dif_neg (by rw [ByteSlice.length_toList]; exact h), abstractParse_none]
+  · rw [dite_eq_right h, dite_eq_right (by rw [ByteSlice.length_toList]; exact h),
+      abstractParse_none]
 
 /-- The packed codec for width-indexed bytes, agreeing with
 `instCodecBytes n`. At width 32 this is the packed `Hash256` codec. -/

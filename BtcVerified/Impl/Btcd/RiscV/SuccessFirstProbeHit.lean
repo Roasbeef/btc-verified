@@ -181,7 +181,7 @@ theorem first_group_hit (r : Nat → Word) (m : Memory) (owner table groups cont
   apply Finishes.prepend path
   have live := query.trans (equal.trans key.symm)
   have hit := ProbeKey.checks_candidate regs _ _ i candidate
-  rw [if_pos live] at hit
-  simpa only [sp, goroutine, read_link, ProbeKey.candidateMemory, mask] using hit
+  rw [ite_eq_left live] at hit
+  simpa only [sp, goroutine, read_link, ProbeKey.candidateMemory, mask] using! hit
 
 end BtcVerified.Impl.Btcd.RiscV.SuccessScan.FirstProbe

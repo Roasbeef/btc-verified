@@ -186,7 +186,7 @@ theorem toList_of_uncons_some {s : ByteSlice} {b : UInt8} {t : ByteSlice}
     (h : s.uncons = some (b, t)) : s.toList = b :: t.toList := by
   rw [uncons] at h
   by_cases hpos : 0 < s.size
-  · rw [dif_pos hpos] at h
+  · rw [dite_eq_left hpos] at h
     simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     have h1 : s.stop ≤ s.byteArray.data.size := s.stop_le_size_byteArray
@@ -202,7 +202,7 @@ theorem toList_of_uncons_some {s : ByteSlice} {b : UInt8} {t : ByteSlice}
     rw [toList_eq, List.drop_eq_getElem_cons hidx,
       show s.size = (s.size - 1) + 1 from by omega, List.take_succ_cons, htail, hb]
     congr 1
-  · rw [dif_neg hpos] at h
+  · rw [dite_eq_right hpos] at h
     exact absurd h (by simp)
 
 end ByteSlice

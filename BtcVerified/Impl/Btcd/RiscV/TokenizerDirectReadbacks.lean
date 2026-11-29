@@ -1,4 +1,5 @@
 import BtcVerified.Impl.Btcd.RiscV.TokenizerDirectComplete
+import Std.Tactic.BVDecide
 
 /-!
   # Entry reads for a concrete direct push

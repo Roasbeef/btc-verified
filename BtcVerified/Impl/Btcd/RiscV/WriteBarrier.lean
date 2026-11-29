@@ -190,7 +190,7 @@ theorem reserves_three (r : Nat → Word) (m : Memory) (machine p start limit : 
     ((nextSafe.flip.field 200 8 (by decide)).read_store _ _).trans a1
   symbol_step (Reserve.entry, Reserve.image, m3) 38 4 (.bltu 31 11 30)
   simp (config := { decide := true }) only [capacityRegs, put_apply, ↓reduceIte]
-  rw [if_neg (fun h => bound (of_decide_eq_true h))]
+  rw [ite_eq_right (fun h => bound (of_decide_eq_true h))]
   symbol_step (Reserve.entry, Reserve.image, m3) 42 2 (.lui 31 0x2000)
   symbol_step (Reserve.entry, Reserve.image, m3) 44 2 (.add 31 31 10)
   symbol_step (Reserve.entry, Reserve.image, m3) 46 4 (.sd 31 11 0x550)

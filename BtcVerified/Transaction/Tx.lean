@@ -257,7 +257,7 @@ def Tx.legacy? (body : TxBody) : Option Tx :=
 /-- `Tx.legacy?` accepts any body already known to have non-empty inputs. -/
 theorem Tx.legacy?_eq_some {body : TxBody} (h : body.inputs.val ≠ []) :
     Tx.legacy? body = some (Tx.legacy body h) := by
-  simp only [Tx.legacy?, dif_pos h]
+  simp only [Tx.legacy?, dite_eq_left h]
 
 /-- An accepted `Tx.legacy?` returns a legacy transaction on exactly the body it
 was given — so the body's inputs were non-empty. -/
@@ -437,7 +437,7 @@ theorem decodeSegwit_canonical (version : UInt32) (bs : List UInt8) (tx : Tx)
   dsimp only at hto hwit hlt h ⊢
   let ins := zipInputs txins wits
   by_cases hWitness : ∃ input, input ∈ ins.val ∧ input.witness.NonEmpty
-  · simp only [ins, dif_pos hWitness, Option.some.injEq, Prod.mk.injEq] at h
+  · simp only [ins, dite_eq_left hWitness, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     refine ⟨ins, outs, lockTime, hWitness, rfl, ?_⟩
     have hwlen : wits.length = txins.val.length := decodeElems_length _ _ _ _ hwit

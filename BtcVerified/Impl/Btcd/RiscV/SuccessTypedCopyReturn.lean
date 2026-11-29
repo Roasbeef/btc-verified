@@ -1,4 +1,5 @@
 import BtcVerified.Impl.Btcd.RiscV.SuccessMemmoveOneByte
+import Std.Tactic.BVDecide
 
 /-!
   # Returning from the linked runtime typed copy
@@ -79,7 +80,7 @@ theorem copies_one_byte_and_returns (r : Nat → Word) (m : Memory)
       v.code.afterStore 8 (r 1) v.codeSafe
     exact codeFrame.afterStore 1
       (((frameMemory m (r 2) (r 1)) (q 11)).signExtend 64)
-      (by simpa only [hdst] using typedCodeSafe)
+      (by simpa only [hdst] using! typedCodeSafe)
   have slot : readLE out (q' 2) 8 = r 1 := by
     rw [hsp', hsp]
     change readLE (storeLE 1 (frameMemory m (r 2) (r 1)) (q 10)

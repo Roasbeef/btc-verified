@@ -81,7 +81,7 @@ theorem selects_first_table (r : Nat → Word) (m : Memory)
   symbol_step (MapAssign.entry, MapAssign.image, c2) 112 4 (.load 5 12 8 16)
   erw [read_selected r m owner _ _ dirSafe.1 dirSafe.2, v.mapHeader.2.1]
   symbol_step (MapAssign.entry, MapAssign.image, c2) 116 4 (.bne 5 0 16)
-  rw [if_pos (bne_iff_ne.mpr v.directoryNonnil)]
+  rw [ite_eq_left (bne_iff_ne.mpr v.directoryNonnil)]
   symbol_step (MapAssign.entry, MapAssign.image, c2) 132 4 (.load 5 12 8 24)
   erw [read_selected r m owner _ _ lenSafe.1 lenSafe.2, v.mapHeader.2.2]
   symbol_step (MapAssign.entry, MapAssign.image, c2) 136 4 (.bne 5 0 26)

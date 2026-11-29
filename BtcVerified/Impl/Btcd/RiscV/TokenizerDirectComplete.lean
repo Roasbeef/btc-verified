@@ -81,7 +81,7 @@ theorem directPushTwo_finishes (r : Nat → Word) (m : Memory) (data ra : Word)
     directPushTwo_reaches_barrier_choice r m data s width h.code h.frameCode
       h.frameCapacity h.cursorCode h.capacity h.opcode h.first h.second
   have disabled : readLE (directPayloadMemory r m) directBarrierFlag 4 = 0 := h.cursorFlag
-  rw [if_pos disabled] at bChoice
+  rw [ite_eq_left disabled] at bChoice
   obtain ⟨bPC, b6, bKeep⟩ := bChoice
   obtain ⟨_, _, h5, _, _, _, _, _, _, keep⟩ := width
   have s10 : s.regs 10 = r 10 := keep 10 (by decide) (by decide) (by decide)

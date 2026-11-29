@@ -241,7 +241,7 @@ theorem returns_true (r : Nat → Word) (m : Memory) (op : UInt8) (tail : List U
     Finishes ⟨entry, r, m⟩ (fun s => s.pc = r 1 ∧ s.regs 1 = r 1 ∧ s.regs 2 = r 2 ∧
       s.regs 10 = 1 ∧ s.regs 27 = r 27 ∧ readLE s.mem (frame (r 2)) 8 = r 1 ∧
       Protects (r 2) m s.mem) ∧ Script.OpSuccessScan.scan (op :: tail) = .found := by
-  refine ⟨?_, by rw [Script.OpSuccessScan.scan, if_pos success]⟩
+  refine ⟨?_, by rw [Script.OpSuccessScan.scan, ite_eq_left success]⟩
   obtain ⟨⟨pc, x, live⟩, prefixSteps, call⟩ := calls_map_with_first_token r m op tail t
   have pcEq : pc = mapEntry := call.1
   subst pc
