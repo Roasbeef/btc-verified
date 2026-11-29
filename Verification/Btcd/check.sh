@@ -1,0 +1,20 @@
+#!/bin/sh
+# Replay the two toolchains against the same contract source.
+set -eu
+proof=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+root=$(CDPATH='' cd -- "$proof/../.." && pwd)
+perennial=$(CDPATH='' cd -- "${1:?supply the pinned Perennial checkout}" && pwd)
+python3 "$proof/generate.py" "$perennial"
+(cd "$root" && lake build BtcVerified.Impl.Btcd.Refinement)
+cd "$perennial"
+lake build Perennial.Proof.time.Time__sec Perennial.Spec.time.Unix Perennial.Golang.Theory.IfJoin
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+mkdir -p "$out/BtcVerified/Impl/Btcd"
+LEAN_PATH="$out:$(lake env printenv LEAN_PATH)"
+export LEAN_PATH
+lean -DwarningAsError=true --root="$root" -o "$out/BtcVerified/Impl/Btcd/Finality.olean" "$root/BtcVerified/Impl/Btcd/Finality.lean"
+for module in BtcdGoose Unix Proof Audit; do
+    lean -DwarningAsError=true --root="$proof" -o "$out/$module.olean" "$proof/$module.lean"
+done
+echo "Checked the Goose finality proof, Unix seconds, and their axiom dependencies."

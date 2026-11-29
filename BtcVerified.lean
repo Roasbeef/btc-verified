@@ -44,6 +44,8 @@ import BtcVerified.Consensus.Activation.LockTime
 import BtcVerified.Consensus.ApplyChecked
 import BtcVerified.BitVM.BitCommitment
 import BtcVerified.Impl.BitcoinCore.Merkle
+import BtcVerified.Impl.Btcd.Finality
+import BtcVerified.Impl.Btcd.Refinement
 import BtcVerified.Packed.Codec
 import BtcVerified.Consensus.Rule.Composition
 import BtcVerified.Consensus.Activation.Finality

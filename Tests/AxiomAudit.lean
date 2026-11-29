@@ -242,6 +242,13 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcVerified.Block.witnessCommits_binding
 #assert_axioms BtcVerified.Block.witnessCommits
 
+/-! ## btcd absolute finality -/
+
+#assert_axioms BtcVerified.Impl.Btcd.rangeIndex_progress
+#assert_axioms BtcVerified.Impl.Btcd.rangeIndex_wellFounded
+#assert_axioms BtcVerified.Impl.Btcd.scanSequences_bounded
+#assert_axioms BtcVerified.Impl.Btcd.scanSequences_result
+#assert_axioms BtcVerified.Impl.Btcd.finality_eq_isLockTimeSatisfied
 /-! ## Bitcoin Core's ComputeMerkleRoot -/
 
 #assert_axioms BtcVerified.Impl.BitcoinCore.computeRoot_eq_root
