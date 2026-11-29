@@ -4,6 +4,8 @@ import BtcVerified.Crypto.Secp256k1.Point
 import BtcVerified.Crypto.Secp256k1.PubKey
 import BtcVerified.Crypto.Secp256k1.TaggedHash
 import BtcVerified.Crypto.Secp256k1.Schnorr
+import BtcVerified.Crypto.Secp256k1.Der
+import BtcVerified.Crypto.Secp256k1.Ecdsa
 /-!
   # secp256k1 and BIP340 (umbrella)
 

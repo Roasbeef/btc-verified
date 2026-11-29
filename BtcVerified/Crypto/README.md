@@ -130,3 +130,39 @@ Why it matters: signature checks decide most spends, and the Go-source proof
 of btcd's Script engine treats its cryptographic calls as trusted against
 exactly these definitions.
 [Curve and keys](Secp256k1/) · [Vectors](../../Tests/Secp256k1.lean) · [BIP340](https://bips.dev/340/)
+
+## ECDSA verification and DER signature parsing
+
+Legacy and SegWit v0 signatures are ECDSA over secp256k1, encoded in DER.
+Consensus parses them two ways: every signature goes through the tolerant
+parser Bitcoin Core calls `ecdsa_signature_parse_der_lax`, and after BIP66 a
+signature must first pass the strict encoding check. `Der.isStrict` and
+`Der.parseLax` are those two rules, and `Ecdsa.verifyEncoded` is the whole
+check from key, signature and digest bytes, including the normalisation of
+`s` that makes consensus accept both `s` and `n - s`.
+
+Checked claims:
+
+- `Der.isValidSignatureEncoding_append_singleton`: BIP66's check on a
+  signature with its hash-type byte equals `isStrict` on the signature
+  without it, for every hash-type byte.
+- `Der.parseLax_eq_parseStrict`: on a strict encoding whose integers are
+  below the group order, the tolerant parser returns the same pair.
+- `Der.parseLax_lt`: the tolerant parser never returns a value at or above
+  the group order; an overflowing integer yields zero.
+- `Ecdsa.verify_eq_false_of_r_eq_zero` and its three companions:
+  verification rejects `r` or `s` equal to zero or at or above the order.
+- `Ecdsa.verifyLowS_sub` and `Ecdsa.verifyEncoded_eq_of_parseLax_sub`: the
+  verdict is the same for `s` and `n - s`.
+
+Sixty-six Wycheproof rows covering every flag in its secp256k1 file pass
+with strict checking on and off. On all 476 rows the strict verdict equals
+Wycheproof's; 35 rows it marks invalid are accepted by the tolerant parser,
+each for a documented encoding reason. Correctness against signing and the
+inverse property of `scalarInv` wait on the group law and primality in
+[issue #5](https://github.com/Roasbeef/btc-verified/issues/5).
+
+Why it matters: the difference between the two parsers is consensus
+history, and a rule that got either wrong would disagree with the chain
+before or after BIP66.
+[DER](Secp256k1/Der.lean) · [ECDSA](Secp256k1/Ecdsa.lean) · [Vectors](../../Tests/Ecdsa.lean) · [BIP66](https://bips.dev/66/)

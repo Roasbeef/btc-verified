@@ -12,3 +12,4 @@ import Tests.ScriptHashes
 import Tests.Secp256k1
 import Tests.Sighash
 import Tests.Taproot
+import Tests.Ecdsa

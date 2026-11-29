@@ -186,6 +186,21 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcVerified.Secp256k1.taggedHash_length
 #assert_axioms BtcVerified.Secp256k1.Schnorr.verify_eq_false_of_pubkey_length_ne
 #assert_axioms BtcVerified.Secp256k1.Schnorr.verify_eq_false_of_sig_length_ne
+#assert_axioms BtcVerified.Secp256k1.Der.isValidSignatureEncoding_append_singleton
+#assert_axioms BtcVerified.Secp256k1.Der.length_le_of_isStrict
+#assert_axioms BtcVerified.Secp256k1.Der.le_length_of_isStrict
+#assert_axioms BtcVerified.Secp256k1.Der.isStrict_iff_parseStrict_isSome
+#assert_axioms BtcVerified.Secp256k1.Der.parseLax_of_parseStrict
+#assert_axioms BtcVerified.Secp256k1.Der.parseLax_eq_parseStrict
+#assert_axioms BtcVerified.Secp256k1.Der.parseLax_lt
+#assert_axioms BtcVerified.Secp256k1.Ecdsa.verify_eq_false_of_r_eq_zero
+#assert_axioms BtcVerified.Secp256k1.Ecdsa.verify_eq_false_of_s_eq_zero
+#assert_axioms BtcVerified.Secp256k1.Ecdsa.verify_eq_false_of_le_r
+#assert_axioms BtcVerified.Secp256k1.Ecdsa.verify_eq_false_of_le_s
+#assert_axioms BtcVerified.Secp256k1.Ecdsa.verifyLowS_sub
+#assert_axioms BtcVerified.Secp256k1.Ecdsa.verifyEncoded_eq_verifyLowS
+#assert_axioms BtcVerified.Secp256k1.Ecdsa.verifyEncoded_eq_of_parseLax_sub
+#assert_axioms BtcVerified.Secp256k1.Ecdsa.verifyEncoded_eq_false_of_not_isStrict
 
 
 /-! ## Transaction ids -/
