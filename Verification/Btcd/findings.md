@@ -1,0 +1,79 @@
+# Findings register
+
+Each entry is a place where btcd's Go code, the Lean spend rule, a BIP or Bitcoin Core disagree, or where a proof needed an assumption the tools did not supply. An entry records the input, what each side does, whether a spend can reach it, how it was found and what was done. Entries keep their number; when the status changes, edit the status line and add the commit. Decisions that follow from a finding live in the [decision register](decisions.md), dated measurements in the [lab notebook](log.md). [Verification ladder](../../wiki/verification-ladder.md) · [Current handoff](../../docs/next.md)
+
+## How these were found
+
+None came from running btcd against btcd. Each surfaced when a Go function had to be given an exact contract and that contract was compared with a definition written independently from the BIP or from Bitcoin Core's source.
+
+1. Fork step 6 moved all spend-path cryptography behind one package, `internal/scriptcrypto`. Each function's doc comment had to state its exact accept and reject conditions, because those comments become the trusted contracts. The fork's tests then compared every wrapper with an independent rendering of the documented conditions, written from the BIP text. Findings 1 and 2 are where that rendering and btcec disagreed.
+2. The Lean contracts for the same functions (`Txscript/Crypto/Contracts.lean`) were each cross-checked three ways: the Go doc comment, the Lean specification, and the btcec source. A contract is a statement that the Go function equals a Lean function, so it cannot be written down where the two differ. Findings 3 to 8 are the places it could not.
+3. The stack proofs (`Txscript/Stack/`) state each method as a list equation for every input. Findings 9 to 11 are inputs where the equation fails or the translated program cannot step.
+
+The Go-side behaviour in findings 3 and 5 was confirmed by executing the fork. The Bitcoin Core side of findings 3, 4 and 5 is the Lean transcription of Core's parser (`Secp256k1.Der.parseLax`, written from `pubkey.cpp` v28.0); Core itself was not executed.
+
+## Summary
+
+| # | Finding | Reachable by a spend | Status |
+| --- | --- | --- | --- |
+| 1 | Schnorr `s >= n` accepted | Only with a signature whose `s` is below about 2^128 | Fixed in the fork (`8bd1354`) |
+| 2 | TapTweak `>= n` reduced instead of failing | Needs a tweak hash above `n`, about 2^-128 | Fixed on the engine path (`f437783`); exported helpers in progress |
+| 3 | Pre-BIP66 parser rejects long-form lengths Core accepts | Yes, with strict DER off | Fix in progress: port Core's lax parser |
+| 4 | Pre-BIP66 parser rejects a mismatched sequence length Core ignores | Yes, with strict DER off | Fix in progress with finding 3 |
+| 5 | DER parser accepts a trailing byte | No: the engine's BIP66 check rejects first | Recorded; removed by the single-parser change if adopted |
+| 6 | Tweaked key at infinity returned as a zero key | Needs a discrete logarithm | Fixed on the engine path (`ccd09aa`); exported helpers in progress |
+| 7 | Low-S normalisation differs between Go and the rule | No verdict differs if the curve group law holds | Carried as a named hypothesis; [issue #5](https://github.com/Roasbeef/btc-verified/issues/5) |
+| 8 | Hash and message length preconditions | No: the engine always passes 32 bytes | Stated as contract preconditions |
+| 9 | Goose passes `int32` slice bounds unconverted | Not a behaviour difference | Assumption `SliceInt32Semantics`; fork change in progress |
+| 10 | `RotN` wraps in `int32` | No: the engine calls it with 1 or 2 | Bound stated as a hypothesis |
+| 11 | `scriptNum.Bytes` panics on the minimum 64-bit integer | Open: handler proofs must show operands cannot reach it | Precondition on `wpBytes` and `wpPushInt` |
+
+## 1 · btcec accepts a Schnorr signature with `s >= n`
+
+BIP340 verification fails if `s >= n`, and Bitcoin Core does. btcec v2.5.0's `schnorr.ParseSignature` checks the overflow result of `SetByteSlice` for `r` and discards it for `s`, so an oversized `s` is reduced modulo `n` and the signature can verify. A valid signature `(r, s)` with `s < 2^256 - n` has a second accepted encoding `(r, s + n)`. That needs `s` below about 2^128, an event of probability about 2^-128 per signature.
+
+Upstream btcd fixed this in commit `83d081a` (7 July 2026), the commit directly after the v0.26.0 pin, released in btcec v2.5.1. The fork rejects `s >= n` inside the boundary whichever btcec is linked (`8bd1354`). The btcec bump itself is blocked by an unrelated vet failure ([issue #9](https://github.com/Roasbeef/btc-verified/issues/9)). [Decision D14](decisions.md#d14--fix-the-two-bip-deviations-in-the-fork-rather-than-model-them) · [Lean rule](../../BtcVerified/Crypto/Secp256k1/Schnorr.lean)
+
+## 2 · A TapTweak at or above `n` is reduced modulo `n`
+
+BIP341 says to fail if the tweak `t = TapTweak(P || root)` is at or above the group order. `txscript.ComputeTaprootOutputKey` calls `SetBytes` on the tweak and ignores the overflow result. Upstream master still does. Triggering it needs a tagged hash above `n`, about 2^-128.
+
+The engine path fails the commitment since `f437783`. The exported helpers `ComputeTaprootOutputKey`, `ComputeTaprootKeyNoScript`, `TweakTaprootPrivKey`, `VerifyTaprootLeafCommitment` and `TapscriptProof.ToControlBlock` are off the engine path and are being fixed in the fork's second round. [Lean rule](../../BtcVerified/Script/Taproot/Tweak.lean)
+
+## 3 · The pre-BIP66 parser rejects long-form lengths
+
+Input: `30 81 06 02 01 01 02 01 01`, a signature whose sequence length uses the one-byte long form. Bitcoin Core parses every ECDSA signature with `ecdsa_signature_parse_der_lax`, which reads this as `(r, s) = (1, 1)`. btcd's path for signatures when strict DER is off (btcec's `parseSig` with `der = false`) rejects it; `ECDSASignatureParsesBER` returns false on the fork. An integer length byte at or above `0x80` is likewise read as a short length by btcd and as a long-form prefix by Core.
+
+This matters only when the DERSIG flag is off, that is for blocks before BIP66 activated. Mainnet history is fixed and btcd syncs it, so no existing block is affected; a network where BIP66 is not active from the start could be. Where `r` is the x coordinate of a curve point, a key can be recovered under which `(r, s)` verifies, so verdicts do differ on such inputs. The fork is replacing this path with a Go port of Core's lax parser, written so that Goose translates it and it can be proved equal to `Der.parseLax`. [Witness theorems](Txscript/Crypto/Spec.lean) (`parseLax_longForm`, `parseSignature_longForm`) · [Lean parser](../../BtcVerified/Crypto/Secp256k1/Der.lean)
+
+## 4 · The pre-BIP66 parser rejects a sequence length that does not match
+
+Input: `30 07 02 01 01 02 01 01 00`. Core's lax parser ignores the sequence length and any bytes after `s`, giving `(1, 1)`. btcd's pre-BIP66 path rejects. Same reach and same fix as finding 3. Witnesses: `parseLax_seqLength`, `parseSignature_seqLength`.
+
+## 5 · The strict-DER parser accepts a trailing byte
+
+Input: `30 06 02 01 01 02 01 01 00`. btcec's DER parser accepts it; `Der.isStrict` (BIP66) rejects it. No verdict differs, because the engine's own signature-encoding check runs first and rejects. It is recorded because it makes the parse function alone unequal to the BIP66 rule. Witnesses: `parseSignature_der_trailing`, `isStrict_trailing`.
+
+## 6 · A tweaked key at infinity is returned as a zero key
+
+If `P + t·G` is the point at infinity, BIP341 and Core fail. The fork's `taprootOutputKeyFromTweak` returned a zero key with even parity and no error, so the engine would have compared 32 zero bytes with the witness program. Reaching it needs `t = -log(P)` where `t` is itself the tweak hash of `P`; no input is known. Fixed on the engine path in `ccd09aa`, with a constructed test (`d` known, `t = n - d`). The exported helpers of finding 2 have the same behaviour and are in the same fix. Witness: `outputKeyOfPoint_infinity`.
+
+## 7 · Low-S normalisation
+
+Core normalises `s` to the low half before verifying, so the Lean rule's `Ecdsa.verifyEncoded` does too. btcec verifies `s` as given. The two verdicts agree exactly when verification is invariant under `s ↦ n - s`, which follows from the curve group law. The group law is not yet proved for the Lean curve specification, so the ECDSA triples that reach the rule take `VerifyNegSInvariant` as a named hypothesis. [Definition](Txscript/Crypto/Spec.lean) · [Issue #5](https://github.com/Roasbeef/btc-verified/issues/5)
+
+## 8 · Length preconditions on hashes and messages
+
+For an ECDSA hash that is not 32 bytes, the library uses the first `min(len, 32)` bytes where the Lean rule rejects. For Schnorr, Go requires a 32-byte message where `Schnorr.verify` accepts any length. The engine only ever passes 32-byte digests, so both are preconditions of the contracts.
+
+## 9 · Goose passes `int32` slice bounds unconverted
+
+`stack.nipN` slices with `int32` bounds (`s.stk[:sz-1]`). Goose converts an index expression to `int` but not slice bounds, and Perennial's slice rule only steps on 64-bit bounds, so the translated `nipN` cannot step in the model. This is a gap in the tools, not a difference in behaviour. The stack proofs carry the missing rule as the typeclass hypothesis `SliceInt32Semantics`. The fork's second round changes those bounds to `int`, after which the hypothesis can be dropped; the upstream fix belongs in Goose. [Hypothesis](Txscript/Stack/SliceInt32.lean)
+
+## 10 · `RotN` wraps in `int32`
+
+`entry := 3*n - 1` wraps for `n` between 1,431,655,766 and 2^31 - 1, giving a small positive index, so Go rotates a short stack and returns nil where the list rule fails. The engine calls `RotN` only with 1 and 2. `wpRotN` assumes `3n ≤ 2^31`. The corresponding `2n - 1` in `SwapN` and `OverN` also wraps, but to a negative value on which Go errors, as the rule does; `sint_two_mul_sub_one` proves that. [Proof](Txscript/Stack/Loops.lean)
+
+## 11 · `scriptNum.Bytes` panics on the minimum 64-bit integer
+
+For `n = -2^63`, negation overflows, the loop does not run, and the code indexes an empty slice. `ScriptNum.encode` is total. `wpBytes` and `wpPushInt` assume `n ≠ -2^63`. Each arithmetic handler proof must discharge that from its operand bounds: operands are at most four bytes, so results fit in five. [Proof](Txscript/Stack/Push.lean)

@@ -12,6 +12,8 @@ The unchanged-ELF proofs target the RISC-V binary whose digest starts with `58bd
 
 The [lab notebook](../Verification/Btcd/log.md#2026-11-29--probing-the-opcode-map) records the latest instruction and memory checks. The [Go source proof](../Verification/Btcd/README.md) has its own toolchain and replay.
 
+Every disagreement found so far between btcd, the BIPs, Bitcoin Core and the Lean rule is listed in the [findings register](../Verification/Btcd/findings.md), with its input, reach and status. Add an entry there whenever a proof needs a new precondition or a contract cannot be stated.
+
 ## Reading order
 
 1. The [verification ladder](../wiki/verification-ladder.md) gives the overall plan and what each rung trusts. The [consensus verification roadmap](../reports/Bitcoin%20consensus%20verification%20roadmap.md) explains the shared Lean rule, the role of Goose and the separate obligations for each binary and architecture.
