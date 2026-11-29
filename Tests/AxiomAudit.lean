@@ -339,6 +339,7 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.AssignHash.calls_hasher
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.AssignHash.hashes_key_before_insert
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.AssignTableEntry.selects_first_table
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.AssignEmptyGroup.reaches_empty_vacancy_search
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.ProbeSequence.visits_once
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.ProbeSequence.reaches_vacancy
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.MapKeys.contains_eq

@@ -124,6 +124,7 @@ func main() {
 		"BtcVerified.Impl.Btcd.RiscV.SuccessAssignHash",
 		"BtcVerified.Impl.Btcd.RiscV.SuccessAssignHashReturn",
 		"BtcVerified.Impl.Btcd.RiscV.SuccessAssignTableEntry",
+		"BtcVerified.Impl.Btcd.RiscV.SuccessAssignEmptyGroup",
 		"BtcVerified.Impl.Btcd.RiscV.SuccessMapInit",
 		"Tests.AxiomAudit",
 	).Run())
