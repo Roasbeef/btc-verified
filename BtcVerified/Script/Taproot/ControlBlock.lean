@@ -39,7 +39,7 @@ structure ControlBlock where
   internalKey : List UInt8
   /-- The merkle path `e_0, …, e_{m-1}`, 32 bytes each, leaf to root. -/
   path : List (List UInt8)
-  deriving DecidableEq, Repr
+  deriving DecidableEq
 
 namespace ControlBlock
 
