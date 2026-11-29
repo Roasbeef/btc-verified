@@ -13,9 +13,8 @@ import Lean
 
   Checks the transitive axiom dependencies of every `stack` method triple
   against the repository's allowlist: `propext`, `Classical.choice`,
-  `Quot.sound`. Perennial's Go semantics and the one added slice rule,
-  `SliceInt32Semantics`, are typeclass parameters of each theorem, never
-  axioms.
+  `Quot.sound`. Perennial's Go semantics is a typeclass parameter of each
+  theorem, never an axiom; no slice rule beyond Perennial's own is assumed.
 -/
 
 open Lean Elab Command in
