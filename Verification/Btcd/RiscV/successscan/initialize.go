@@ -47,13 +47,29 @@ func initializeMap(a *artifact.Artifact, images []artifact.Image, keys artifact.
 			call.Regs[10] == 0x4c9920 && call.Regs[11] == fixtureMap &&
 			call.Regs[12] == keys.Address+uint64(i),
 			"initializer key %d: wrong mapassign call", i)
-		got := vm.Run(assign.Address, 0, copyBytes.Address, afterAssign, 2000)
+		hashed := vm.Run(assign.Address, 0, 0, assign.Address+96, 2000)
+		assignSP := uint64(initFrame - 168)
+		hash := byteHash(key)
+		require(hashed.PC == assign.Address+96 && hashed.Regs[1] == assign.Address+96 &&
+			hashed.Regs[2] == assignSP && hashed.Regs[10] == hash &&
+			hashed.Regs[27] == goroutine && vm.Read(fixtureMap+34, 1)[0] == 0,
+			"initializer key %d: wrong byte hash return", i)
+		selected := vm.Run(assign.Address+96, 0, 0, assign.Address+282, 200)
+		require(selected.PC == assign.Address+282 && selected.Regs[2] == assignSP &&
+			selected.Regs[5] == tableObject && selected.Regs[10] == hash &&
+			selected.Regs[12] == fixtureMap && selected.Regs[27] == goroutine &&
+			slices.Equal(selected.Writes, []unicorn.Store{
+				{Address: assignSP + 88, Size: 8, Value: hash},
+				{Address: fixtureMap + 34, Size: 1, Value: 1},
+			}) && vm.Read(fixtureMap+34, 1)[0] == 1,
+			"initializer key %d: wrong table selection", i)
+		got := vm.Run(assign.Address+282, 0, copyBytes.Address, afterAssign, 2000)
 		require(got.PC == afterAssign && got.Regs[1] == afterAssign && got.Regs[2] == initFrame &&
 			got.Regs[27] == goroutine, "initializer key %d: wrong mapassign return", i)
 		require(got.Watched && got.WatchRegs[10] == got.Regs[10]-1 &&
 			got.WatchRegs[11] == keys.Address+uint64(i) && got.WatchRegs[12] == 1,
 			"initializer key %d: native key copy did not receive the exact source and destination", i)
-		for _, store := range slices.Concat(call.Writes, got.Writes) {
+		for _, store := range slices.Concat(call.Writes, hashed.Writes, selected.Writes, got.Writes) {
 			require(store.Address+uint64(store.Size) <= successMapSlot || store.Address >= successMapSlot+8,
 				"initializer key %d: map slot was written before publication", i)
 		}
@@ -86,6 +102,6 @@ func initializeMap(a *artifact.Artifact, images []artifact.Image, keys artifact.
 	}{{fixtureMap, 48}, {directory, 8}, {tableObject, 32}, {groupArray, len(wantGroups)}, {successMapSlot, 8}} {
 		heap = append(heap, artifact.Image{Address: region.address, Bytes: vm.Read(region.address, region.size)})
 	}
-	fmt.Printf("Linked initializer inserted and published all %d keys from its ELF literal. The live groups matched independent placement.\n", len(keys.Bytes))
+	fmt.Printf("Linked initializer hashed, selected the table, inserted and published all %d keys from its ELF literal. The live groups matched independent placement.\n", len(keys.Bytes))
 	return heap
 }
