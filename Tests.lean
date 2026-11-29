@@ -14,3 +14,4 @@ import Tests.Sighash
 import Tests.Taproot
 import Tests.Ecdsa
 import Tests.ScriptInterpreter
+import Tests.ScriptSpend

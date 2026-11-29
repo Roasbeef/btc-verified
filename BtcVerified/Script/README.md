@@ -213,6 +213,55 @@ Why it matters: this is the function a spend verdict is built from, and the
 one the btcd engine proof will be stated against.
 [Interpreter](Interpreter/) · [Vectors and harness](../../Tests/ScriptInterpreter/) · [Bitcoin Core v28.0 `EvalScript`](https://github.com/bitcoin/bitcoin/blob/v28.0/src/script/interpreter.cpp#L406)
 
+## Spend modes and the `ScriptCheck` value
+
+`scriptCheck flags` is the per-input spend verdict: given the coins a
+transaction spends, an input index and the transaction, it decides whether
+that input satisfies the script of the output it spends. It instantiates the
+`ScriptCheck` parameter the transaction rules take. `verifyScript` is Bitcoin
+Core's `VerifyScript` under the consensus flags: the legacy rule, P2SH,
+native and P2SH-wrapped SegWit v0, Taproot key and script paths with the
+Tapscript success scan, and the upgrade paths for unknown witness versions
+and leaf versions. `SpendContext.signatureChecker` connects the interpreter
+to the three signature hashes, ECDSA and Schnorr verification, and the
+lock-time and sequence checks.
+
+Checked claims:
+
+- `verifyScript_none` and `verifyScript_none_witness`: with every flag off,
+  the verdict is the plain scriptSig-then-scriptPubKey rule and ignores the
+  witness.
+- `verifyScript_v0_wrongLength`: under the witness flag, a version 0 program
+  that is neither 20 nor 32 bytes never verifies.
+- `verifyWitnessProgram_upgradable` and `verifyScript_upgradable`: an unknown
+  witness version succeeds for every witness, under Core's exact conditions,
+  including that the program itself must be a true stack item.
+- `verifyWitnessProgram_keyPath_eq_ok_iff`: a Taproot key-path spend succeeds
+  exactly when the signature's hash type is valid and `Schnorr.verify`
+  accepts the output key on the BIP341 digest.
+- `verifyWitnessProgram_opSuccess`: a Tapscript leaf containing a success
+  opcode succeeds for every witness that passes the commitment check.
+- `scriptCheck_of_length_ne`: a coin list whose length differs from the
+  input count is rejected.
+- `findAndDelete_eq_sighash_findAndDelete` and
+  `isValidSignatureEncoding_eq_der`: the interpreter's copies of pattern
+  deletion and the BIP66 check equal the signature-hash and DER definitions
+  on every input.
+
+Agreement with Bitcoin Core v28.0 test data: 750 of 750 runnable rows of
+`script_tests.json` on both verdict and error name, all 120 rows of
+`tx_valid.json`, all 70 script-decided rows of `tx_invalid.json`, and 4,136
+of 4,136 checks over all 2,244 entries of `script_assets_test.json`, which
+cover Taproot script paths, annexes and Tapscript signatures. The build
+keeps a 22-entry asset sample; the full asset run takes about an hour and a
+half and is started by hand, as the test file describes. The 457
+`script_tests.json` rows that expect failure only because of a policy flag
+are not judged, since the rule models consensus flags only.
+
+Why it matters: this is the independent rule. A proof about an
+implementation's script engine is a proof that it returns this verdict.
+[Spend modes](Spend/) · [Vectors and full run](../../Tests/ScriptSpend/) · [Bitcoin Core v28.0 `VerifyScript`](https://github.com/bitcoin/bitcoin/blob/v28.0/src/script/interpreter.cpp#L1967)
+
 ## Tapscript success opcodes
 
 Once the Taproot commitment has been checked, BIP342 looks for a success
