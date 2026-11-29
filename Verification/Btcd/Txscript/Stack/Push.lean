@@ -134,7 +134,7 @@ variable [txscript.v2.stack.TypeAssumptions] [txscript.v2.scriptNum.TypeAssumpti
 
 attribute [-instance] go.SliceSemantics.composite_literal_slice
 
-theorem wpBytesTest (n : w64) (notMin : sint.Z n ≠ -2 ^ 63) :
+theorem wpBytes (n : w64) (notMin : sint.Z n ≠ -2 ^ 63) :
     {{ (True : IProp GF) }}
       (App (Val #(methods txscript.v2.scriptNum.ty go!"Bytes" #n))
         (Val #()))
@@ -372,14 +372,40 @@ theorem wpBytesTest (n : w64) (notMin : sint.Z n ≠ -2 ^ 63) :
         conv => lhs; rw [← Hsplit]
         simp
 
-theorem wpPushIntTest (s : Loc) (minimal : Bool) (items : List (List w8)) (n : w64) :
+/-- `int64` is not an interface type. Perennial has this instance for the
+`go.Named` constructor but not for the predeclared name `go.int64`, which type
+class search does not unfold; resolving a method of a named integer type such
+as `scriptNum` needs it. -/
+instance notInterface_int64 : go.NotInterface go.int64 := ⟨by unfold go.int64; trivial⟩
+
+theorem wpPtrBytes (p : Loc) (n : w64) (notMin : sint.Z n ≠ -2 ^ 63) :
+    {{ (p ↦ n : IProp GF) }}
+      (App (Val #(methods (go.GoType.PointerType txscript.v2.scriptNum.ty) go!"Bytes" #p))
+        (Val #()))
+    {{ (sl : GoSlice), RET #sl; p ↦ n ∗ ∃ bs : List w8, sl ↦* bs ∗
+        ⌜bs.map UInt8.ofBitVec = _root_.BtcVerified.Script.ScriptNum.encode (sint.Z n)⌝ }} := by
+  wp_start as Hp
+  wp_auto
+  wp_apply wpBytes n notMin as %sl Hsl
+  iapply HΦ
+  iframe
+
+theorem wpPushInt (s : Loc) (minimal : Bool) (items : List (List w8)) (n : w64)
+    (notMin : sint.Z n ≠ -2 ^ 63) :
     {{ (ownStack s minimal items : IProp GF) }}
       (App (Val (s @!! go.GoType.PointerType txscript.v2.stack.ty @!! go!"PushInt"))
         (Val #n))
-    {{ RET #(); True }} := by
+    {{ RET #(); ∃ bs : List w8,
+        ⌜bs.map UInt8.ofBitVec = _root_.BtcVerified.Script.ScriptNum.encode (sint.Z n)⌝ ∗
+        ownStack s minimal (bs :: items) }} := by
   wp_start as Hstack
   wp_auto
-  trace_state
-  sorry
+  wp_apply wpPtrBytes val_ptr n notMin $$ [$val] as %sl ⟨-, %bs, Hsl, %Hbs⟩
+  imod ownSlice_persist $$ Hsl with #Hsl
+  wp_apply wpPushByteArray s minimal items sl bs $$ [$Hstack $Hsl] as Hstack
+  iapply HΦ
+  iexists bs
+  iframe
+  ipureintro; exact Hbs
 end
 end Perennial
