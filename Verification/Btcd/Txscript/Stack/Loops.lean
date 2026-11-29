@@ -315,5 +315,245 @@ theorem wpOverN (s : Loc) (minimal : Bool) (items : List (List w8)) (n : w32)
     iframe
     ipureintro; rfl
 
+theorem wpSwapN (s : Loc) (minimal : Bool) (items : List (List w8)) (n : w32)
+    (fits : items.length < 2 ^ 31) :
+    {{ (ownStack s minimal items : IProp GF) }}
+      (App (Val (s @!! go.GoType.PointerType txscript.v2.stack.ty @!! go!"SwapN"))
+        (Val #n))
+    {{ (err : GoInterface), RET #err;
+       if sint.Z n < 1 then
+         ⌜err = stackError go!"attempt to swap fewer than one stack item"⌝ ∗
+           ownStack s minimal items
+       else if 2 * (sint.Z n).toNat ≤ items.length then
+         ⌜err = interface.nil⌝ ∗ ownStack s minimal
+           ((items.take (2 * (sint.Z n).toNat)).drop ((sint.Z n).toNat) ++
+             (items.take ((sint.Z n).toNat) ++ items.drop (2 * (sint.Z n).toNat)))
+       else
+         ⌜err = stackError go!"index is invalid for stack size"⌝ ∗
+           ownStack s minimal items }} := by
+  wp_start as Hstack
+  wp_auto
+  wp_if_destruct
+  · simp only [txscript.v2.ErrInvalidStackOperation]
+    wp_apply wpScriptError
+    have Hlt : sint.Z n < 1 := by simpa using Hif
+    simp only [Hlt, ↓reduceIte]
+    iapply HΦ
+    iframe
+    ipureintro; rfl
+  have Hpos : ¬ sint.Z n < 1 := by
+    have : sint.Z (W32 1) = 1 := rfl
+    omega
+  simp only [Hpos, ↓reduceIte]
+  have Hentry := sint_two_mul_sub_one n (by omega)
+  -- Loop invariant: after `k` iterations the counter `i` is `n - k` and the
+  -- top `2 * n` items are rotated by `k` places: the original items
+  -- `2 * n - k .. 2 * n - 1` are on top of the items `0 .. 2 * n - k - 1`. An
+  -- iteration can only have run if the stack has `2 * n` items. Its length
+  -- does not change. The termination measure is `i`, which each backedge
+  -- decreases by one.
+  ihave IH : iprop(∃ (i : w32) (k : Nat),
+      "i" ∷ i_ptr ↦ i ∗
+      "Hstack" ∷ ownStack s minimal
+        ((items.take (2 * (sint.Z n).toNat)).drop (2 * (sint.Z n).toNat - k) ++
+          (items.take (2 * (sint.Z n).toNat - k) ++ items.drop (2 * (sint.Z n).toNat))) ∗
+      "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i + k = sint.Z n ∧
+        (k = 0 ∨ 2 * (sint.Z n).toNat ≤ items.length)⌝) $$ [i Hstack]
+  · iexists n, 0
+    simp only [Nat.sub_zero, List.drop_take_self, List.nil_append, List.take_append_drop]
+    iframe
+    ipureintro; exact ⟨by omega, by omega, Or.inl trivial⟩
+  wp_for IH
+  wp_if_destruct
+  · have h0 : sint.Z (W32 0) = 0 := rfl
+    rw [h0] at Hif
+    have Hkn : k < (sint.Z n).toNat := by omega
+    by_cases Hn : 2 * (sint.Z n).toNat ≤ items.length
+    · wp_apply wpInternalNipN s minimal _ (W32 2 * n - W32 1)
+        (by rw [List.length_rotatePrefix _ _ _ (by omega) Hn]; omega) $$ [$Hstack]
+        as %so %err Hpost
+      have He : sint.Z (W32 2 * n - W32 1) = 2 * sint.Z n - 1 := by
+        rcases Hentry with ⟨-, h⟩ | ⟨h, -⟩
+        · exact h
+        · omega
+      have Hitem : stackItem ((items.take (2 * (sint.Z n).toNat)).drop
+            (2 * (sint.Z n).toNat - k) ++
+            (items.take (2 * (sint.Z n).toNat - k) ++ items.drop (2 * (sint.Z n).toNat)))
+            (W32 2 * n - W32 1) =
+          some (items[2 * (sint.Z n).toNat - 1 - k]'(by omega)) := by
+        simp only [stackItem, He, show 0 ≤ 2 * sint.Z n - 1 by omega, ↓reduceIte,
+          show (2 * sint.Z n - 1).toNat = 2 * (sint.Z n).toNat - 1 by omega]
+        exact List.getElem?_rotatePrefix items _ k (by omega) Hn
+      rw [Hitem]
+      dsimp only
+      icases Hpost with ⟨%Herr, #Hso, Hstack⟩
+      subst Herr
+      wp_auto
+      rw [He, show (2 * sint.Z n - 1).toNat = 2 * (sint.Z n).toNat - 1 by omega]
+      wp_apply wpPushByteArray s minimal _ so _ $$ [$Hstack $Hso] as Hstack
+      wp_for_post
+      iframe
+      iexists i - W32 1, k + 1
+      rw [List.cons_eraseIdx_rotatePrefix items _ k (by omega) Hn]
+      iframe
+      ipureintro
+      have : sint.Z (i - W32 1) = sint.Z i - 1 := by word
+      omega
+    · have Hk0 : k = 0 := by omega
+      subst Hk0
+      simp only [Nat.sub_zero, List.drop_take_self, List.nil_append, List.take_append_drop]
+      wp_apply wpInternalNipN s minimal items (W32 2 * n - W32 1) fits $$ [$Hstack]
+        as %so %err Hpost
+      have Hnone : stackItem items (W32 2 * n - W32 1) = none := by
+        simp only [stackItem]
+        split_ifs with h
+        · apply List.getElem?_eq_none
+          rcases Hentry with ⟨-, he⟩ | ⟨-, he⟩ <;> omega
+        · rfl
+      rw [Hnone]
+      dsimp only
+      icases Hpost with ⟨%Herr, Hstack⟩
+      obtain ⟨rfl, rfl⟩ := Herr
+      simp only [stackError]
+      wp_auto
+      wp_for_post
+      simp only [Hn, ↓reduceIte]
+      iapply HΦ
+      iframe
+      ipureintro; rfl
+  · have Hk : k = (sint.Z n).toNat := by
+      have : sint.Z (W32 0) = 0 := rfl
+      omega
+    have Hn : 2 * (sint.Z n).toNat ≤ items.length := by
+      rcases Hi.2.2 with h | h
+      · omega
+      · exact h
+    simp only [Hn, ↓reduceIte]
+    iapply HΦ
+    rw [← Hk, show 2 * k - k = k by omega]
+    iframe
+    ipureintro; rfl
+
+theorem wpRotN (s : Loc) (minimal : Bool) (items : List (List w8)) (n : w32)
+    (fits : items.length < 2 ^ 31) (small : 3 * sint.Z n ≤ 2 ^ 31) :
+    {{ (ownStack s minimal items : IProp GF) }}
+      (App (Val (s @!! go.GoType.PointerType txscript.v2.stack.ty @!! go!"RotN"))
+        (Val #n))
+    {{ (err : GoInterface), RET #err;
+       if sint.Z n < 1 then
+         ⌜err = stackError go!"attempt to rotate fewer than one stack item"⌝ ∗
+           ownStack s minimal items
+       else if 3 * (sint.Z n).toNat ≤ items.length then
+         ⌜err = interface.nil⌝ ∗ ownStack s minimal
+           ((items.take (3 * (sint.Z n).toNat)).drop (2 * (sint.Z n).toNat) ++
+             (items.take (2 * (sint.Z n).toNat) ++ items.drop (3 * (sint.Z n).toNat)))
+       else
+         ⌜err = stackError go!"index is invalid for stack size"⌝ ∗
+           ownStack s minimal items }} := by
+  wp_start as Hstack
+  wp_auto
+  wp_if_destruct
+  · simp only [txscript.v2.ErrInvalidStackOperation]
+    wp_apply wpScriptError
+    have Hlt : sint.Z n < 1 := by simpa using Hif
+    simp only [Hlt, ↓reduceIte]
+    iapply HΦ
+    iframe
+    ipureintro; rfl
+  have Hpos : ¬ sint.Z n < 1 := by
+    have : sint.Z (W32 1) = 1 := rfl
+    omega
+  simp only [Hpos, ↓reduceIte]
+
+  -- Loop invariant: after `k` iterations the counter `i` is `n - k` and the
+  -- top `3 * n` items are rotated by `k` places: the original items
+  -- `3 * n - k .. 3 * n - 1` are on top of the items `0 .. 3 * n - k - 1`. An
+  -- iteration can only have run if the stack has `3 * n` items. Its length
+  -- does not change. The termination measure is `i`, which each backedge
+  -- decreases by one.
+  ihave IH : iprop(∃ (i : w32) (k : Nat),
+      "i" ∷ i_ptr ↦ i ∗
+      "Hstack" ∷ ownStack s minimal
+        ((items.take (3 * (sint.Z n).toNat)).drop (3 * (sint.Z n).toNat - k) ++
+          (items.take (3 * (sint.Z n).toNat - k) ++ items.drop (3 * (sint.Z n).toNat))) ∗
+      "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i + k = sint.Z n ∧
+        (k = 0 ∨ 3 * (sint.Z n).toNat ≤ items.length)⌝) $$ [i Hstack]
+  · iexists n, 0
+    simp only [Nat.sub_zero, List.drop_take_self, List.nil_append, List.take_append_drop]
+    iframe
+    ipureintro; exact ⟨by omega, by omega, Or.inl trivial⟩
+  wp_for IH
+  wp_if_destruct
+  · have h0 : sint.Z (W32 0) = 0 := rfl
+    rw [h0] at Hif
+    have Hkn : k < (sint.Z n).toNat := by omega
+    by_cases Hn : 3 * (sint.Z n).toNat ≤ items.length
+    · wp_apply wpInternalNipN s minimal _ (W32 3 * n - W32 1)
+        (by rw [List.length_rotatePrefix _ _ _ (by omega) Hn]; omega) $$ [$Hstack]
+        as %so %err Hpost
+      have He : sint.Z (W32 3 * n - W32 1) = 3 * sint.Z n - 1 := by
+        have : 1 ≤ sint.Z n := by omega
+        word
+      have Hitem : stackItem ((items.take (3 * (sint.Z n).toNat)).drop
+            (3 * (sint.Z n).toNat - k) ++
+            (items.take (3 * (sint.Z n).toNat - k) ++ items.drop (3 * (sint.Z n).toNat)))
+            (W32 3 * n - W32 1) =
+          some (items[3 * (sint.Z n).toNat - 1 - k]'(by omega)) := by
+        simp only [stackItem, He, show 0 ≤ 3 * sint.Z n - 1 by omega, ↓reduceIte,
+          show (3 * sint.Z n - 1).toNat = 3 * (sint.Z n).toNat - 1 by omega]
+        exact List.getElem?_rotatePrefix items _ k (by omega) Hn
+      rw [Hitem]
+      dsimp only
+      icases Hpost with ⟨%Herr, #Hso, Hstack⟩
+      subst Herr
+      wp_auto
+      rw [He, show (3 * sint.Z n - 1).toNat = 3 * (sint.Z n).toNat - 1 by omega]
+      wp_apply wpPushByteArray s minimal _ so _ $$ [$Hstack $Hso] as Hstack
+      wp_for_post
+      iframe
+      iexists i - W32 1, k + 1
+      rw [List.cons_eraseIdx_rotatePrefix items _ k (by omega) Hn]
+      iframe
+      ipureintro
+      have : sint.Z (i - W32 1) = sint.Z i - 1 := by word
+      omega
+    · have Hk0 : k = 0 := by omega
+      subst Hk0
+      simp only [Nat.sub_zero, List.drop_take_self, List.nil_append, List.take_append_drop]
+      wp_apply wpInternalNipN s minimal items (W32 3 * n - W32 1) fits $$ [$Hstack]
+        as %so %err Hpost
+      have Hnone : stackItem items (W32 3 * n - W32 1) = none := by
+        simp only [stackItem]
+        split_ifs with h
+        · apply List.getElem?_eq_none
+          have : sint.Z (W32 3 * n - W32 1) = 3 * sint.Z n - 1 := by
+            have : 1 ≤ sint.Z n := by omega
+            word
+          omega
+        · rfl
+      rw [Hnone]
+      dsimp only
+      icases Hpost with ⟨%Herr, Hstack⟩
+      obtain ⟨rfl, rfl⟩ := Herr
+      simp only [stackError]
+      wp_auto
+      wp_for_post
+      simp only [Hn, ↓reduceIte]
+      iapply HΦ
+      iframe
+      ipureintro; rfl
+  · have Hk : k = (sint.Z n).toNat := by
+      have : sint.Z (W32 0) = 0 := rfl
+      omega
+    have Hn : 3 * (sint.Z n).toNat ≤ items.length := by
+      rcases Hi.2.2 with h | h
+      · omega
+      · exact h
+    simp only [Hn, ↓reduceIte]
+    iapply HΦ
+    rw [← Hk, show 3 * k - k = 2 * k by omega]
+    iframe
+    ipureintro; rfl
+
 end
 end Perennial

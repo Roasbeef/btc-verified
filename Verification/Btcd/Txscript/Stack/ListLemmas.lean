@@ -70,6 +70,45 @@ theorem cons_dupPrefix {α : Type _} (items : List α) (n k : Nat) (hk : k < n)
     show n - (k + 1) + 1 = n - k by omega]
   simp only [show n - (k + 1) = n - 1 - k by omega]
 
+/-- After `k < m` of the nip-and-push iterations that rotate the top `m`
+items (`RotN`, `SwapN`), on a stack with at least `m` items, the item `m - 1`
+places below the top is the original item `m - 1 - k`. -/
+theorem getElem?_rotatePrefix {α : Type _} (items : List α) (m k : Nat) (hk : k < m)
+    (hm : m ≤ items.length) :
+    ((items.take m).drop (m - k) ++ (items.take (m - k) ++ items.drop m))[m - 1]? =
+      some (items[m - 1 - k]'(by omega)) := by
+  rw [getElem?_append_right (by simp; omega)]
+  simp only [length_drop, length_take, Nat.min_eq_left hm]
+  rw [show m - 1 - (m - (m - k)) = m - 1 - k by omega,
+    getElem?_append_left (by simp; omega), getElem?_take_of_lt (by omega)]
+  exact getElem?_eq_getElem _
+
+/-- One nip-and-push iteration of a rotation of the top `m` items: erasing the
+item `m - 1` places below the top after `k < m` iterations and pushing it
+(the original item `m - 1 - k`) gives the stack after `k + 1` iterations. -/
+theorem cons_eraseIdx_rotatePrefix {α : Type _} (items : List α) (m k : Nat) (hk : k < m)
+    (hm : m ≤ items.length) :
+    items[m - 1 - k]'(by omega) ::
+        ((items.take m).drop (m - k) ++ (items.take (m - k) ++ items.drop m)).eraseIdx (m - 1) =
+      (items.take m).drop (m - (k + 1)) ++ (items.take (m - (k + 1)) ++ items.drop m) := by
+  have hA : ((items.take m).drop (m - k)).length = k := by simp; omega
+  rw [eraseIdx_append_of_length_le (by omega), hA,
+    eraseIdx_append_of_lt_length (by simp; omega),
+    eraseIdx_eq_dropLast (by simp; omega), dropLast_take,
+    show m - k - 1 = m - (k + 1) by omega]
+  have h1 : m - (k + 1) < (items.take m).length := by rw [length_take]; omega
+  rw [drop_eq_getElem_cons h1, getElem_take, cons_append,
+    show m - (k + 1) + 1 = m - k by omega]
+  · simp only [show m - (k + 1) = m - 1 - k by omega]
+  · omega
+
+/-- The length of a stack during a rotation of its top `m` items. -/
+theorem length_rotatePrefix {α : Type _} (items : List α) (m k : Nat) (hk : k ≤ m)
+    (hm : m ≤ items.length) :
+    ((items.take m).drop (m - k) ++ (items.take (m - k) ++ items.drop m)).length =
+      items.length := by
+  simp; omega
+
 end List
 
 namespace Iris.BI.BigSepL
