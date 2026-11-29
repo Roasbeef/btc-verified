@@ -1,6 +1,6 @@
 # btc-verified
 
-[Code tour](docs/code-tour.md) · [Wiki index](wiki/) · [ISA models](wiki/isa-models.md) · [Current verification handoff](docs/next.md) · [Proof decisions](Verification/Btcd/decisions.md)
+[Code tour](docs/code-tour.md) · [Wiki index](wiki/) · [Verification ladder](wiki/verification-ladder.md) · [ISA models](wiki/isa-models.md) · [Current verification handoff](docs/next.md) · [Proof decisions](Verification/Btcd/decisions.md)
 
 [![CI](https://github.com/ProofOfKeags/btc-verified/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/ProofOfKeags/btc-verified/actions/workflows/ci.yml?query=branch%3Amaster)
 
@@ -45,8 +45,10 @@ statement of what stands.
   pair carries machine-checked proofs that decoding inverts encoding and that
   each value has exactly one accepted encoding, including Bitcoin's
   CompactSize integers.
-- [`Crypto/`](BtcVerified/Crypto/README.md) — A computable SHA-256 checked
-  against published test vectors, and Bitcoin's merkle tree with proofs of
+- [`Crypto/`](BtcVerified/Crypto/README.md) — Computable SHA-256, SHA-1,
+  RIPEMD-160 and HASH160 checked against published test vectors, the secp256k1
+  curve with public-key parsing and BIP340 Schnorr verification checked
+  against the official vectors, and Bitcoin's merkle tree with proofs of
   exactly what a merkle root does and does not commit to, including the
   defense against the CVE-2012-2459 duplication attack.
 - [`Transaction/`](BtcVerified/Transaction/README.md) — Bitcoin transactions,
@@ -58,9 +60,11 @@ statement of what stands.
   hashes are proved binding, the coinbase's SegWit witness commitment
   provably binds every witness in the block, and a chain's tip hash provably
   commits to the entire history behind it.
-- [`Script/`](BtcVerified/Script/README.md) — Raw Bitcoin scripts, token framing, stack Boolean values, and Tapscript success scanning.
-  modeled as raw bytes, with proofs of token boundaries, executed code
-  separator positions, and when a Tapscript success opcode ends validation.
+- [`Script/`](BtcVerified/Script/README.md) — Raw Bitcoin scripts with proofs
+  of token boundaries, Boolean and signed-number stack values, executed code
+  separator positions and when a Tapscript success opcode ends validation, plus
+  legacy and SegWit v0 signature hashes that agree with Bitcoin Core's test
+  vectors; the interpreter and spend rule are still in progress.
 - [`Chainstate/`](BtcVerified/Chainstate/README.md) — The set of spendable
   coins and the single action every transaction performs on it, with the
   accounting identity the supply-limit theorem will be built on.

@@ -170,6 +170,39 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcVerified.instCodecHash256
 #assert_axioms BtcVerified.Hash256.encode_length
 
+/-! ## Script hashes and secp256k1 -/
+
+#assert_axioms BtcVerified.Sha1.sha1_length
+#assert_axioms BtcVerified.Ripemd160.ripemd160_length
+#assert_axioms BtcVerified.Hash160.hash160_length
+#assert_axioms BtcVerified.Secp256k1.fieldPrime_eq
+#assert_axioms BtcVerified.Secp256k1.natOfBytes_bytesOfNat
+#assert_axioms BtcVerified.Secp256k1.Point.generator_onCurve
+#assert_axioms BtcVerified.Secp256k1.Point.neg_onCurve
+#assert_axioms BtcVerified.Secp256k1.liftX_onCurve
+#assert_axioms BtcVerified.Secp256k1.liftX_hasEvenY
+#assert_axioms BtcVerified.Secp256k1.parseSec1_onCurve
+#assert_axioms BtcVerified.Secp256k1.parseSec1_serializeUncompressed
+#assert_axioms BtcVerified.Secp256k1.taggedHash_length
+#assert_axioms BtcVerified.Secp256k1.Schnorr.verify_eq_false_of_pubkey_length_ne
+#assert_axioms BtcVerified.Secp256k1.Schnorr.verify_eq_false_of_sig_length_ne
+#assert_axioms BtcVerified.Secp256k1.Der.isValidSignatureEncoding_append_singleton
+#assert_axioms BtcVerified.Secp256k1.Der.length_le_of_isStrict
+#assert_axioms BtcVerified.Secp256k1.Der.le_length_of_isStrict
+#assert_axioms BtcVerified.Secp256k1.Der.isStrict_iff_parseStrict_isSome
+#assert_axioms BtcVerified.Secp256k1.Der.parseLax_of_parseStrict
+#assert_axioms BtcVerified.Secp256k1.Der.parseLax_eq_parseStrict
+#assert_axioms BtcVerified.Secp256k1.Der.parseLax_lt
+#assert_axioms BtcVerified.Secp256k1.Ecdsa.verify_eq_false_of_r_eq_zero
+#assert_axioms BtcVerified.Secp256k1.Ecdsa.verify_eq_false_of_s_eq_zero
+#assert_axioms BtcVerified.Secp256k1.Ecdsa.verify_eq_false_of_le_r
+#assert_axioms BtcVerified.Secp256k1.Ecdsa.verify_eq_false_of_le_s
+#assert_axioms BtcVerified.Secp256k1.Ecdsa.verifyLowS_sub
+#assert_axioms BtcVerified.Secp256k1.Ecdsa.verifyEncoded_eq_verifyLowS
+#assert_axioms BtcVerified.Secp256k1.Ecdsa.verifyEncoded_eq_of_parseLax_sub
+#assert_axioms BtcVerified.Secp256k1.Ecdsa.verifyEncoded_eq_false_of_not_isStrict
+
+
 /-! ## Transaction ids -/
 
 #assert_axioms BtcVerified.Tx.txid_binding
@@ -261,6 +294,56 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcVerified.Script.castToBool_negative_zero
 #assert_axioms BtcVerified.Script.castToBool_nonzero_prefix
 #assert_axioms BtcVerified.Script.castToBool_false_iff
+#assert_axioms BtcVerified.Script.ScriptNum.decode_encode
+#assert_axioms BtcVerified.Script.ScriptNum.isMinimal_encode
+#assert_axioms BtcVerified.Script.ScriptNum.encode_decode_of_isMinimal
+#assert_axioms BtcVerified.Script.ScriptNum.isMinimal_iff_exists_encode
+#assert_axioms BtcVerified.Script.ScriptNum.encode_injective
+#assert_axioms BtcVerified.Script.ScriptNum.encode_length_le
+#assert_axioms BtcVerified.Script.ScriptNum.abs_decode_lt
+#assert_axioms BtcVerified.Script.ScriptNum.castToBool_eq_decide_decode_ne_zero
+#assert_axioms BtcVerified.Script.ScriptNum.read_eq_some_iff
+#assert_axioms BtcVerified.Script.ScriptNum.read_eq_none_iff
+#assert_axioms BtcVerified.Script.ScriptNum.abs_lt_of_read_eq_some
+#assert_axioms BtcVerified.Script.ScriptNum.encode_eq_of_read_true_eq_some
+#assert_axioms BtcVerified.Script.Sighash.findAndDelete_nil
+#assert_axioms BtcVerified.Script.Sighash.findAndDelete_of_not_infix
+#assert_axioms BtcVerified.Script.Sighash.findAndDelete_self
+#assert_axioms BtcVerified.Script.Sighash.findAndDelete_length_le
+#assert_axioms BtcVerified.Script.Sighash.legacy_of_length_le_index
+#assert_axioms BtcVerified.Script.Sighash.legacy_single_bug
+#assert_axioms BtcVerified.Script.Sighash.legacy_eq_digest
+#assert_axioms BtcVerified.Script.Sighash.legacy_eq_of_inputCommitments
+#assert_axioms BtcVerified.Script.Sighash.legacy_anyoneCanPay_eq
+#assert_axioms BtcVerified.Script.Sighash.legacy_none_eq
+#assert_axioms BtcVerified.Script.Sighash.legacy_single_eq
+#assert_axioms BtcVerified.Script.Sighash.witnessV0_eq_digest
+#assert_axioms BtcVerified.Script.Sighash.witnessV0Preimage_eq
+#assert_axioms BtcVerified.Script.Sighash.witnessV0_eq_of_inputCommitments
+#assert_axioms BtcVerified.Script.Sighash.witnessV0_anyoneCanPay_eq
+#assert_axioms BtcVerified.Script.Sighash.witnessV0_none_eq
+#assert_axioms BtcVerified.Script.Sighash.witnessV0_single_eq
+#assert_axioms BtcVerified.Script.Taproot.tapLeafHash_length
+#assert_axioms BtcVerified.Script.Taproot.tapBranchHash_comm
+#assert_axioms BtcVerified.Script.Taproot.tapTweak_length
+#assert_axioms BtcVerified.Script.Taproot.ControlBlock.parse_isSome_iff
+#assert_axioms BtcVerified.Script.Taproot.verifyScriptPath_eq_true_iff
+#assert_axioms BtcVerified.Script.Taproot.annex?_eq_some_iff
+#assert_axioms BtcVerified.Script.Sighash.Taproot.taproot_eq_some
+#assert_axioms BtcVerified.Script.Sighash.Taproot.taproot_eq_none_of_not_messageDefined
+#assert_axioms BtcVerified.Script.Sighash.Taproot.taproot_eq_none_of_isValidHashType_eq_false
+#assert_axioms BtcVerified.Script.Sighash.Taproot.taproot_anyoneCanPay_eq
+#assert_axioms BtcVerified.Script.Sighash.Taproot.taproot_none_eq
+#assert_axioms BtcVerified.Script.Interpreter.eval_nil
+#assert_axioms BtcVerified.Script.Interpreter.eval_of_length_gt
+#assert_axioms BtcVerified.Script.Interpreter.eval_stackCount_le
+#assert_axioms BtcVerified.Script.Interpreter.eval_fits
+#assert_axioms BtcVerified.Script.Interpreter.run_fits
+#assert_axioms BtcVerified.Script.Interpreter.eval_congr_checker
+#assert_axioms BtcVerified.Script.Interpreter.eval_directPush
+#assert_axioms BtcVerified.Script.Interpreter.eval_dup_drop
+#assert_axioms BtcVerified.Script.Interpreter.run_skipped
+#assert_axioms BtcVerified.Script.Interpreter.run_zero_if_endIf
 #assert_axioms BtcVerified.Script.read_of_isOpSuccess
 #assert_axioms BtcVerified.Script.OpSuccessScan.scan_eq_iff
 #assert_axioms BtcVerified.Script.OpSuccessScan.scan_eq_found_iff

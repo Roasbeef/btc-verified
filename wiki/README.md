@@ -1,6 +1,6 @@
 # Bitcoin verification wiki
 
-Start with the [code tour](../docs/code-tour.md) for a walk from a serialized transaction to a return instruction in btcd. Use the [current handoff](../docs/next.md) to pick up the next proof.
+Start with the [code tour](../docs/code-tour.md) for a walk from a serialized transaction to a return instruction in btcd. Read the [verification ladder](verification-ladder.md) for the overall plan and what each step trusts. Use the [current handoff](../docs/next.md) to pick up the next proof.
 
 | Question | Where to read |
 | --- | --- |
@@ -11,8 +11,12 @@ Start with the [code tour](../docs/code-tour.md) for a walk from a serialized tr
 | How does the binary distinguish two opcodes with the same hash tag? | [Key comparison and mutation](../Verification/Btcd/RiscV/successscan/) · [Lookup proof map](../Verification/Btcd/ScriptVM/README.md#the-tapscript-success-scan) |
 | Where do the instruction semantics come from, and what can we share with Verified Garbage? | [Comparing the ISA models](isa-models.md) · [Machine and ABI assumptions](../Verification/Btcd/RiscV/architecture.md) |
 | Why start on RISC-V, and what would an amd64 or Bitcoin Core proof reuse? | [Roadmap and target matrix](../reports/Bitcoin%20consensus%20verification%20roadmap.md) · [Decision register](../Verification/Btcd/decisions.md) |
-| How will the independent Script rule and binary proof advance in parallel? | [Two-track issue](https://github.com/Roasbeef/btc-verified/issues/4) · [Loom proof-swarm pilot](https://github.com/Roasbeef/btc-verified/issues/3) · [Current handoff](../docs/next.md) |
-| Would static allocation remove the Go runtime proof? | [Static btcd pilot](https://github.com/Roasbeef/btc-verified/issues/2) · [Script VM runtime surface](../Verification/Btcd/ScriptVM/README.md#reducing-the-linked-runtime-surface) · [Artifact decision](../Verification/Btcd/decisions.md#d2--share-the-bitcoin-rule-and-verify-each-executable) |
+| How will the independent Script rule and the proofs about btcd and Bitcoin Core advance? | [Verification ladder](verification-ladder.md#the-ladder) · [Two-track issue](https://github.com/Roasbeef/btc-verified/issues/4) · [Loom proof-swarm pilot](https://github.com/Roasbeef/btc-verified/issues/3) · [Current handoff](../docs/next.md) |
+| Would static allocation remove the Go runtime proof? | [Why the first route reached the runtime](verification-ladder.md#why-the-first-route-reached-the-go-runtime) · [Static btcd pilot](https://github.com/Roasbeef/btc-verified/issues/2) · [Script VM runtime surface](../Verification/Btcd/ScriptVM/README.md#reducing-the-linked-runtime-surface) · [Artifact decision](../Verification/Btcd/decisions.md#d2--share-the-bitcoin-rule-and-verify-each-executable) |
+| What is the overall verification plan and what does each step trust? | [Verification ladder](verification-ladder.md#the-ladder) · [What each rung trusts](verification-ladder.md#what-each-rung-trusts) · [Decisions D7 to D13](../Verification/Btcd/decisions.md#d7--write-the-independent-rule-before-extending-machine-proofs) |
+| Why did the first binary proof end up in the Go runtime? | [Explanation](verification-ladder.md#why-the-first-route-reached-the-go-runtime) · [Runtime contract decision](../Verification/Btcd/decisions.md#d11--treat-go-runtime-paths-as-named-contracts) · [Lab notebook](../Verification/Btcd/log.md#2026-11-29--goose-spike-and-the-strategy-change) |
+| How will Bitcoin Core be verified without a C++ logic? | [Bitcoin Core and C++](verification-ladder.md#bitcoin-core-and-c) · [LLVM IR evaluation](https://github.com/Roasbeef/btc-verified/issues/6) · [Binary framework](https://github.com/Roasbeef/btc-verified/issues/7) |
+| Which btcd changes make the Go source provable? | [The fork route](../Verification/Btcd/ScriptVM/README.md#the-fork-route) · [Fork decision](../Verification/Btcd/decisions.md#d9--modify-btcd-in-the-roasbeefbtcd-fork) |
 | What actually ran, what changed, and how can I reproduce it? | [Dated lab notebook](../Verification/Btcd/log.md) · [Executable replay](../Verification/Btcd/RiscV/README.md#rebuild-and-verify) · [Mainnet block fixture](../Tests/BlockFixtures.lean) |
 
 The [repository index](../README.md#current-proof-leaves) covers the other proof modules, including serialization, hash commitments, activation and BitVM. Each directory lists its checked theorems. Dated observations belong in the notebook, current work in the handoff, and choices with their rationale in the decision register.
