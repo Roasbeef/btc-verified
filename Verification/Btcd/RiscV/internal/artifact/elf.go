@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"debug/elf"
+	"encoding/binary"
 	"fmt"
 	"io"
 	"log"
@@ -30,6 +31,8 @@ type Artifact struct {
 
 const (
 	scriptPackage       = "github.com/btcsuite/btcd/txscript/v2."
+	SuccessScanName     = scriptPackage + "ScriptHasOpSuccess"
+	SuccessScanDigest   = "ab5d31b97d427aa2f897adc2b607c6bfaa061e83dfb3bfafda82af29cdcb1f73"
 	TokenizerName       = scriptPackage + "(*ScriptTokenizer).Next"
 	TokenizerDigest     = "9f313228062c85d4baabb0f05955e4c47c0d5f1f554becd4a712274297d4b62c"
 	ReserveName         = "gcWriteBarrier"
@@ -57,6 +60,12 @@ const (
 	GoSaveDigest        = "aa7b5812e0b27596a4852ac480919bbe4677f961a6a64c926c954e6a23214724"
 	SaveGName           = "runtime.save_g.abi0"
 	SaveGDigest         = "11297dbe45186deedd038ae2c5d50355a413b50840ffe1201f495eab7d2ccf7f"
+	Hash8Name           = "runtime.memhash8"
+	Hash8Digest         = "e6b5d666ba0a5ab06f3018b90a4557b9b38dab760efff776246d5043a852eeb3"
+	HashThunkName       = "runtime.memhash"
+	HashThunkDigest     = "1caccf0f3d8f982fd2fd05e28b9290adb0d0a4e269d0fa73ba2f228d1d7acf8e"
+	HashFallbackName    = "runtime.memhashFallback"
+	HashFallbackDigest  = "28867f88f35fc84b3c3e1bc6c20cdbf3ce71772e00afb83aa0468bde1ee2335d"
 	stackMarkerName     = "runtime.systemstack_switch.abi0"
 	stackMarkerDigest   = "e5743d03da3ce9d8b6f9597d6378a754666c3951962b80be34b199c6e2ab6ca4"
 )
@@ -93,6 +102,17 @@ func Read(path string) *Artifact {
 // supplies the byte read by save_g at this address.
 func (a *Artifact) CgoFlag() uint64 {
 	return a.zeroGlobal("runtime.iscgo", 1)
+}
+
+// HashKeyAddress returns the linked address of Go's four per-process hash words.
+func (a *Artifact) HashKeyAddress() uint64 {
+	return a.zeroGlobal("runtime.hashkey", 32)
+}
+
+// ReadOnlyWord reads a little-endian word from a file-backed read-only segment.
+func (a *Artifact) ReadOnlyWord(address uint64) uint64 {
+	segment := a.loadSegment(address, 8, elf.PF_R)
+	return binary.LittleEndian.Uint64(readSegment(segment, address-segment.Vaddr, 8))
 }
 
 // zeroGlobal checks both the named BSS object and its loader mapping.

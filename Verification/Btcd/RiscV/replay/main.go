@@ -109,6 +109,10 @@ func main() {
 		"BtcVerified.Impl.Btcd.RiscV.FlushCallback",
 		"BtcVerified.Impl.Btcd.RiscV.SuccessConstructor",
 		"BtcVerified.Impl.Btcd.RiscV.SuccessMapCall",
+		"BtcVerified.Impl.Btcd.RiscV.SuccessScanEmpty",
+		"BtcVerified.Impl.Btcd.RiscV.SuccessMapHashReturn",
+		"BtcVerified.Impl.Btcd.RiscV.SuccessMapKeys",
+		"BtcVerified.Impl.Btcd.RiscV.SuccessMapInit",
 		"Tests.AxiomAudit",
 	).Run())
 }

@@ -59,6 +59,10 @@ import BtcVerified.Impl.Btcd.RiscV.SystemStackRestore
 import BtcVerified.Impl.Btcd.RiscV.FlushCallback
 import BtcVerified.Impl.Btcd.RiscV.SuccessConstructor
 import BtcVerified.Impl.Btcd.RiscV.SuccessMapCall
+import BtcVerified.Impl.Btcd.RiscV.SuccessScanEmpty
+import BtcVerified.Impl.Btcd.RiscV.SuccessMapHashReturn
+import BtcVerified.Impl.Btcd.RiscV.SuccessMapKeys
+import BtcVerified.Impl.Btcd.RiscV.SuccessMapInit
 import BtcVerified.Packed.Codec
 import BtcVerified.Consensus.Rule.Composition
 import BtcVerified.Consensus.Activation.Finality

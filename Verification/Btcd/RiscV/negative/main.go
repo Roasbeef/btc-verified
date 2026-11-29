@@ -44,8 +44,8 @@ type control struct {
 var controls = []control{
 	{
 		image:     "SuccessScanImage",
-		symbol:    "github.com/btcsuite/btcd/txscript/v2.ScriptHasOpSuccess",
-		digest:    "ab5d31b97d427aa2f897adc2b607c6bfaa061e83dfb3bfafda82af29cdcb1f73",
+		symbol:    artifact.SuccessScanName,
+		digest:    artifact.SuccessScanDigest,
 		namespace: namespace + ".SuccessScan",
 		mutation:  instruction{234, 2, 0x4505, 0x4501},
 		target:    "SuccessScan",
@@ -53,9 +53,22 @@ var controls = []control{
 			"symbol_step (entry, image, mapped) 234 2 (.addi 10 0 1)",
 			"symbol_step (entry, image, mapped) 234 2 (.addi 10 0 0)",
 		}},
-		check: "((Text.readText (by decide) mapped 240 4 (by decide)).trans (by decide))\n" +
-			"  exact ⟨by simpa [execute, reg, put_apply] using aligned, rfl, rfl, rfl, rfl⟩",
+		check:  "((Text.readText (by decide) mapped 240 4 (by decide)).trans (by decide))\n  exact",
 		result: "Mutated C.LI x10,0 decoded. The OP_SUCCESS hit return proof failed as expected.",
+	},
+	{
+		image:     "SuccessScanImage",
+		symbol:    artifact.SuccessScanName,
+		digest:    artifact.SuccessScanDigest,
+		namespace: namespace + ".SuccessScan",
+		mutation:  instruction{244, 2, 0x4501, 0x4505},
+		target:    "SuccessScan",
+		edits: []edit{{
+			"symbol_step (entry, image, mapped) 244 2 (.addi 10 0 0)",
+			"symbol_step (entry, image, mapped) 244 2 (.addi 10 0 1)",
+		}},
+		check:  "((Text.readText (by decide) mapped 250 4 (by decide)).trans (by decide))\n  exact",
+		result: "Mutated C.LI x10,1 decoded. The scanner exhaustion return proof failed as expected.",
 	},
 	{
 		image: "TokenizerImage", symbol: artifact.TokenizerName, digest: artifact.TokenizerDigest,

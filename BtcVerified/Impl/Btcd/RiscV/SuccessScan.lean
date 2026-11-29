@@ -69,9 +69,9 @@ theorem calls_constructor (r : Nat → Word) (m : Memory) (mapped : Text.Mapped 
     BitVec.zero_add _, rfl, rfl⟩
 
 /-- The scanner has retired its RET with the given Boolean ABI word, restored
-the caller's stack pointer and link, and preserved the memory at the call boundary. -/
-def Returned (sp ra result : Word) (m : Memory) (s : State) : Prop :=
-  s.pc = ra ∧ s.regs 1 = ra ∧ s.regs 2 = sp ∧ s.regs 10 = result ∧ s.mem = m
+the caller's stack pointer and link, and preserved the goroutine and memory. -/
+def Returned (sp ra result g : Word) (m : Memory) (s : State) : Prop :=
+  s.pc = ra ∧ s.regs 1 = ra ∧ s.regs 2 = sp ∧ s.regs 10 = result ∧ s.regs 27 = g ∧ s.mem = m
 
 private theorem restoreSP (sp : Word) : frame sp + 224 = sp := by
   rw [frame, BitVec.add_assoc]
@@ -83,7 +83,7 @@ theorem returns_false_after_next (r : Nat → Word) (m : Memory) (sp ra : Word)
     (mapped : Text.Mapped entry image m) (stack : r 2 = frame sp)
     (saved : readLE m (frame sp) 8 = ra) (aligned : ra &&& ~~~1 = ra)
     (ended : r 10 &&& 255 = 0) :
-    Finishes ⟨entry + 184, r, m⟩ (Returned sp ra 0 m) := by
+    Finishes ⟨entry + 184, r, m⟩ (Returned sp ra 0 (r 27) m) := by
   symbol_step (entry, image, mapped) 184 4 (.andi 5 10 255)
   symbol_step (entry, image, mapped) 188 4 (.beq 5 0 56)
   rw [ended, beq_self_eq_true, if_pos rfl]
@@ -95,7 +95,7 @@ theorem returns_false_after_next (r : Nat → Word) (m : Memory) (sp ra : Word)
   apply retireReturn (Text.decodedStep (entry := entry) (image := image) (by decide)
     250 4 (.jalr 0 1 0) (by decide) (by decide) (by decide) (by decide) _ _ mapped)
     ((Text.readText (by decide) mapped 250 4 (by decide)).trans (by decide))
-  exact ⟨by simpa [execute, reg, put_apply] using aligned, rfl, rfl, rfl, rfl⟩
+  exact ⟨by simpa [execute, reg, put_apply] using aligned, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- At the return PC of the map lookup, a nonzero low byte in the second result
 makes the scanner return one with the caller's stack and link restored. -/
@@ -103,7 +103,7 @@ theorem returns_true_after_lookup (r : Nat → Word) (m : Memory) (sp ra : Word)
     (mapped : Text.Mapped entry image m) (stack : r 2 = frame sp)
     (saved : readLE m (frame sp) 8 = ra) (aligned : ra &&& ~~~1 = ra)
     (present : r 11 &&& 255 ≠ 0) :
-    Finishes ⟨entry + 226, r, m⟩ (Returned sp ra 1 m) := by
+    Finishes ⟨entry + 226, r, m⟩ (Returned sp ra 1 (r 27) m) := by
   symbol_step (entry, image, mapped) 226 4 (.andi 5 11 255)
   symbol_step (entry, image, mapped) 230 4 (.beq 5 0 (-52))
   rw [if_neg (fun h => present (beq_iff_eq.mp h))]
@@ -115,7 +115,7 @@ theorem returns_true_after_lookup (r : Nat → Word) (m : Memory) (sp ra : Word)
   apply retireReturn (Text.decodedStep (entry := entry) (image := image) (by decide)
     240 4 (.jalr 0 1 0) (by decide) (by decide) (by decide) (by decide) _ _ mapped)
     ((Text.readText (by decide) mapped 240 4 (by decide)).trans (by decide))
-  exact ⟨by simpa [execute, reg, put_apply] using aligned, rfl, rfl, rfl, rfl⟩
+  exact ⟨by simpa [execute, reg, put_apply] using aligned, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- A miss in the opcode map jumps back to the next-token iteration, preserving
 memory and every register except the low-byte scratch register. -/
@@ -144,7 +144,7 @@ theorem lookup_refines_scan (r : Nat → Word) (m : Memory) (sp ra : Word)
     (decoded : Token.read op tail = some (t, rest))
     (lookup : r 11 &&& 255 ≠ 0 ↔ isOpSuccess op = true) :
     if isOpSuccess op then
-      Finishes ⟨entry + 226, r, m⟩ (Returned sp ra 1 m) ∧ OpSuccessScan.scan bytes = .found
+      Finishes ⟨entry + 226, r, m⟩ (Returned sp ra 1 (r 27) m) ∧ OpSuccessScan.scan bytes = .found
     else
       Reaches ⟨entry + 226, r, m⟩ ⟨entry + 178, put r 5 0, m⟩ ∧
         OpSuccessScan.scan bytes = OpSuccessScan.scan rest := by
@@ -169,7 +169,7 @@ theorem next_stop_refines_scan (r : Nat → Word) (m : Memory) (sp ra : Word)
     (prefixTokens : Relation.ReflTransGen OpSuccessScan.PassesToken bytes suffix)
     (stopped : suffix = [] ∨ ∃ op tail, suffix = op :: tail ∧ Token.read op tail = none)
     (ended : r 10 &&& 255 = 0) :
-    Finishes ⟨entry + 184, r, m⟩ (Returned sp ra 0 m) ∧
+    Finishes ⟨entry + 184, r, m⟩ (Returned sp ra 0 (r 27) m) ∧
       OpSuccessScan.scan bytes = (if suffix = [] then .exhausted else .malformed) := by
   refine ⟨returns_false_after_next r m sp ra mapped stack saved aligned ended, ?_⟩
   rcases stopped with rfl | ⟨op, tail, rfl, truncated⟩

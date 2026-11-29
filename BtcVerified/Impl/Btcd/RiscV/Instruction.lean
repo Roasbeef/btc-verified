@@ -18,11 +18,14 @@ inductive Instruction where
   | auipc (rd : Nat) (imm : Word)
   | sub (rd rs rt : Nat)
   | mul (rd rs rt : Nat)
+  | mulhu (rd rs rt : Nat)
   | lb (rd rs : Nat) (imm : Word)
   | lui (rd : Nat) (imm : Word)
   | add (rd rs rt : Nat)
   | andi (rd rs : Nat) (imm : Word)
   | band (rd rs rt : Nat)
+  | bor (rd rs rt : Nat)
+  | bxor (rd rs rt : Nat)
   | slli (rd rs count : Nat)
   | srli (rd rs count : Nat)
   | load (rd rs width : Nat) (imm : Word)
@@ -71,6 +74,9 @@ def decode32 (w : Nat) : Option Instruction := Id.run do
     | 0, 0 => return some (.add rd a b)
     | 0, 32 => return some (.sub rd a b)
     | 0, 1 => return some (.mul rd a b)
+    | 3, 1 => return some (.mulhu rd a b)
+    | 4, 0 => return some (.bxor rd a b)
+    | 6, 0 => return some (.bor rd a b)
     | 7, 0 => return some (.band rd a b)
     | _, _ => return none
   | 0x03 =>
@@ -110,6 +116,9 @@ def decode16 (w : Nat) : Option Instruction := Id.run do
   let rs := bits w 2 5
   let ci := bits w 12 1 * 32 + rs
   match bits w 0 2, bits w 13 3 with
+  | 0, 0 =>
+    let offset := bits w 7 4 * 64 + bits w 11 2 * 16 + bits w 5 1 * 8 + bits w 6 1 * 4
+    return if offset = 0 then none else some (.addi (8 + bits w 2 3) 2 (BitVec.ofNat 64 offset))
   | 0, 3 =>
     let offset := bits w 5 2 * 64 + bits w 10 3 * 8
     return some (.load (8 + bits w 2 3) (8 + bits w 7 3) 8 (BitVec.ofNat 64 offset))
@@ -124,7 +133,10 @@ def decode16 (w : Nat) : Option Instruction := Id.run do
       return some (.addi 2 2 (sx 10 offset))
     return some (.lui rd (sx 18 (ci * 4096)))
   | 1, 4 =>
-    return if bits w 10 2 = 0 then some (.srli (8 + bits w 7 3) (8 + bits w 7 3) ci) else none
+    let dst := 8 + bits w 7 3
+    if bits w 10 2 = 0 then return some (.srli dst dst ci)
+    if bits w 10 3 = 3 ∧ bits w 5 2 = 1 then return some (.bxor dst dst (8 + bits w 2 3))
+    return none
   | 2, 0 => return some (.slli rd rd ci)
   | 2, 2 =>
     let offset := bits w 2 2 * 64 + bits w 12 1 * 32 + bits w 4 3 * 4
@@ -142,5 +154,8 @@ def decode16 (w : Nat) : Option Instruction := Id.run do
 -- The flush frame uses both signs of C.ADDI16SP. An immediate of zero is reserved.
 example : decode16 0x717d = some (.addi 2 2 (-16)) ∧
     decode16 0x6141 = some (.addi 2 2 16) ∧ decode16 0x6101 = none := by decide
+
+-- The scanner forms the tokenizer address with C.ADDI4SPN. Zero is reserved.
+example : decode16 0x1808 = some (.addi 10 2 48) ∧ decode16 0x0008 = none := by decide
 
 end BtcVerified.Impl.Btcd.RiscV

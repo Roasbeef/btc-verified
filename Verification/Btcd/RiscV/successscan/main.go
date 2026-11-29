@@ -78,6 +78,57 @@ func callsConstructor(scan, ctor artifact.Image) {
 	assertState("constructor call", got, ctor.Address, regs, frame, frame, arg)
 }
 
+// Execute the scanner, constructor, and Next without intervening at their ABI
+// boundaries. A nonnil empty slice points at bytes that would pass the scan
+// if Next accidentally treated the capacity as the length.
+func scansEmpty(scan, ctor, next artifact.Image, name string, data, capacity, verdict uint64) {
+	vm, regs := setup(scan, callerSP, callerReturn)
+	defer vm.Close()
+	vm.MapBytes(ctor.Address, ctor.Bytes)
+	vm.MapBytes(next.Address, next.Bytes)
+	const (
+		guard       = callerSP - 1024
+		lowestFrame = frameSP - 176
+		tokenizer   = frameSP + 48
+	)
+	word(vm, goroutine+16, guard)
+	backing := []byte{0x50, 0x4c, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff}
+	vm.MapBytes(scriptData, backing)
+	poison := bytes.Repeat([]byte{0xa5}, 32)
+	vm.MapBytes(lowestFrame-32, poison)
+	vm.MapBytes(callerSP, poison)
+	regs[10], regs[11], regs[12] = data, 0, capacity
+	vm.SetRegs(regs)
+
+	got := vm.Run(scan.Address, callerReturn, next.Address, 0, 160)
+	require(got.PC == callerReturn && got.Regs[1] == callerReturn &&
+		got.Regs[2] == callerSP && got.Regs[10] == verdict && got.Regs[27] == goroutine,
+		"%s: unexpected return PC %#x or registers %+x", name, got.PC, got.Regs)
+	require(got.Watched && got.WatchRegs[1] == scan.Address+184 &&
+		got.WatchRegs[2] == frameSP && got.WatchRegs[10] == tokenizer,
+		"%s: linked Next did not get the scanner's tokenizer", name)
+	slice := vm.Read(tokenizer, 24)
+	require(binary.LittleEndian.Uint64(slice) == data &&
+		binary.LittleEndian.Uint64(slice[8:]) == 0 && binary.LittleEndian.Uint64(slice[16:]) == capacity,
+		"%s: tokenizer lost the empty slice representation", name)
+
+	// Account for every guest write outside the three frames. The stack
+	// caller's spill slot is the only such write permitted by this path.
+	arg := unicorn.Store{Address: callerSP + 8, Size: 8, Value: data}
+	var outside []unicorn.Store
+	for _, store := range got.Writes {
+		if store.Address < lowestFrame || store.Address+uint64(store.Size) > callerSP {
+			outside = append(outside, store)
+		}
+	}
+	require(slices.Equal(outside, []unicorn.Store{arg}), "%s: unexpected stores outside the frames %+x", name, outside)
+	binary.LittleEndian.PutUint64(poison[8:], data)
+	require(bytes.Equal(vm.Read(callerSP, len(poison)), poison) &&
+		bytes.Equal(vm.Read(lowestFrame-32, 32), bytes.Repeat([]byte{0xa5}, 32)) &&
+		bytes.Equal(vm.Read(scriptData, len(backing)), backing), "%s: unexpected memory change around the frames or script", name)
+	require(binary.LittleEndian.Uint64(vm.Read(goroutine+16, 8)) == guard, "%s: goroutine stack guard changed", name)
+}
+
 // These fragments start just after an ABI call. Seed the high bytes of the
 // incoming Boolean word so that only its low byte can determine the branch.
 func checkReturn(scan artifact.Image, next, hit bool, result uint64, name string) {
@@ -147,17 +198,22 @@ func main() {
 		log.Fatal("usage: successscan <pinned btcd RV64 ELF>")
 	}
 	a := artifact.Read(os.Args[1])
-	scan := a.Code(scriptPackage+"ScriptHasOpSuccess", "ab5d31b97d427aa2f897adc2b607c6bfaa061e83dfb3bfafda82af29cdcb1f73")
+	scan := a.Code(artifact.SuccessScanName, artifact.SuccessScanDigest)
 	ctor := a.Code(scriptPackage+"MakeScriptTokenizer", "c8162cff916fb1cd6f1cdf1ced65a071d58f7bd8bddff4fd7a4dfc8ab84f20f5")
 	table := a.Symbol(artifact.OpcodeTableName, artifact.OpcodeTableDigest, elf.STT_OBJECT, elf.PF_R|elf.PF_W)
 	thunk := a.Code("runtime.mapaccess2-tramp1", "83b442ffed489398e437fba64c19e1ec5ffd646285a7f3381454adbbc5989696")
 	lookup := a.Code("runtime.mapaccess2", "7a4a87957f53f4889b30b3910acbbb5382bd2ad9d618c305c1a2d25b6c5bf6a5")
 
+	next := a.Code(artifact.TokenizerName, artifact.TokenizerDigest)
+
 	callsConstructor(scan, ctor)
+	scansEmpty(scan, ctor, next, "nil empty slice", 0, 0, 0)
+	scansEmpty(scan, ctor, next, "nonnull empty slice", scriptData, 8, 0)
 	checkReturn(scan, true, false, 0, "Next false returns zero")
 	checkReturn(scan, false, true, 1, "map hit returns one")
 	checkReturn(scan, false, false, 0, "map miss retries")
 	dispatchesLookup(scan, table, thunk, lookup)
+	hashesMapKeys(a, scan, lookup)
 
 	// Change only C.LI x10,1 at the success return to C.LI x10,0.
 	mutant := scan
@@ -167,6 +223,14 @@ func main() {
 	binary.LittleEndian.PutUint16(success, 0x4501)
 	checkReturn(mutant, false, true, 0, "mutated map hit returns zero")
 
+	// Replay the entire empty call with the exhaustion return changed to true.
+	exhausted := scan
+	exhausted.Bytes = bytes.Clone(scan.Bytes)
+	require(binary.LittleEndian.Uint16(exhausted.Bytes[244:]) == 0x4501, "missing false return immediate")
+	binary.LittleEndian.PutUint16(exhausted.Bytes[244:], 0x4505)
+	scansEmpty(exhausted, ctor, next, "mutated nonnull empty slice", scriptData, 8, 1)
+
 	fmt.Println("Verified constructor call, Next-false return, map-hit return, map-miss retry, and positive Next handoff through the map trampoline.")
 	fmt.Println("The genuine hit returned one. Changing only the success C.LI returned zero for the same initial state.")
+	fmt.Println("Complete linked calls returned false for nil and nonnil empty scripts. The mutated empty call returned true.")
 }
