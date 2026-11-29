@@ -6,26 +6,18 @@ import Txscript.Engine.Trivial
 
   Four handlers push one item and touch nothing but the data stack.
 
-  * `opcodeFalse` (`OP_0`, `0x00`) pushes the `nil` slice. The Lean rule
-    reads `0x00` as `pushData` and pushes the token's data. The two agree on
-    the data the tokenizer produces for `OP_0`, which is empty; the theorem
-    is stated for that data (`HandlerRefinesOn … (fun _ d => d = [])`). On
-    a non-empty data slice they would differ, but `dispatchOpcode` never
-    passes one: the tokenizer gives `OP_0` no payload.
+  * `opcodeFalse` (`OP_0`, `0x00`) pushes the `nil` slice. The theorem is
+    stated for the empty data the tokenizer produces for `OP_0`
+    (`HandlerRefinesOn … (fun _ d => d = [])`).
   * `opcodePushData` (`OP_DATA_1`–`OP_DATA_75`, `OP_PUSHDATA1/2/4`,
     `0x01..0x4e`) pushes the `data` slice it is given, unchanged: the very
     slice the tokenizer cut from the script, so the stack item aliases the
     script bytes. `ownStack` owns every item read-only (`↦*□`), and the
     handler receives the data read-only, so the alias is sound: nothing
-    writes through either. The handler checks nothing. In particular it
-    does not check the 520-byte element limit nor the minimal-push policy
-    (MINIMALDATA); btcd does both in `executeOpcode` before dispatch
-    (`engine.go`: `checkElementSize`/`MaxScriptElementSize` for every data
-    push, `checkMinimalDataPush` under `ScriptVerifyMinimalData`). The Lean
-    `runOpcode` does not check them either: the push-size check is part of
-    `dispatch` before `runOpcode` (`dispatch_eq`), and MINIMALDATA is policy
-    the Lean rule does not apply. So on every data the handler and
-    `runOpcode` agree: both push the data.
+    writes through either. The handler itself checks nothing; the element
+    size and minimal-push checks belong to `executeOpcode`, and the Lean
+    push-size check to `dispatch` before `runOpcode` (`dispatch_eq`). The
+    theorem holds on every data.
   * `opcode1Negate` (`OP_1NEGATE`, `0x4f`) pushes `PushInt(-1)`, the
     script number `0x81`; the Lean rule pushes `ScriptNum.encode (-1)`.
   * `opcodeN` (`OP_1`–`OP_16`, `0x51..0x60`) pushes

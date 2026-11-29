@@ -10,16 +10,13 @@ import Txscript.Engine.Lift
   same data-stack triple with the stack function indexed by the value byte
   and the data, and a hypothesis `hdata value data` relating them.
 
-  The hypothesis is needed because `HandlerRefines` quantifies over every
-  data slice for every byte, while the Lean `execute` of a push opcode reads
-  the data: for `OP_0` (`0x00`, Lean `pushData`) the Lean rule pushes the
-  data, the Go `opcodeFalse` pushes `nil`. They agree on the data the
-  tokenizer produces for `OP_0`, which is empty. `HandlerRefinesOn … hdata`
-  is `HandlerRefines` restricted to calls whose data satisfy `hdata`; it is
-  `HandlerRefines` when `hdata` holds on every byte served
-  (`handlerRefines_of_on`). The
+  `HandlerRefines` quantifies over every data slice for every byte; some
+  proofs need a precondition on the data (for `OP_0`: the data is empty, as
+  the tokenizer produces it). `HandlerRefinesOn … hdata` is `HandlerRefines`
+  restricted to calls whose data satisfy `hdata`; it is `HandlerRefines`
+  when `hdata` holds on every byte served (`handlerRefines_of_on`). The
   `dispatchOpcode` proof discharges `hdata` from the tokenizer's parse of
-  the current token (for `OP_0`: `data = []`).
+  the current token.
 
   Checked claims:
   * `refines_of_stackHandlerData`: a `StackHandlerData` triple and a
