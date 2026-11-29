@@ -65,6 +65,13 @@ The nine bodies the snapshot keeps, each with an explicit `FuncUnfold`:
 | `ECDSAVerifyBER` | `wpECDSAVerifyBER`, `wpECDSAVerifyBER_verifyEncoded` ([Ecdsa.lean](Ecdsa.lean)) | `ecdsaVerify false`; `Ecdsa.verifyEncoded false` on BIP66-strict signatures |
 | `ECDSAVerifyDER` | `wpECDSAVerifyDER`, `wpECDSAVerifyDER_verifyEncoded` | `ecdsaVerify true`; `Ecdsa.verifyEncoded true` on BIP66-strict signatures |
 
+From the engine, the BIP62 low-S test: `isHighS` (`wpIsHighS`,
+[HighS.lean](HighS.lean)) returns whether `⌊n / 2⌋ < natOfBytes s` for an
+`s` of any length, owned read-only, given the initialized `halfOrder`
+variable. The tap hash helpers `tapLeafHash` and `tapBranchHash` are not yet
+proved: they go through `bytes.Buffer`, `wire.WriteVarBytes` and
+`bytes.Compare`, whose Perennial proofs are not built here.
+
 The `_verifyEncoded` forms take the group-law fact `VerifyNegSInvariant`
 (ECDSA accepts `(r, s)` exactly when it accepts `(r, n - s)`) as a
 hypothesis; it needs the group axioms and `n⋅P = O`, which `BtcVerified` does
@@ -128,12 +135,14 @@ is a prime `≡ 3 (mod 4)`; primality is an open obligation in
 `Perennial.TxscriptCrypto.`: `wpScalarBelowOrder`, `wpSha256`, `wpSha1`,
 `wpHash256`, `wpHash160`, `wpTaggedHash`, `wpTaggedHash_string`,
 `wpTapTweakHash`, `wpECDSAVerifyBER`, `wpECDSAVerifyDER`,
-`wpECDSAVerifyBER_verifyEncoded`, `wpECDSAVerifyDER_verifyEncoded`.
+`wpECDSAVerifyBER_verifyEncoded`, `wpECDSAVerifyDER_verifyEncoded`,
+`wpIsHighS`.
 
 `BtcVerified.Btcd.ScriptCrypto.`: `parseSignature_of_isStrict`,
 `ecdsaVerify_eq_verifyEncoded_of_isStrict`, `tweakPubKey_eq_some_iff`,
 `schnorrSigParses_of_verify`, `parseXOnly_isSome_of_verify`,
-`natOfBytes_lt_iff_of_getElem?`, `groupOrderBytes_eq`, and the finding
+`natOfBytes_lt_iff_of_getElem?`, `groupOrderBytes_eq`, `halfOrderBytes_eq`,
+`natOfBytes_drop_of_zero_prefix`, and the finding
 witnesses `parseLax_longForm`, `parseSignature_longForm`,
 `parseLax_seqLength`, `parseSignature_seqLength`,
 `parseSignature_der_trailing`, `isStrict_trailing`,
