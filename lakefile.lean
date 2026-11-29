@@ -64,7 +64,8 @@ replays, so the source files stay unchanged. -/
 lean_lib GoProof where
   srcDir := "Verification/Btcd"
   roots := #[`BtcdGoose, `Unix, `Proof, `Audit, `EndToEnd, `TxscriptGoose,
-    `TxscriptGooseProof, `TxscriptAsBool, `TxscriptScriptNum, `TxscriptStack, `GoAudit]
+    `TxscriptGooseProof, `TxscriptAsBool, `TxscriptScriptNum, `TxscriptStack, `GoAudit,
+    `ScriptAudit]
 
 lean_exe tests where
   root := `TestsMain

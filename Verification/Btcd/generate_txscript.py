@@ -1,8 +1,37 @@
-"""Regenerate the txscript declarations reachable from the Script proofs.
+"""Regenerate the Goose snapshot of the btcd fork's Script spend path.
 
 The source is the nested `txscript/v2` module of the btcd fork (branch
-`script-verify` of github.com/Roasbeef/btcd) at the commit below, translated by
+`script-verify` of github.com/Roasbeef/btcd) at the commit FORK below, read
+with `git archive` so the checkout's HEAD does not matter, and translated by
 the Goose of the pinned Perennial checkout.
+
+Translated:
+* every top-level declaration of the spend-path files SPEND_PATH_FILES of
+  `txscript/`;
+* every top-level declaration of `txscript/internal/scriptcrypto`, the
+  cryptographic boundary;
+* the declarations of `wire/v2` and `chainhash/v2` that the spend path names.
+
+Goose emits one Lean file per package. The snapshot keeps its declarations
+verbatim, in Goose's order, and drops exactly those that cannot elaborate in
+this workspace: a declaration is dropped when it names a package that has no
+Lean model here (no Perennial `Code` module and not translated below), or a
+declaration that was itself dropped. `TxscriptGoose/Dropped.txt` lists every
+dropped declaration with the first missing name it refers to. The
+`scriptcrypto` function bodies call btcec and secp256k1, which have no model,
+so only their names survive: the proofs attach trusted contracts to
+`#(functions scriptcrypto.F [])`.
+
+Layout (all under `Verification/Btcd/`):
+* `TxscriptGoose/Wire.lean`, `Chainhash.lean`, `Scriptcrypto.lean`: the
+  dependency packages;
+* `TxscriptGoose/Base.lean`: txscript's names, type descriptors, constants
+  and globals, everything Goose emits before the first function body;
+* `TxscriptGoose/<GoFile>.lean`: the function bodies of one Go file;
+* `TxscriptGoose/Types.lean`: the Lean structures and per-type assumptions
+  (which name the bodies through `MethodUnfold`);
+* `TxscriptGoose.lean`: the umbrella;
+* `TxscriptGooseProof.lean`: proofgen instances the proofs use.
 """
 
 import argparse
@@ -18,42 +47,30 @@ sys.dont_write_bytecode = True
 from generate import PERENNIAL, run
 
 HERE = Path(__file__).resolve().parent
-FORK = "106975b11cddc9418d9e4a7c052293b597e02be8"
-PACKAGE = "github.com/btcsuite/btcd/txscript/v2"
-TRANSLATED = ["asBool", "checkMinimalDataEncoding", "MakeScriptNum", "scriptNum",
-              "scriptError", "Error", "ErrorCode", "ErrMinimalData", "ErrNumberTooBig",
-              "stack", "stack.PushByteArray"]
-# Each retained declaration is the generated paragraph that starts with this
-# text, in dependency order.
-RETAINED = [
-    "noncomputable def ErrorCode.ty", "attribute [irreducible] ErrorCode.ty",
-    "noncomputable def Error.ty", "attribute [irreducible] Error.ty",
-    "noncomputable def scriptNum.ty", "attribute [irreducible] scriptNum.ty",
-    "@[reducible] noncomputable def ErrNumberTooBig",
-    "@[reducible] noncomputable def ErrMinimalData",
-    "noncomputable def scriptError", "noncomputable def checkMinimalDataEncoding",
-    "noncomputable def MakeScriptNum",
-    "noncomputable def scriptError.impl", "noncomputable def checkMinimalDataEncoding.impl",
-    "noncomputable def MakeScriptNum.impl", "noncomputable def asBool.impl",
-    "abbrev ErrorCode", "@[reducible] noncomputable def ErrorCode.underlying",
-    "class ErrorCode.TypeAssumptions", "attribute [instance] ErrorCode.TypeAssumptions.underlying",
-    "structure Error", "noncomputable instance Error.zero_val",
-    "@[reducible] noncomputable def Error.fieldsUnsealed",
-    "@[irreducible] noncomputable def Error.fields",
-    "noncomputable instance equals_unfold_Error",
-    "@[reducible] noncomputable def Error.underlying",
-    "class Error.TypeAssumptions", "attribute [instance] Error.TypeAssumptions.type_repr",
-    "abbrev scriptNum", "@[reducible] noncomputable def scriptNum.underlying",
-    "class scriptNum.TypeAssumptions", "attribute [instance] scriptNum.TypeAssumptions.underlying",
-    "noncomputable def stack.ty", "attribute [irreducible] stack.ty",
-    "noncomputable def stack.PushByteArray.impl",
-    "structure stack", "noncomputable instance stack.zero_val",
-    "@[reducible] noncomputable def stack.fieldsUnsealed",
-    "@[irreducible] noncomputable def stack.fields",
-    "noncomputable instance equals_unfold_stack",
-    "@[reducible] noncomputable def stack.underlying",
-    "class stack.TypeAssumptions", "attribute [instance] stack.TypeAssumptions.type_repr",
-]
+FORK = "f43778303c14b987d8747cc22b22f3ff8e988c0f"
+TXSCRIPT = "github.com/btcsuite/btcd/txscript/v2"
+SCRIPTCRYPTO = TXSCRIPT + "/internal/scriptcrypto"
+WIRE = "github.com/btcsuite/btcd/wire/v2"
+CHAINHASH = "github.com/btcsuite/btcd/chainhash/v2"
+HEX = "encoding/hex"
+SPEND_PATH_FILES = ["engine.go", "opcode.go", "opcode_dispatch.go", "stack.go", "scriptnum.go",
+                    "tokenizer.go", "script.go", "sigvalidate.go", "taproot_verify.go",
+                    "sighash.go", "hashcache.go", "error.go"]
+# The wire and chainhash declarations the spend path names (types, called
+# functions and methods).
+WIRE_DECLS = ["OutPoint", "TxIn", "TxOut", "TxWitness", "MsgTx", "MsgTx.SerializeNoWitness",
+              "MsgTx.TxHash", "TxWitness.SerializeSize", "WriteOutPoint", "WriteTxOut",
+              "WriteVarBytes"]
+CHAINHASH_DECLS = ["Hash", "DoubleHashRaw", "HashB", "HashH", "TaggedHash", "TagTapBranch",
+                   "TagTapLeaf", "TagTapSighash"]
+# Packages with a Lean model: Perennial's Code modules (checked to exist) and
+# the packages translated here, in dependency order.
+TRANSLATED = [("Hex", HEX), ("Chainhash", CHAINHASH), ("Wire", WIRE),
+              ("Scriptcrypto", SCRIPTCRYPTO), ("Txscript", TXSCRIPT)]
+DEPENDENCIES = ["Hex", "Chainhash", "Wire", "Scriptcrypto"]
+# Perennial has no model of encoding/hex; the spend path's debug printers name these.
+HEX_DECLS = ["Dump", "EncodeToString"]
+BODY_MODULES = {f: "".join(w.capitalize() for w in f[:-3].split("_")) for f in SPEND_PATH_FILES}
 
 # Paragraphs retained from Goose's proofgen output: the points-to and typed-value
 # instances for the structs the proofs allocate.
@@ -62,7 +79,427 @@ PROOF_RETAINED = [
     "noncomputable instance Error_into_val_typed",
 ]
 
-PROOF_HEADER = f"""import TxscriptGoose
+DECLNAMES_GO = r'''package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os"
+	"sort"
+)
+
+func recv(e ast.Expr) string {
+	switch t := e.(type) {
+	case *ast.StarExpr:
+		return recv(t.X)
+	case *ast.Ident:
+		return t.Name
+	case *ast.IndexExpr:
+		return recv(t.X)
+	}
+	return ""
+}
+
+func main() {
+	seen := map[string]bool{}
+	fs := token.NewFileSet()
+	for _, path := range os.Args[1:] {
+		f, err := parser.ParseFile(fs, path, nil, 0)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		for _, d := range f.Decls {
+			switch d := d.(type) {
+			case *ast.FuncDecl:
+				name := d.Name.Name
+				if d.Recv != nil && len(d.Recv.List) > 0 {
+					name = recv(d.Recv.List[0].Type) + "." + name
+				}
+				if d.Name.Name != "init" {
+					seen[name] = true
+				}
+			case *ast.GenDecl:
+				for _, s := range d.Specs {
+					switch s := s.(type) {
+					case *ast.TypeSpec:
+						seen[s.Name.Name] = true
+					case *ast.ValueSpec:
+						for _, n := range s.Names {
+							if n.Name != "_" {
+								seen[n.Name] = true
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	names := []string{}
+	for n := range seen {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	out, _ := json.Marshal(names)
+	fmt.Println(string(out))
+}
+'''
+
+STRUCTURAL = re.compile(r"^(module|public import|@\[expose\] public section|set_option|namespace|end|"
+                        r"noncomputable section|--)")
+HEAD = re.compile(r"^(?:@\[[^\]]*\]\s*)*(?:noncomputable\s+|private\s+)*"
+                  r"(def|abbrev|structure|class|opaque|instance|theorem)\s+([^\s\[\(:]+)")
+QUALIFIED = re.compile(r"_root_\.Perennial\.([A-Za-z0-9_.']+)")
+TOKEN = re.compile(r"(?<![A-Za-z0-9_.'])([A-Za-z_][A-Za-z0-9_']*(?:\.[A-Za-z_][A-Za-z0-9_']*)*)")
+
+
+def commands(source):
+    """Split a Goose file into its top-level commands, each with its doc comment,
+    marking those inside `namespace pkg_id`."""
+    out, cur, doc, in_doc = [], None, [], False
+    in_pkg = False
+    for line in source.splitlines():
+        if line == "namespace pkg_id" or line == "end pkg_id":
+            if cur is not None:
+                out.append((cur, in_pkg))
+                cur = None
+            in_pkg = line == "namespace pkg_id"
+            continue
+        if in_doc:
+            doc.append(line)
+            if "-/" in line:
+                in_doc = False
+            continue
+        if line.startswith("/--"):
+            if cur is not None:
+                out.append((cur, in_pkg))
+                cur = None
+            doc = [line]
+            in_doc = "-/" not in line[3:]
+            continue
+        if line and not line[0].isspace() and not line.startswith("("):
+            if cur is not None:
+                out.append((cur, in_pkg))
+            cur = doc + [line]
+            doc = []
+            continue
+        if cur is not None:
+            cur.append(line)
+    if cur is not None:
+        out.append((cur, in_pkg))
+    result = []
+    for lines, pkg in out:
+        while lines and not lines[-1].strip():
+            lines.pop()
+        result.append(("\n".join(lines), pkg))
+    return result
+
+
+def body_line(text):
+    """The first line of a command after its doc comment."""
+    lines = text.splitlines()
+    i = 0
+    if lines[0].startswith("/--"):
+        while "-/" not in lines[i]:
+            i += 1
+        i += 1
+    return lines[i]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("perennial", type=Path)
+    parser.add_argument("btcd", type=Path, help="clone of the btcd fork containing FORK")
+    parser.add_argument("--write", action="store_true")
+    args = parser.parse_args()
+    repo = args.perennial.resolve()
+    fork = args.btcd.resolve()
+    if run(["git", "rev-parse", "HEAD"], repo) != PERENNIAL or run(
+        ["git", "status", "--porcelain", "--untracked-files=normal"], repo
+    ):
+        parser.error("use a clean checkout of Perennial at " + PERENNIAL)
+    if run(["git", "rev-parse", FORK + "^{commit}"], fork) != FORK:
+        parser.error("the btcd checkout does not contain commit " + FORK)
+    env = dict(os.environ, GOTOOLCHAIN="go1.26.11", CGO_ENABLED="0", GOFLAGS="", GOEXPERIMENT="")
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        goose, proofgen, declnames = work / "goose", work / "proofgen", work / "declnames"
+        for tool, path in [(goose, "./goose/cmd/goose"), (proofgen, "./goose/cmd/proofgen")]:
+            run(["go", "build", "-o", str(tool), path], repo,
+                dict(env, GOWORK=str(repo / "go.work")))
+        env["GOWORK"] = "off"
+        (work / "declnames-src").mkdir()
+        (work / "declnames-src/main.go").write_text(DECLNAMES_GO)
+        (work / "declnames-src/go.mod").write_text("module declnames\n\ngo 1.24\n")
+        run(["go", "build", "-o", str(declnames), "."], work / "declnames-src", env)
+        # Translate the committed tree, whatever the checkout's HEAD or work tree.
+        archive = subprocess.run(["git", "archive", FORK, "txscript"], cwd=fork,
+                                 check=True, capture_output=True).stdout
+        subprocess.run(["tar", "-x", "-C", str(work)], input=archive, check=True)
+        module = work / "txscript"
+        run(["go", "mod", "verify"], module, env)
+        spend = json.loads(run([str(declnames), *SPEND_PATH_FILES], module, env))
+        crypto = json.loads(run([str(declnames), "internal/scriptcrypto/scriptcrypto.go"],
+                                module, env))
+        config = work / "config"
+        for package, names in [(TXSCRIPT, spend), (SCRIPTCRYPTO, crypto), (WIRE, WIRE_DECLS),
+                               (CHAINHASH, CHAINHASH_DECLS), (HEX, HEX_DECLS)]:
+            path = config / (package.replace("github.com", "github_com") + ".toml")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("translate = " + json.dumps(names) + "\n")
+        packages = [TXSCRIPT, SCRIPTCRYPTO, WIRE, CHAINHASH, HEX]
+        run([str(goose), "-tags", "purego", "-dir", str(module), "-configdir", str(config),
+             "-out", str(work / "generated"), *packages], module, env)
+        run([str(proofgen), "-tags", "purego", "-dir", str(module), "-configdir", str(config),
+             "-out", str(work / "proof"), TXSCRIPT], module, env)
+        sources = {name: (work / "generated" / (pkg.replace("github.com", "github_com") + ".lean"))
+                   .read_text() for name, pkg in TRANSLATED}
+        proof = (work / "proof" / (TXSCRIPT.replace("github.com", "github_com") + ".lean")).read_text()
+    results = snapshot(repo, sources, proof)
+    for name, result in results.items():
+        output = HERE / name
+        if args.write:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_bytes(result.encode("utf-8"))
+        elif not output.exists() or result.encode("utf-8") != output.read_bytes():
+            raise SystemExit("Goose output differs from " + name)
+    stale = {p.relative_to(HERE).as_posix() for p in (HERE / "TxscriptGoose").glob("*")} - set(results)
+    if stale:
+        raise SystemExit("stale snapshot files: " + ", ".join(sorted(stale)))
+    print(f"Matched the Goose snapshot of the btcd fork's txscript at {FORK}.")
+
+
+def lean_ns(package):
+    """Goose's Lean namespace for a Go package path."""
+    first, *rest = package.split("/")
+    return ".".join([first.replace(".", "_"), *[p.replace(".", "_") for p in rest]])
+
+
+def snapshot(repo, sources, proof):
+    namespaces = {name: lean_ns(pkg) for name, pkg in TRANSLATED}
+    modelled = set(namespaces.values())
+    code = repo / "Perennial" / "Code"
+    stdlib_text = {}
+
+    def stdlib_has(ns, rest):
+        path = code / (ns.replace(".", "/") + ".lean")
+        if ns not in stdlib_text:
+            stdlib_text[ns] = path.read_text() if path.exists() else None
+        text = stdlib_text[ns]
+        if text is None:
+            return False
+        return re.search(r"(def|abbrev|structure|class|opaque|instance|theorem) " +
+                         re.escape(rest) + r"(?![A-Za-z0-9_'.])", text) is not None
+
+    # Parse every package's commands.
+    parsed = {}
+    for name, src in sources.items():
+        ns = namespaces[name]
+        items = []
+        for text, pkg in commands(src):
+            first = body_line(text)
+            if STRUCTURAL.match(first):
+                continue
+            m = HEAD.match(first)
+            defined = m.group(2) if m else None
+            if pkg and defined:
+                defined = "pkg_id." + defined
+            items.append({"text": text, "defined": defined, "ns": ns, "keep": True, "pkg": pkg})
+        parsed[name] = items
+
+    defined = {}  # full name -> item
+    for items in parsed.values():
+        for it in items:
+            if it["defined"]:
+                full = it["ns"] + "." + it["defined"]
+                if it["defined"].startswith("pkg_id."):
+                    full = it["defined"]
+                defined[full] = it
+
+    def resolve(full):
+        """The item defining `full` (longest defined prefix), True if Perennial has it, None if missing."""
+        parts = full.split(".")
+        if parts[0] == "pkg_id":
+            if full in defined:
+                return defined[full]
+            return True if (code / ("/".join(parts[1:]) + ".lean")).exists() else None
+        for k in range(len(parts), 0, -1):
+            cand = ".".join(parts[:k])
+            if cand in defined:
+                return defined[cand]
+        for ns in modelled:
+            if full.startswith(ns + ".") or full == ns:
+                return None
+        # Perennial stdlib: longest namespace with a Code module.
+        for k in range(len(parts) - 1, 0, -1):
+            ns, rest = ".".join(parts[:k]), ".".join(parts[k:])
+            if (code / (ns.replace(".", "/") + ".lean")).exists():
+                return True if stdlib_has(ns, rest) or stdlib_has(ns, rest.rsplit(".", 1)[0]) else None
+        return None
+
+    def references(it):
+        refs = set()
+        text = re.sub(r"/--.*?-/", " ", it["text"], flags=re.DOTALL)
+        text = re.sub(r'"(?:[^"\\]|\\.)*"', " ", text)
+        for q in QUALIFIED.findall(text):
+            refs.add(q.rstrip("."))
+        for tok in TOKEN.findall(QUALIFIED.sub(" ", text)):
+            if tok.startswith("pkg_id."):
+                refs.add(tok)
+            else:
+                refs.add(it["ns"] + "." + tok)
+        return refs
+
+    # Only references that are names of the package or of other packages count.
+    for items in parsed.values():
+        for it in items:
+            local = []
+            for r in references(it):
+                if r.startswith("pkg_id."):
+                    local.append(r)
+                    continue
+                if any(r.startswith(ns + ".") for ns in modelled) and \
+                        not r.startswith(it["ns"] + "."):
+                    local.append(r)
+                    continue
+                if r.startswith(it["ns"] + "."):
+                    tail = r[len(it["ns"]) + 1:]
+                    # an unqualified token is a reference only if it names a declaration here
+                    hit = resolve(r)
+                    if isinstance(hit, dict):
+                        local.append(r)
+                    continue
+                local.append(r)
+            it["refs"] = sorted(set(local))
+    # Qualified references to other packages are also collected above; resolve to fixpoint.
+    dropped = []
+    changed = True
+    while changed:
+        changed = False
+        for items in parsed.values():
+            for it in items:
+                if not it["keep"]:
+                    continue
+                for r in it["refs"]:
+                    hit = resolve(r)
+                    if hit is None or (isinstance(hit, dict) and not hit["keep"]):
+                        if isinstance(hit, dict) and hit is it:
+                            continue
+                        it["keep"] = False
+                        it["why"] = r
+                        changed = True
+                        break
+    results = {}
+    report = []
+    for name, items in parsed.items():
+        for it in items:
+            if not it["keep"]:
+                report.append(f"{it['ns']}: {it['defined'] or body_line(it['text'])[:60]}"
+                              f" (needs {it['why']})")
+    results["TxscriptGoose/Dropped.txt"] = (
+        f"# Goose declarations dropped from the snapshot at {FORK}\n"
+        "# Each names a package without a Lean model here, or a dropped declaration.\n"
+        + "\n".join(report) + "\n")
+    for name in DEPENDENCIES:
+        results[f"TxscriptGoose/{name}.lean"] = module_text(
+            name, namespaces[name], [it for it in parsed[name] if it["keep"]],
+            imports(name, parsed, namespaces) + stdlib_imports(parsed[name], code))
+    tx = [it for it in parsed["Txscript"] if it["keep"]]
+    first_body = next(i for i, it in enumerate(tx) if (it["defined"] or "").endswith(".impl"))
+    last_body = max(i for i, it in enumerate(tx) if (it["defined"] or "").endswith(".impl"))
+    base, bodies, types = tx[:first_body], tx[first_body:last_body + 1], tx[last_body + 1:]
+    stray = [it for it in bodies if not (it["defined"] or "").endswith(".impl")]
+    if stray:
+        raise SystemExit("non-body declarations among the bodies: " +
+                         ", ".join(str(it["defined"]) for it in stray))
+    ns = namespaces["Txscript"]
+    dep_imports = [f"TxscriptGoose.{d}" for d in DEPENDENCIES] \
+        + stdlib_imports(parsed["Txscript"], code)
+    results["TxscriptGoose/Base.lean"] = module_text("Base", ns, base, dep_imports)
+    by_file = {}
+    for it in bodies:
+        m = re.search(r"go: ([a-z_0-9]+\.go):", it["text"])
+        f = m.group(1) if m else None
+        if f not in BODY_MODULES:
+            raise SystemExit(f"body {it['defined']} is not from a spend-path file ({f})")
+        by_file.setdefault(BODY_MODULES[f], []).append(it)
+    for mod, items in by_file.items():
+        results[f"TxscriptGoose/{mod}.lean"] = module_text(mod, ns, items, ["TxscriptGoose.Base"])
+    results["TxscriptGoose/Types.lean"] = module_text(
+        "Types", ns, types, [f"TxscriptGoose.{m}" for m in sorted(by_file)])
+    results["TxscriptGoose.lean"] = UMBRELLA.format(fork=FORK)
+    sections = [PROOF_HEADER] + [block(proof, head) for head in PROOF_RETAINED]
+    sections += ["end", "end " + ns, "end\nend Perennial\n"]
+    results["TxscriptGooseProof.lean"] = "\n\n".join(sections)
+    return results
+
+
+def stdlib_imports(items, code):
+    found = set()
+    for it in items:
+        if not it["keep"]:
+            continue
+        for q in QUALIFIED.findall(it["text"]):
+            parts = q.split(".")
+            for k in range(len(parts) - 1, 0, -1):
+                ns = ".".join(parts[:k])
+                if (code / (ns.replace(".", "/") + ".lean")).exists():
+                    found.add("Perennial.Code." + ns)
+                    break
+    return sorted(found)
+
+
+def imports(name, parsed, namespaces):
+    order = DEPENDENCIES
+    mine = order.index(name)
+    deps = []
+    text = "\n".join(it["text"] for it in parsed[name] if it["keep"])
+    for other in order[:mine]:
+        if "_root_.Perennial." + namespaces[other] + "." in text:
+            deps.append("TxscriptGoose." + other)
+    return deps
+
+
+def module_text(name, ns, items, deps):
+    lines = ["import Perennial.Golang.Defn"] + [f"import {d}" for d in deps]
+    doc = (f"/-!\n  # Goose snapshot: `{ns}` ({name})\n\n"
+           f"  Generated by generate_txscript.py from the btcd fork at commit\n"
+           f"  {FORK}. Declarations are Goose's, verbatim and in\n"
+           f"  Goose's order; see `TxscriptGoose/Dropped.txt` for what was left out.\n-/")
+    body = "\n\n".join(it["text"] for it in items if not it.get("pkg"))
+    return ("\n".join(lines) + "\n\n" + doc + "\n\n"
+            "set_option autoImplicit false\nset_option maxRecDepth 100000\n"
+            "set_option maxHeartbeats 0\nset_option linter.all false\n\n"
+            "namespace Perennial\nnoncomputable section\n\n"
+            + pkg_id_block(items) +
+            f"namespace {ns}\n\n" + body + f"\n\nend {ns}\n\nend\nend Perennial\n")
+
+
+def pkg_id_block(items):
+    ids = [it["text"] for it in items if it.get("pkg")]
+    return "namespace pkg_id\n" + "\n".join(ids) + "\nend pkg_id\n\n" if ids else ""
+
+
+UMBRELLA = """import TxscriptGoose.Types
+
+/-!
+  # Goose snapshot of the btcd fork's Script spend path
+
+  Generated by generate_txscript.py from the nested module
+  `github.com/btcsuite/btcd/txscript/v2` (directory `txscript/`) of the btcd
+  fork at commit
+  {fork}.
+  This is the one place the fork commit is recorded for the Lean side; the
+  generator's `FORK` constant is the source. Modules under `TxscriptGoose/`
+  hold the dependency packages, txscript's names and types, one module per
+  Go file of function bodies, and the per-type assumptions.
+-/
+"""
+
+PROOF_HEADER = """import TxscriptGoose
 import Perennial.Proof.ProofPrelude
 import Perennial.Golang.Theory
 
@@ -84,7 +521,7 @@ namespace github_com.btcsuite.btcd.txscript.v2
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {{hlc : HasLC}} {{GF : BundledGFunctors}} [hG : HeapGS hlc GF]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [ErrorCode.TypeAssumptions] [Error.TypeAssumptions]
 """
@@ -97,79 +534,6 @@ def block(source, head):
     if len(matches) != 1:
         raise ValueError(f"expected one paragraph starting {head!r}, found {len(matches)}")
     return matches[0]
-
-HEADER = f"""import Perennial.Golang.Defn
-
-/-!
-  # Goose translation of the btcd fork's Script helpers
-
-  Generated by generate_txscript.py from the nested module
-  `{PACKAGE}` (directory `txscript/`) of the btcd fork at commit
-  {FORK}.
-  Only the declarations used in the proofs are retained. Their bodies are
-  copied verbatim.
--/
-
-namespace Perennial
-noncomputable section
-"""
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("perennial", type=Path)
-    parser.add_argument("btcd", type=Path, help="clone of the btcd fork containing FORK")
-    parser.add_argument("--write", action="store_true")
-    args = parser.parse_args()
-    repo = args.perennial.resolve()
-    fork = args.btcd.resolve()
-    if run(["git", "rev-parse", "HEAD"], repo) != PERENNIAL or run(
-        ["git", "status", "--porcelain", "--untracked-files=normal"], repo
-    ):
-        parser.error("use a clean checkout of Perennial at " + PERENNIAL)
-    if run(["git", "rev-parse", FORK + "^{commit}"], fork) != FORK:
-        parser.error("the btcd checkout does not contain commit " + FORK)
-    env = dict(os.environ, GOTOOLCHAIN="go1.26.11", CGO_ENABLED="0", GOFLAGS="", GOEXPERIMENT="")
-    with tempfile.TemporaryDirectory() as tmp:
-        work = Path(tmp)
-        goose = work / "goose"
-        proofgen = work / "proofgen"
-        for tool, path in [(goose, "./goose/cmd/goose"), (proofgen, "./goose/cmd/proofgen")]:
-            run(["go", "build", "-o", str(tool), path], repo,
-                dict(env, GOWORK=str(repo / "go.work")))
-        env["GOWORK"] = "off"
-        # Translate the committed tree, whatever the checkout's HEAD or work tree.
-        archive = subprocess.run(["git", "archive", FORK, "txscript"], cwd=fork,
-                                 check=True, capture_output=True).stdout
-        subprocess.run(["tar", "-x", "-C", str(work)], input=archive, check=True)
-        module = work / "txscript"
-        run(["go", "mod", "verify"], module, env)
-        config = work / "config" / "github_com/btcsuite/btcd/txscript/v2.toml"
-        config.parent.mkdir(parents=True)
-        config.write_text("translate = " + json.dumps(TRANSLATED) + "\n")
-        generated = work / "generated"
-        run([str(goose), "-tags", "purego", "-dir", str(module),
-             "-configdir", str(work / "config"), "-out", str(generated), PACKAGE], module, env)
-        run([str(proofgen), "-tags", "purego", "-dir", str(module),
-             "-configdir", str(work / "config"), "-out", str(work / "proof"), PACKAGE],
-            module, env)
-        source = generated.joinpath("github_com/btcsuite/btcd/txscript/v2.lean").read_text()
-        proof = (work / "proof").joinpath("github_com/btcsuite/btcd/txscript/v2.lean").read_text()
-        namespace = "github_com.btcsuite.btcd.txscript.v2"
-        sections = [HEADER, "namespace " + namespace]
-        sections += [block(source, head) for head in RETAINED]
-        sections += ["end " + namespace, "end\nend Perennial\n"]
-        results = {"TxscriptGoose.lean": "\n\n".join(sections)}
-        sections = [PROOF_HEADER] + [block(proof, head) for head in PROOF_RETAINED]
-        sections += ["end", "end " + namespace, "end\nend Perennial\n"]
-        results["TxscriptGooseProof.lean"] = "\n\n".join(sections)
-    for name, result in results.items():
-        output = HERE / name
-        if args.write:
-            output.write_bytes(result.encode("utf-8"))
-        elif result.encode("utf-8") != output.read_bytes():
-            raise SystemExit("Goose output differs from " + name)
-    print(f"Matched Goose declarations for the btcd fork's txscript at {FORK}.")
 
 
 if __name__ == "__main__":
