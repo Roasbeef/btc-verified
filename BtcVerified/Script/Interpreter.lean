@@ -37,7 +37,10 @@ import BtcVerified.Script.Interpreter.ElementSize
     signature removal from the script code;
   * `Operations`, `Signature`, `Step` — the opcode semantics and one loop
     iteration;
-  * `Eval` — `eval`, the total evaluation function.
+  * `Eval` — `eval`, the total evaluation function;
+  * `Properties`, `Skip`, `ElementSize` — the empty script, the size
+    limits, checker determinism, opcode laws, skipped branches, and the
+    1,000-element / 520-byte invariant.
 
   Checked claims are listed in the submodules.
 -/

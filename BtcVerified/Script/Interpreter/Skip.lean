@@ -149,7 +149,9 @@ theorem run_zero_if_endIf {ctx : Context} {body : List UInt8} (rest : List UInt8
   obtain ⟨k, hk, hstepIf⟩ : ∃ k ≤ 1, step ctx ⟨0x63, []⟩
       (ctx.script.length - (body ++ 0x68 :: rest).length) s₁ =
       .ok ({ s with
-        conditions := false :: s.conditions, opCount := s.opCount + k, opcodePosition := s.opcodePosition + 2 }) := by
+        conditions := false :: s.conditions
+        opCount := s.opCount + k
+        opcodePosition := s.opcodePosition + 2 }) := by
     by_cases hpre : ctx.sigVersion.isPreTapscript = true
     · have := hcount hpre
       refine ⟨1, le_rfl, ?_⟩
@@ -164,7 +166,9 @@ theorem run_zero_if_endIf {ctx : Context} {body : List UInt8} (rest : List UInt8
   -- The body is skipped.
   obtain ⟨s₂, hrun, h1, h2, h3, -, -, h6⟩ := run_skipped (ctx := ctx) (0x68 :: rest) hbody
     (s := { s with
-      conditions := false :: s.conditions, opCount := s.opCount + k, opcodePosition := s.opcodePosition + 2 })
+      conditions := false :: s.conditions
+      opCount := s.opCount + k
+      opcodePosition := s.opcodePosition + 2 })
     (by simp) (fun h => by have := hcount h; simp; omega) (by simp; omega)
   rw [hrun]
   -- `OP_ENDIF` closes the branch.
@@ -175,7 +179,9 @@ theorem run_zero_if_endIf {ctx : Context} {body : List UInt8} (rest : List UInt8
   by_cases hpre : ctx.sigVersion.isPreTapscript = true
   · have := hcount hpre
     refine ⟨{ s₂ with
-      conditions := s.conditions, opCount := s₂.opCount + 1, opcodePosition := s₂.opcodePosition + 1 }, ?_, h1, h2, rfl⟩
+      conditions := s.conditions
+      opCount := s₂.opCount + 1
+      opcodePosition := s₂.opcodePosition + 1 }, ?_, h1, h2, rfl⟩
     simp [step, dispatch, countOpcode, hpre, show ¬ 201 < s₂.opCount + 1 by omega, hend,
       Opcode.isDisabled, Opcode.isConditional, conditional, h3, bind, Except.bind,
       checkStackSize, hfit₂]

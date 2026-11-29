@@ -17,7 +17,7 @@ import BtcVerified.Script.Interpreter.Step
   limit, the final clean-stack and truth checks, and the initial tapscript
   validation weight.
 
-  Checked claims are in `Interpreter/Properties.lean`.
+  Its checked claims are in `Properties`, `Skip` and `ElementSize`.
 -/
 
 namespace BtcVerified.Script

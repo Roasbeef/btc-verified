@@ -37,7 +37,7 @@ structure Flags where
   witness : Bool
   /-- BIP341/BIP342 Taproot and tapscript (`SCRIPT_VERIFY_TAPROOT`). -/
   taproot : Bool
-  deriving DecidableEq, Repr
+  deriving DecidableEq
 
 /-- Every consensus flag off: the original rules before any script soft fork. -/
 def Flags.none : Flags := ⟨false, false, false, false, false, false, false⟩

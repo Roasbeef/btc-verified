@@ -121,7 +121,7 @@ theorem within_fits {s s' : ExecState} (h : within s = .ok s') (hs : ElementsFit
     rw [hst] at hs
     simp only [elementsFit_cons] at hs
     cases hx : readNumber x <;> cases hl : readNumber low <;> cases hh : readNumber high <;>
-      simp [hx, hl, hh, bind, Except.bind] at h
+      simp only [hx, hl, hh, bind, Except.bind, reduceCtorEq, Except.ok.injEq] at h
     subst h
     exact ⟨elementsFit_cons.mpr ⟨encodeBool_length_le _, hs.2.2.2⟩, rfl⟩
   · cases h
@@ -210,10 +210,12 @@ theorem checkSignature_stacks {ctx : Context} {s s₁ : ExecState} {sig pubkey :
     s₁.stack = s.stack ∧ s₁.altStack = s.altStack := by
   unfold checkSignature at h
   split at h
-  · cases he : checkSignatureEncoding ctx.flags sig <;> simp [he, bind, Except.bind] at h
+  · cases he : checkSignatureEncoding ctx.flags sig <;>
+      simp only [he, bind, Except.bind, reduceCtorEq, Except.ok.injEq, Prod.mk.injEq] at h
     obtain ⟨-, rfl⟩ := h
     exact ⟨rfl, rfl⟩
-  · cases he : checkSignatureEncoding ctx.flags sig <;> simp [he, bind, Except.bind] at h
+  · cases he : checkSignatureEncoding ctx.flags sig <;>
+      simp only [he, bind, Except.bind, reduceCtorEq, Except.ok.injEq, Prod.mk.injEq] at h
     obtain ⟨-, rfl⟩ := h
     exact ⟨rfl, rfl⟩
   · dsimp only at h

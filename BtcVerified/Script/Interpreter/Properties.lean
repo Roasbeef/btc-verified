@@ -91,7 +91,7 @@ theorem step_stackCount_le {ctx : Context} {token : Token} {nextByte : Nat}
     s'.stack.length + s'.altStack.length ≤ 1000 := by
   unfold step at h
   cases hd : dispatch ctx token nextByte s with
-  | error e => simp [hd] at h; cases h
+  | error e => rw [hd] at h; cases h
   | ok s1 =>
     simp only [hd] at h
     change checkStackSize s1 = .ok s' at h
