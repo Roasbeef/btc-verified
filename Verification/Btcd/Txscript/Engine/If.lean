@@ -1,6 +1,54 @@
 import Txscript.Engine.Cond
 import Txscript.Engine.Compare
 
+/-!
+  # `OP_IF` and `popIfBool`
+
+  `opcodeIf` sets `condVal := OpCondFalse`; in an executing branch it calls
+  `popIfBool` and returns its error, or sets `OpCondTrue` when the popped
+  Boolean is true; in a skipped branch it sets `OpCondSkip`. It then
+  appends `condVal` to `condStack`. The Lean `conditional` pops the
+  condition in an executing branch (failing on an empty stack, and in
+  tapscript on an argument other than empty or `0x01`) and pushes its
+  value, and pushes `false` in a skipped branch. `CondRel.push_exec` and
+  `CondRel.push_skip` carry the relation across.
+
+  `popIfBool` (`opcode.go:833`) decides MINIMALIF from the *witness
+  version*, not from the script being run: the strict check applies when
+  `isWitnessVersionActive(1)`, or when `isWitnessVersionActive(0)` and
+  `ScriptVerifyMinimalIf` is set (`MinimalIfStrict`). The Lean rule applies
+  it exactly in tapscript. `refines_opcodeIf` therefore assumes
+  `IfModeAgrees`: `MinimalIfStrict ↔ taprootCtx ≠ nil`. It holds
+
+  * in tapscript (witness v1 active, taproot context set);
+  * in every legacy script of a spend without a witness program, and in
+    witness v0 scripts with `ScriptVerifyMinimalIf` off (in particular under
+    `PolicyOff`).
+
+  It fails, and the Go and Lean verdicts can differ, in two places
+  (`README.md`, findings E1 and E2): witness v0 with the MINIMALIF policy
+  bit (policy, the Lean rule models it off), and the legacy scripts of a
+  witness v1 spend (the scriptSig and scriptPubKey, and a P2SH redeem
+  script), where btcd applies the tapscript rule to a base-sig-version
+  script. The second is not reachable through `Execute`: those scripts are
+  empty, push-only or the fixed witness-program template, none of which
+  contains `OP_IF`.
+
+  Snapshot bodies unfolded: `opcodeIf`, `popIfBool` (`Opcode.lean`),
+  `Engine.isWitnessVersionActive`, `Engine.isBranchExecuting`,
+  `Engine.hasFlag` (`Engine.lean`); through the stack triples
+  `stack.PopBool`, `stack.PopByteArray`, `stack.nipN`, `asBool`,
+  `scriptError`.
+
+  Checked claims:
+  * `wpIsWitnessVersionActive`: returns `wp ≠ nil ∧ witnessVersion = v`.
+  * `wpPopIfBool`: pops the top item; under `MinimalIfStrict` an item other
+    than empty or `[0x01]` fails; otherwise the item's Script Boolean and
+    the nil error.
+  * `refines_opcodeIf`: `OP_IF` (`0x63`) in executing and skipped branches,
+    under `IfModeAgrees`.
+-/
+
 namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
@@ -388,6 +436,163 @@ theorem refines_opcodeIf [FuncUnfold txscript.v2.popIfBool [] txscript.v2.popIfB
             simp only [List.map_append, List.map_singleton, List.reverse_append, List.reverse_singleton,
               List.singleton_append]
             exact CondRel.push_exec Hcr hex false
+  · rw [Bool.not_eq_true] at hex
+    rw [hex]
+    simp only [Bool.false_eq_true, ite_false]
+    unfold conditional
+    simp only [Opcode.isConditional, ite_true]
+    wp_auto
+    unfold ownCondStack
+    icases Hc with ⟨%sl, %gs, Hfield, Hsl, Hcap, %Hcr⟩
+    wp_auto
+    wp_apply wp_slice_literal [W64 2]
+    isplitr
+    · ipureintro; rfl
+    iintro %single ⟨Hsingle, -⟩
+    wp_auto
+    wp_apply wp_slice_append (V := w64) (t := go.int) sl gs _ [W64 2] (DFrac.own 1)
+      $$ [$Hsl $Hcap $Hsingle] as %grown ⟨Hsl, Hcap, -⟩
+    iapply HΦ
+    simp only [_root_.and_self, ite_true, ite_false, Bool.false_eq_true, ↓reduceIte]
+    rw [handlerPost_ok]
+    isplitr
+    · ipureintro; rfl
+    · ispecialize Hclose $$ %s.stack %(false :: s.conditions)
+      iapply Hclose $$ [$Hm] [Hd]
+      · iExactEq Hd; rfl
+      iexists grown, gs ++ [W64 2]
+      iframe
+      ipureintro
+      simp only [List.map_append, List.map_singleton, List.reverse_append, List.reverse_singleton,
+        List.singleton_append]
+      exact CondRel.push_skip Hcr hex
+
+attribute [-instance] go.SliceSemantics.composite_literal_slice in
+/-- `opcodeNotIf` refines `OP_NOTIF` (`0x64`) in executing and skipped
+branches, whenever btcd's MINIMALIF test agrees with the Lean rule's
+(`IfModeAgrees`). -/
+theorem refines_opcodeNotIf [FuncUnfold txscript.v2.popIfBool [] txscript.v2.popIfBool.impl]
+    [FuncUnfold txscript.v2.opcodeNotIf [] txscript.v2.opcodeNotIf.impl]
+    (I : TokenizerRep GF) (X : ExtrasRep GF) :
+    HandlerRefines I X (fun F _ => IfModeAgrees F.mode) txscript.v2.opcodeNotIf (· = W8 0x64) := by
+  intro vm opp dataSl F ctx s value name data hcov hv hpre
+  subst hv
+  rw [show Opcode.ofByte (UInt8.ofBitVec (W8 0x64)) = .opIf true by decide]
+  have hsmall := hpre.small
+  wp_start as ⟨Heng, #Hop, #Hdata⟩
+  icases ownEngine_condStack I X vm F ctx s $$ Heng with ⟨Hm, Hd, Hc, %Hrel, Hclose⟩
+  wp_auto
+  wp_apply wpIsBranchExecuting vm s.conditions $$ [$Hc] as Hc
+  unfold runOpcode
+  by_cases hex : s.conditions.all id = true
+  · rw [hex]
+    simp only [ite_true, execute]
+    wp_auto
+    wp_apply wpPopIfBool vm F.mode (s.stack.map ofU8) (by simp only [List.length_map]; omega)
+      $$ [$Hm $Hd] as %b %err ⟨Hm, Hpost⟩
+    unfold conditional
+    cases hst : s.stack with
+    | nil =>
+      simp only [List.map_nil]
+      icases Hpost with ⟨%Herr, Hd⟩
+      cases err
+      all_goals first | exact absurd rfl Herr | skip
+      wp_auto
+      iapply HΦ
+      simp only [_root_.and_self, ite_true, ite_false, Bool.false_eq_true, ↓reduceIte]
+      rw [handlerPost_error]
+      isplitr
+      · ipureintro; exact Herr
+      · iexists { s with stack := [], conditions := s.conditions }
+        ispecialize Hclose $$ %([] : List (List UInt8)) %s.conditions
+        iapply Hclose $$ [$Hm] [Hd] [$Hc]
+        iExactEq Hd; rfl
+    | cons x rest =>
+      simp only [List.map_cons]
+      icases Hpost with ⟨Hd, %Hres⟩
+      have htap : ctx.sigVersion = .tapscript ↔ MinimalIfStrict F.mode := by
+        rw [Hrel.sigVersion, EngineMode.sigVersion_eq_tapscript_iff]; exact hcov.symm
+      have hbytes : (x ≠ [] ∧ x ≠ [1]) ↔ (ofU8 x ≠ [] ∧ ofU8 x ≠ [W8 1]) := by
+        constructor
+        · rintro ⟨h1, h2⟩
+          exact ⟨fun h => h1 (ofU8_injective (by rw [h]; rfl)),
+            fun h => h2 (ofU8_injective (by rw [h]; rfl))⟩
+        · rintro ⟨h1, h2⟩
+          exact ⟨fun h => h1 (by rw [h]; rfl), fun h => h2 (by rw [h]; rfl)⟩
+      rcases Hres with ⟨⟨hstrict, hx⟩, Herr⟩ | ⟨hns, rfl, rfl⟩
+      · have hlean : ctx.sigVersion = .tapscript ∧ x ≠ [] ∧ x ≠ [1] :=
+          ⟨htap.mpr hstrict, hbytes.mpr hx⟩
+        simp only [hlean, ne_eq, not_false_eq_true, _root_.and_self, ite_true]
+        cases err
+        all_goals first | exact absurd rfl Herr | skip
+        wp_auto
+        iapply HΦ
+        rw [handlerPost_error]
+        isplitr
+        · ipureintro; exact Herr
+        · iexists { s with stack := rest, conditions := s.conditions }
+          ispecialize Hclose $$ %rest %s.conditions
+          iapply Hclose $$ [$Hm] [Hd] [$Hc]
+          iExactEq Hd; rfl
+      · have hlean : ¬ (ctx.sigVersion = .tapscript ∧ x ≠ [] ∧ x ≠ [1]) := by
+          rintro ⟨h1, h2⟩; exact hns ⟨htap.mp h1, hbytes.mp h2⟩
+        rw [if_neg hlean]
+        simp only [ite_true, toU8_ofU8]
+        wp_auto
+        by_cases hb : castToBool x = true
+        · rw [hb]
+          simp only [Bool.not_true]
+          wp_auto
+          unfold ownCondStack
+          icases Hc with ⟨%sl, %gs, Hfield, Hsl, Hcap, %Hcr⟩
+          wp_auto
+          wp_apply wp_slice_literal [W64 0]
+          isplitr
+          · ipureintro; rfl
+          iintro %single ⟨Hsingle, -⟩
+          wp_auto
+          wp_apply wp_slice_append (V := w64) (t := go.int) sl gs _ [W64 0] (DFrac.own 1)
+            $$ [$Hsl $Hcap $Hsingle] as %grown ⟨Hsl, Hcap, -⟩
+          iapply HΦ
+          rw [handlerPost_ok]
+          isplitr
+          · ipureintro; rfl
+          · ispecialize Hclose $$ %rest %(false :: s.conditions)
+            iapply Hclose $$ [$Hm] [Hd]
+            · iExactEq Hd; rfl
+            iexists grown, gs ++ [W64 0]
+            iframe
+            ipureintro
+            simp only [List.map_append, List.map_singleton, List.reverse_append, List.reverse_singleton,
+              List.singleton_append]
+            exact CondRel.push_exec Hcr hex false
+        · rw [Bool.not_eq_true] at hb
+          rw [hb]
+          simp only [Bool.not_false]
+          wp_auto
+          unfold ownCondStack
+          icases Hc with ⟨%sl, %gs, Hfield, Hsl, Hcap, %Hcr⟩
+          wp_auto
+          wp_apply wp_slice_literal [W64 1]
+          isplitr
+          · ipureintro; rfl
+          iintro %single ⟨Hsingle, -⟩
+          wp_auto
+          wp_apply wp_slice_append (V := w64) (t := go.int) sl gs _ [W64 1] (DFrac.own 1)
+            $$ [$Hsl $Hcap $Hsingle] as %grown ⟨Hsl, Hcap, -⟩
+          iapply HΦ
+          rw [handlerPost_ok]
+          isplitr
+          · ipureintro; rfl
+          · ispecialize Hclose $$ %rest %(true :: s.conditions)
+            iapply Hclose $$ [$Hm] [Hd]
+            · iExactEq Hd; rfl
+            iexists grown, gs ++ [W64 1]
+            iframe
+            ipureintro
+            simp only [List.map_append, List.map_singleton, List.reverse_append, List.reverse_singleton,
+              List.singleton_append]
+            exact CondRel.push_exec Hcr hex true
   · rw [Bool.not_eq_true] at hex
     rw [hex]
     simp only [Bool.false_eq_true, ite_false]
