@@ -2,14 +2,16 @@
 
 [Code tour](code-tour.md) · [Wiki index](../wiki/) · [ISA models](../wiki/isa-models.md)
 
-Updated November 28, 2026 on [`bitcoin-isa-proofs`](https://github.com/Roasbeef/btc-verified/tree/bitcoin-isa-proofs). The target is the full input-spend verdict
+Updated November 29, 2026 on [`bitcoin-isa-proofs`](https://github.com/Roasbeef/btc-verified/tree/bitcoin-isa-proofs). The target is the full input-spend verdict
 from production btcd's `NewEngine` and `Execute` for mainnet consensus rules
 through Taproot. The RISC-V ELF digest starts with `58bdb794`. The hash, Go
 version, target settings and replay command are in the [artifact guide](../Verification/Btcd/RiscV/README.md).
 
+The first complete Tapscript scanner case now runs from its ABI entry through RET. Every represented zero-length slice returns false. For nonempty input, Lean has also checked the initializer’s success-byte set and followed the opcode hash back into the runtime lookup. The next proof has to establish that insertion and probing return the right membership bit. [Empty scanner](../BtcVerified/Impl/Btcd/RiscV/SuccessScanEmpty.lean) · [Map keys and hash](../Verification/Btcd/ScriptVM/README.md#the-tapscript-success-scan)
+
 The one-byte return proof covers a disabled barrier or a buffer with room for three pointers. On a short buffer the reservation saves 23 registers and reaches the flush. Starting at the flush entry, a positive signed `m.dying` resets the cursor and returns to the caller. A nonpositive value reaches the linked system-stack routine with the callback descriptor and return address in place. Lean now follows each of the three system-stack routes to the callback and the callback to the buffer processor. Processing the queued pointers and returning through the reservation retry remain open. [Discard return](../BtcVerified/Impl/Btcd/RiscV/FlushDiscard.lean#L87) · [System-stack call](../BtcVerified/Impl/Btcd/RiscV/FlushSystemStack.lean#L49)
 
-The [lab notebook](../Verification/Btcd/log.md#2026-11-28--tapscript-success-scan-and-system-stack-switch) records the latest instruction and memory checks. The [Go source proof](../Verification/Btcd/README.md) has its own toolchain and replay.
+The [lab notebook](../Verification/Btcd/log.md#2026-11-29--complete-empty-scan-and-opcode-map-hashing) records the latest instruction and memory checks. The [Go source proof](../Verification/Btcd/README.md) has its own toolchain and replay.
 
 ## Reading order
 
@@ -24,17 +26,18 @@ The [lab notebook](../Verification/Btcd/log.md#2026-11-28--tapscript-success-sca
 | --- | --- | --- |
 | Absolute finality | Goose/Perennial checks the translated Go helper. Lean also checks finite return of the optimized RISC-V function, including Unix seconds and its input loop. [Source proof](../Verification/Btcd/README.md) · [Binary proof](../BtcVerified/Impl/Btcd/RiscV/Proof.lean) | Supply the transaction, height and clock selected by the active consensus rules. |
 | Script token framing | The raw reader partitions consumed and remaining bytes. The linked tokenizer returns false on sticky error or exhaustion. A live call selects the correct width for all 256 bytes. [Reader](../BtcVerified/Script/Token.lean) · [Linked lookup](../BtcVerified/Impl/Btcd/RiscV/TokenizerLookup.lean) | Establish the initialized table pointer, mapping and adequate stack at the production caller. |
-| Tapscript success scan | Lean proves which prefix of any raw script reaches a success opcode, exhaustion or a malformed token. The linked version-zero constructor returns its initialized value. The scanner passes the opcode to the runtime lookup and checks the low result byte. [Rule, machine proofs and replay](../Verification/Btcd/ScriptVM/README.md#the-tapscript-success-scan) | Prove the inline tokenizer copy, all Next paths, the initialized map and lookup, then compose the scan loop under the signed length bound. |
+| Tapscript success scan | Lean proves which prefix of any raw script reaches a success opcode, exhaustion or a malformed token. The pinned scanner returns false for every represented empty slice. For a nonempty map, the runtime computes the current key hash and resumes lookup. The 87 initializer bytes have exactly BIP342 membership. [Rule, machine proofs and replay](../Verification/Btcd/ScriptVM/README.md#the-tapscript-success-scan) | Prove that runtime insertion and probing implement membership, complete the remaining Next paths, then compose the nonempty loop under the signed length bound. |
 | One-byte tokens | Lean follows the call from entry through RET with the barrier disabled or with 24 bytes available. The enabled theorem composes both returns and checks the outgoing script and buffer metadata under heap separation. Unicorn exercised all 178 opcodes in three settings. [Theorems, conditions and replay](../Verification/Btcd/ScriptVM/README.md#one-byte-returns-and-gos-write-barrier) | The ordinary callback reaches the buffer processor with g.m.p. Prove its heap effects, return, and progress of the reservation retry. |
 | Execution | The executed code-separator handler records the byte offset and, under Tapscript, the opcode ordinal. [Handler](../BtcVerified/Impl/Btcd/RiscV/CodeSeparator.lean) | Prove the record-byte and handler-pointer loads, reach the handler from dispatch with the right condition state and consume its positions in the correct signature message. |
 | Full spend check | The per-input interface, historical spend modes and final theorem obligations are recorded in the [VM roadmap](../Verification/Btcd/ScriptVM/README.md). | Constructor rejection, dispatch, termination, signatures, resource checks and the final per-spend equivalence remain open. |
 
 ## What to do next
 
-1. Finish the one-byte path across Go's write barrier. The next acceptance check is a theorem from represented entry through RET for a short buffer. It must account for the flush, retry progress and caller-visible memory. Exercise disabled, exact-fit and flush cases independently.
-2. Prove the direct- and length-prefixed push paths. Check each successful byte partition and each truncated-prefix/payload error against `Token.read`, including sticky errors on later calls.
-3. Connect the tokenizer to per-version dispatch and executed/disabled conditionals. The acceptance case for `OP_CODESEPARATOR` distinguishes the ordinal from the byte index and an executed separator from a skipped one.
-4. Extend the result through spend modes, sighashes and cryptographic operations. The final gate is finite success or rejection of the production constructor/execute path, with the same verdict as the independent Lean rule and a checked frame. [Milestones and full gate](../Verification/Btcd/ScriptVM/README.md#milestones-and-acceptance)
+1. Prove a nonempty scanner call. Follow the hash at `mapaccess2 +102` through directory selection, group probing and byte equality. Relate lookup to the keys actually inserted by package initialization. Use the high hash bits to select the probe group and the low seven bits to find candidate slots. Include two distinct byte keys with the same seven-bit tag so the hit proof must check the stored key. Then show a hit and a miss from scanner entry. [Pinned Go table lookup](https://github.com/golang/go/blob/go1.26.11/src/internal/runtime/maps/table.go#L164-L225)
+2. Finish the one-byte path across Go's write barrier. The next acceptance check is a theorem from represented entry through RET for a short buffer. It must account for the flush, retry progress and caller-visible memory. Exercise disabled, exact-fit and flush cases independently.
+3. Prove the direct- and length-prefixed push paths. Check each successful byte partition and each truncated-prefix/payload error against `Token.read`, including sticky errors on later calls.
+4. Connect the tokenizer to per-version dispatch and executed/disabled conditionals. The acceptance case for `OP_CODESEPARATOR` distinguishes the ordinal from the byte index and an executed separator from a skipped one.
+5. Extend the result through spend modes, sighashes and cryptographic operations. The final gate is finite success or rejection of the production constructor/execute path, with the same verdict as the independent Lean rule and a checked frame. [Milestones and full gate](../Verification/Btcd/ScriptVM/README.md#milestones-and-acceptance)
 
 ## Decisions and extensions
 
@@ -64,6 +67,7 @@ lake lint
 lake exe module-audit
 elf="$PWD/.lake/btcd-riscv64/btcd"
 go -C Verification/Btcd/RiscV run ./negative "$elf"
+GOWORK=off go -C Verification/Btcd/ScriptVM/opsuccess run -mod=readonly .
 ```
 
 At each proof milestone update the affected row, its baseline, evidence and next

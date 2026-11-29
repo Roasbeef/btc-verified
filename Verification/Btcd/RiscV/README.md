@@ -80,7 +80,7 @@ go -C Verification/Btcd/RiscV run ./successscan "$elf"
 The negative control changes the signed branch from `BLT x6,x7` to
 `BGE x7,x6` in a temporary image and updates its decode annotation.
 Both instructions are legal. The altered one accepts equality. The command also checks the inclusive
-cursor boundary, a changed opcode-record stride, a skipped byte, the runtime buffer’s exact-fit boundary and the scanner’s success-return instruction. The finality operands
+cursor boundary, a changed opcode-record stride, a skipped byte, the runtime buffer’s exact-fit boundary and both scanner return instructions. Changing the separate exhaustion instruction at +244 makes a complete empty call return true in Unicorn and breaks its Lean return proof. The finality operands
 decode and the original verdict proof fails. The finality emulator runs the
 actual bytes and checks the result, return PC, preserved registers and writes.
 It also runs the altered bytes. At lock time 1, height 1 and input sequence 0,

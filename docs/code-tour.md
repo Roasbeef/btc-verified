@@ -12,7 +12,7 @@ Suppose an output contains the five script bytes `02 aa bb ab 51`. Where do they
 | [Linked RISC-V proof](../BtcVerified/Impl/Btcd/RiscV/README.md) | Machine proofs fetch the bytes produced by the stock Go toolchain and follow calls, memory writes and returns under its ABI. |
 | [Artifact replay](../Verification/Btcd/RiscV/README.md) and [axiom audit](../Tests/AxiomAudit.lean) | Replay rebuilds and authenticates the executable. The audit checks the axioms each headline theorem depends on. |
 
-For finality, the source and executable proofs meet at one word-level contract. For Script, we have machine proofs for parts of the tokenizer and one handler. Proving the production input-spend verdict requires composing those pieces.
+For finality, the source and executable proofs meet at one word-level contract. For Script, we have machine proofs for the empty Tapscript success scan, parts of the tokenizer and map lookup, and one opcode handler. Proving the production input-spend verdict requires composing those pieces.
 
 ## From block bytes to a spent coin
 
@@ -44,7 +44,7 @@ The linked RISC-V proofs cover individual parts of that example. Starting with t
 
 A separate theorem starts at the already-dispatched `opcodeCodeSeparator` handler. Given the represented positions, it stores the byte offset, stores the ordinal when a Taproot context is present, and returns a nil Go error. To turn this example into a spend proof, the machine path still has to consume the initial direct push, resolve dispatch, execute under the active flags, and reach the final stack verdict. The wider `ScriptCheck` implementation also needs signature hashing and verification along the production `NewEngine` and `Execute` paths. [Handler theorem](../BtcVerified/Impl/Btcd/RiscV/CodeSeparator.lean#L77) · [Spend-verification scope](../Verification/Btcd/ScriptVM/README.md)
 
-The same token reader explains an unusual Taproot spend. In the committed leaf `50 4c`, the scanner finds success opcode 80 before reaching the incomplete push. In `01 50 4c`, the first opcode consumes `50` as data and the scanner reaches the incomplete push. Lean proves this ordering for arbitrary scripts. The linked btcd proofs reach the constructor and runtime lookup and check the return paths. The Go cross-checks show what happens when each client verifies a complete spend. [Success scan and remaining obligations](../Verification/Btcd/ScriptVM/README.md#the-tapscript-success-scan) · [Run both clients](../Verification/Btcd/ScriptVM/opsuccess/)
+The same token reader explains an unusual Taproot spend. In the committed leaf `50 4c`, the scanner finds success opcode 80 before reaching the incomplete push. In `01 50 4c`, the first opcode consumes `50` as data and the scanner reaches the incomplete push. Lean proves this ordering for arbitrary scripts. For an empty script the linked scanner now returns false all the way from entry to RET. That Boolean answers “did the scanner encounter a success opcode?” The spend verdict still belongs to the enclosing engine. For a token, Lean follows the runtime lookup through hashing and back to table selection. It also checks that the read-only initializer contains exactly the 87 success bytes. The runtime still has to insert and find those keys. The Go cross-checks show what happens when each client verifies a complete spend. [Success scan and remaining obligations](../Verification/Btcd/ScriptVM/README.md#the-tapscript-success-scan) · [Run both clients](../Verification/Btcd/ScriptVM/opsuccess/)
 
 ## One finality rule, two proofs
 
