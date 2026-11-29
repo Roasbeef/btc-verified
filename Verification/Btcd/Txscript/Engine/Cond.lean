@@ -183,6 +183,81 @@ theorem refines_opcodeElse [FuncUnfold txscript.v2.opcodeElse [] txscript.v2.opc
             iframe
             ipureintro; exact Htog
 
+/-- `opcodeEndif` refines `OP_ENDIF` (`0x68`) for every flag word, in
+executing and skipped branches. -/
+theorem refines_opcodeEndif [FuncUnfold txscript.v2.opcodeEndif [] txscript.v2.opcodeEndif.impl] :
+    HandlerRefines I X (fun _ _ => True) txscript.v2.opcodeEndif (· = W8 0x68) := by
+  intro vm opp dataSl F ctx s value name data _ hv hpre
+  subst hv
+  have hrun : runOpcode ctx (toU8 data) (I.offset F.tok) (Opcode.ofByte (UInt8.ofBitVec (W8 0x68)))
+      s = match s.conditions with
+        | [] => .error .unbalancedConditional
+        | _ :: cs => .ok { s with conditions := cs } := by
+    rw [show Opcode.ofByte (UInt8.ofBitVec (W8 0x68)) = .endIf by decide]
+    unfold runOpcode
+    split <;> rfl
+  rw [hrun]
+  wp_start as ⟨Heng, #Hop, #Hdata⟩
+  icases ownEngine_condStack I X vm F ctx s $$ Heng with ⟨Hm, Hd, Hc, %Hrel, Hclose⟩
+  unfold ownCondStack
+  icases Hc with ⟨%sl, %gs, Hfield, Hsl, Hcap, %Hcr⟩
+  ihave %Hlen := ownSlice_len $$ Hsl
+  ihave %Hwf := ownSlice_wf $$ Hsl
+  unfold ownOpcode
+  icases Hop with ⟨#Hv, #Hn⟩
+  wp_auto
+  wp_if_destruct
+  · have hgs : gs = [] := List.eq_nil_of_length_eq_zero (by rw [Hlen.1, Hif]; rfl)
+    subst hgs
+    have hcs : s.conditions = [] := Hcr.nil_iff.mp rfl
+    rw [hcs]
+    simp only [txscript.v2.ErrUnbalancedConditional]
+    wp_apply wpScriptError
+    iapply HΦ
+    rw [handlerPost_error]
+    isplitr
+    · ipureintro; exact scriptErrorValue_ne_nil _ _
+    · iexists { s with stack := s.stack, conditions := [] }
+      iapply Hclose $$ [$Hm] [$Hd]
+      iexists sl, []
+      iframe
+      ipureintro; exact CondRel.nil
+  · have HlenZ : (gs.length : Int) = sint.Z sl.len := by
+      rw [Hlen.1, show sint.nat sl.len = (sint.Z sl.len).toNat from rfl]; omega
+    have hne : gs ≠ [] := by
+      intro h; subst h; apply Hif; simp at HlenZ; word
+    have hpos : 0 < gs.length := List.length_pos_iff.mpr hne
+    have Hidx : sint.Z (sl.len - W64 1) = (gs.length : Int) - 1 := by rw [HlenZ]; word
+    have Hsplit := map_reverse_eq_getLast_cons gs hne
+    rw [Hsplit] at Hcr
+    obtain ⟨c, cs, hcs⟩ : ∃ c cs, s.conditions = c :: cs := by
+      cases h : s.conditions with
+      | nil => rw [h] at Hcr; exact absurd (Hcr.nil_iff.mpr rfl) (by simp)
+      | cons c cs => exact ⟨c, cs, rfl⟩
+    rw [hcs] at Hcr ⊢
+    have Hpop := CondRel.pop Hcr
+    have Hb : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (sl.len - W64 1) ∧
+        sint.Z (sl.len - W64 1) ≤ sint.Z sl.cap := by
+      rw [Hidx, show sint.Z (W64 0) = 0 from rfl]; omega
+    simp only [Hb, _root_.and_self, ↓reduceIte]
+    ihave ⟨-, Hsl, Hcap⟩ := ownSlice_slice_with_cap (W64 0) (sl.len - W64 1) sl gs
+      ⟨by decide, Hb.2.1, by rw [Hidx]; omega⟩ $$ [$Hsl $Hcap]
+    wp_auto
+    iapply HΦ
+    rw [handlerPost_ok]
+    isplitr
+    · ipureintro; rfl
+    · iapply Hclose $$ [$Hm] [$Hd]
+      iexists _, _
+      iframe
+      ipureintro
+      have Hm1 : sint.nat (sl.len - W64 1) = gs.length - 1 := by
+        rw [show sint.nat (sl.len - W64 1) = (sint.Z (sl.len - W64 1)).toNat from rfl, Hidx]
+        omega
+      rw [Hm1, show sint.nat (W64 0) = 0 from rfl, subslice, List.drop_zero,
+        ← List.dropLast_eq_take]
+      exact Hpop
+
 end
 
 end TxscriptEngine
