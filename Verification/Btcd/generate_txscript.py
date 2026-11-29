@@ -18,9 +18,11 @@ this workspace: a declaration is dropped when it names a package that has no
 Lean model here (no Perennial `Code` module and not translated below), or a
 declaration that was itself dropped. `TxscriptGoose/Dropped.txt` lists every
 dropped declaration with the first missing name it refers to. The
-`scriptcrypto` function bodies call btcec and secp256k1, which have no model,
-so only their names survive: the proofs attach trusted contracts to
-`#(functions scriptcrypto.F [])`.
+`scriptcrypto` function bodies that call btcec, secp256k1 or ripemd160, which
+have no model, lose their bodies and keep their names: the proofs attach
+trusted contracts to `#(functions scriptcrypto.F [])`. The package's plain-Go
+functions (the hashes over `crypto/sha256`, the scalar checks and the lax DER
+parser of `ecdsalax.go`) keep their bodies.
 
 Layout (all under `Verification/Btcd/`):
 * `TxscriptGoose/Wire.lean`, `Chainhash.lean`, `Scriptcrypto.lean`: the
@@ -31,7 +33,8 @@ Layout (all under `Verification/Btcd/`):
 * `TxscriptGoose/Types.lean`: the Lean structures and per-type assumptions
   (which name the bodies through `MethodUnfold`);
 * `TxscriptGoose.lean`: the umbrella;
-* `TxscriptGooseProof.lean`: proofgen instances the proofs use.
+* `TxscriptGooseProof.lean`: proofgen instances the proofs use (txscript's
+  `Error`, scriptcrypto's `laxSignature`).
 """
 
 import argparse
@@ -47,7 +50,7 @@ sys.dont_write_bytecode = True
 from generate import PERENNIAL, run
 
 HERE = Path(__file__).resolve().parent
-FORK = "f43778303c14b987d8747cc22b22f3ff8e988c0f"
+FORK = "c0e786e26eafaf7897bcfcfb5ce833fa1981f99d"
 TXSCRIPT = "github.com/btcsuite/btcd/txscript/v2"
 SCRIPTCRYPTO = TXSCRIPT + "/internal/scriptcrypto"
 WIRE = "github.com/btcsuite/btcd/wire/v2"
@@ -61,8 +64,10 @@ SPEND_PATH_FILES = ["engine.go", "opcode.go", "opcode_dispatch.go", "stack.go", 
 WIRE_DECLS = ["OutPoint", "TxIn", "TxOut", "TxWitness", "MsgTx", "MsgTx.SerializeNoWitness",
               "MsgTx.TxHash", "TxWitness.SerializeSize", "WriteOutPoint", "WriteTxOut",
               "WriteVarBytes"]
-CHAINHASH_DECLS = ["Hash", "DoubleHashRaw", "HashB", "HashH", "TaggedHash", "TagTapBranch",
-                   "TagTapLeaf", "TagTapSighash"]
+CHAINHASH_DECLS = ["Hash", "DoubleHashH", "DoubleHashRaw", "HashB", "HashH", "TaggedHash",
+                   "TagTapBranch", "TagTapLeaf", "TagTapSighash"]
+# The non-test Go files of the cryptographic boundary package.
+SCRIPTCRYPTO_FILES = ["internal/scriptcrypto/scriptcrypto.go", "internal/scriptcrypto/ecdsalax.go"]
 # Packages with a Lean model: Perennial's Code modules (checked to exist) and
 # the packages translated here, in dependency order.
 TRANSLATED = [("Hex", HEX), ("Chainhash", CHAINHASH), ("Wire", WIRE),
@@ -78,6 +83,13 @@ PROOF_RETAINED = [
     "noncomputable instance Error_typed_pointsto",
     "noncomputable instance Error_into_val_typed",
 ]
+# The same for scriptcrypto's `laxSignature` (the result of `parseDERLax`), with
+# the field access instances its field loads and stores go through.
+CRYPTO_PROOF_RETAINED = [
+    "noncomputable instance laxSignature_typed_pointsto",
+    "noncomputable instance laxSignature_into_val_typed",
+] + [f"noncomputable instance laxSignature_access_{kind}_{field}"
+     for field in ["r", "s", "parsed"] for kind in ["load", "store"]]
 
 DECLNAMES_GO = r'''package main
 
@@ -242,8 +254,7 @@ def main():
         module = work / "txscript"
         run(["go", "mod", "verify"], module, env)
         spend = json.loads(run([str(declnames), *SPEND_PATH_FILES], module, env))
-        crypto = json.loads(run([str(declnames), "internal/scriptcrypto/scriptcrypto.go"],
-                                module, env))
+        crypto = json.loads(run([str(declnames), *SCRIPTCRYPTO_FILES], module, env))
         config = work / "config"
         for package, names in [(TXSCRIPT, spend), (SCRIPTCRYPTO, crypto), (WIRE, WIRE_DECLS),
                                (CHAINHASH, CHAINHASH_DECLS), (HEX, HEX_DECLS)]:
@@ -254,10 +265,11 @@ def main():
         run([str(goose), "-tags", "purego", "-dir", str(module), "-configdir", str(config),
              "-out", str(work / "generated"), *packages], module, env)
         run([str(proofgen), "-tags", "purego", "-dir", str(module), "-configdir", str(config),
-             "-out", str(work / "proof"), TXSCRIPT], module, env)
+             "-out", str(work / "proof"), TXSCRIPT, SCRIPTCRYPTO], module, env)
         sources = {name: (work / "generated" / (pkg.replace("github.com", "github_com") + ".lean"))
                    .read_text() for name, pkg in TRANSLATED}
-        proof = (work / "proof" / (TXSCRIPT.replace("github.com", "github_com") + ".lean")).read_text()
+        proof = {pkg: (work / "proof" / (pkg.replace("github.com", "github_com") + ".lean"))
+                 .read_text() for pkg in [TXSCRIPT, SCRIPTCRYPTO]}
     results = snapshot(repo, sources, proof)
     for name, result in results.items():
         output = HERE / name
@@ -431,8 +443,10 @@ def snapshot(repo, sources, proof):
     results["TxscriptGoose/Types.lean"] = module_text(
         "Types", ns, types, [f"TxscriptGoose.{m}" for m in sorted(by_file)])
     results["TxscriptGoose.lean"] = UMBRELLA.format(fork=FORK)
-    sections = [PROOF_HEADER] + [block(proof, head) for head in PROOF_RETAINED]
-    sections += ["end", "end " + ns, "end\nend Perennial\n"]
+    sections = [PROOF_HEADER] + [block(proof[TXSCRIPT], head) for head in PROOF_RETAINED]
+    sections += ["end", "end " + ns, CRYPTO_PROOF_HEADER]
+    sections += [block(proof[SCRIPTCRYPTO], head) for head in CRYPTO_PROOF_RETAINED]
+    sections += ["end", "end " + namespaces["Scriptcrypto"], "end\nend Perennial\n"]
     results["TxscriptGooseProof.lean"] = "\n\n".join(sections)
     return results
 
@@ -507,7 +521,8 @@ import Perennial.Golang.Theory
   # Goose proofgen instances for the btcd fork's Script helpers
 
   Generated by generate_txscript.py with Goose's `proofgen` from the same
-  package and commit as `TxscriptGoose.lean`. Only the instances the proofs
+  packages (txscript and its internal scriptcrypto) and commit as
+  `TxscriptGoose.lean`. Only the instances the proofs
   use are retained, verbatim. proofgen states them under the whole package's
   `Assumptions`; this file states them under the type assumptions of the
   structs it covers.
@@ -524,6 +539,15 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [ErrorCode.TypeAssumptions] [Error.TypeAssumptions]
+"""
+
+CRYPTO_PROOF_HEADER = """namespace github_com.btcsuite.btcd.txscript.v2.internal.scriptcrypto
+
+section
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [laxSignature.TypeAssumptions]
 """
 
 
