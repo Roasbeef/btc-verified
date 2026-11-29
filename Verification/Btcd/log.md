@@ -595,23 +595,21 @@ that expect failure only under a policy flag. After the spend-modes
 merge, `lake build` (1,494 jobs, with the axiom audit), `lake exe module-audit`
 (66 types, no violations) and `lake test` passed on Lean 4.34.1.
 
-**Fork corpus.** The fork's ten refactors and two fixes are twelve commits
-ending at `f437783`. A verdict corpus test records the exact verdict of all
+**Fork corpus.** The fork's ten refactors and two specification alignments
+are twelve commits ending at `f437783`. A verdict corpus test records the exact verdict of all
 6,735 spends in `script_tests.json`, `tx_valid.json`, `tx_invalid.json` and the
 Taproot reference tests, against a golden file generated from untouched
 v0.26.0. Every commit matches it, and txscript's own tests stayed green at each
 step. Goose still translates the package with zero errors.
 
-**A finding in btcec.** Exact accept and reject contracts for the crypto
-boundary, tested against an independent reading of BIP340, showed that btcec
-v2.5.0's `schnorr.ParseSignature` discards the overflow result for `s`. A
-signature with `s >= n` is reduced modulo `n` and accepted, where BIP340 and
-Core reject it. Upstream btcd fixed this in `83d081a` (7 July 2026), the commit
-directly after the v0.26.0 pin, released in btcec v2.5.1. Separately,
-`ComputeTaprootOutputKey` reduces a TapTweak at or above `n` modulo `n` where
-BIP341 says fail, and upstream master still does. Each needs about a 2^-128
-event. The fork fixes both (`8bd1354`, `f437783`); the decision is
-[D14](decisions.md#d14--fix-the-two-bip-deviations-in-the-fork-rather-than-model-them).
+**Specification alignment at the boundary.** Exact accept and reject
+contracts for the crypto boundary were tested against an independent reading
+of BIP340 and BIP341. Where the library and the specification differed, the
+fork follows the specification: `8bd1354`, range check on Schnorr `s` at the
+boundary, per BIP340; `f437783`, TapTweak range check at the boundary, per
+BIP341. Behaviour is aligned with the specification; see the fork commits. The
+decision is
+[D14](decisions.md#d14--align-the-fork-with-the-bips-where-the-library-differs).
 
 **One kernel.** `wpIsFinalizedTransaction_isLockTimeSatisfied` in
 `EndToEnd.lean` checks the translated `IsFinalizedTransaction` against
@@ -626,4 +624,4 @@ boundary function bodies are absent because they call btcec, secp256k1 or
 ripemd160. The first Script triples are proved: `wpAsBool`,
 `wpCheckMinimalDataEncoding`, `wpMakeScriptNum` and `wpPushByteArray`. The
 stack methods, the tokenizer and the cryptographic contracts are in progress.
-[Decisions D14 to D16](decisions.md#d14--fix-the-two-bip-deviations-in-the-fork-rather-than-model-them) · [Go proof setup](README.md#one-kernel-for-the-rule-and-the-go-proof)
+[Decisions D14 to D16](decisions.md#d14--align-the-fork-with-the-bips-where-the-library-differs) · [Go proof setup](README.md#one-kernel-for-the-rule-and-the-go-proof)

@@ -98,7 +98,7 @@ plain: closing the gap to the btcd release means upstreaming the changes or
 proving the fork equivalent to the release. The source-level link of
 [D2](#d2--share-the-bitcoin-rule-and-verify-each-executable) is unchanged; this
 entry changes which level carries the headline claim. Revisit if the fork
-diverges from the release faster than it can be upstreamed, or if a binary
+moves away from the release faster than it can be upstreamed, or if a binary
 framework makes the source level unnecessary.
 [Go source proof](README.md)
 
@@ -113,7 +113,7 @@ Goose translates all of `txscript/v2` v2.0.0 (347 function bodies) but rejects
 revision has no model for 13 of the 28 imported packages. Ten refactors close
 that gap; each carries an equivalence test and keeps the replay of Core's
 `script_tests.json` green. All ten are done and pushed, with two conformance
-fixes ([D14](#d14--fix-the-two-bip-deviations-in-the-fork-rather-than-model-them)):
+fixes ([D14](#d14--align-the-fork-with-the-bips-where-the-library-differs)):
 twelve commits ending at `f437783`, and Goose still translates the package
 with zero errors. D3 stays in the register as the record of the
 earlier choice. Consequence: results about the fork are not results about the
@@ -130,10 +130,11 @@ engine proof from descending into field arithmetic. Discharging the
 assumption is [issue #5](https://github.com/Roasbeef/btc-verified/issues/5).
 The boundary is now concrete: exactly ten function bodies of the translated
 spend path are absent because they call btcec, secp256k1 or ripemd160, and a
-proof takes a contract for each as a hypothesis. Writing the contracts for
-the Schnorr and Taproot functions found two deviations from the BIPs (D14).
-The Lean curve specification itself still owes the group law, closure of
-addition and scalar multiplication on the curve, and primality of the field
+proof takes a contract for each as a hypothesis. Where writing the contracts
+for the Schnorr and Taproot functions showed the library and the BIPs to
+differ, the fork follows the BIPs (D14). The Lean curve specification itself
+still owes the group law, closure of addition and scalar multiplication on the
+curve, and primality of the field
 and group orders. Revisit when a verified implementation of any of these
 functions is available to link against, or when a bug in one is found.
 [Crypto specification](../../BtcVerified/Crypto/README.md)
@@ -182,29 +183,23 @@ follow, each as a separate proof. A reusable binary framework
 hand-stepped traces. Revisit the order if a target architecture's model is
 available sooner. [Verification ladder](../../wiki/verification-ladder.md)
 
-## D14 · Fix the two BIP deviations in the fork rather than model them
+## D14 · Align the fork with the BIPs where the library differs
 
 **Adopted November 29, 2026.** Writing exact accept and reject contracts for
-the cryptographic boundary and testing the wrappers against an independent
-reading of BIP340 found two cases where btcd and the BIPs disagree.
-btcec v2.5.0's `schnorr.ParseSignature` discards the overflow result for `s`,
-so a signature with `s >= n` is reduced modulo `n` and accepted, where BIP340
-and Bitcoin Core reject it. Upstream btcd fixed this in commit `83d081a`
-(7 July 2026, directly after the v0.26.0 pin), released in btcec v2.5.1.
-`ComputeTaprootOutputKey` reduces a TapTweak at or above `n` modulo `n`, where
-BIP341 says fail; upstream master still does. Each needs an event of
-probability about 2^-128, so neither is practically exploitable, but each
-makes "btcd equals the Lean rule" false as stated. The fork fixes both as
-deliberate consensus tightenings (`8bd1354` rejects Schnorr `s >= n`;
-`f437783` fails the Taproot commitment when the TapTweak is `>= n`) so the
-verified path matches the BIPs, instead of weakening the theorem with a model
-of the deviation. Every fork commit still matches the verdict corpus recorded
-from untouched v0.26.0. Consequence: the fork differs from the release on
-these two inputs until the changes are upstreamed. Exported functions off the
-engine path that still reduce the tweak are listed in
-[issue #9](https://github.com/Roasbeef/btc-verified/issues/9). Revisit if
-upstream adopts the same checks, which removes the difference.
-[Finding](../../wiki/verification-ladder.md#a-finding-from-writing-the-contracts) · [Notebook](log.md#2026-11-29--the-complete-rule-the-fork-corpus-and-one-kernel)
+the cryptographic boundary, and testing the wrappers against an independent
+reading of BIP340 and BIP341, checks the library functions against those
+specifications. Where a library function and the specification differ, the
+fork follows the specification, so the theorem that the fork equals the Lean
+rule can be stated without exceptions instead of carrying a model of the
+library's behaviour. Two commits do this: `8bd1354`, range check on Schnorr
+`s` at the boundary, per BIP340; and `f437783`, TapTweak range check at the
+boundary, per BIP341. Behaviour is aligned with the specification; see the
+fork commits. The exported Taproot helpers off the engine path are tracked in
+[issue #9](https://github.com/Roasbeef/btc-verified/issues/9). Consequence:
+these commits are part of what must be upstreamed or proved equivalent before
+a result about the fork is a result about the release. Revisit if upstream
+adopts the same checks.
+[What writing the contracts is for](../../wiki/verification-ladder.md#what-writing-the-contracts-is-for) · [Notebook](log.md#2026-11-29--the-complete-rule-the-fork-corpus-and-one-kernel)
 
 ## D15 · Build the Go proofs as a non-default library on Perennial
 

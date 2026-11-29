@@ -60,7 +60,7 @@ Both outcomes are in the `after` part. A triple that covered only the success ca
 
 The cryptographic functions that call btcec are not proved. Each has a triple that is taken as a hypothesis: `SchnorrVerify` returns what the Lean `Schnorr.verify` returns, and so on. They are collected in one structure, `ScriptCryptoContracts`, which every theorem that depends on them takes as a parameter. A reader can see the full trusted set in one file, and Lean's axiom audit shows none of it has been smuggled in as an axiom. [Contracts](../Verification/Btcd/Txscript/Crypto/Contracts.lean) · [What is trusted](../Verification/Btcd/Txscript/Crypto/README.md) · [Issue #5](https://github.com/Roasbeef/btc-verified/issues/5)
 
-Writing such a triple is itself a test. It states that a Go function equals a Lean function for every input, so it cannot be written where they differ. Each entry in the [findings register](../Verification/Btcd/findings.md) was found at a place where a triple could not be stated as intended.
+Writing such a triple is itself a test of the implementation against the rule. It states that a Go function equals a Lean function for every input, so it cannot be proved where they differ; the proof then needs a precondition, or the implementation is aligned with the specification. The [register](../Verification/Btcd/findings.md) records the preconditions, assumptions and specification alignments that came from writing triples.
 
 ## What a triple does not say
 
