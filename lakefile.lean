@@ -63,8 +63,8 @@ modules from source on first use. The module names are those `check.sh`
 replays, so the source files stay unchanged. -/
 lean_lib GoProof where
   srcDir := "Verification/Btcd"
-  roots := #[`BtcdGoose, `Unix, `Proof, `Audit, `EndToEnd, `TxscriptGoose, `TxscriptAsBool,
-    `GoAudit]
+  roots := #[`BtcdGoose, `Unix, `Proof, `Audit, `EndToEnd, `TxscriptGoose,
+    `TxscriptGooseProof, `TxscriptAsBool, `TxscriptScriptNum, `GoAudit]
 
 lean_exe tests where
   root := `TestsMain

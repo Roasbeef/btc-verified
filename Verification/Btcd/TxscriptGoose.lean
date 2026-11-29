@@ -16,6 +16,217 @@ noncomputable section
 
 namespace github_com.btcsuite.btcd.txscript.v2
 
+noncomputable def ErrorCode.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"github.com/btcsuite/btcd/txscript/v2.ErrorCode" [])
+
+attribute [irreducible] ErrorCode.ty
+
+noncomputable def Error.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"github.com/btcsuite/btcd/txscript/v2.Error" [])
+
+attribute [irreducible] Error.ty
+
+noncomputable def scriptNum.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"github.com/btcsuite/btcd/txscript/v2.scriptNum" [])
+
+attribute [irreducible] scriptNum.ty
+
+@[reducible] noncomputable def ErrNumberTooBig [GooseExts] [GoGlobalContext] : val :=
+  #(W64 19)
+
+@[reducible] noncomputable def ErrMinimalData [GooseExts] [GoGlobalContext] : val :=
+  #(W64 30)
+
+noncomputable def scriptError [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/btcsuite/btcd/txscript/v2.scriptError"
+
+noncomputable def checkMinimalDataEncoding [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/btcsuite/btcd/txscript/v2.checkMinimalDataEncoding"
+
+noncomputable def MakeScriptNum [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/btcsuite/btcd/txscript/v2.MakeScriptNum"
+
+noncomputable def scriptError.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "desc"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Error.ty))) (App (Val (GoInstruction (GoZeroVal Error.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "desc" (App (Val (GoInstruction (GoAlloc go.string))) (Var "desc"))
+  (Let "c" (App (Val (GoInstruction (GoAlloc ErrorCode.ty))) (Var "c"))
+  (Let "$r0" (Let "$v0" (App (Val (GoInstruction (GoLoad ErrorCode.ty))) (Var "c"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (Var "desc"))
+  (App (Val (GoInstruction (CompositeLiteral Error.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"ErrorCode")) (ElementExpression ErrorCode.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"Description")) (ElementExpression go.string (Var "$v1")))]))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Error.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad Error.ty))) (Var "$res0"))))))
+
+noncomputable def checkMinimalDataEncoding.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "v"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "v" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "v"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.byte))) (Pair (App (Val (GoInstruction (GoOp GoAnd go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "v")) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "v"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (Val #(W64 1))))))) (Val #(W8 127)))) (Val #(W8 0)))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "v"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (Val #(W64 1)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals go.byte))) (Pair (App (Val (GoInstruction (GoOp GoAnd go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "v")) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "v"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (Val #(W64 2))))))) (Val #(W8 128)))) (Val #(W8 0))))))
+  (Let "$r0" (Val #(go!"numeric value is not minimally encoded"))
+  (Let "str" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert Error.ty go.error))) (Let "$a0" (Val ErrMinimalData)
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "str"))
+  (App (App (App (Val (GoInstruction (FuncResolve scriptError []))) (Val #())) (Var "$a0")) (Var "$a1")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "str") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "v"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
+
+noncomputable def MakeScriptNum.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "v"
+  (Lam "requireMinimal"
+  (Lam "scriptNumLen"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc scriptNum.ty))) (App (Val (GoInstruction (GoZeroVal scriptNum.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "scriptNumLen" (App (Val (GoInstruction (GoAlloc go.int))) (Var "scriptNumLen"))
+  (Let "requireMinimal" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "requireMinimal"))
+  (Let "v" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "v"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "result" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int64))) (Var "result"))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore scriptNum.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.byte))) (Pair (App (Val (GoInstruction (GoOp GoAnd go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "v")) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "v"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (Val #(W64 1))))))) (Val #(W8 128)))) (Val #(W8 0))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoUnOp GoNeg go.int64))) (App (Val (GoInstruction (GoLoad go.int64))) (Var "result")))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore scriptNum.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "result") (App (Val (GoInstruction (GoOp GoAnd go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "result")) (App (Val (GoInstruction (GoUnOp GoComplement go.int64))) (App (Val (GoInstruction (GoOp GoShiftl go.int64))) (Pair (Val #(W64 128)) (App (Val (GoInstruction (Convert go.uint8 go.uint64))) (App (Val (GoInstruction (Convert go.int go.uint8))) (App (Val (GoInstruction (GoOp GoMul go.int))) (Pair (Val #(W64 8)) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "v"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (Val #(W64 1)))))))))))))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "v"))
+  (Let "val" (App (Val (GoInstruction (GoAlloc go.byte))) (App (Val (GoInstruction (GoZeroVal go.byte))) (Val #())))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val (slice.forRange go.byte)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "result") (App (Val (GoInstruction (GoOp GoOr go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "result")) (App (Val (GoInstruction (GoOp GoShiftl go.int64))) (Pair (App (Val (GoInstruction (Convert go.byte go.int64))) (App (Val (GoInstruction (GoLoad go.byte))) (Var "val"))) (App (Val (GoInstruction (Convert go.uint8 go.uint64))) (App (Val (GoInstruction (Convert go.int go.uint8))) (App (Val (GoInstruction (GoOp GoMul go.int))) (Pair (Val #(W64 8)) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$key")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.byte))) (Pair (Var "val") (Var "$value")))))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "v"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
+  (Let "$r0" (Val #(W64 0))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore scriptNum.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "requireMinimal"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "v"))
+  (App (App (Val (GoInstruction (FuncResolve checkMinimalDataEncoding []))) (Val #())) (Var "$a0")))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (Val #(W64 0))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore scriptNum.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "v"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "scriptNumLen")))))
+  (Let "$r0" (Val #(go!"numeric value exceeds the max allowed encoding length"))
+  (Let "str" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(W64 0))
+  (Let "$r1" (App (Val (GoInstruction (Convert Error.ty go.error))) (Let "$a0" (Val ErrNumberTooBig)
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "str"))
+  (App (App (App (Val (GoInstruction (FuncResolve scriptError []))) (Val #())) (Var "$a0")) (Var "$a1")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore scriptNum.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "str") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))))
+  (Pair (App (Val (GoInstruction (GoLoad scriptNum.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
+
 noncomputable def asBool.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -57,6 +268,75 @@ noncomputable def asBool.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$key")))))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
+
+abbrev ErrorCode [GooseExts] : Type := w64
+
+@[reducible] noncomputable def ErrorCode.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  go.int
+
+class ErrorCode.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq ErrorCode.ty ErrorCode.underlying
+  method_set : go.MethodSetIs ErrorCode.ty [(go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType ErrorCode.ty) [(go!"String", (some (go.signature.Signature [] false [go.string])))]
+
+attribute [instance] ErrorCode.TypeAssumptions.underlying
+  ErrorCode.TypeAssumptions.method_set
+  ErrorCode.TypeAssumptions.ptr_method_set
+
+structure Error [GooseExts] where
+  mk ::
+  ErrorCode' : ErrorCode
+  Description' : GoString
+
+noncomputable instance Error.zero_val [GooseExts] : ZeroVal Error :=
+  ⟨Error.mk zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def Error.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"ErrorCode" ErrorCode.ty),
+(go.field_decl.FieldDecl go!"Description" go.string)]
+
+@[irreducible] noncomputable def Error.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  Error.fieldsUnsealed
+
+noncomputable instance equals_unfold_Error [GooseExts] [GoGlobalContext] :
+    EqualsUnfold Error.fields Error.fieldsUnsealed :=
+  ⟨by unfold Error.fields; rfl⟩
+
+@[reducible] noncomputable def Error.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType Error.fields)
+
+class Error.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying Error.underlying Error
+  underlying : go.UnderlyingDirectedEq Error.ty Error.underlying
+  get_ErrorCode : ∀ (x : Error), go.IsGoStepPureDetTagged under (StructFieldGet Error.underlying go!"ErrorCode") #x (Val #(x.ErrorCode'))
+  set_ErrorCode : ∀ (x : Error) (y : ErrorCode), go.IsGoStepPureDetTagged under (StructFieldSet Error.underlying go!"ErrorCode") (PairV #x #y) (Val #(({ x with ErrorCode' := y } : Error)))
+  get_Description : ∀ (x : Error), go.IsGoStepPureDetTagged under (StructFieldGet Error.underlying go!"Description") #x (Val #(x.Description'))
+  set_Description : ∀ (x : Error) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet Error.underlying go!"Description") (PairV #x #y) (Val #(({ x with Description' := y } : Error)))
+  method_set : go.MethodSetIs Error.ty [(go!"Error", (some (go.signature.Signature [] false [go.string])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Error.ty) [(go!"Error", (some (go.signature.Signature [] false [go.string])))]
+
+attribute [instance] Error.TypeAssumptions.type_repr
+  Error.TypeAssumptions.underlying
+  Error.TypeAssumptions.get_ErrorCode
+  Error.TypeAssumptions.set_ErrorCode
+  Error.TypeAssumptions.get_Description
+  Error.TypeAssumptions.set_Description
+  Error.TypeAssumptions.method_set
+  Error.TypeAssumptions.ptr_method_set
+
+abbrev scriptNum [GooseExts] : Type := w64
+
+@[reducible] noncomputable def scriptNum.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  go.int64
+
+class scriptNum.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq scriptNum.ty scriptNum.underlying
+  method_set : go.MethodSetIs scriptNum.ty [(go!"Bytes", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"Int32", (some (go.signature.Signature [] false [go.int32])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType scriptNum.ty) [(go!"Bytes", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"Int32", (some (go.signature.Signature [] false [go.int32])))]
+
+attribute [instance] scriptNum.TypeAssumptions.underlying
+  scriptNum.TypeAssumptions.method_set
+  scriptNum.TypeAssumptions.ptr_method_set
 
 end github_com.btcsuite.btcd.txscript.v2
 

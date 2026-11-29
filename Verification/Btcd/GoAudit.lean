@@ -1,5 +1,6 @@
 import EndToEnd
 import TxscriptAsBool
+import TxscriptScriptNum
 import Lean
 
 /-!
@@ -21,7 +22,14 @@ run_cmd do
       ``BtcVerified.Script.castToBool_of_zero_prefix,
       ``BtcVerified.Script.castToBool_of_all_zero,
       ``BtcVerified.Script.castToBool_ofBitVec_of_zero_prefix,
-      ``Perennial.wpAsBool] do
+      ``Perennial.wpAsBool,
+      ``BtcVerified.Script.ScriptNum.isMinimal_map_iff_getElem,
+      ``Perennial.TxscriptNum.or_shiftLeft_eq_littleEndianValue_take_succ,
+      ``Perennial.TxscriptNum.sint_eq_decode_of_sign_clear,
+      ``Perennial.TxscriptNum.sint_neg_eq_decode_of_sign_set,
+      ``Perennial.wpScriptError,
+      ``Perennial.wpCheckMinimalDataEncoding,
+      ``Perennial.wpMakeScriptNum] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax => !allowed.contains ax
     unless extra.isEmpty do
