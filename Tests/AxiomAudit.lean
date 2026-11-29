@@ -308,6 +308,17 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcVerified.Script.Sighash.witnessV0_anyoneCanPay_eq
 #assert_axioms BtcVerified.Script.Sighash.witnessV0_none_eq
 #assert_axioms BtcVerified.Script.Sighash.witnessV0_single_eq
+#assert_axioms BtcVerified.Script.Taproot.tapLeafHash_length
+#assert_axioms BtcVerified.Script.Taproot.tapBranchHash_comm
+#assert_axioms BtcVerified.Script.Taproot.tapTweak_length
+#assert_axioms BtcVerified.Script.Taproot.ControlBlock.parse_isSome_iff
+#assert_axioms BtcVerified.Script.Taproot.verifyScriptPath_eq_true_iff
+#assert_axioms BtcVerified.Script.Taproot.annex?_eq_some_iff
+#assert_axioms BtcVerified.Script.Sighash.Taproot.taproot_eq_some
+#assert_axioms BtcVerified.Script.Sighash.Taproot.taproot_eq_none_of_not_messageDefined
+#assert_axioms BtcVerified.Script.Sighash.Taproot.taproot_eq_none_of_isValidHashType_eq_false
+#assert_axioms BtcVerified.Script.Sighash.Taproot.taproot_anyoneCanPay_eq
+#assert_axioms BtcVerified.Script.Sighash.Taproot.taproot_none_eq
 #assert_axioms BtcVerified.Script.read_of_isOpSuccess
 #assert_axioms BtcVerified.Script.OpSuccessScan.scan_eq_iff
 #assert_axioms BtcVerified.Script.OpSuccessScan.scan_eq_found_iff

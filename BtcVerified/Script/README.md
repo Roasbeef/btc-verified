@@ -135,6 +135,45 @@ Why it matters: the digest is what a signature check verifies, so a spend
 rule is only as exact as its signature hash.
 [Legacy](Sighash/Legacy.lean) · [BIP143](Sighash/WitnessV0.lean) · [Vectors](../../Tests/Sighash.lean) · [BIP143 text](https://bips.dev/143/)
 
+## Taproot signature message and script-path commitment
+
+A Taproot output is a 32-byte key. A key-path spend signs the BIP341
+signature message directly. A script-path spend reveals a script and a
+control block, and the verifier recomputes the output key from the leaf
+hash, the merkle path and the internal key. `Sighash.taproot` is the
+signature message with the BIP342 extension for script paths, and
+`Taproot.verifyScriptPath` is the commitment check.
+
+Checked claims:
+
+- `Sighash.Taproot.taproot_eq_some` and
+  `Sighash.Taproot.taproot_eq_none_of_not_messageDefined`:
+  the digest is the `TapSighash` tagged hash of the stated fields, and it is
+  undefined exactly for an invalid hash type, `SIGHASH_SINGLE` without a
+  matching output, a spent-output list of the wrong length, or an index
+  that names no input.
+- `Sighash.Taproot.taproot_anyoneCanPay_eq` and
+  `Sighash.Taproot.taproot_none_eq`: the
+  message ignores the other inputs under `ANYONECANPAY` and the outputs under
+  `SIGHASH_NONE`.
+- `Taproot.ControlBlock.parse_isSome_iff`: a control block parses exactly
+  when its length is `33 + 32 m` for some `m ≤ 128`.
+- `Taproot.verifyScriptPath_eq_true_iff`: the check accepts exactly when the
+  tweaked internal key equals the output key with the parity the control
+  block states.
+- `Taproot.tapBranchHash_comm`: a branch hash does not depend on the order
+  of its two children.
+
+Every entry of the BIP341 wallet test vectors agrees: leaf hashes, merkle
+roots, tweaks, output keys, all twelve control blocks, and the signature
+message, digest and published signature for each of the seven signed inputs.
+Those vectors contain no annex and no script-path signature, so those two
+branches are covered by the theorems only.
+
+Why it matters: Taproot spends are decided by these two computations before
+any script runs.
+[Signature message](Sighash/Taproot.lean) · [Commitment](Taproot/) · [Vectors](../../Tests/Taproot.lean) · [BIP341](https://bips.dev/341/)
+
 ## Tapscript success opcodes
 
 Once the Taproot commitment has been checked, BIP342 looks for a success
