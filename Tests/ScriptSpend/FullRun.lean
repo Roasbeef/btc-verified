@@ -1,0 +1,92 @@
+import Tests.ScriptSpend.ScriptTests
+import Tests.ScriptSpend.TxTests
+import Tests.ScriptSpend.AssetTests
+
+/-!
+  # The full vector run
+
+  Runs every selected row of `script_tests.json`, `tx_valid.json` and
+  `tx_invalid.json`, and every entry of `script_assets_test.json`, and prints
+  each disagreement with Core and the totals. Not part of the build: the
+  asset file is read from `Tests/fixtures/script_assets_test.tsv`, which
+  `Tests/ScriptSpend/generate.py` writes (the fixtures directory is
+  gitignored). From the repository root, after building the test modules
+  (`lake build Tests.ScriptSpend.FullRun`):
+
+      ulimit -s unlimited
+      lake env lean --tstack=4000000 --run Tests/ScriptSpend/FullRun.lean
+
+  The large stack is needed for the few asset entries with witness elements
+  of tens of kilobytes: the repository's byte-list decoder recurses once per
+  byte, which exceeds the interpreter's default stack.
+
+  Pass `--assets-only` to skip the embedded sets, and `--every N --rem R`
+  (run the asset entries whose index is `R` modulo `N`) or `--from K` (start
+  at asset index `K`) to run part of the asset set, e.g. in parallel.
+-/
+
+namespace Tests.ScriptSpend.FullRun
+
+open Tests.ScriptSpend
+
+/-- Run the selected `script_tests.json` rows and print disagreements. -/
+def runScriptTests : IO Unit := do
+  let selected := scriptRows.filter fun r => (scriptRowExclusion r).isNone
+  let mut agree := 0
+  let mut sameError := 0
+  for row in selected do
+    let (index, expected, got) := runScriptRow row
+    if (expected == "OK") == (got == "OK") then agree := agree + 1
+    else IO.println s!"script_tests MISMATCH {index}: Core {expected}, spec {got}"
+    if expected == got then sameError := sameError + 1
+  IO.println s!"script_tests: {scriptRows.length} rows, {selected.length} selected, \
+    {agree} verdicts agree, {sameError} error names agree"
+
+/-- Run the selected transaction rows and print disagreements. -/
+def runTxTests : IO Unit := do
+  let selected := txRows.filter fun r => (txRowExclusion r).isNone
+  let mut agree := 0
+  for row in selected do
+    match runTxRow row with
+    | (_, _, .ok true) => agree := agree + 1
+    | (index, kind, .ok false) => IO.println s!"tx_{kind} MISMATCH {index}"
+    | (index, kind, .error e) => IO.println s!"tx_{kind} TEST ERROR {index}: {e}"
+  IO.println s!"tx tests: {txRows.length} rows, {selected.length} selected, {agree} agree"
+
+/-- Run asset entries and print disagreements. -/
+def runAssets (every rem start : Nat) : IO Unit := do
+  let raw ← IO.FS.readFile "Tests/fixtures/script_assets_test.tsv"
+  let rows := (parseAssetRows raw).filter fun r => start ≤ r.1 && r.1 % every == rem
+  let mut checks := 0
+  let mut agree := 0
+  let mut done := 0
+  for row in rows do
+    done := done + 1
+    for check in runAssetRow row do
+      checks := checks + 1
+      if assetCheckAgrees check then agree := agree + 1
+      else
+        let (index, side, label, result) := check
+        let comment := row.2.2.2.2.2.2.2.2.2.2
+        IO.println s!"assets MISMATCH {index} {side} flags={label}: {result} ({comment})"
+    if done % 25 == 0 then
+      IO.println s!"assets progress: index {row.1}, {checks} checks, {agree} agree"
+      (← IO.getStdout).flush
+  IO.println s!"assets: {rows.length} entries, {checks} checks, {agree} agree"
+
+/-- The value following a flag on the command line. -/
+def argValue (args : List String) (flag : String) : Option Nat :=
+  match args.dropWhile (· ≠ flag) with
+  | _ :: value :: _ => value.toNat?
+  | _ => none
+
+end Tests.ScriptSpend.FullRun
+
+open Tests.ScriptSpend.FullRun in
+/-- Run everything, or only the asset entries with `--assets-only`. -/
+def main (args : List String) : IO Unit := do
+  if !args.contains "--assets-only" then
+    runScriptTests
+    runTxTests
+  runAssets ((argValue args "--every").getD 1) ((argValue args "--rem").getD 0)
+    ((argValue args "--from").getD 0)
