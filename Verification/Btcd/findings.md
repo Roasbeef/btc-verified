@@ -27,6 +27,8 @@ The Go-side behaviour in findings 3 and 5 was confirmed by executing the fork. T
 | 9 | Goose passes `int32` slice bounds unconverted | Not a behaviour difference | Fork uses `int` bounds since `c0e786e`; the assumption stays until the proofs move to the new snapshot |
 | 10 | `RotN` wraps in `int32` | No: the engine calls it with 1 or 2 | Bound stated as a hypothesis |
 | 11 | `scriptNum.Bytes` panics on the minimum 64-bit integer | Open: handler proofs must show operands cannot reach it | Precondition on `wpBytes` and `wpPushInt` |
+| 12 | `removeOpcodeByData` is not Core's `FindAndDelete` on three input classes | Argued not to change any verdict; not proved | Recorded; fork change proposed |
+| 13 | The opcode tables are not in the snapshot | Not a behaviour difference | Transcribed and checked for all 256 bytes; table contents are a heap hypothesis |
 
 ## 1 · btcec accepts a Schnorr signature with `s >= n`
 
@@ -77,3 +79,17 @@ For an ECDSA hash that is not 32 bytes, the library uses the first `min(len, 32)
 ## 11 · `scriptNum.Bytes` panics on the minimum 64-bit integer
 
 For `n = -2^63`, negation overflows, the loop does not run, and the code indexes an empty slice. `ScriptNum.encode` is total. `wpBytes` and `wpPushInt` assume `n ≠ -2^63`. Each arithmetic handler proof must discharge that from its operand bounds: operands are at most four bytes, so results fit in five. [Proof](Txscript/Stack/Push.lean)
+
+## 12 · `removeOpcodeByData` is not Core's `FindAndDelete`
+
+Before a legacy signature check, Core removes every occurrence of the pushed signature from the script code with `FindAndDelete`; the Lean rule does the same (`Script.findAndDelete code (pushEncoding sig)`). btcd's `removeOpcodeByData` differs on three classes of input.
+
+1. Empty signature. On the script `00 ac`, the rule deletes every `OP_0`, since the push of an empty signature is the byte `00`, and returns `ac`. Go returns the script unchanged because it does nothing for an empty signature.
+2. One-byte signature with value at most 16. For the signature `05` on the script `01 05 ac`, the rule removes `01 05`. Go keeps it, because it only removes pushes it considers canonical and `OP_DATA_1 0x05` is not.
+3. Malformed tail after a match. For the signature `77 88` on the script `02 77 88 4c`, the rule returns `4c`. Go returns the empty script, dropping the unparsed tail once a match was made.
+
+The argument that no verdict changes: an empty or one-byte signature never verifies, `OP_CHECKMULTISIG` succeeds only if every signature verifies, and the engine rejects scripts that do not tokenize before executing, so case 3 cannot arise there. That argument has not been turned into a theorem. The tokenizer proofs stop at this function. The simpler route is to make the fork's function follow Core exactly, after which it can be proved equal to `findAndDelete` outright. Found while stating the triple for `removeOpcodeByData`. [Lean rule](../../BtcVerified/Script/Interpreter/FindAndDelete.lean) · [Tokenizer proofs](Txscript/Tokenizer/)
+
+## 13 · The opcode tables are not in the snapshot
+
+Goose's package initialiser is dropped because it needs a model of `bufio`, so `opcodeArray`, `opcodeArrayRef` and `successOpcodes` are global names without contents in the snapshot. The tokenizer proofs transcribe both tables from `opcode.go`, check all 256 entries against the Lean rule by kernel evaluation (`opcodeLength_cases`, `opcodeLength_token`, `successOpcodeTable_eq`), and assume as a heap hypothesis (`isOpcodeTable`, `isSuccessTable`) that the globals hold those tables. The engine-level proof must discharge that hypothesis from package initialisation, or the tables must be made compile-time constants in the fork. The same applies to `groupOrder`, `halfOrder` and the tag strings the boundary proofs assume are initialised. [Tables](Txscript/Tokenizer/Table.lean)
