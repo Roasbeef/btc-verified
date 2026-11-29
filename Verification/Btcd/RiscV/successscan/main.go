@@ -214,6 +214,7 @@ func main() {
 	checkReturn(scan, false, false, 0, "map miss retries")
 	dispatchesLookup(scan, table, thunk, lookup)
 	hashesMapKeys(a, scan, lookup)
+	scansNonempty(a, scan, ctor, next, table, thunk, lookup)
 
 	// Change only C.LI x10,1 at the success return to C.LI x10,0.
 	mutant := scan

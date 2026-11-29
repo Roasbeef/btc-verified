@@ -13,7 +13,7 @@ typedef struct {
 } write_event;
 
 typedef struct {
-	write_event writes[64];
+	write_event writes[256];
 	size_t count;
 	size_t watch_count;
 	uint64_t watch_regs[32];

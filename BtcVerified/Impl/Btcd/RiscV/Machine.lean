@@ -98,11 +98,14 @@ def execute (op : Instruction) (width : Nat) (s : State) : State :=
   | .lui d v => set d v
   | .add d a b => set d (r a + r b)
   | .andi d a v => set d (r a &&& v)
+  | .xori d a v => set d (r a ^^^ v)
+  | .sltiu d a v => set d (if (r a).toNat < v.toNat then 1 else 0)
   | .band d a b => set d (r a &&& r b)
   | .bor d a b => set d (r a ||| r b)
   | .bxor d a b => set d (r a ^^^ r b)
   | .slli d a n => set d (r a <<< n)
   | .srli d a n => set d (r a >>> n)
+  | .srl d a b => set d (r a >>> ((r b) &&& 63).toNat)
   | .load d a n v => set d (readLE s.mem (r a + v) n)
   | .lw d a v => set d (((readLE s.mem (r a + v) 4).truncate 32).signExtend 64)
   | .sb a b v => { s with pc := next, mem := storeLE 1 s.mem (r a + v) (r b) }

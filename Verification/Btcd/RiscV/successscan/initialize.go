@@ -1,0 +1,91 @@
+package main
+
+import (
+	"bytes"
+	"encoding/binary"
+	"fmt"
+	"slices"
+
+	"btc-verified/verification/btcd/riscv/internal/artifact"
+	"btc-verified/verification/btcd/riscv/internal/unicorn"
+)
+
+// Enter the package initializer at its real makemap return PC. Supply an
+// empty map of the size that allocation would produce. The counted loop,
+// mapassign, typed copies, and final publication all execute from the ELF.
+func initializeMap(a *artifact.Artifact, images []artifact.Image, keys artifact.Image, wantGroups []byte) []artifact.Image {
+	init := a.Code(scriptPackage+"map.init.2", "f3e189dd9878b6f2601269187e50846478df7a651b3d21fa255611eac6cffc21")
+	assign := a.Code("runtime.mapassign", "3e0a6a0c9e8889c6d73f19c8a67bd066f089cf74eaa8a8ec7d17a1f73fc87a21")
+	assignThunk := a.Code("runtime.mapassign-tramp1", "82ba07c107fcec0014d736a0d57fc49b5d7f763a565e9d8be668d62d75df10a4")
+	copyABI := a.Code("internal/runtime/maps.typedmemmove", "c6c58659c763d1073c76feda332ff576bbfaf2b95780b9471ab12d3314c3673e")
+	copyType := a.Code("runtime.typedmemmove", "1a86e39ec93cc824d94d03f7de08530fdc0fad5a998a4f685b33fc00ec2a5081")
+	copyBytes := a.Code("runtime.memmove", "eb12a2bbfdb84c308645d95943b4959c8e8c3fe974b893f7ece4862b49480ebe")
+
+	const initFrame = callerSP - 48
+	start, afterAssign := init.Address+42, init.Address+78
+	vm, regs := setup(init, initFrame, start)
+	defer vm.Close()
+	for _, image := range slices.Concat(images, []artifact.Image{assign, assignThunk, copyABI, copyType, copyBytes}) {
+		vm.MapBytes(image.Address, image.Bytes)
+	}
+	mapEmptyFixture(vm)
+	word(vm, initFrame, callerReturn)
+	word(vm, goroutine+16, callerSP-1024)
+	word(vm, 0xb1c310, 0)
+	hashKey := a.HashKeyAddress()
+	word(vm, hashKey, key0)
+	word(vm, hashKey+8, key1)
+	regs[10] = fixtureMap
+	vm.SetRegs(regs)
+
+	pc := start
+	for i, key := range keys.Bytes {
+		// Split observations at the natural caller continuations. Every
+		// instruction runs on the same VM with the same registers and heap.
+		call := vm.Run(pc, 0, 0, assign.Address, 40)
+		require(call.PC == assign.Address && call.Regs[1] == afterAssign && call.Regs[2] == initFrame &&
+			call.Regs[10] == 0x4c9920 && call.Regs[11] == fixtureMap &&
+			call.Regs[12] == keys.Address+uint64(i),
+			"initializer key %d: wrong mapassign call", i)
+		got := vm.Run(assign.Address, 0, copyBytes.Address, afterAssign, 2000)
+		require(got.PC == afterAssign && got.Regs[1] == afterAssign && got.Regs[2] == initFrame &&
+			got.Regs[27] == goroutine, "initializer key %d: wrong mapassign return", i)
+		require(got.Watched && got.WatchRegs[10] == got.Regs[10]-1 &&
+			got.WatchRegs[11] == keys.Address+uint64(i) && got.WatchRegs[12] == 1,
+			"initializer key %d: native key copy did not receive the exact source and destination", i)
+		for _, store := range slices.Concat(call.Writes, got.Writes) {
+			require(store.Address+uint64(store.Size) <= successMapSlot || store.Address >= successMapSlot+8,
+				"initializer key %d: map slot was written before publication", i)
+		}
+		require(vm.Read(got.Regs[10]-1, 1)[0] == key &&
+			binary.LittleEndian.Uint64(vm.Read(fixtureMap, 8)) == uint64(i+1) &&
+			binary.LittleEndian.Uint64(vm.Read(successMapSlot, 8)) == 0,
+			"initializer key %d: map insertion did not add the key exactly once before publication", i)
+		pc = afterAssign
+	}
+
+	got := vm.Run(pc, callerReturn, init.Address+132, 0, 40)
+	publication := unicorn.Store{Address: successMapSlot, Size: 8, Value: fixtureMap}
+	require(got.PC == callerReturn && got.Regs[1] == callerReturn && got.Regs[2] == callerSP &&
+		got.Regs[27] == goroutine && got.Watched && got.WatchRegs[10] == fixtureMap &&
+		slices.Equal(got.Writes, []unicorn.Store{publication}),
+		"initializer: unexpected publication or return")
+	require(bytes.Equal(vm.Read(groupArray, len(wantGroups)), wantGroups),
+		"live control and key bytes differ from the independent placement")
+	require(binary.LittleEndian.Uint16(vm.Read(tableObject, 2)) == uint16(len(keys.Bytes)) &&
+		binary.LittleEndian.Uint16(vm.Read(tableObject+4, 2)) == groupCount*7-uint16(len(keys.Bytes)) &&
+		vm.Read(fixtureMap+34, 1)[0] == 0, "initializer: wrong final table counters or writing flag")
+
+	// Keep the actual writable heap image made by the guest. Reload this
+	// snapshot into fresh CPUs so the genuine and mutated code see identical
+	// data and no stale JIT translations.
+	var heap []artifact.Image
+	for _, region := range []struct {
+		address uint64
+		size    int
+	}{{fixtureMap, 48}, {directory, 8}, {tableObject, 32}, {groupArray, len(wantGroups)}, {successMapSlot, 8}} {
+		heap = append(heap, artifact.Image{Address: region.address, Bytes: vm.Read(region.address, region.size)})
+	}
+	fmt.Printf("Linked initializer inserted and published all %d keys from its ELF literal. The live groups matched independent placement.\n", len(keys.Bytes))
+	return heap
+}

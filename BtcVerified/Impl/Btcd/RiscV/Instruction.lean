@@ -23,11 +23,14 @@ inductive Instruction where
   | lui (rd : Nat) (imm : Word)
   | add (rd rs rt : Nat)
   | andi (rd rs : Nat) (imm : Word)
+  | xori (rd rs : Nat) (imm : Word)
+  | sltiu (rd rs : Nat) (imm : Word)
   | band (rd rs rt : Nat)
   | bor (rd rs rt : Nat)
   | bxor (rd rs rt : Nat)
   | slli (rd rs count : Nat)
   | srli (rd rs count : Nat)
+  | srl (rd rs rt : Nat)
   | load (rd rs width : Nat) (imm : Word)
   | lw (rd rs : Nat) (imm : Word)
   | sb (rs rt : Nat) (imm : Word)
@@ -65,6 +68,8 @@ def decode32 (w : Nat) : Option Instruction := Id.run do
   | 0x13 =>
     match f, bits w 26 6 with
     | 0, _ => return some (.addi rd a imm)
+    | 3, _ => return some (.sltiu rd a imm)
+    | 4, _ => return some (.xori rd a imm)
     | 7, _ => return some (.andi rd a imm)
     | 1, 0 => return some (.slli rd a (bits w 20 6))
     | 5, 0 => return some (.srli rd a (bits w 20 6))
@@ -76,6 +81,7 @@ def decode32 (w : Nat) : Option Instruction := Id.run do
     | 0, 1 => return some (.mul rd a b)
     | 3, 1 => return some (.mulhu rd a b)
     | 4, 0 => return some (.bxor rd a b)
+    | 5, 0 => return some (.srl rd a b)
     | 6, 0 => return some (.bor rd a b)
     | 7, 0 => return some (.band rd a b)
     | _, _ => return none
@@ -135,7 +141,10 @@ def decode16 (w : Nat) : Option Instruction := Id.run do
   | 1, 4 =>
     let dst := 8 + bits w 7 3
     if bits w 10 2 = 0 then return some (.srli dst dst ci)
-    if bits w 10 3 = 3 ∧ bits w 5 2 = 1 then return some (.bxor dst dst (8 + bits w 2 3))
+    if bits w 10 3 = 3 then
+      let src := 8 + bits w 2 3
+      if bits w 5 2 = 1 then return some (.bxor dst dst src)
+      if bits w 5 2 = 3 then return some (.band dst dst src)
     return none
   | 2, 0 => return some (.slli rd rd ci)
   | 2, 2 =>

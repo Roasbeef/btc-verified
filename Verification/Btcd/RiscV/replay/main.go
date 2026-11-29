@@ -112,6 +112,11 @@ func main() {
 		"BtcVerified.Impl.Btcd.RiscV.SuccessScanEmpty",
 		"BtcVerified.Impl.Btcd.RiscV.SuccessMapHashReturn",
 		"BtcVerified.Impl.Btcd.RiscV.SuccessMapKeys",
+		"BtcVerified.Impl.Btcd.RiscV.SuccessFirstProbe",
+		"BtcVerified.Impl.Btcd.RiscV.SuccessFirstProbeHit",
+		"BtcVerified.Impl.Btcd.RiscV.SuccessProbeKey",
+		"BtcVerified.Impl.Btcd.RiscV.SuccessProbeSequence",
+		"BtcVerified.Impl.Btcd.RiscV.SuccessLookupReturn",
 		"BtcVerified.Impl.Btcd.RiscV.SuccessMapInit",
 		"Tests.AxiomAudit",
 	).Run())

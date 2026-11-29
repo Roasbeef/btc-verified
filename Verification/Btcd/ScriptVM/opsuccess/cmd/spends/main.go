@@ -92,6 +92,8 @@ func main() {
 		{"OP_SUCCESS before malformed suffix", base, []byte{hit, txscript.OP_PUSHDATA1}, true, 0},
 		{"recommitted OP_RETURN before same malformed suffix", base, []byte{txscript.OP_RETURN, txscript.OP_PUSHDATA1}, false, txscript.ErrMalformedPush},
 		{"ordinary OP_RETURN executes and fails", base, []byte{txscript.OP_RETURN}, false, txscript.ErrEarlyReturn},
+		{"OP_4 OP_RETURN committed leaf", base, []byte{txscript.OP_4, txscript.OP_RETURN}, false, txscript.ErrEarlyReturn},
+		{"OP_SUCCESS 0x89 OP_RETURN committed leaf", base, []byte{txscript.OP_RESERVED1, txscript.OP_RETURN}, true, 0},
 		{"pushed OP_SUCCESS followed by false", base, []byte{1, hit, txscript.OP_DROP, txscript.OP_0}, false, txscript.ErrEvalFalse},
 		{"OP_SUCCESS inside false branch", base, []byte{txscript.OP_0, txscript.OP_IF, hit, txscript.OP_ENDIF, txscript.OP_0}, true, 0},
 		{"unknown leaf version upgrade", 0xc2, []byte{txscript.OP_RETURN, txscript.OP_PUSHDATA1}, true, 0},

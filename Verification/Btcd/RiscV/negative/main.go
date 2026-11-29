@@ -43,6 +43,20 @@ type control struct {
 
 var controls = []control{
 	{
+		image:     "SuccessEqual8Image",
+		symbol:    artifact.Equal8Name,
+		digest:    artifact.Equal8Digest,
+		namespace: namespace + ".SuccessScan.Equal8",
+		mutation:  instruction{12, 4, 0x0012b513, 0x00100513},
+		target:    "SuccessProbeKey",
+		edits: []edit{{
+			"symbol_step (Equal8.entry, Equal8.image, code) 12 4 (.sltiu 10 5 1)",
+			"symbol_step (Equal8.entry, Equal8.image, code) 12 4 (.addi 10 0 1)",
+		}},
+		check:  "change (if (readLE m (r 10) 1 - readLE m (r 11) 1).toNat < _ then _ else _) = _",
+		result: "Mutated ADDI x10,x0,1 decoded. The map key equality proof failed as expected.",
+	},
+	{
 		image:     "SuccessScanImage",
 		symbol:    artifact.SuccessScanName,
 		digest:    artifact.SuccessScanDigest,

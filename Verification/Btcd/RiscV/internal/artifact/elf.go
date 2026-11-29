@@ -17,7 +17,7 @@ import (
 // identify the components this fixture actually maps.
 const ELFDigest = "58bdb794f95c2457032324fda5c4a92ee9740222de6a2e687c39bdb4d0c4eaa5"
 
-// Image holds the file-backed bytes and linked address of one symbol.
+// Image holds the file-backed bytes at their linked address.
 type Image struct {
 	Address uint64
 	Bytes   []byte
@@ -30,6 +30,8 @@ type Artifact struct {
 }
 
 const (
+	Equal8Name          = "runtime.memequal8"
+	Equal8Digest        = "dcb0ecb240b884afed99a5c90e651cdda7e445bfed6026f3b68895f777997947"
 	scriptPackage       = "github.com/btcsuite/btcd/txscript/v2."
 	SuccessScanName     = scriptPackage + "ScriptHasOpSuccess"
 	SuccessScanDigest   = "ab5d31b97d427aa2f897adc2b607c6bfaa061e83dfb3bfafda82af29cdcb1f73"
@@ -109,10 +111,22 @@ func (a *Artifact) HashKeyAddress() uint64 {
 	return a.zeroGlobal("runtime.hashkey", 32)
 }
 
+// ReadOnly returns the file-backed bytes and address of a read-only range.
+func (a *Artifact) ReadOnly(address, size uint64) Image {
+	segment := a.loadSegment(address, size, elf.PF_R)
+	return Image{address, readSegment(segment, address-segment.Vaddr, size)}
+}
+
+// DeBruijnTable returns the linked initial contents of Go's writable trailing-zero table.
+func (a *Artifact) DeBruijnTable() Image {
+	return a.Symbol("internal/runtime/sys.deBruijn64tab",
+		"3aff0b358edd53a613dcc3911f3c11855ce06c9f69e580da682ef03232d901b5",
+		elf.STT_OBJECT, elf.PF_R|elf.PF_W)
+}
+
 // ReadOnlyWord reads a little-endian word from a file-backed read-only segment.
 func (a *Artifact) ReadOnlyWord(address uint64) uint64 {
-	segment := a.loadSegment(address, 8, elf.PF_R)
-	return binary.LittleEndian.Uint64(readSegment(segment, address-segment.Vaddr, 8))
+	return binary.LittleEndian.Uint64(a.ReadOnly(address, 8).Bytes)
 }
 
 // zeroGlobal checks both the named BSS object and its loader mapping.

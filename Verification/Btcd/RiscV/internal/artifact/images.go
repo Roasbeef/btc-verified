@@ -52,6 +52,7 @@ func CheckImages(root, path string, write bool) {
 		{"runtime.mapaccess2", "7a4a87957f53f4889b30b3910acbbb5382bd2ad9d618c305c1a2d25b6c5bf6a5", "SuccessMapLookupImage.lean", ".SuccessScan.MapLookup", "Linked Go map lookup"},
 		{HashFallbackName, HashFallbackDigest, "SuccessHashFallbackImage.lean", ".SuccessScan.ByteHash", "Linked Go fallback map hash"},
 		{Hash8Name, Hash8Digest, "SuccessHash8Image.lean", ".SuccessScan.Hash8", "Linked Go one-byte map hash wrapper"},
+		{Equal8Name, Equal8Digest, "SuccessEqual8Image.lean", ".SuccessScan.Equal8", "Linked Go one-byte key equality"},
 		{HashThunkName, HashThunkDigest, "SuccessHashThunkImage.lean", ".SuccessScan.HashThunk", "Linked Go map hash trampoline"},
 		{scriptPackage + "map.init.2", "f3e189dd9878b6f2601269187e50846478df7a651b3d21fa255611eac6cffc21", "SuccessMapInitImage.lean", ".SuccessScan.MapInit", "Linked initialization of the Tapscript success opcode map"},
 		{"runtime.mapassign-tramp1", "82ba07c107fcec0014d736a0d57fc49b5d7f763a565e9d8be668d62d75df10a4", "SuccessAssignThunkImage.lean", ".SuccessScan.AssignThunk", "Linked Go map insertion trampoline"},
@@ -77,8 +78,7 @@ func CheckImages(root, path string, write bool) {
 // to mapassign. Lean checks the instructions that compute each address.
 func (a *Artifact) checkSuccessKeys(dir string, write bool) {
 	const base, size = 0x670cb0, 87
-	load := a.loadSegment(base, size, elf.PF_R)
-	keys := readSegment(load, base-load.Vaddr, size)
+	keys := a.ReadOnly(base, size).Bytes
 	require(fmt.Sprintf("%x", sha256.Sum256(keys)) == "32f2178a0d4d2601e050cb6e610dab0ffd6c510d66c7b4c8e6d9f4c6104338df",
 		"unexpected successOpcodes initializer literal")
 	source := fmt.Sprintf(`import BtcVerified.Impl.Btcd.RiscV.Machine
@@ -111,6 +111,7 @@ func (a *Artifact) checkSuccessMap(dir string, write bool) {
 	// The scanner passes this type address to mapaccess2. Offset 72 is
 	// the function value that the linked map lookup invokes to hash a key.
 	const typeAddr, constantAddr = 0x4c9920, 0x664948
+	a.checkProbeData(dir, typeAddr, write)
 	descriptor := a.ReadOnlyWord(typeAddr + 72)
 	target := a.Code(Hash8Name, Hash8Digest)
 	assign := a.Code("runtime.mapassign", "3e0a6a0c9e8889c6d73f19c8a67bd066f089cf74eaa8a8ec7d17a1f73fc87a21")
@@ -329,4 +330,52 @@ def widths : Array Word := #[
 
 end BtcVerified.Impl.Btcd.RiscV.OpcodeTable
 `, address, rows(widths, 16))
+}
+
+// checkProbeData reads the scanner's map layout, equality function value and
+// scalar literals at the addresses loaded by the lookup instructions.
+func (a *Artifact) checkProbeData(dir string, mapType uint64, write bool) {
+	keyType := a.ReadOnlyWord(mapType + 48)
+	equal := a.ReadOnlyWord(keyType + 24)
+	require(a.ReadOnlyWord(equal) == a.Code(Equal8Name, Equal8Digest).Address,
+		"unexpected equality function for successOpcodes")
+	table := a.DeBruijnTable()
+	var out strings.Builder
+	out.WriteString(`import BtcVerified.Impl.Btcd.RiscV.Machine
+
+/-!
+  # Linked data for probing the success-opcode map
+
+  The type fields, descriptors and scalar constants come from the read-only
+  load segment. The trailing-zero table has initial contents in writable data.
+-/
+
+namespace BtcVerified.Impl.Btcd.RiscV.SuccessScan.ProbeData
+`)
+	word := func(name, doc string, value uint64) {
+		fmt.Fprintf(&out, "\n/-- %s -/\ndef %s : Word := %#x\n", doc, name, value)
+	}
+	word("keyType", "Type descriptor of the byte keys.", keyType)
+	word("equalDescriptor", "Function value used to compare two byte keys.", equal)
+	word("groupSize", "Byte stride between successive groups.", a.ReadOnlyWord(mapType+80))
+	word("slotSize", "Byte stride between successive slots.", a.ReadOnlyWord(mapType+88))
+	word("elemOffset", "Offset of the element from its slot base.", a.ReadOnlyWord(mapType+96))
+	word("typeFlags", "Map type flags read as an unsigned 32-bit word.", uint64(binary.LittleEndian.Uint32(a.ReadOnly(mapType+104, 4).Bytes)))
+	for _, literal := range []struct {
+		name, doc string
+		address   uint64
+	}{
+		{"ones", "Word with one in each byte.", 0x664e28},
+		{"negOnes", "Two's complement of the repeated one bytes.", 0x664eb8},
+		{"highBits", "High bit of each control byte.", 0x6646a0},
+		{"deBruijn", "Multiplier for identifying the least set bit.", 0x664920},
+	} {
+		word(literal.name+"Addr", "Address of the "+literal.name+" literal.", literal.address)
+		word(literal.name, literal.doc, a.ReadOnlyWord(literal.address))
+	}
+	word("tableAddr", "Linked address of Go's trailing-zero lookup table.", table.Address)
+	word("zeroVal", "Address of Go's zero value returned on a lookup miss.", a.zeroGlobal("runtime.zeroVal", 1024))
+	fmt.Fprintf(&out, "\n/-- Initial contents of the writable trailing-zero lookup table. -/\ndef table : Array (BitVec 8) := #[\n    %s]\n", byteRows(table.Bytes))
+	out.WriteString("\nend BtcVerified.Impl.Btcd.RiscV.SuccessScan.ProbeData\n")
+	checkFile(filepath.Join(dir, "SuccessProbeData.lean"), out.String(), write)
 }
