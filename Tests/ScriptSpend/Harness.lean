@@ -18,8 +18,18 @@ open BtcVerified BtcVerified.Script Tests.ScriptInterpreter
 
 /-! ## Bytes -/
 
+/-- Bytes from hexadecimal characters, accumulated in reverse; tail-recursive,
+so that witness elements of tens of kilobytes do not exhaust the stack. -/
+def parseHexAcc : List Char → List UInt8 → Option (List UInt8)
+  | [], acc => some acc.reverse
+  | hi :: lo :: rest, acc =>
+    match hexDigit hi, hexDigit lo with
+    | some h, some l => parseHexAcc rest (UInt8.ofNat (16 * h + l) :: acc)
+    | _, _ => none
+  | [_], _ => none
+
 /-- Bytes from a hexadecimal string, or `none` if it is not hex. -/
-def hex? (s : String) : Option (List UInt8) := parseHex s.toList
+def hex? (s : String) : Option (List UInt8) := parseHexAcc s.toList []
 
 /-- Bytes from a hexadecimal string (empty if it is not hex). -/
 def hex (s : String) : List UInt8 := (hex? s).getD []
@@ -132,8 +142,8 @@ def withInput (tx : Tx) (index : Nat) (scriptSig : List UInt8) (witness : List (
     Option Tx :=
   let body := tx.body
   let inputs := body.inputs.val.zipIdx.map fun (input, i) =>
-    (Serialize.Codec.encode input.prevout, if i = index then scriptSig else input.scriptSig.code.val,
-      input.sequence.toNat)
+    (Serialize.Codec.encode input.prevout,
+      if i = index then scriptSig else input.scriptSig.code.val, input.sequence.toNat)
   let witnesses := (List.range body.inputs.val.length).map fun i =>
     if i = index then witness else tx.inputWitness i
   let outputs := (body.outputs.val.map Serialize.Codec.encode).flatten
