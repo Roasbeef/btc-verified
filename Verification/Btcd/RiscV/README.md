@@ -21,7 +21,7 @@ go -C Verification/Btcd/RiscV run ./replay
 
 The replay downloads the pinned Go toolchain and modules if needed, builds
 the **full btcd executable** under `.lake/btcd-riscv64/btcd`, verifies the
-ELF, eight instruction images, the system-stack and callback symbols, the read-only closure descriptor and the opcode table, then runs Lean and
+ELF, linked instruction images, the read-only closure descriptor, loader-initialized globals and the opcode table, then runs Lean and
 the axiom audit. The executable is a
 research build of the unmodified btcd release. The function was compiled
 with the stock optimizer and inlining enabled. To check an existing ELF,
@@ -36,7 +36,7 @@ supply its absolute path with `--elf`. [Replay](replay/) · [Extraction checks](
 | Symbol | `github.com/btcsuite/btcd/blockchain.IsFinalizedTransaction`, entry `0x2f0d50`, exclusive end `0x2f0df2`, file offset `0x2e0d50` |
 | Symbol SHA-256 | `e05e6856d27b7b0ce59c4f06b2e837bf01282e8503d7b6aa17aab9db4fea4e9e`, 162 bytes, 50 instructions (19 compressed) |
 
-The same ELF contains the tokenizer, separator handler, and Go runtime code. For a short write-barrier buffer, Lean starts at the reservation entry, checks the capacity branch and 23 register spills, then follows the ABI thunk to the flush body entry. The theorem specifies the stack writes and saved return PC. From flush entry, the [discard path](../../../BtcVerified/Impl/Btcd/RiscV/FlushDiscard.lean) resets the cursor and returns. The [ordinary path](../../../BtcVerified/Impl/Btcd/RiscV/FlushSystemStack.lean) reaches the linked system-stack routine with its function argument. Callback execution and retry remain open. [Flush branch](../../../BtcVerified/Impl/Btcd/RiscV/BarrierFlush.lean#L122) · [Short-buffer theorem](../../../BtcVerified/Impl/Btcd/RiscV/BarrierFlush.lean#L87) · [Script VM proof](../ScriptVM/README.md#one-byte-returns-and-gos-write-barrier)
+The same ELF contains the tokenizer, separator handler, and Go runtime code. For a short write-barrier buffer, Lean starts at the reservation entry, checks the capacity branch and 23 register spills, then follows the ABI thunk to the flush body entry. The theorem specifies the stack writes and saved return PC. From flush entry, the [discard path](../../../BtcVerified/Impl/Btcd/RiscV/FlushDiscard.lean) resets the cursor and returns. The [ordinary path](../../../BtcVerified/Impl/Btcd/RiscV/FlushSystemStack.lean) reaches the linked system-stack routine with its function argument. On each represented runtime stack the linked switch reaches the callback. With sufficient stack the callback passes the current processor to `runtime.wbBufFlush1`. Its heap writes and the retry remain open. [Flush branch](../../../BtcVerified/Impl/Btcd/RiscV/BarrierFlush.lean#L122) · [Short-buffer theorem](../../../BtcVerified/Impl/Btcd/RiscV/BarrierFlush.lean#L87) · [Script VM proof](../ScriptVM/README.md#one-byte-returns-and-gos-write-barrier)
 
 To check an existing executable or regenerate the Lean image declarations, pass the absolute path. The extractor compares the generated files by default. Use `--write` to replace those files with the authenticated images.
 
@@ -48,7 +48,7 @@ go -C Verification/Btcd/RiscV run ./artifact --write "$elf"
 
 ## Native Unicorn setup
 
-The four emulator commands (`finality`, `separator`, `tokenizer`, and `onebyte`) use cgo to call the host's native Unicorn 2.1.4 library. Install matching headers and library for the machine running the emulator. In the shell that runs the emulators, obtain the compiler and linker flags from its pkg-config entry.
+The emulator commands (`finality`, `separator`, `tokenizer`, `onebyte` and `successscan`) use cgo to call the host's native Unicorn 2.1.4 library. Install matching headers and library for the machine running the emulator. In the shell that runs the emulators, obtain the compiler and linker flags from its pkg-config entry.
 
 ```sh
 pkg-config --exact-version=2.1.4 unicorn &&
@@ -74,12 +74,13 @@ Run from the repository root after setting up Unicorn for the emulator.
 elf="$PWD/.lake/btcd-riscv64/btcd"
 go -C Verification/Btcd/RiscV run ./negative "$elf"
 go -C Verification/Btcd/RiscV run ./finality "$elf"
+go -C Verification/Btcd/RiscV run ./successscan "$elf"
 ```
 
 The negative control changes the signed branch from `BLT x6,x7` to
 `BGE x7,x6` in a temporary image and updates its decode annotation.
 Both instructions are legal. The altered one accepts equality. The command also checks the inclusive
-cursor boundary, a changed opcode-record stride, a skipped byte and the runtime buffer’s exact-fit boundary. The finality operands
+cursor boundary, a changed opcode-record stride, a skipped byte, the runtime buffer’s exact-fit boundary and the scanner’s success-return instruction. The finality operands
 decode and the original verdict proof fails. The finality emulator runs the
 actual bytes and checks the result, return PC, preserved registers and writes.
 It also runs the altered bytes. At lock time 1, height 1 and input sequence 0,

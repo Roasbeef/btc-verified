@@ -59,8 +59,8 @@ statement of what stands.
   provably binds every witness in the block, and a chain's tip hash provably
   commits to the entire history behind it.
 - [`Script/`](BtcVerified/Script/README.md) — Bitcoin Script programs
-  modeled as raw bytes, with proofs of how many bytes an opcode consumes
-  and which positions an executed code separator records.
+  modeled as raw bytes, with proofs of token boundaries, executed code
+  separator positions, and when a Tapscript success opcode ends validation.
 - [`Chainstate/`](BtcVerified/Chainstate/README.md) — The set of spendable
   coins and the single action every transaction performs on it, with the
   accounting identity the supply-limit theorem will be built on.

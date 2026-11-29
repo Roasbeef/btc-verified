@@ -89,3 +89,22 @@ Checked claims:
 Why it matters: the normal runtime path prepares to process buffered GC pointers on the system stack. Its effects and progress determine whether the tokenizer can retry the reservation and finish publishing the token. [Proofs](BarrierFlush.lean) · [Runtime path and replay](../../../../Verification/Btcd/ScriptVM/README.md#one-byte-returns-and-gos-write-barrier)
 
 [Discard and return](FlushDiscard.lean) · [Function argument and call](FlushSystemStack.lean)
+
+## Go scheduler stack and GC buffer processor
+
+A full write barrier can call into the scheduler while the tokenizer updates a pointer. The runtime must preserve the user's continuation so tokenization can resume.
+
+- `SystemStack.reaches_callback_on_system_stack` covers the signal and scheduler goroutines. `reaches_callback_on_user_stack` covers saving a user goroutine and dispatching the closure on the scheduler stack. `read_saved_schedule` describes the saved fields.
+- `WriteBarrier.Callback.calls_buffer_processor` reaches the linked processor with the active P in x10. `returns_from_processor` and `SystemStack.returns_from_callback` prove the two continuations from their represented post-call states.
+
+The processor body and the reservation retry still separate these calls from a theorem for a completed short-buffer write. [Stack switch](SystemStackDispatch.lean) · [Callback](FlushCallback.lean) · [Restoration](SystemStackRestore.lean)
+
+## Tapscript success scanner
+
+The scanner iterates over token boundaries before Tapscript executes. It can accept a leaf even when later bytes would fail to parse.
+
+- `SuccessScan.calls_constructor` and `SuccessScan.Constructor.returns_initialized` specify the call and the exact initialized tokenizer value returned by the linked code under sufficient stack.
+- `SuccessScan.calls_map_with_opcode` follows the current opcode through its one-byte stack slot and the runtime trampoline.
+- `SuccessScan.lookup_refines_scan` and `next_stop_refines_scan` relate the return and retry blocks to the independent rule given the current token, membership or stopping evidence.
+
+Composing a single scanner theorem requires preserving the script bytes, constructing the scanner's local copy, and discharging its tokenizer and runtime map calls. [Constructor](SuccessConstructor.lean) · [Key handoff](SuccessMapCall.lean) · [Return and retry](SuccessScan.lean) · [Cross-checks](../../../../Verification/Btcd/ScriptVM/README.md#the-tapscript-success-scan)

@@ -16,7 +16,8 @@ Keeping the program text raw is a protocol fact, not a simplification: Bitcoin
 tokenizes a script only at execution time, and consensus never requires the
 bytes to tokenize. Mainnet relies on this — most current coinbase scriptSigs
 do not tokenize (pool tags whose bytes read as truncated pushes), and an
-output script that fails to tokenize is merely unspendable, not invalid. So
+ordinary scriptPubKey with a truncated push can be created even though it fails
+when evaluated. So
 the wire layer accepts every byte string, and the execution layer can request
 one token at a time.
 
@@ -51,3 +52,22 @@ another token, including when a Tapscript OP_SUCCESSx ends processing.
 The tokenizer supplies the byte and ordinal coordinates used by signature
 checks. Ten executable vectors cover push encodings and truncation.
 [Token rules](Token.lean) · [Vectors](../../Tests/GoldenVectors.lean)
+
+## Tapscript success opcodes
+
+Once the Taproot commitment has been checked, BIP342 looks for a success
+opcode at a token boundary. In the base leaf `50 4c`, opcode 80 succeeds
+before the scanner reaches the truncated push. In `01 50 4c`, the first
+token pushes the byte `50` as data. The scanner then reaches the truncated
+push and reports a parsing error. [BIP342](https://bips.dev/342/)
+
+- `OpSuccessScan.scan_eq_iff` characterizes each of the three outcomes for
+  every byte list. A prefix of complete ordinary tokens leads to a success
+  opcode, the end of the script, or a malformed token.
+- `OpSuccessScan.scan_eq_found_iff` leaves every byte after the first
+  success opcode unconstrained. The scan also visits tokens in branches that
+  ordinary execution would skip.
+
+The btcd helper returns a single Boolean. The caller still has to distinguish
+ordinary execution, a parse failure, and the upgrade rules for other leaf
+versions. [Lean rule](OpSuccess.lean) · [Machine proofs and cross-checks](../../Verification/Btcd/ScriptVM/README.md#the-tapscript-success-scan)
