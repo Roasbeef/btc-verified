@@ -22,7 +22,9 @@ package «btc-verified» where
   else
     defaultBuildDir
 
-require "leanprover-community" / "mathlib"
+-- Pinned to the mathlib release for this Lean toolchain; its batteries and Qq
+-- revisions are the ones Perennial pins, so both projects can share them.
+require "leanprover-community" / "mathlib" @ git "v4.34.1"
 
 private def transactionCoverage : Bool :=
   (get_config? transactionCoverage) == some "true"
