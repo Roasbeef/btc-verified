@@ -218,6 +218,11 @@ checks use the commands above. A separate control changes the Lean parser’s
 direct-push cutoff from 75 to 74. The parser compiles and the unchanged ELF table
 fails its agreement proof at opcode 75.
 
+The direct-push path has a narrower machine result. For `02 aa bb` at cursor
+zero, the selected width reaches `Next+238` with its two frame stores and
+payload-bound registers. It has not yet changed the cursor, published a token,
+or returned. [Direct-push prefix](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectPush.lean)
+
 ### One-byte returns and Go's write barrier
 
 For opcode zero and bytes `0x4f…0xff`, btcd advances its signed 32-bit cursor
@@ -245,6 +250,12 @@ that they survive subsequent writes. The ELF extractor checks their initial
 contents for the opcode bytes and the separator descriptor. A general
 disjoint-read theorem is available for carrying mapped data through this call.
 [Runtime contracts](../../../BtcVerified/Impl/Btcd/RiscV/WriteBarrier.lean) · [Data and code extraction](../RiscV/internal/artifact/)
+
+A separate linked processor theorem reaches the `runtime.wbBufFlush1`
+capacity branch. Its unsigned threshold is a computed word count of 512. A
+caller must establish cursor validity before interpreting it as occupancy. The theorem
+checks both successor PCs and the return-address spill, but neither branch's
+heap effects nor the reservation retry. [Processor prefix](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkPrefix.lean)
 
 ```sh
 elf="$PWD/.lake/btcd-riscv64/btcd"
@@ -287,7 +298,7 @@ After btcd checks the Taproot commitment, `ScriptHasOpSuccess` scans token bound
 | Empty script | From scanner entry through its own RET, an empty slice returns false. The proof executes the constructor, the 88-byte copy, and the real `Next`. It restores the link, stack and goroutine register and preserves each read outside its frame range. [Complete theorem](../../../BtcVerified/Impl/Btcd/RiscV/SuccessScanEmpty.lean) · [Copy of all tokenizer fields](../../../BtcVerified/Impl/Btcd/RiscV/SuccessScanCopy.lean) |
 | Current opcode | After a successful `Next`, the linked code copies one byte from the current opcode record to its stack and passes that key and the live map pointer through the trampoline to `runtime.mapaccess2`. The linked return blocks inspect the low Boolean byte, return true on a map hit, retry on a miss, and return false when `Next` stops. [Call with the key](../../../BtcVerified/Impl/Btcd/RiscV/SuccessMapCall.lean) · [Return and retry](../../../BtcVerified/Impl/Btcd/RiscV/SuccessScan.lean) |
 | Success set | The initializer literal at `0x670cb0` has the BIP342 membership result for every byte. Each of the 87 index values passes the corresponding byte’s address to the real `runtime.mapassign`. At the assignment return PC the loop advances, and the barrier-disabled publication stores the map pointer in the package global. [Key-set equality](../../../BtcVerified/Impl/Btcd/RiscV/SuccessMapKeys.lean) · [Initializer instructions](../../../BtcVerified/Impl/Btcd/RiscV/SuccessMapInit.lean) |
-| Insertion prefix | For an idle nonnil map, the linked assignment hashes the entry byte with the live seed and process keys, returning to `runtime.mapassign +96`. Given a represented one-entry directory, the continuation sets the writing byte and loads its table at +282. If the selected group's control word is all empty, the linked probe computes zero occupied-key candidates and reaches vacancy search at +604. These are separate local machine theorems; the heap layout and later insertion effects remain premises. [Hash return](../../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignHashReturn.lean) · [Table selection](../../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignTableEntry.lean) · [Empty-group probe](../../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignEmptyGroup.lean) |
+| Insertion prefix | For an idle nonnil map, the linked assignment hashes the entry byte with the live seed and process keys, returning to `runtime.mapassign +96`. Given a represented one-entry directory, the continuation sets the writing byte and loads its table at +282. If the selected group's control word is all empty, the linked probe computes zero occupied-key candidates and reaches vacancy search at +604. A further local theorem uses the linked de Bruijn table to select lane zero and reach +820 with 112 available growth slots and unchanged memory. These are separate local machine theorems; the heap layout, composition and later insertion effects remain open. [Hash return](../../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignHashReturn.lean) · [Table selection](../../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignTableEntry.lean) · [Empty-group probe](../../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignEmptyGroup.lean) · [Vacancy selection](../../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignVacancy.lean) |
 | Hashing the current key | For a represented nonempty map with no write in progress, the lookup follows the type descriptor to `runtime.memhash8`. It resumes at `mapaccess2 +102` with the hash of the input byte, the map seed and the process key words. [Composed machine theorem](../../../BtcVerified/Impl/Btcd/RiscV/SuccessMapHashReturn.lean) · [Hash formula](../../../BtcVerified/Impl/Btcd/RiscV/SuccessByteHash.lean) |
 | Selecting a group | The linked lookup handles one-entry and larger directories. It loads the table, chooses a group, and reads its eight control bytes. Subtraction can mark an extra lane when a borrow crosses a byte boundary. Every true tag match is marked. [Directory selection](../../../BtcVerified/Impl/Btcd/RiscV/SuccessDirectory.lean) · [Group mask](../../../BtcVerified/Impl/Btcd/RiscV/SuccessGroupMatch.lean) |
 | Comparing a candidate | The lookup isolates the lowest marked bit, reads Go's trailing-zero table and calls the key type's `runtime.memequal8`. A mismatch removes that candidate before retry. When no candidates remain, a vacant lane ends lookup. Otherwise it advances the group index. For a 128-slot table the first 16 visits cover every group exactly once. [Comparison](../../../BtcVerified/Impl/Btcd/RiscV/SuccessProbeKey.lean) · [Miss and retry](../../../BtcVerified/Impl/Btcd/RiscV/SuccessProbeMiss.lean) · [Probe order](../../../BtcVerified/Impl/Btcd/RiscV/SuccessProbeSequence.lean) |

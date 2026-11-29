@@ -295,3 +295,27 @@ The root Lean build, block 481824 fixture, lint, module audit and Go vet passed 
 The initializer replay now stops at both `mapassign +96` and +282 for every inserted key. It checks the live hash against the independent byte hash, then checks the selected table, writing flag and the exact two stores from +96 to +282. It resumes the same guest VM for the key copy and publication checks. The updated replay and Go vet passed outside the sandbox. [Checkpoint code](RiscV/successscan/initialize.go)
 
 For the first key, the selected group is empty. A new local machine theorem follows `runtime.mapassign +282` to +604. It reads the table's 16-group mask, the map type's 24-byte group stride and the selected eight-byte control word. The linked word-at-a-time computation produces zero occupied-key candidates and branches to vacancy search. The postcondition records eight exact stack stores and no heap store. Root build, block fixture, lint, module audit, Go vet and artifact replay passed. Unicorn stopped at +604 on the first insertion, checked the mask, group pointer, register values and eight writes, then resumed the same VM through the remaining 87 insertions. The proof has explicit all-empty-control and frame-separation premises; later occupied groups still need a separate path. [Empty-group theorem](../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignEmptyGroup.lean) · [Replay checkpoint](RiscV/successscan/initialize.go)
+
+The +604 postcondition now also records `x13 = 0`, which the linked instruction set at +312 and the next vacancy path reads at +742. The pinned guest replay checks the same register. The targeted Lean build, Go vet and Unicorn replay passed after this strengthening; the entire root gate was last run before it. [Proof boundary](../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignEmptyGroup.lean)
+
+The direct-push path exposed a decoder gap in the local ISA model. Its linked parcels at `Next +222`, +224 and +226 are `C.SRAI`, `C.AND` and `C.SUB`. The model now decodes the first and third and executes arithmetic right shift with `BitVec.sshiftRight`; the existing AND case covers the middle parcel. A named theorem checks all three exact decodings, and the targeted machine build passed. The direct-push path proof and its combined gates are still in progress. [ISA comparison](../../wiki/isa-models.md) · [Official compressed ISA](https://docs.riscv.org/reference/isa/v20260120/unpriv/c-st-ext.html)
+
+## 2026-11-29 — Three local machine continuations
+
+The direct-push theorem now executes `Next+206` to +238 for `02 aa bb` with
+position zero and length and capacity three. It checks the two frame writes,
+compressed arithmetic and resulting register file. The proof stops before
+payload publication or cursor mutation. The processor theorem executes
+`runtime.wbBufFlush1` from entry to its computed-word-count capacity branch
+with threshold 512, including
+its 96-byte frame, P cursor read and exact return-address spill; neither
+successor's heap work nor the reservation retry is included. [Direct push](../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectPush.lean) · [Processor](../../BtcVerified/Impl/Btcd/RiscV/FlushWorkPrefix.lean)
+
+The first empty map group continues from `runtime.mapassign+604` to +820.
+The linked de Bruijn table selects lane zero and leaves 112 growth slots in
+the preallocated fixture. This local theorem preserves memory. The preceding
+leaf now states `x13=0` explicitly at +604. The guest initializer checks both
+boundaries on its first key, then executes all 87 insertions; the complete
+one-byte scanner checks still pass on the resulting heap. These local
+theorems do not yet establish the inserted table invariant or compose a
+single assignment entry theorem. [Vacancy proof](../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignVacancy.lean) · [Guest checkpoint](RiscV/successscan/initialize.go)

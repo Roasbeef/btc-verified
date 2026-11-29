@@ -107,6 +107,7 @@ func main() {
 		"BtcVerified.Impl.Btcd.RiscV.SystemStackDispatch",
 		"BtcVerified.Impl.Btcd.RiscV.SystemStackRestore",
 		"BtcVerified.Impl.Btcd.RiscV.FlushCallback",
+		"BtcVerified.Impl.Btcd.RiscV.FlushWorkPrefix",
 		"BtcVerified.Impl.Btcd.RiscV.SuccessConstructor",
 		"BtcVerified.Impl.Btcd.RiscV.SuccessMapCall",
 		"BtcVerified.Impl.Btcd.RiscV.SuccessScanEmpty",
@@ -125,7 +126,9 @@ func main() {
 		"BtcVerified.Impl.Btcd.RiscV.SuccessAssignHashReturn",
 		"BtcVerified.Impl.Btcd.RiscV.SuccessAssignTableEntry",
 		"BtcVerified.Impl.Btcd.RiscV.SuccessAssignEmptyGroup",
+		"BtcVerified.Impl.Btcd.RiscV.SuccessAssignVacancy",
 		"BtcVerified.Impl.Btcd.RiscV.SuccessMapInit",
+		"BtcVerified.Impl.Btcd.RiscV.TokenizerDirectPush",
 		"Tests.AxiomAudit",
 	).Run())
 }

@@ -76,7 +76,8 @@ theorem reaches_empty_vacancy_search (r : Nat → Word) (m : Memory)
       s.pc = MapAssign.entry + 604 ∧ s.regs 2 = r 2 ∧ s.regs 5 = table ∧
       s.regs 6 = 15 ∧ s.regs 7 = 15 &&& (r 10 >>> 7) ∧
       s.regs 8 = r 10 &&& 127 ∧ s.regs 9 = key ∧ s.regs 10 = r 10 ∧
-      s.regs 11 = mapType ∧ s.regs 16 = 0 ∧ s.regs 18 = ProbeData.highBits ∧
+      s.regs 11 = mapType ∧ s.regs 13 = 0 ∧ s.regs 16 = 0 ∧
+      s.regs 18 = ProbeData.highBits ∧
       s.regs 27 = r 27 ∧ s.mem = probeMemory m (r 2) table (r 10) selected) := by
   have tableEq := v.tableReg
   subst table
@@ -212,6 +213,6 @@ theorem reaches_empty_vacancy_search (r : Nat → Word) (m : Memory)
   rw [noCandidate]
   symbol_step (MapAssign.entry, MapAssign.image, c8) 416 4 (.jal 0 62)
   symbol_step (MapAssign.entry, MapAssign.image, c8) 478 4 (.beq 16 0 126)
-  exact ⟨_, .refl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  exact ⟨_, .refl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 end BtcVerified.Impl.Btcd.RiscV.SuccessScan.AssignEmptyGroup

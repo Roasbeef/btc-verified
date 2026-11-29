@@ -75,7 +75,8 @@ func initializeMap(a *artifact.Artifact, images []artifact.Image, keys artifact.
 				empty.Regs[5] == tableObject && empty.Regs[6] == 15 &&
 				empty.Regs[7] == group && empty.Regs[8] == hash&127 &&
 				empty.Regs[9] == keys.Address && empty.Regs[10] == hash &&
-				empty.Regs[11] == 0x4c9920 && empty.Regs[16] == 0 &&
+				empty.Regs[11] == 0x4c9920 && empty.Regs[13] == 0 &&
+				empty.Regs[16] == 0 &&
 				empty.Regs[18] == 0x8080808080808080 && empty.Regs[27] == goroutine &&
 				slices.Equal(empty.Writes, []unicorn.Store{
 					{Address: assignSP + 120, Size: 8, Value: tableObject},
@@ -90,6 +91,17 @@ func initializeMap(a *artifact.Artifact, images []artifact.Image, keys artifact.
 				"initializer first key: wrong empty-group probe")
 			probeWrites = empty.Writes
 			resume = assign.Address + 604
+			available := vm.Run(resume, 0, 0, assign.Address+820, 100)
+			require(available.PC == assign.Address+820 && available.Regs[2] == assignSP &&
+				available.Regs[5] == tableObject && available.Regs[6] == 112 &&
+				available.Regs[13] == 0xa94ae0 && available.Regs[14] == 0 &&
+				available.Regs[16] == selectedGroup &&
+				available.Regs[18] == 0x8080808080808080 &&
+				available.Regs[21] == 0x8080808080808080 &&
+				available.Regs[22] == 0x8080808080808080 &&
+				available.Regs[27] == goroutine && len(available.Writes) == 0,
+				"initializer first key: wrong vacancy selection")
+			resume = assign.Address + 820
 		}
 		got := vm.Run(resume, 0, copyBytes.Address, afterAssign, 2000)
 		require(got.PC == afterAssign && got.Regs[1] == afterAssign && got.Regs[2] == initFrame &&

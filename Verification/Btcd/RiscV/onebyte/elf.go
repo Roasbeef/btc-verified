@@ -7,12 +7,12 @@ import (
 )
 
 type fixture struct {
-	callback                                                                artifact.Image
-	goSave, saveG                                                           artifact.Image
-	iscgo                                                                   uint64
-	tokenizer, table, trampoline, three, reserve, thunk, flush, systemStack artifact.Image
-	closure                                                                 artifact.Image
-	callbackEntry                                                           uint64
+	callback                                                                      artifact.Image
+	goSave, saveG                                                                 artifact.Image
+	iscgo                                                                         uint64
+	tokenizer, table, trampoline, three, reserve, thunk, flush, work, systemStack artifact.Image
+	closure                                                                       artifact.Image
+	callbackEntry                                                                 uint64
 }
 
 func loadFixture(path string) fixture {
@@ -31,6 +31,7 @@ func loadFixture(path string) fixture {
 		reserve:     a.Code(artifact.ReserveName, artifact.ReserveDigest),
 		thunk:       a.Code(artifact.FlushThunkName, artifact.FlushThunkDigest),
 		flush:       a.Code(artifact.FlushName, artifact.FlushDigest),
+		work:        a.Code("runtime.wbBufFlush1", "abc8cfdfc65ab0620820a202398f4222bedbf17e786c89f44afbb120771c0e3c"),
 		systemStack: a.Code(artifact.SystemStackName, artifact.SystemStackDigest),
 	}
 }

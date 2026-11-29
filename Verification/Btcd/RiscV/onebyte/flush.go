@@ -114,3 +114,38 @@ func replayFlushSystemstack(f fixture, dying int32) {
 	regs[1], regs[2], regs[5], regs[6] = f.flush.Address+70, spill, descriptor, uint64(int64(dying))
 	assertRegisters(struct{ Dying int32 }{dying}, "systemstack ABI entry", got.Regs, regs)
 }
+
+// Check the linked buffer processor through its first work-count branch.
+// Stop before either successor can modify the P-local buffer or call out.
+func replayWorkPrefix(f fixture, words uint64) {
+	vm := unicorn.New()
+	defer vm.Close()
+
+	const bufferStart = processor + 0x2560
+	entry := f.work.Address
+	next := bufferStart + words*8
+	probe := []byte{0x81, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88}
+	vm.MapBytes(entry, f.work.Bytes)
+	vm.MapBytes(processor, probe)
+	vm.MapBytes(bufferNext, binary.LittleEndian.AppendUint64(nil, next))
+	vm.MapBytes(goroutine+24, binary.LittleEndian.AppendUint64(nil, stack-1024))
+	vm.MapBytes(stack-96, make([]byte, 8))
+
+	regs := seededRegisters()
+	regs[1], regs[2], regs[10] = ret, stack, processor
+	vm.SetRegs(regs)
+	got := vm.Run(entry, 0, 0, entry+66, 40, entry+714)
+	wantPC := entry + 66
+	if words > 0x200 {
+		wantPC = entry + 714
+	}
+	require(got.PC == wantPC, "processor with %d words reached %#x, want %#x", words, got.PC, wantPC)
+	regs[2], regs[5], regs[6], regs[31] = stack-96, words, 0x200, processor+0x2000
+	assertRegisters(words, "buffer processor work-count branch", got.Regs, regs)
+	spill := unicorn.Store{Address: stack - 96, Size: 8, Value: ret}
+	require(slices.Equal(got.Writes, []unicorn.Store{spill, spill}),
+		"processor with %d words wrote %+x", words, got.Writes)
+	require(bytes.Equal(vm.Read(processor, len(probe)), probe) &&
+		binary.LittleEndian.Uint64(vm.Read(bufferNext, 8)) == next,
+		"processor with %d words changed its P-local input", words)
+}

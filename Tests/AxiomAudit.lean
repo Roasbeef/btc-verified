@@ -286,6 +286,7 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SystemStack.returns_from_callback
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.WriteBarrier.Callback.calls_buffer_processor
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.WriteBarrier.Callback.returns_from_processor
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.WriteBarrier.Work.reaches_capacity_branch
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.calls_constructor
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.Constructor.returns_initialized
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.Constructor.read_resultMemory
@@ -340,7 +341,9 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.AssignHash.hashes_key_before_insert
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.AssignTableEntry.selects_first_table
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.AssignEmptyGroup.reaches_empty_vacancy_search
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.AssignVacancy.reaches_growth_available
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.decode16_direct_push_alu
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.directPushTwo_reaches_payload
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.ProbeSequence.visits_once
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.ProbeSequence.reaches_vacancy
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.MapKeys.contains_eq

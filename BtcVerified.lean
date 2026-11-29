@@ -57,6 +57,7 @@ import BtcVerified.Impl.Btcd.RiscV.FlushSystemStack
 import BtcVerified.Impl.Btcd.RiscV.SystemStackDispatch
 import BtcVerified.Impl.Btcd.RiscV.SystemStackRestore
 import BtcVerified.Impl.Btcd.RiscV.FlushCallback
+import BtcVerified.Impl.Btcd.RiscV.FlushWorkPrefix
 import BtcVerified.Impl.Btcd.RiscV.SuccessConstructor
 import BtcVerified.Impl.Btcd.RiscV.SuccessMapCall
 import BtcVerified.Impl.Btcd.RiscV.SuccessScanEmpty
@@ -75,7 +76,9 @@ import BtcVerified.Impl.Btcd.RiscV.SuccessAssignHash
 import BtcVerified.Impl.Btcd.RiscV.SuccessAssignHashReturn
 import BtcVerified.Impl.Btcd.RiscV.SuccessAssignTableEntry
 import BtcVerified.Impl.Btcd.RiscV.SuccessAssignEmptyGroup
+import BtcVerified.Impl.Btcd.RiscV.SuccessAssignVacancy
 import BtcVerified.Impl.Btcd.RiscV.SuccessMapInit
+import BtcVerified.Impl.Btcd.RiscV.TokenizerDirectPush
 import BtcVerified.Packed.Codec
 import BtcVerified.Consensus.Rule.Composition
 import BtcVerified.Consensus.Activation.Finality
