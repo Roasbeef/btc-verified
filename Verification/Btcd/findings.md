@@ -31,6 +31,8 @@ The Go-side behaviour in findings 3 and 5 was confirmed by executing the fork. T
 | 13 | The opcode tables are not in the snapshot | Not a behaviour difference | Transcribed and checked for all 256 bytes; table contents are a heap hypothesis |
 | 14 | btcd keys MINIMALIF on the witness version, not the running script | No: the affected scripts cannot contain `OP_IF` | Handlers proved under `IfModeAgrees`; the spend-mode proof must discharge it |
 | 15 | `executeOpcode` checks limits in a different order from the rule | Verdicts agree; the error class can differ | Obligation of the `executeOpcode` proof |
+| 16 | `OP_CHECKSIG` removes the signature later than Core, and not at all for an empty one | Verdicts agree; a policy error can differ | Left as is; obligation of the `OP_CHECKSIG` proof |
+| 17 | `OP_CHECKMULTISIG` checks the dummy element before removing signatures | Verdicts agree; the error reported can differ | Left as is; obligation of the `OP_CHECKMULTISIG` proof |
 
 ## 1 · btcec accepts a Schnorr signature with `s >= n`
 
@@ -109,3 +111,13 @@ The conditional handlers are proved under `IfModeAgrees`, which says btcd's test
 ## 15 · Order of the per-opcode checks
 
 btcd's `executeOpcode` checks, in order: disabled opcode, `OP_VERIF` and `OP_VERNOTIF`, then the opcode count or else the push size, then whether the branch is skipped. The rule checks push size, opcode count, then disabled. Both check the stack size after a successful step. The verdict is the same, since each check that fails in one fails in the other; which error is reported differs only when two checks fail on the same opcode. btcd skips the push-size check for counted opcodes, which carry no data. Several handlers likewise fail with a different error class from the rule on the same input (`OP_FROMALTSTACK` on an empty alt stack, a non-number operand to `OP_ADD`). The handler template therefore asks only that an error on one side is an error on the other. Showing the orders agree at verdict level is an obligation of the `executeOpcode` proof. [Handler template](Txscript/Engine/Handler.lean)
+
+## 16 · `OP_CHECKSIG` removes the signature later than Core
+
+In Core's `OP_CHECKSIG` for base scripts, `FindAndDelete` runs first, for every signature including an empty one, followed by the check that the script code was not changed (a policy flag, CONST_SCRIPTCODE), and only then the signature and public-key encoding checks (`interpreter.cpp` v28.0, lines 320 to 343). btcd returns early on an empty signature. For a non-empty one it removes the signature inside the verifier, after the encoding checks and after parsing, and applies the constant-script-code check after verification.
+
+The verdict under consensus flags is the same, because the order changes only which check fails first and no signature hash is computed in the cases that differ. What can differ is the policy error: with CONST_SCRIPTCODE set, an empty signature over a script code that contains `OP_0` is an error in Core and pushes false in btcd. The fork was left unchanged here. The proof of `opcodeCheckSig` against the rule must show the two orders give the same verdict. Found when the fork's signature removal was compared with Core call site by call site (fork commit `bfb9708`). Not executed against Core.
+
+## 17 · `OP_CHECKMULTISIG` checks the dummy element first
+
+btcd checks the extra stack element that `OP_CHECKMULTISIG` consumes (it must be empty under the NULLDUMMY flag, BIP147) before it removes the signatures from the script code and before any signature is verified. Core checks it after the verification loop. If the element is non-empty under the flag, both fail the script: btcd immediately, Core either earlier in the loop on another error or at the dummy check. If it is empty, both take the same path. So only the error reported can differ. The fork was left unchanged. The proof of `opcodeCheckMultiSig` must show the orders agree at verdict level. Found in the same comparison as finding 16. Not executed against Core.
