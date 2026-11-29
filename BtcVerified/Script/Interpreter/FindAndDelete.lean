@@ -52,11 +52,11 @@ theorem dropRepeatedPrefix_length_le (pattern bytes : List UInt8) :
     (dropRepeatedPrefix pattern bytes).length ≤ bytes.length := by
   induction bytes using dropRepeatedPrefix.induct pattern with
   | case1 bytes h ih =>
-    rw [dropRepeatedPrefix, dif_pos h]
+    rw [dropRepeatedPrefix, dite_eq_left h]
     have := List.length_drop (l := bytes) (i := pattern.length)
     omega
   | case2 bytes h =>
-    rw [dropRepeatedPrefix, dif_neg h]
+    rw [dropRepeatedPrefix, dite_eq_right h]
     omega
 
 /-- Token-aligned deletion starting at an opcode boundary: drop the copies of

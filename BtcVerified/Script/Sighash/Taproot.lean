@@ -294,11 +294,11 @@ theorem sigMsg_anyoneCanPay_eq {tx₁ tx₂ : Tx} {spentOutputs₁ spentOutputs�
   unfold sigMsg
   rw [← hinput, ← hspent]
   by_cases hd : MessageDefined tx₁.body spentOutputs₁ index hashType
-  · rw [if_pos hd, if_pos (hdef.mp hd)]
+  · rw [ite_eq_left hd, ite_eq_left (hdef.mp hd)]
     split
     · simp [sigMsgFields, hacp, hversion, houtputs, hlockTime]
     · rfl
-  · rw [if_neg hd, if_neg (mt hdef.mpr hd)]
+  · rw [ite_eq_right hd, ite_eq_right (mt hdef.mpr hd)]
 
 /-- Under `SIGHASH_ANYONECANPAY`, the Taproot signature hash of the signed
 input does not depend on the other inputs or their spent outputs: two
@@ -342,11 +342,11 @@ theorem sigMsg_none_eq {tx₁ tx₂ : Tx} (spentOutputs : List TxOut) (index : N
   unfold sigMsg
   rw [← hinputs]
   by_cases hd : MessageDefined tx₁.body spentOutputs index hashType
-  · rw [if_pos hd, if_pos (hdef.mp hd)]
+  · rw [ite_eq_left hd, ite_eq_left (hdef.mp hd)]
     split
     · simp [sigMsgFields, hnone, hsingle, hversion, hlockTime, hinputs]
     · rfl
-  · rw [if_neg hd, if_neg (mt hdef.mpr hd)]
+  · rw [ite_eq_right hd, ite_eq_right (mt hdef.mpr hd)]
 
 /-- Under `SIGHASH_NONE`, the Taproot signature hash does not depend on the
 transaction's outputs: two transactions agreeing on version, lock time, and
@@ -391,13 +391,13 @@ theorem sigMsg_default_all (tx : Tx) (index : Nat) (spentOutputs : List TxOut)
     simp [MessageDefined, this]
   unfold sigMsg
   by_cases hd : MessageDefined tx.body spentOutputs index 1
-  · rw [if_pos (hdef.mpr hd), if_pos hd]
+  · rw [ite_eq_left (hdef.mpr hd), ite_eq_left hd]
     split
     · rename_i input spentOutput _ _
       exact ⟨some (sigMsgFields tx.body spentOutputs index input spentOutput 1 annex extFlag),
         by rw [sigMsgFields_default]; rfl, rfl⟩
     · exact ⟨none, rfl, rfl⟩
-  · rw [if_neg (mt hdef.mp hd), if_neg hd]
+  · rw [ite_eq_right (mt hdef.mp hd), ite_eq_right hd]
     exact ⟨none, rfl, rfl⟩
 
 /-- The bytes hashed for `SIGHASH_DEFAULT` (0) are those hashed for

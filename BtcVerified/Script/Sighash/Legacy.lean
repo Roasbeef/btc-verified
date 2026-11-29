@@ -142,7 +142,7 @@ theorem findAndDelete_self {script : List UInt8} (h : script ≠ []) :
   | nil => exact absurd rfl h
   | cons op rest =>
     unfold findAndDelete
-    rw [findAndDeleteFrom, if_pos ⟨h, List.prefix_refl _⟩, List.drop_length,
+    rw [findAndDeleteFrom, ite_eq_left ⟨h, List.prefix_refl _⟩, List.drop_length,
       findAndDeleteFrom]
 
 /-- The token-aligned scan never returns more bytes than it was given. -/
@@ -319,6 +319,7 @@ theorem legacy_eq_of_inputCommitments (scriptCode : List UInt8) {tx₁ tx₂ : T
     rw [← inputCommitments_length, hinputs, inputCommitments_length]
   simp only [legacy, legacyBody, legacyHashes, legacyPreimage, hversion, hinputs, houtputs,
     hlockTime, hlen]
+  rfl
 
 /-- Under `SIGHASH_ANYONECANPAY`, two transactions agreeing on version, lock
 time and outputs, and whose inputs at the signed index exist with equal

@@ -210,6 +210,6 @@ theorem witnessV0_single_eq (scriptCode : List UInt8) (amount : UInt64) {tx₁ t
   have hlen : tx₁.body.inputs.val.length = tx₂.body.inputs.val.length := by
     rw [← inputCommitments_length, hinputs, inputCommitments_length]
   simp only [witnessV0, witnessV0Body, witnessV0Preimage, hashOutputs, hsingle, houtput,
-    hversion, hinputs, hlockTime, hlen, if_true]
+    hversion, hinputs, hlockTime, hlen, ite_true]
 
 end BtcVerified.Script.Sighash

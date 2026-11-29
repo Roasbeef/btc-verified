@@ -266,20 +266,20 @@ theorem decode_encode (n : Int) : decode (encode n) = n := by
     List.nil_append, List.singleton_append, List.reverse_reverse]
   split_ifs with hsmall hneg hneg
   · rw [decode_append_singleton, uint8_add_0x80_toNat hsmall]
-    simp only [show 128 ≤ top.toNat + 128 by omega, if_true,
+    simp only [show 128 ≤ top.toNat + 128 by omega, ite_true,
       show (top.toNat + 128) % 128 = top.toNat by omega, hval]
     omega
   · rw [decode_append_singleton]
-    simp only [show ¬ 128 ≤ top.toNat by omega, if_false,
+    simp only [show ¬ 128 ≤ top.toNat by omega, ite_false,
       show top.toNat % 128 = top.toNat by omega, hval]
     omega
   · rw [show low ++ [top, 0x80] = (low ++ [top]) ++ [0x80] by simp,
-      decode_append_singleton, if_pos (by decide), littleEndianValue_append]
+      decode_append_singleton, ite_eq_left (by decide), littleEndianValue_append]
     simp only [littleEndianValue, UInt8.reduceToNat, Nat.reduceMod,
       Nat.mul_zero, Nat.add_zero]
     omega
   · rw [show low ++ [top, 0] = (low ++ [top]) ++ [0] by simp,
-      decode_append_singleton, if_neg (by decide), littleEndianValue_append]
+      decode_append_singleton, ite_eq_right (by decide), littleEndianValue_append]
     simp only [littleEndianValue, UInt8.toNat_zero, Nat.zero_mod, Nat.mul_zero,
       Nat.add_zero]
     omega
@@ -342,16 +342,16 @@ theorem encode_decode_of_isMinimal {bytes : List UInt8}
       · exact Or.inl (UInt8.toNat_inj.mp (by simpa using e))
       · exact Or.inr (UInt8.toNat_inj.mp (by simpa using e))
     rcases hlast' with rfl | rfl
-    · simp only [UInt8.toNat_zero, show ¬ 128 ≤ 0 by omega, if_false]
+    · simp only [UInt8.toNat_zero, show ¬ 128 ≤ 0 by omega, ite_false]
       simp only [encode, Int.natAbs_natCast, hmag, List.reverse_append,
         List.reverse_cons, List.reverse_nil, List.nil_append, List.singleton_append,
-        List.reverse_reverse, show ¬ previous.toNat < 128 by omega, if_false]
+        List.reverse_reverse, show ¬ previous.toNat < 128 by omega, ite_false]
       simp
-    · simp only [UInt8.reduceToNat, le_refl, if_true]
+    · simp only [UInt8.reduceToNat, le_refl, ite_true]
       simp only [encode, Int.natAbs_neg, Int.natAbs_natCast, hmag, List.reverse_append,
         List.reverse_cons, List.reverse_nil, List.nil_append, List.singleton_append,
-        List.reverse_reverse, show ¬ previous.toNat < 128 by omega, if_false]
-      simp only [Left.neg_neg_iff, Nat.cast_pos, hpos, if_true]
+        List.reverse_reverse, show ¬ previous.toNat < 128 by omega, ite_false]
+      simp only [Left.neg_neg_iff, Nat.cast_pos, hpos, ite_true]
       simp
   · -- The low seven bits of the last byte are the top magnitude byte.
     set top : UInt8 := UInt8.ofNat (last.toNat % 128) with htopdef
@@ -374,15 +374,15 @@ theorem encode_decode_of_isMinimal {bytes : List UInt8}
     split_ifs with hneg
     · simp only [encode, Int.natAbs_neg, Int.natAbs_natCast, hmag, List.reverse_append,
         List.reverse_cons, List.reverse_nil, List.nil_append, List.singleton_append,
-        List.reverse_reverse, htop, show last.toNat % 128 < 128 by omega, if_true,
+        List.reverse_reverse, htop, show last.toNat % 128 < 128 by omega, ite_true,
         Left.neg_neg_iff, Nat.cast_pos, hpos, List.append_cancel_left_eq,
         List.cons.injEq, and_true]
       rw [← UInt8.toNat_inj, uint8_add_0x80_toNat (by omega), htop]
       omega
     · simp only [encode, Int.natAbs_natCast, hmag, List.reverse_append,
         List.reverse_cons, List.reverse_nil, List.nil_append, List.singleton_append,
-        List.reverse_reverse, htop, show last.toNat % 128 < 128 by omega, if_true,
-        Nat.cast_nonneg, not_lt.mpr, if_false, List.append_cancel_left_eq,
+        List.reverse_reverse, htop, show last.toNat % 128 < 128 by omega, ite_true,
+        Nat.cast_nonneg, not_lt.mpr, ite_false, List.append_cancel_left_eq,
         List.cons.injEq, and_true]
       rw [← UInt8.toNat_inj, htop]
       omega
@@ -421,7 +421,7 @@ theorem encode_length_le {n : Int} {k : Nat} (h : |n| < 2 ^ (8 * k - 1)) :
   simp only [encode, eq, List.reverse_append, List.reverse_cons, List.reverse_nil,
     List.nil_append, List.singleton_append, List.reverse_reverse]
   by_cases hsmall : top.toNat < 128
-  · simp only [hsmall, if_true]
+  · simp only [hsmall, ite_true]
     simpa using hlen
   · -- A top byte with its high bit set puts the magnitude at or above
     -- `2 ^ (8 * low.length + 7)`, which leaves room for the sign byte.
@@ -434,7 +434,7 @@ theorem encode_length_le {n : Int} {k : Nat} (h : |n| < 2 ^ (8 * k - 1)) :
             Nat.mul_le_mul_left _ this
         _ ≤ n.natAbs := by omega
     have := (Nat.pow_lt_pow_iff_right (by norm_num : 1 < 2)).mp (lt_of_le_of_lt hbig h')
-    simp only [hsmall, if_false]
+    simp only [hsmall, ite_false]
     simp
     omega
 

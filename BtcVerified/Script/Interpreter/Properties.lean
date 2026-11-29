@@ -45,12 +45,12 @@ theorem Token.read_append {op : UInt8} {tail rest extra : List UInt8} {t : Token
     simp only [Option.bind_eq_bind, Option.bind_some] at h ⊢
     generalize (Token.directPushLength op).getD field.toNat = n at h ⊢
     by_cases hn : n ≤ body.length
-    · rw [if_pos (by simp [hn])] at h
-      rw [if_pos (by simp; omega)]
+    · rw [ite_eq_left (by simp [hn])] at h
+      rw [ite_eq_left (by simp; omega)]
       cases h
       rw [List.take_append_of_le_length hn, List.drop_append_of_le_length hn]
       rfl
-    · rw [if_neg (by simp; omega)] at h
+    · rw [ite_eq_right (by simp; omega)] at h
       cases h
 
 /-- Running out of script succeeds with the current state exactly when no
@@ -231,7 +231,7 @@ theorem eval_directPush {flags : Flags} {sigVersion : SigVersion}
     rw [hv]
     simp [hfield, Token.directPushLength, hop, hdata]
   simp only [eval, evalState]
-  rw [if_neg (by simp; omega), run_cons_of_read _ hread,
+  rw [ite_eq_right (by simp; omega), run_cons_of_read _ hread,
     step_push (by simp only; omega) (by simp only; omega) rfl
       (by simp [ExecState.initial]; omega)]
   simp [run_nil, ExecState.initial, Except.map]

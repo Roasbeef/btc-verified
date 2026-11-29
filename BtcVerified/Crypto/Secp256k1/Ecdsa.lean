@@ -151,7 +151,7 @@ theorem verifyEncoded_eq_verifyLowS (strictDer : Bool) (pubkey sig msgHash : Lis
         | _, _ => false) := by
   unfold verifyEncoded
   by_cases hm : msgHash.length = 32
-  · simp only [hm, if_true, beq_self_eq_true, Bool.true_and]
+  · simp only [hm, ite_true, beq_self_eq_true, Bool.true_and]
     cases parseSec1 pubkey with
     | none => rfl
     | some P =>

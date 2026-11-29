@@ -115,7 +115,7 @@ theorem liftXWithParity_onCurve {x : Nat} {wantOdd : Bool} {P : Point}
   generalize Field.sqrtCandidate ((x * x * x + curveB) % fieldPrime) = y at *
   by_cases hx : x < fieldPrime
   · by_cases hsq : y * y % fieldPrime = (x * x * x + curveB) % fieldPrime
-    · rw [if_pos hx, if_pos hsq, Option.some.injEq] at h
+    · rw [ite_eq_left hx, ite_eq_left hsq, Option.some.injEq] at h
       subst h
       have hsq' : y * y % fieldPrime = (x * x * x + curveB) % fieldPrime % fieldPrime := by
         rw [Nat.mod_mod]; exact hsq
@@ -142,15 +142,15 @@ theorem liftX_hasEvenY {x : Nat} {P : Point} (h : liftX x = some P) : P.HasEvenY
   generalize Field.sqrtCandidate ((x * x * x + curveB) % fieldPrime) = y at *
   by_cases hx : x < fieldPrime
   · by_cases hsq : y * y % fieldPrime = (x * x * x + curveB) % fieldPrime
-    · rw [if_pos hx, if_pos hsq, Option.some.injEq] at h
+    · rw [ite_eq_left hx, ite_eq_left hsq, Option.some.injEq] at h
       subst h
       have hodd := fieldPrime_odd
       simp only [HasEvenY]
       by_cases hy : y % 2 = 1
-      · rw [if_neg (by simp [hy]), Field.neg,
+      · rw [ite_eq_right (by simp [hy]), Field.neg,
           Nat.mod_eq_of_lt (by omega : fieldPrime - y < fieldPrime)]
         omega
-      · rw [if_pos (by simp [hy])]
+      · rw [ite_eq_left (by simp [hy])]
         omega
     · simp [hx, hsq] at h
   · simp [hx] at h

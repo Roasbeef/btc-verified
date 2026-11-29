@@ -290,7 +290,7 @@ theorem ne_zero_of_dropWhile_eq_cons {bytes rest : List UInt8} {d : UInt8}
     by_cases hb : b = 0
     · subst hb
       exact ih (by simpa [List.dropWhile_cons] using h)
-    · simp only [List.dropWhile_cons, beq_iff_eq, hb, if_false, List.cons.injEq] at h
+    · simp only [List.dropWhile_cons, beq_iff_eq, hb, ite_false, List.cons.injEq] at h
       exact h.1 ▸ hb
 
 /-- A lax integer's content denotes a scalar exactly when its big-endian
@@ -303,8 +303,8 @@ theorem laxScalar_eq (content : List UInt8) :
   dsimp only
   rw [natOfBytes_dropWhile_zero]
   by_cases hlt : natOfBytes content < groupOrder
-  · rw [if_pos hlt]
-    refine if_pos ⟨?_, hlt⟩
+  · rw [ite_eq_left hlt]
+    refine ite_eq_left ⟨?_, hlt⟩
     by_contra hlen
     rw [Nat.not_le] at hlen
     obtain ⟨d, rest, hcons⟩ : ∃ d rest, content.dropWhile (· == 0) = d :: rest := by
@@ -318,7 +318,7 @@ theorem laxScalar_eq (content : List UInt8) :
     have : 256 ^ 32 ≤ 256 ^ rest.length := Nat.pow_le_pow_right (by norm_num) (by omega)
     have hn : groupOrder < 256 ^ 32 := by decide
     omega
-  · rw [if_neg hlt, if_neg (fun h => hlt h.2)]
+  · rw [ite_eq_right hlt, ite_eq_right (fun h => hlt h.2)]
 
 /-! ### Strict encodings -/
 
@@ -405,7 +405,7 @@ lax parser returns the same `(r, s)` as the strict one. -/
 theorem parseLax_eq_parseStrict {der : List UInt8} {r s : Nat}
     (h : parseStrict der = some (r, s)) (hr : r < groupOrder) (hs : s < groupOrder) :
     parseLax der = parseStrict der := by
-  rw [parseLax_of_parseStrict h, if_pos ⟨hr, hs⟩, h]
+  rw [parseLax_of_parseStrict h, ite_eq_left ⟨hr, hs⟩, h]
 
 /-- Every lax scalar is below `n`. -/
 theorem laxScalar_lt {content : List UInt8} {x : Nat} (h : laxScalar content = some x) :
@@ -470,7 +470,7 @@ private theorem isValidSignatureEncoding_short (der : List UInt8) (hashType : UI
     isValidSignatureEncoding (der ++ [hashType]) = false := by
   unfold isValidSignatureEncoding
   simp only [List.length_append, List.length_singleton]
-  rw [if_pos (by omega)]
+  rw [ite_eq_left (by omega)]
 
 /-- An early `false` exit is a negated guard conjoined with the rest. -/
 private theorem ite_false_else (p : Prop) [Decidable p] (q : Bool) :

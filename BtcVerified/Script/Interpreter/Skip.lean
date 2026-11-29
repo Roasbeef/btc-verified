@@ -78,7 +78,7 @@ theorem step_skipped {ctx : Context} {token : Token} {nextByte : Nat} {s : ExecS
   · refine ⟨0, Nat.zero_le _, ?_⟩
     have hcount' : countOpcode ctx token.opcode s = .ok s := by
       unfold countOpcode
-      rw [if_neg (by simpa using hc)]
+      rw [ite_eq_right (by simpa using hc)]
     simp [step, dispatch, show ¬ 520 < token.data.length by omega, hcount', hdisabled, hexec,
       hcond, bind, Except.bind, checkStackSize, hfit]
 

@@ -180,7 +180,8 @@ def lockChecker : SignatureChecker :=
 #guard failsWith (ev "1 2 EQUALVERIFY") .equalVerify
 -- Numerically equal but byte-different operands.
 #guard okWith (ev "1 0x02 0x0100 NUMEQUAL") [[1]]
-#guard okWith (ev "2 1ADD 2 1SUB 2 NEGATE -2 ABS 0 NOT 7 0NOTEQUAL") [[1], [1], [2], [0x82], [1], [3]]
+#guard okWith (ev "2 1ADD 2 1SUB 2 NEGATE -2 ABS 0 NOT 7 0NOTEQUAL")
+  [[1], [1], [2], [0x82], [1], [3]]
 #guard okWith (ev "2 3 ADD 2 3 SUB") [[0x81], [5]]
 #guard okWith (ev "1 0 BOOLAND 1 0 BOOLOR") [[1], []]
 #guard okWith (ev "2 3 LESSTHAN 2 3 GREATERTHAN 3 3 LESSTHANOREQUAL 2 3 GREATERTHANOREQUAL")

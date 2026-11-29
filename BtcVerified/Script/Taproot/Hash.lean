@@ -76,7 +76,7 @@ theorem bytesLe_antisymm : ∀ {xs ys : List UInt8},
       simp [hba, hne] at h₂
     · by_cases heq : a = b
       · subst heq
-        simp only [hab, if_false, if_true] at h₁ h₂
+        simp only [hab, ite_false, ite_true] at h₁ h₂
         rw [bytesLe_antisymm h₁ h₂]
       · simp [hab, heq] at h₁
 
