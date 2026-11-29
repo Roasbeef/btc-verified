@@ -21,7 +21,7 @@ go -C Verification/Btcd/RiscV run ./replay
 
 The replay downloads the pinned Go toolchain and modules if needed, builds
 the **full btcd executable** under `.lake/btcd-riscv64/btcd`, verifies the
-ELF, eight linked function symbols and the opcode table, then runs Lean and
+ELF, eight instruction images, the system-stack and callback symbols, the read-only closure descriptor and the opcode table, then runs Lean and
 the axiom audit. The executable is a
 research build of the unmodified btcd release. The function was compiled
 with the stock optimizer and inlining enabled. To check an existing ELF,
@@ -36,7 +36,7 @@ supply its absolute path with `--elf`. [Replay](replay/) · [Extraction checks](
 | Symbol | `github.com/btcsuite/btcd/blockchain.IsFinalizedTransaction`, entry `0x2f0d50`, exclusive end `0x2f0df2`, file offset `0x2e0d50` |
 | Symbol SHA-256 | `e05e6856d27b7b0ce59c4f06b2e837bf01282e8503d7b6aa17aab9db4fea4e9e`, 162 bytes, 50 instructions (19 compressed) |
 
-The same ELF contains the tokenizer, separator handler, and Go runtime code. For a short write-barrier buffer, Lean starts at the reservation entry, checks the capacity branch and 23 register spills, then follows the ABI thunk to the flush body entry. The theorem specifies the stack writes and saved return PC. A second theorem follows the signed `m.dying` test to the discard block or the system-stack call setup. The downstream effects and retry still require a proof. [Flush branch](../../../BtcVerified/Impl/Btcd/RiscV/BarrierFlush.lean#L122) · [Short-buffer theorem](../../../BtcVerified/Impl/Btcd/RiscV/BarrierFlush.lean#L87) · [Script VM proof](../ScriptVM/README.md#one-byte-returns-and-gos-write-barrier)
+The same ELF contains the tokenizer, separator handler, and Go runtime code. For a short write-barrier buffer, Lean starts at the reservation entry, checks the capacity branch and 23 register spills, then follows the ABI thunk to the flush body entry. The theorem specifies the stack writes and saved return PC. From flush entry, the [discard path](../../../BtcVerified/Impl/Btcd/RiscV/FlushDiscard.lean) resets the cursor and returns. The [ordinary path](../../../BtcVerified/Impl/Btcd/RiscV/FlushSystemStack.lean) reaches the linked system-stack routine with its function argument. Callback execution and retry remain open. [Flush branch](../../../BtcVerified/Impl/Btcd/RiscV/BarrierFlush.lean#L122) · [Short-buffer theorem](../../../BtcVerified/Impl/Btcd/RiscV/BarrierFlush.lean#L87) · [Script VM proof](../ScriptVM/README.md#one-byte-returns-and-gos-write-barrier)
 
 To check an existing executable or regenerate the Lean image declarations, pass the absolute path. The extractor compares the generated files by default. Use `--write` to replace those files with the authenticated images.
 

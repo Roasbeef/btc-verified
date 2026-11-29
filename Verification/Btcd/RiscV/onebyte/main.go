@@ -224,9 +224,14 @@ func main() {
 	for _, dying := range []int32{0, 1, -1} {
 		replayFlushBranch(f, dying)
 	}
+	replayFlushDiscard(f)
+	replayFlushSystemstack(f, 0)
+	replayFlushSystemstack(f, -1)
 
 	fmt.Printf("%d one-byte returns passed. A short buffer reached the flush block and runtime.wbBufFlush after 23 spills.\n", returns)
 	fmt.Println("The legal capacity mutation flushed an exact fit through the same entry.")
 	fmt.Println("The legal cursor mutation skipped the next opcode after OP_CODESEPARATOR.")
 	fmt.Println("The flush prologue selected the expected paths for g.m.dying = 0, 1, and -1.")
+	fmt.Println("The discard path reset the cursor, preserved the queued pointers and script, and returned to the reload block.")
+	fmt.Println("Both nonpositive cases passed the linked closure pointer to the systemstack ABI entry.")
 }

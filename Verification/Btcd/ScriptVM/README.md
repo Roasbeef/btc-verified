@@ -270,7 +270,6 @@ system-stack call setup at `0x4b620`. Both paths have saved the return address
 16 bytes below the incoming stack pointer. The emulator checks 1, 0 and −1,
 including the two writes of that same address. [Flush branch](../../../BtcVerified/Impl/Btcd/RiscV/BarrierFlush.lean#L122) · [Signed emulator cases](../RiscV/onebyte/flush.go)
 
-Executing the selected blocks, processing buffered pointers, reloading
-registers and proving progress on retry remain open. Direct and length-prefixed
-pushes, malformed errors and stack growth remain on the [current handoff](../../../docs/next.md).
-[Go flush implementation](https://github.com/golang/go/blob/go1.26.11/src/runtime/mwbbuf.go#L166-L224)
+From that same flush entry, a positive dying value has a finite return proof. The only surviving stores are the saved return address and the reset of the buffer cursor. The cursor points back to the backing buffer start at `p + 0x2560`, and the exclusive end is preserved. A nonpositive value reaches `runtime.systemstack.abi0` at `0x80108` with the return PC at flush offset 70. Its outgoing stack slot contains `0x661530`. The read-only word there names the linked callback, `runtime.wbBufFlush.func1` at `0x78468`. The proof assumes an ordinary mapped memory representation, including that descriptor. The Go artifact reader checks the file contents, and the emulator follows the stack slot back to the descriptor in guest memory. [Discard proof](../../../BtcVerified/Impl/Btcd/RiscV/FlushDiscard.lean#L87) · [System-stack call proof](../../../BtcVerified/Impl/Btcd/RiscV/FlushSystemStack.lean#L49)
+
+The normal stack switch, callback, GC effects, register reloads and progress on retry remain open. Direct and length-prefixed pushes, malformed errors and stack growth are tracked in the [current handoff](../../../docs/next.md). [Go flush implementation](https://github.com/golang/go/blob/go1.26.11/src/runtime/mwbbuf.go#L166-L224)

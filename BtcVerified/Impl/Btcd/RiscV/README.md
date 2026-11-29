@@ -83,4 +83,9 @@ Checked claims:
 - `WriteBarrier.reaches_flush_of_short` starts at the reservation entry. The machine checks capacity, executes 23 integer spills, calls the ABI thunk, and reaches the flush entry with x1 pointing at the reload sequence. The statement specifies the entire register file and memory.
 - `WriteBarrier.selects_flush_path` starts at the flush entry. It allocates a 16-byte frame, reads the signed 32-bit `m.dying` field and selects offset 22 when positive or offset 56 otherwise. It preserves memory outside the return-address spill.
 
+- `WriteBarrier.returns_flush_of_dying` follows the positive path through RET, restoring the caller stack, resetting the buffer cursor and preserving its end.
+- `WriteBarrier.reaches_systemStack_of_nonpositive` follows the ordinary flush from entry to the system-stack call and proves the outgoing slot points to a readable callback descriptor.
+
 Why it matters: the normal runtime path prepares to process buffered GC pointers on the system stack. Its effects and progress determine whether the tokenizer can retry the reservation and finish publishing the token. [Proofs](BarrierFlush.lean) · [Runtime path and replay](../../../../Verification/Btcd/ScriptVM/README.md#one-byte-returns-and-gos-write-barrier)
+
+[Discard and return](FlushDiscard.lean) · [Function argument and call](FlushSystemStack.lean)

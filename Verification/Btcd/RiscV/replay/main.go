@@ -102,7 +102,8 @@ func main() {
 		"BtcVerified.Impl.Btcd.RiscV.Proof",
 		"BtcVerified.Impl.Btcd.RiscV.CodeSeparator",
 		"BtcVerified.Impl.Btcd.RiscV.TokenizerBarrier",
-		"BtcVerified.Impl.Btcd.RiscV.BarrierFlush",
+		"BtcVerified.Impl.Btcd.RiscV.FlushDiscard",
+		"BtcVerified.Impl.Btcd.RiscV.FlushSystemStack",
 		"Tests.AxiomAudit",
 	).Run())
 }

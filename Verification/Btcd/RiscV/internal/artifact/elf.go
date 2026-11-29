@@ -48,6 +48,11 @@ const (
 	FlushThunkDigest    = "21625027369b45de70938c267f1f7943c129fc162d7a78c8e72157320df863b1"
 	FlushName           = "runtime.wbBufFlush"
 	FlushDigest         = "b3faf0526781f2e1d53d0d0ad3b4dd31287468f217463e3aced683ac29282ffb"
+	SystemStackName     = "runtime.systemstack.abi0"
+	SystemStackDigest   = "6b09468f07ae4ced2c112a7d19112394c1c3c592182e4a84859fe64e3712d48d"
+	FlushCallbackName   = "runtime.wbBufFlush.func1"
+	FlushCallbackDigest = "c0c28fa98bde31e1d5c463c68e1bae5cf362bbaed84413c2b62dce52cfda5b90"
+	FlushDescriptor     = 0x661530
 )
 
 func check(err error) {

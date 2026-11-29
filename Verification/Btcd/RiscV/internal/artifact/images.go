@@ -52,6 +52,48 @@ func CheckImages(root, path string, write bool) {
 		checkFile(filepath.Join(target, symbol.file), renderImage(code, namespace+symbol.suffix, symbol.title), write)
 		fmt.Printf("Verified %s at %#x, %d bytes in ELF %s.\n", symbol.name, code.Address, len(code.Bytes), ELFDigest)
 	}
+	a.checkFlushTargets(target, write)
+}
+
+// FlushClosure returns the read-only function descriptor and authenticates the
+// code symbol it names. The emulator maps these same eight bytes in guest RAM.
+func (a *Artifact) FlushClosure() (Image, uint64) {
+	callback := a.Code(FlushCallbackName, FlushCallbackDigest)
+	segment := a.loadSegment(FlushDescriptor, 8, elf.PF_R)
+	body := readSegment(segment, FlushDescriptor-segment.Vaddr, 8)
+	require(binary.LittleEndian.Uint64(body) == callback.Address, "flush descriptor does not refer to %s", FlushCallbackName)
+	return Image{Address: FlushDescriptor, Bytes: body}, callback.Address
+}
+
+// The normal flush passes a Go function value on its stack. Bind the addresses
+// of this argument, its target and the call to the Lean declarations.
+func (a *Artifact) checkFlushTargets(dir string, write bool) {
+	stack := a.Code(SystemStackName, SystemStackDigest)
+	descriptor, target := a.FlushClosure()
+	source := fmt.Sprintf(`import BtcVerified.Impl.Btcd.RiscV.Machine
+
+/-!
+  # Linked targets of the normal Go buffer flush
+
+  Generated from the authenticated ELF symbols and read-only closure descriptor.
+-/
+
+namespace %s.WriteBarrier.Flush
+
+/-- Address of the function value passed on the caller's stack. -/
+def callbackDescriptor : Word := %#x
+
+/-- Program counter stored in the linked descriptor's first word. -/
+def callbackEntry : Word := %#x
+
+/-- Entry of the ABI routine that calls the closure on the system stack. -/
+def systemStackEntry : Word := %#x
+
+end %s.WriteBarrier.Flush
+`, namespace, descriptor.Address, target, stack.Address, namespace)
+	checkFile(filepath.Join(dir, "FlushTargets.lean"), source, write)
+	fmt.Printf("Verified systemstack at %#x and flush descriptor %#x -> %#x.\n",
+		stack.Address, descriptor.Address, target)
 }
 
 func checkFile(path, source string, write bool) {
