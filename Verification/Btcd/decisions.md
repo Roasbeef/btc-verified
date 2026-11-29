@@ -151,6 +151,10 @@ agreeing on a shared contract file. The repository now uses Lean 4.34.1 with
 mathlib v4.34.1, whose batteries and Qq revisions equal Perennial's. Both
 builds now use Lean 4.34.1. The replay still elaborates the contract in two
 separate builds until Perennial becomes a Lake dependency of this repository.
+Since November 29, 2026 it is one: the non-default `GoProof` library builds
+the Go proofs against the repository's own mathlib, and
+`EndToEnd.lean` composes the Go triple with the consensus equality in one
+kernel. [Single-kernel build](README.md#one-kernel-for-the-rule-and-the-go-proof)
 Revisit if mathlib cannot follow the move at an acceptable cost.
 [Current two-kernel replay](README.md#replay)
 

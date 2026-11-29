@@ -30,6 +30,11 @@ package «btc-verified» where
 -- revisions are the ones Perennial pins, so both projects can share them.
 require "leanprover-community" / "mathlib" @ git "v4.34.1"
 
+-- Perennial (Goose's Go semantics and its Iris program logic) at the commit
+-- the Goose replay pins. Only the non-default `GoProof` library imports it.
+require perennial from git
+  "https://github.com/mit-pdos/perennial.git" @ "4b18a8f4bb14e57a2eec31007f881afa45711f2e"
+
 private def transactionCoverage : Bool :=
   (get_config? transactionCoverage) == some "true"
 
@@ -50,6 +55,15 @@ private def transactionCoverageArgs : Array String :=
   roots := #[`Kernel.Transaction]
   moreLeancArgs := transactionCoverageArgs
 @[default_target] lean_lib KernelTests
+
+/-- Goose and Perennial proofs about btcd's Go source, checked by the same
+kernel as the consensus rule they are composed with. Not a default target:
+Perennial has no build cache, so `lake build GoProof` builds its imported
+modules from source on first use. The module names are those `check.sh`
+replays, so the source files stay unchanged. -/
+lean_lib GoProof where
+  srcDir := "Verification/Btcd"
+  roots := #[`BtcdGoose, `Unix, `Proof, `Audit, `EndToEnd]
 
 lean_exe tests where
   root := `TestsMain
