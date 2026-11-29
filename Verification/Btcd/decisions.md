@@ -72,12 +72,16 @@ The artifact reader, pinned build, Lean mutation checks and four Unicorn runners
 
 **Adopted November 29, 2026.** `ScriptCheck` was a function type with no
 interpreter behind it, so every machine theorem so far refines a rule that
-does not yet exist. The next work is an executable spend rule written from
-the BIPs and Bitcoin Core's behaviour, independent of btcd. It is in
-progress: script numbers, the hashes, secp256k1 with BIP340 verification and
-the legacy and BIP143 signature hashes have landed; the interpreter core,
-ECDSA and the BIP341 commitment are in flight; the spend modes are not
-started. Consequence: new binary proof packets wait for the rule, and the
+does not yet exist. The work was an executable spend rule written from
+the BIPs and Bitcoin Core's behaviour, independent of btcd. It is complete
+as a specification: script numbers, the hashes, secp256k1 with BIP340 and
+ECDSA verification, the legacy, BIP143 and BIP341 signature hashes, the
+interpreter core and the spend modes have landed, and the complete rule
+agrees with Bitcoin Core v28.0 data (750 of 750 runnable `script_tests.json`
+rows, 120 of 120 `tx_valid.json`, 70 of 70 script-decided `tx_invalid.json`
+and 4,136 of 4,136 checks over `script_assets_test.json`). The spend-modes
+merge is in; full-build verification on Lean 4.34.1 is in progress. Evidence
+gaps are tracked in [issue #8](https://github.com/Roasbeef/btc-verified/issues/8). Consequence: new binary proof packets wait for the rule, and the
 existing machine proofs stay as they are. Revisit if the rule cannot be
 finished at a size a second implementation can be checked against.
 [Verification ladder](../../wiki/verification-ladder.md) · [Independent verdict](ScriptVM/README.md#building-the-independent-verdict)
@@ -109,7 +113,10 @@ Goose translates all of `txscript/v2` v2.0.0 (347 function bodies) but rejects
 `secp256k1/v4` and `secp256k1/v4/ecdsa`, and that Perennial at the pinned
 revision has no model for 13 of the 28 imported packages. Ten refactors close
 that gap; each carries an equivalence test and keeps the replay of Core's
-`script_tests.json` green. D3 stays in the register as the record of the
+`script_tests.json` green. All ten are done and pushed, with two conformance
+fixes ([D14](#d14--fix-the-two-bip-deviations-in-the-fork-rather-than-model-them)):
+twelve commits ending at `f437783`, and Goose still translates the package
+with zero errors. D3 stays in the register as the record of the
 earlier choice. Consequence: results about the fork are not results about the
 release until the changes are upstreamed or the equivalence is proved. Revisit
 if a refactor cannot be kept behaviour-preserving. [Fork route](ScriptVM/README.md#the-fork-route)
@@ -122,6 +129,10 @@ check, SHA-256, SHA-1, RIPEMD-160, HASH160, HASH256 and the tagged hash. The Go
 proof assumes each returns what its Lean specification says. This keeps the
 engine proof from descending into field arithmetic. Discharging the
 assumption is [issue #5](https://github.com/Roasbeef/btc-verified/issues/5).
+The boundary is now concrete: exactly ten function bodies of the translated
+spend path are absent because they call btcec, secp256k1 or ripemd160, and a
+proof takes a contract for each as a hypothesis. Writing the contracts for
+the Schnorr and Taproot functions found two deviations from the BIPs (D14).
 The Lean curve specification itself still owes the group law, closure of
 addition and scalar multiplication on the curve, and primality of the field
 and group orders. Revisit when a verified implementation of any of these
@@ -149,12 +160,15 @@ Perennial's pin is 4.34.1. Moving to one toolchain lets a single
 kernel check both the Script rule and the Go proof, instead of two kernels
 agreeing on a shared contract file. The repository now uses Lean 4.34.1 with
 mathlib v4.34.1, whose batteries and Qq revisions equal Perennial's. Both
-builds now use Lean 4.34.1. The replay still elaborates the contract in two
-separate builds until Perennial becomes a Lake dependency of this repository.
-Since November 29, 2026 it is one: the non-default `GoProof` library builds
-the Go proofs against the repository's own mathlib, and
-`EndToEnd.lean` composes the Go triple with the consensus equality in one
+builds now use Lean 4.34.1. The replay still elaborates the contract in a
+second build, but the Go proofs no longer depend on it: Perennial is a Lake
+dependency of this repository
+([D15](#d15--build-the-go-proofs-as-a-non-default-library-on-perennial)), the
+non-default `GoProof` library builds the Go proofs against the repository's
+own mathlib, and `EndToEnd.lean` composes the Go triple with the consensus equality in one
 kernel. [Single-kernel build](README.md#one-kernel-for-the-rule-and-the-go-proof)
+The full `lake lint` runs out of memory on the shared machine and passes
+module by module ([issue #9](https://github.com/Roasbeef/btc-verified/issues/9)).
 Revisit if mathlib cannot follow the move at an acceptable cost.
 [Current two-kernel replay](README.md#replay)
 
@@ -168,3 +182,58 @@ follow, each as a separate proof. A reusable binary framework
 ([issue #7](https://github.com/Roasbeef/btc-verified/issues/7)) replaces
 hand-stepped traces. Revisit the order if a target architecture's model is
 available sooner. [Verification ladder](../../wiki/verification-ladder.md)
+
+## D14 · Fix the two BIP deviations in the fork rather than model them
+
+**Adopted November 29, 2026.** Writing exact accept and reject contracts for
+the cryptographic boundary and testing the wrappers against an independent
+reading of BIP340 found two cases where btcd and the BIPs disagree.
+btcec v2.5.0's `schnorr.ParseSignature` discards the overflow result for `s`,
+so a signature with `s >= n` is reduced modulo `n` and accepted, where BIP340
+and Bitcoin Core reject it. Upstream btcd fixed this in commit `83d081a`
+(7 July 2026, directly after the v0.26.0 pin), released in btcec v2.5.1.
+`ComputeTaprootOutputKey` reduces a TapTweak at or above `n` modulo `n`, where
+BIP341 says fail; upstream master still does. Each needs an event of
+probability about 2^-128, so neither is practically exploitable, but each
+makes "btcd equals the Lean rule" false as stated. The fork fixes both as
+deliberate consensus tightenings (`8bd1354` rejects Schnorr `s >= n`;
+`f437783` fails the Taproot commitment when the TapTweak is `>= n`) so the
+verified path matches the BIPs, instead of weakening the theorem with a model
+of the deviation. Every fork commit still matches the verdict corpus recorded
+from untouched v0.26.0. Consequence: the fork differs from the release on
+these two inputs until the changes are upstreamed. Exported functions off the
+engine path that still reduce the tweak are listed in
+[issue #9](https://github.com/Roasbeef/btc-verified/issues/9). Revisit if
+upstream adopts the same checks, which removes the difference.
+[Finding](../../wiki/verification-ladder.md#a-finding-from-writing-the-contracts) · [Notebook](log.md#2026-11-29--the-complete-rule-the-fork-corpus-and-one-kernel)
+
+## D15 · Build the Go proofs as a non-default library on Perennial
+
+**Adopted November 29, 2026.** Perennial (`4b18a8f`) is a direct Lake
+dependency, and the Go proofs are a separate library, `GoProof`, whose source
+directory is `Verification/Btcd/`; every module under
+`Verification/Btcd/Txscript/` is included automatically. It is not a default
+target, so `lake build` builds no Perennial module. Perennial has no build
+cache, and a fresh checkout pays about ten minutes once to build it from
+source. In exchange one kernel checks the rule and the Go proof, as
+`wpIsFinalizedTransaction_isLockTimeSatisfied` in `EndToEnd.lean` does, with
+the standard three axioms and Perennial's Go-semantics assumptions as explicit
+typeclass parameters. This completes the move in
+[D12](#d12--move-to-perennials-lean-toolchain). Revisit if Perennial gains a
+build cache, which would let the library join the default build.
+[Single-kernel build](README.md#one-kernel-for-the-rule-and-the-go-proof)
+
+## D16 · Snapshot the spend path once
+
+**Adopted November 29, 2026.** One checked-in Goose snapshot of the whole
+spend path, `TxscriptGoose/`, is generated at a recorded commit of the fork by
+`generate_txscript.py`. Parallel proofs read it and never regenerate it, so
+they cannot disagree about the translation or conflict on generated files. No
+module may import both the finality snapshot `BtcdGoose.lean` and the
+txscript snapshot, because both declare `chainhash.v2.Hash.ty`. The finality
+theorem and the Script triples therefore live in separate modules with
+separate audits (`GoAudit.lean` and `ScriptAudit.lean`). Consequence: a change
+to the fork's spend path means regenerating the snapshot in its own change,
+then rebasing proofs on it. Revisit if a proof needs both packages, which
+would call for one merged snapshot.
+[Snapshot layout](README.md#one-kernel-for-the-rule-and-the-go-proof)

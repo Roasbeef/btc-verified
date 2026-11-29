@@ -85,6 +85,30 @@ dependency package, `Base` (names, type descriptors, constants), one module of
 function bodies per Go file, and `Types` (structures and per-type
 assumptions); `TxscriptGoose.lean` is the umbrella. [Snapshot](TxscriptGoose.lean) · [Left out](TxscriptGoose/Dropped.txt)
 
+The snapshot is of the fork at `f437783`: about 25.3K lines, 235 txscript
+function bodies and 18 modules, with 40 declarations dropped by the generator
+and listed in `Dropped.txt`. Goose rejected nothing. Exactly ten boundary
+function bodies are absent because they call btcec, secp256k1 or ripemd160:
+`Ripemd160`, `ECDSAPubKeyParses`, `ECDSASignatureParsesBER`,
+`ECDSASignatureParsesDER`, `ecdsaVerify`, `SchnorrPubKeyParse`,
+`SchnorrSignatureParse`, `SchnorrVerify`, `TaprootOutputKey` and
+`taprootOutputKeyFromTweak`. These are the trusted leaves of decision D10. The
+snapshot is generated once and shared by every proof, so parallel proofs never
+regenerate it ([D16](decisions.md#d16--snapshot-the-spend-path-once)). The
+Perennial subset builds in 1,503 jobs in about 9.3 minutes on four cores, with
+about 4.2 GB peak memory.
+
+The proved Script triples so far are `wpAsBool`, `wpCheckMinimalDataEncoding`,
+`wpMakeScriptNum` and `wpPushByteArray`, described below. Three proof families
+are in progress and not landed: the stack methods; the tokenizer
+(`ScriptTokenizer.Next` against `Token.read`, then its loop clients); and the
+cryptographic contracts with the boundary functions that do have bodies. The
+opcode handlers, sighash and signature validation, Taproot verification,
+`NewEngine`, the dispatch switch, `Step`, the main loop in `execute` and the
+top-level theorem that the fork's `NewEngine` and `Execute` equal `scriptCheck`
+are not started. The full `lake lint` runs out of memory on the shared machine
+and passes module by module ([issue #9](https://github.com/Roasbeef/btc-verified/issues/9)).
+
 `TxscriptAsBool.lean` is the first triple about the fork's Script engine.
 Given ownership of a byte slice holding `bs`, the translated `asBool` returns
 `castToBool` of those bytes and returns the ownership. The loop invariant
