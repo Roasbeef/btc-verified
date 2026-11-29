@@ -1,5 +1,25 @@
 import Txscript.Sighash.Serialize
 
+/-!
+  # The hash-cache sub-hashes
+
+  `hashcache.go`'s five helpers each serialize one field of every input (or
+  output, or spent output) into a `bytes.Buffer` in a range loop and return
+  `chainhash.HashH` (single SHA-256) of the buffer. Each triple takes a
+  represented transaction (`ownMsgTx`) and, for the spent-output helpers, the
+  fully resolved previous outputs (`ownPrevOuts sl (allPrevOuts spent)` with
+  one spent output per input), and returns the BIP341 sub-hash of the Lean
+  rule. The loop invariant is that the buffer holds the encoding of the
+  prefix processed so far; the measure is the slice length minus the counter.
+
+  Checked claims:
+  * `wpCalcHashPrevOuts`: `Taproot.shaPrevouts` of the input commitments.
+  * `wpCalcHashSequence`: `Taproot.shaSequences`.
+  * `wpCalcHashOutputs`: `Taproot.shaOutputs` of the outputs.
+  * `wpCalcHashInputAmounts`: `Taproot.shaAmounts` of the spent outputs.
+  * `wpCalcHashInputScripts`: `Taproot.shaScriptPubKeys` of the spent outputs.
+-/
+
 set_option linter.unusedSectionVars false
 set_option linter.unusedTactic false
 
@@ -24,6 +44,9 @@ variable [wire.v2.MsgTx.TypeAssumptions]
 variable [FuncUnfold chainhash.v2.HashH [] chainhash.v2.HashH.impl]
 variable [io.Writer.TypeAssumptions]
 
+/-- For a represented transaction and the initialized `LittleEndian` variable,
+`calcHashSequence` returns the SHA-256 of every input's sequence
+(`Taproot.shaSequences`). -/
 theorem wpCalcHashSequence
     [FuncUnfold txscript.v2.calcHashSequence [] txscript.v2.calcHashSequence.impl]
     (C : ScriptCryptoContracts GF) (K : SighashContracts GF) (m : Loc) (tx : Tx)
@@ -104,6 +127,9 @@ theorem wpCalcHashSequence
     iapply HΦ
     itrivial
 
+/-- For a represented transaction and the initialized `LittleEndian` variable,
+`calcHashPrevOuts` returns the SHA-256 of every input's outpoint
+(`Taproot.shaPrevouts`). -/
 theorem wpCalcHashPrevOuts
     [FuncUnfold txscript.v2.calcHashPrevOuts [] txscript.v2.calcHashPrevOuts.impl]
     (C : ScriptCryptoContracts GF) (K : SighashContracts GF) (m : Loc) (tx : Tx)
@@ -194,6 +220,8 @@ theorem wpCalcHashPrevOuts
     iapply HΦ
     itrivial
 
+/-- For a represented transaction, `calcHashOutputs` returns the SHA-256 of
+every serialized output (`Taproot.shaOutputs`). -/
 theorem wpCalcHashOutputs
     [FuncUnfold txscript.v2.calcHashOutputs [] txscript.v2.calcHashOutputs.impl]
     [FuncUnfold wire.v2.WriteTxOut [] wire.v2.WriteTxOut.impl]
@@ -263,6 +291,10 @@ theorem wpCalcHashOutputs
     iapply HΦ
     itrivial
 
+/-- For a represented transaction, fully resolved previous outputs `spent` (one
+per input) and the initialized `LittleEndian` variable,
+`calcHashInputAmounts` returns the SHA-256 of every spent amount
+(`Taproot.shaAmounts`). -/
 theorem wpCalcHashInputAmounts [encoding.binary.ByteOrder.TypeAssumptions]
     [FuncUnfold txscript.v2.calcHashInputAmounts [] txscript.v2.calcHashInputAmounts.impl]
     (C : ScriptCryptoContracts GF) (K : SighashContracts GF) (m : Loc) (tx : Tx)
@@ -350,6 +382,9 @@ theorem wpCalcHashInputAmounts [encoding.binary.ByteOrder.TypeAssumptions]
     iapply HΦ
     itrivial
 
+/-- For a represented transaction and fully resolved previous outputs `spent`
+(one per input), `calcHashInputScripts` returns the SHA-256 of every spent
+CompactSize-prefixed `scriptPubKey` (`Taproot.shaScriptPubKeys`). -/
 theorem wpCalcHashInputScripts
     [FuncUnfold wire.v2.WriteVarBytes [] wire.v2.WriteVarBytes.impl]
     [FuncUnfold txscript.v2.calcHashInputScripts [] txscript.v2.calcHashInputScripts.impl]

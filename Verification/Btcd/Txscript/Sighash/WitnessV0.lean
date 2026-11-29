@@ -1,5 +1,28 @@
 import Txscript.Sighash.Serialize
 
+/-!
+  # The BIP143 signature hash
+
+  `calcWitnessSignatureHashRaw(subScript, sigHashes, hashType, tx, idx, amt)`
+  serializes the BIP143 preimage into the writer `chainhash.DoubleHashRaw`
+  hands its closure, reading `hashPrevouts`, `hashSequence` and `hashOutputs`
+  from the cache's BIP143 midstate (`sigHashesV0`), and returns the double
+  SHA-256. The proof applies `DoubleHashRawContract` and proves the closure
+  for an arbitrary writer; each conditional field is joined (`wp_join`) at the
+  Lean value of that field, so the rest of the closure is verified once.
+
+  The script code it serializes is `witnessScriptCode sub`: for a P2WPKH
+  program the P2PKH code of its key hash, otherwise `sub` itself. The triple
+  assumes a non-negative index; for an index naming an input it returns the
+  Lean `witnessV0` digest and `nil`, and otherwise the package's
+  `errSigHashInputIndex` value.
+
+  Checked claims:
+  * `wpCalcWitnessSignatureHashRaw`: as above.
+  * `ofU8_serializeScriptCode_p2wpkh`, `serializeScriptCode_not_p2wpkh`: the
+    serialized script code, byte by byte.
+-/
+
 set_option linter.unusedSectionVars false
 set_option linter.unusedTactic false
 
@@ -91,6 +114,12 @@ local macro "lit_write" b:term : tactic => `(tactic| (
 
 -- `wp_slice_literal` needs the one-element slice literals folded.
 attribute [-instance] go.SliceSemantics.composite_literal_slice in
+/-- With a read-only script `code`, a cache whose BIP143 midstate holds the
+Lean sub-hashes, a represented transaction, the initialized `LittleEndian`
+and `errSigHashInputIndex` variables and a non-negative index,
+`calcWitnessSignatureHashRaw` returns the Lean `witnessV0` digest of
+`witnessScriptCode code` (as a fresh slice) and `nil` when the index names an
+input, and the `errSigHashInputIndex` value otherwise. -/
 theorem wpCalcWitnessSignatureHashRaw
     [FuncUnfold txscript.v2.calcWitnessSignatureHashRaw []
       txscript.v2.calcWitnessSignatureHashRaw.impl]
