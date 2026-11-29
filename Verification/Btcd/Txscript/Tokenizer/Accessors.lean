@@ -174,6 +174,7 @@ theorem wpScript (t : Loc) (st : TokenizerState) :
 
 variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
 variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]
+variable [FuncUnfold txscript.v2.MakeScriptTokenizer [] txscript.v2.MakeScriptTokenizer.impl]
 
 omit [txscript.v2.opcode.TypeAssumptions] in
 /-- `MakeScriptTokenizer(version, script)` returns the struct with the script
@@ -181,7 +182,7 @@ slice, the version, offset zero, ordinal `-1`, no token, and an error that is
 nil exactly when the version is zero. -/
 theorem wpMakeScriptTokenizer (ver : w16) (sl : GoSlice) :
     {{ (True : IProp GF) }}
-      (App (App (Val txscript.v2.MakeScriptTokenizer.impl) (Val #ver)) (Val #sl))
+      (App (App (Val #(functions txscript.v2.MakeScriptTokenizer [])) (Val #ver)) (Val #sl))
     {{ (err : GoInterface), RET #(txscript.v2.ScriptTokenizer.mk sl ver 0 (W32 (-1)) null
           slice.nil err); ⌜err = interface.nil ↔ ver = W16 0⌝ }} := by
   wp_start as Htrue
@@ -199,7 +200,8 @@ theorem wpMakeScriptTokenizer (ver : w16) (sl : GoSlice) :
 
 omit [txscript.v2.opcode.TypeAssumptions] [txscript.v2.ScriptTokenizer.TypeAssumptions]
   [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
-  [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl] in
+  [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]
+  [FuncUnfold txscript.v2.MakeScriptTokenizer [] txscript.v2.MakeScriptTokenizer.impl] in
 /-- A `ScriptTokenizer` struct holding what `MakeScriptTokenizer` returns, for a
 read-only script `bs` shorter than `2 ^ 31` bytes and the fork's opcode table,
 represents `TokenizerState.init version bs`. -/
