@@ -144,11 +144,13 @@ argument. [Why the first route reached the runtime](../../wiki/verification-ladd
 
 ## D12 · Move to Perennial's Lean toolchain
 
-**Adopted November 29, 2026.** The repository is on Lean 4.30.0-rc2 and
-Perennial's pin is reported at 4.34.1. Moving to one toolchain lets a single
+**Adopted November 29, 2026.** The repository was on Lean 4.30.0-rc2 and
+Perennial's pin is 4.34.1. Moving to one toolchain lets a single
 kernel check both the Script rule and the Go proof, instead of two kernels
-agreeing on a shared contract file. The migration is in progress on a separate
-branch and is not yet merged; the repository stays on 4.30.0-rc2 until it is.
+agreeing on a shared contract file. The repository now uses Lean 4.34.1 with
+mathlib v4.34.1, whose batteries and Qq revisions equal Perennial's. Both
+builds now use Lean 4.34.1. The replay still elaborates the contract in two
+separate builds until Perennial becomes a Lake dependency of this repository.
 Revisit if mathlib cannot follow the move at an acceptable cost.
 [Current two-kernel replay](README.md#replay)
 
