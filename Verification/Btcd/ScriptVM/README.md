@@ -86,6 +86,7 @@ the machine proof. A separate btcd-fork experiment could keep the same Script
 verdict while using fixed buffers and a static success lookup. It would need
 an equivalence theorem against the old behavior and a newly pinned executable;
 the current artifact theorem would still describe the original binary.
+[Static-kernel experiment](https://github.com/Roasbeef/btc-verified/issues/2)
 
 Handwritten Schnorr or ECDSA assembly could give cryptographic routines a
 smaller memory and call boundary, but it would not remove Go runtime paths in
@@ -94,7 +95,7 @@ TinyGo has configurable memory managers, including one that rejects all
 allocations, and a different compiler/runtime pipeline. Its standard-library
 compatibility table does not establish that btcd builds or runs unchanged.
 A bounded verifier kernel is the useful first TinyGo experiment; it would be
-a second target, not evidence for the pinned btcd binary. [TinyGo options](https://tinygo.org/docs/reference/usage/important-options/) · [Package matrix](https://tinygo.org/docs/reference/lang-support/stdlib/) · [Compiler pipeline](https://tinygo.org/docs/concepts/compiler-internals/pipeline/)
+a second target, not evidence for the pinned btcd binary. [TinyGo feasibility issue](https://github.com/Roasbeef/btc-verified/issues/1) · [TinyGo options](https://tinygo.org/docs/reference/usage/important-options/) · [Package matrix](https://tinygo.org/docs/reference/lang-support/stdlib/) · [Compiler pipeline](https://tinygo.org/docs/concepts/compiler-internals/pipeline/)
 
 ## First checked handler
 
