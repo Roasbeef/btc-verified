@@ -533,3 +533,45 @@ its own measurement and source-equivalence proof. The existing instruction
 theorems remain bound to the unchanged ELF; a modified ELF needs separate
 authentication and refinement, with reuse possible for unchanged symbols and
 premises. [Artifact decision](decisions.md#d2--share-the-bitcoin-rule-and-verify-each-executable)
+
+## 2026-11-29 — Goose spike and the strategy change
+
+The one-byte and success-scan proofs had reached the write barrier, the GC
+buffer flush and map insertion, and the finality helper had not predicted that
+cost. Two measurements decided whether to continue.
+
+A Goose spike on the `script-verify` branch of `roasbeef/btcd` (based on
+v0.26.0, `280d4d2`) translated with Perennial pin `4b18a8f`. All of
+`txscript/v2` v2.0.0 translated with zero errors: 347 function bodies and about
+31.8K lines of output. `secp256k1/v4` was rejected for two overlapping struct
+copies (`*f = *val`) and one function-literal initialiser. `secp256k1/v4/ecdsa`
+was rejected for a package-variable initialiser. Perennial at that pin has no
+model for 13 of the 28 imported packages and no total-correctness logic.
+
+| Verified Garbage at `090a9df` | Lean lines |
+| --- | --- |
+| Total | 5.25M in 18,098 files |
+| Proof | 4.74M, of which 156K is shared framework |
+| Impl | 401K |
+| Spec | 33.6K |
+| Trusted base | 19.7K |
+| RISC-V alone | 47K impl, 550K proof |
+
+Against that, the btcd proofs here cost about 16 Lean lines per instruction
+(about 650 steps in about 11.7K lines) and are tied to one build's offsets. The
+comparison is a size measurement of another project, not a claim about our
+proof effort for a full engine.
+
+The independent-rule leaves landed on `ccr-5951c268-m40tlj` were checked
+against external vectors. All 19 official BIP340 vectors pass for Schnorr
+verification. All 500 rows of Bitcoin Core's `sighash.json` and every worked
+BIP143 example agree with the legacy and BIP143 sighash definitions. The
+interpreter core, ECDSA with strict and lax DER and BIP341 are in progress and
+have no results yet. Fork refactors 1 to 4 are pushed (`d5bdddc`, `a638321`,
+`b981b8c`, `45c8ec0`); 5 to 10 are in progress.
+
+The strategy changed: write the independent `ScriptCheck` first, move the
+primary btcd claim to Go source of the fork, and treat the binary proofs as
+later rungs with Go runtime paths as named contracts. The instruction level
+remains the end claim. The Lean toolchain migration to Perennial's version is on
+a separate branch and is not yet merged. [Verification ladder](../../wiki/verification-ladder.md) · [Decisions D7 to D13](decisions.md#d7--write-the-independent-rule-before-extending-machine-proofs) · [Fork route](ScriptVM/README.md#the-fork-route)

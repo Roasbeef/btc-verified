@@ -2,14 +2,15 @@
 
 [Code tour](../../../docs/code-tour.md) · [Wiki index](../../../wiki/) · [ISA models](../../../wiki/isa-models.md) · [Current handoff](../../../docs/next.md) · [Decision register](../decisions.md) · [Lab notebook](../log.md)
 
-**Active goal.** Prove the full input-spend verdict in the pinned btcd v0.26.0
-Linux/riscv64 ELF. Start at the production construction and execution path.
-The final proof must cover both rejection and success, finite execution and
-caller-visible memory. Use the same authenticated ELF and instruction-fetch
-discipline as the finality pilot. [Binary baseline](../RiscV/README.md)
+**Active goal.** Prove that a btcd fork's `NewEngine` and `Execute` return the
+same verdict as an independent Lean `ScriptCheck`, then prove the same rule
+about compiled binaries, starting with Linux/riscv64. The rule comes first: it
+is in progress, and the machine proofs below refine it once it exists. The
+earlier target, the full input-spend verdict of the unchanged v0.26.0 ELF, is
+now a later rung; its checked leaves remain. [Verification ladder](../../../wiki/verification-ladder.md) · [Decisions D7 to D13](../decisions.md#d7--write-the-independent-rule-before-extending-machine-proofs) · [Binary baseline](../RiscV/README.md)
 
 The [two-track issue](https://github.com/Roasbeef/btc-verified/issues/4) joins
-an independent executable `ScriptCheck` with the linked machine proof. A
+an independent executable `ScriptCheck` with the proofs about btcd. A
 [Loom pilot](https://github.com/Roasbeef/btc-verified/issues/3) will test
 parallel proof packets against the same acceptance gate. The
 [static-allocation experiment](https://github.com/Roasbeef/btc-verified/issues/2)
@@ -60,19 +61,19 @@ full block-state transition are separate targets. [Lab notebook](../log.md)
 
 ## Building the independent verdict
 
-`ScriptCheck.lean` currently defines the per-input function type and two
-widening adapters. It does not yet define an interpreter or a consensus verdict.
-The existing `Token.read`, `OpSuccessScan`, and executed-code-separator rules
-are the first independent semantic pieces. The next specification leaves need
-to make one executable `ScriptCheck` value from them:
+`ScriptCheck.lean` defines the per-input function type and two widening
+adapters. It does not yet define an interpreter or a consensus verdict. Several
+independent leaves have landed on branch `ccr-5951c268-m40tlj`, and the
+interpreter core is in progress. The specification leaves make one executable
+`ScriptCheck` value from them:
 
-| Layer | Required result |
-| --- | --- |
-| Values and operations | Define Script Boolean and signed-magnitude number decoding, minimal encoding, stack and alt-stack operations, conditional execution, opcode limits, disabled and reserved opcodes, and version-specific errors. |
-| Evaluation | Consume raw script bytes one token at a time. On successful token reads, use `Token.read_progress` to prove termination. Preserve the distinction between a malformed token, a false final stack, and early Tapscript success. |
-| Spend modes | Compose scriptSig, scriptPubKey and redeem/witness programs under the active consensus flags. Include legacy, P2SH, SegWit v0 and Taproot's key, script and upgrade paths. |
-| Cryptography | State and implement the exact sighash bytes and signature checks used at each spend mode, then connect the byte-level primitives and cache entries to those mathematical results. |
-| Boundary | Instantiate `ScriptCheck` with the active rules, transaction, input index and ordered spent coins. Prove the production constructor-plus-execution verdict refines it. |
+| Layer | Required result | Status |
+| --- | --- | --- |
+| Values and operations | Script Boolean and signed-magnitude number decoding, minimal encoding, stack and alt-stack operations, conditional execution, opcode limits, disabled and reserved opcodes, and version-specific errors. | Boolean and script-number leaves landed ([Num](../../../BtcVerified/Script/Num.lean)). The interpreter core, a port of Core's `EvalScript` that is parametric in signature checking, is in progress. |
+| Evaluation | Consume raw script bytes one token at a time. On successful token reads, use `Token.read_progress` to prove termination. Preserve the distinction between a malformed token, a false final stack, and early Tapscript success. | Token reader and success scan landed; the evaluator is in progress with the interpreter core. |
+| Spend modes | Compose scriptSig, scriptPubKey and redeem/witness programs under the active consensus flags. Include legacy, P2SH, SegWit v0 and Taproot's key, script and upgrade paths. | Not started. |
+| Cryptography | The exact sighash bytes and signature checks used at each spend mode, then the byte-level primitives and cache entries connected to those mathematical results. | SHA-1, RIPEMD-160, HASH160, secp256k1 key parsing and BIP340 verification landed; all 19 official BIP340 vectors pass. Legacy and BIP143 sighashes landed; all 500 rows of Core's `sighash.json` and every BIP143 example agree. ECDSA with strict and lax DER and the BIP341 signature message and Taproot commitment are in progress. |
+| Boundary | Instantiate `ScriptCheck` with the active rules, transaction, input index and ordered spent coins. Prove the verdict of the fork, and later of the binaries, refines it. | Not started. |
 
 This specification must remain independent of btcd's opcode table and linked
 control flow. Bitcoin Core comparisons provide finite cross-checks; they do
@@ -83,6 +84,39 @@ that arbitrary runs of zero bytes, including a final negative-zero sign byte,
 are false, and that these are the only false encodings. Golden
 vectors distinguish `00 80` from `80 00`. Numeric decoding, conditional
 execution and the final stack verdict remain open. [Boolean rule](../../../BtcVerified/Script/Bool.lean) · [Vectors](../../../Tests/GoldenVectors.lean)
+
+### The fork route
+
+The primary btcd claim is now over Go source, for the `script-verify` branch of
+`roasbeef/btcd`, based on v0.26.0 (`280d4d2`). A Goose spike on November 29, 2026 at Perennial pin `4b18a8f`
+translated all of `txscript/v2` v2.0.0 with zero errors: 347 function bodies and
+about 31.8K lines of output. It rejected `secp256k1/v4` (two overlapping struct
+copies `*f = *val` and one function-literal initialiser) and
+`secp256k1/v4/ecdsa` (a package-variable initialiser). Perennial at that pin has
+no model for 13 of the 28 imported packages and no total-correctness logic.
+[Notebook entry](../log.md#2026-11-29--goose-spike-and-the-strategy-change)
+
+Ten refactors prepare the engine. Each has an equivalence test, and Core's
+`script_tests.json` replay stays green.
+
+| Step | Change | Status |
+| --- | --- | --- |
+| 1 | `halfOrder` as a 32-byte constant | Committed and pushed (`d5bdddc`) |
+| 2 | Remove trace logging from the engine | Committed and pushed (`a638321`) |
+| 3 | OP_SUCCESS set as a static `[256]bool` | Committed and pushed (`b981b8c`) |
+| 4 | Switch dispatch instead of the opcode function field | Committed and pushed (`45c8ec0`) |
+| 5 | Concrete signature-verifier selection instead of an interface | In progress |
+| 6 | A narrow byte-slice crypto boundary package | In progress |
+| 7 | Prevouts from an indexed slice instead of the fetcher interface | In progress |
+| 8 | Verified path independent of the signature cache | In progress |
+| 9 | Error codes without formatted strings on the verified path | In progress |
+| 10 | Fixed-capacity stacks | In progress |
+
+The cryptographic boundary is a set of byte-slice functions that the Go proof
+assumes return what the Lean specification says; discharging it is
+[issue #5](https://github.com/Roasbeef/btc-verified/issues/5). The machine
+proofs in this document are about the unchanged v0.26.0 ELF and do not describe
+the fork. [Fork decision](../decisions.md#d9--modify-btcd-in-the-roasbeefbtcd-fork) · [Verification ladder](../../../wiki/verification-ladder.md)
 
 ### Reducing the linked runtime surface
 
