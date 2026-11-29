@@ -249,6 +249,8 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcVerified.Impl.Btcd.scanSequences_bounded
 #assert_axioms BtcVerified.Impl.Btcd.scanSequences_result
 #assert_axioms BtcVerified.Impl.Btcd.finality_eq_isLockTimeSatisfied
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.executesFinality
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.returns_isLockTimeSatisfied
 /-! ## Bitcoin Core's ComputeMerkleRoot -/
 
 #assert_axioms BtcVerified.Impl.BitcoinCore.computeRoot_eq_root
