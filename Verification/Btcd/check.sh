@@ -5,6 +5,10 @@ proof=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 root=$(CDPATH='' cd -- "$proof/../.." && pwd)
 perennial=$(CDPATH='' cd -- "${1:?supply the pinned Perennial checkout}" && pwd)
 python3 "$proof/generate.py" "$perennial"
+# With a checkout of the btcd fork, also regenerate the txscript snapshot.
+if [ -n "${2:-}" ]; then
+    python3 "$proof/generate_txscript.py" "$perennial" "$2"
+fi
 (cd "$root" && lake build BtcVerified.Impl.Btcd.Refinement)
 cd "$perennial"
 lake build Perennial.Proof.time.Time__sec Perennial.Spec.time.Unix Perennial.Golang.Theory.IfJoin
