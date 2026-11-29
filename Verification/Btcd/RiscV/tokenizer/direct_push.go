@@ -10,16 +10,31 @@ import (
 	"btc-verified/verification/btcd/riscv/internal/unicorn"
 )
 
-const directPayloadOffset = 244
+const (
+	directPayloadOffset = 244
+	directBarrierFlag   = 0xb1c310
+	directBarrierTarget = 0x282080
+)
 
-// runDirectPushCheckpoint executes only the bounded direct-push block proved
-// in Lean. It stops after publishing cursor three and before the first write
-// barrier load.
-func runDirectPushCheckpoint(image, table artifact.Image) {
+// runDirectPushCheckpoint checks the bounded direct-push block and both linked
+// write-barrier successors before either path publishes the new token fields.
+func runDirectPushCheckpoint(image, table, trampoline artifact.Image) {
+	for _, flag := range []uint32{0, 1} {
+		runDirectPushBarrierCheckpoint(image, table, trampoline, flag)
+	}
+}
+
+// runDirectPushBarrierCheckpoint checks one value of the guest barrier flag.
+func runDirectPushBarrierCheckpoint(image, table, trampoline artifact.Image, flag uint32) {
 	vm := unicorn.New()
 	defer vm.Close()
 	vm.MapBytes(image.Address, image.Bytes)
 	vm.Map(goroutine, 3*4096)
+	if trampoline.Address != directBarrierTarget {
+		log.Fatalf("direct push trampoline at %#x, want %#x", trampoline.Address,
+			directBarrierTarget)
+	}
+	vm.MapBytes(trampoline.Address, trampoline.Bytes)
 
 	regs := [32]uint64{}
 	for i := range regs {
@@ -42,6 +57,9 @@ func runDirectPushCheckpoint(image, table artifact.Image) {
 	vm.Write(token+16, capacity[:])
 	script := []byte{0x02, 0xaa, 0xbb}
 	vm.Write(scriptData, script)
+	oldOpcode := table.Address + 40*0xab
+	vm.Write(token+40, binary.LittleEndian.AppendUint64(nil, oldOpcode))
+	vm.MapBytes(directBarrierFlag, binary.LittleEndian.AppendUint32(nil, flag))
 
 	got := vm.Run(image.Address+otherWidthOffset, 0, 0,
 		image.Address+directPayloadOffset, 20)
@@ -75,7 +93,34 @@ func runDirectPushCheckpoint(image, table artifact.Image) {
 		log.Fatalf("direct push cursor %d or script %x changed", cursor,
 			vm.Read(scriptData, 3))
 	}
-	if published := vm.Read(token+40, 32); !bytes.Equal(published, make([]byte, 32)) {
-		log.Fatalf("direct push published payload or opcode before barrier: %x", published)
+	if opcode := binary.LittleEndian.Uint64(vm.Read(token+40, 8)); opcode != oldOpcode {
+		log.Fatalf("direct push changed old opcode before barrier: %#x", opcode)
+	}
+	if published := vm.Read(token+48, 24); !bytes.Equal(published, make([]byte, 24)) {
+		log.Fatalf("direct push published payload before barrier: %x", published)
+	}
+
+	barrier := vm.Run(got.PC, 0, 0, image.Address+272, 8, directBarrierTarget)
+	if len(barrier.Writes) != 0 {
+		log.Fatalf("direct push barrier flag %d wrote %+v", flag, barrier.Writes)
+	}
+	wantBarrierRegs := wantRegs
+	wantPC := image.Address + 272
+	if flag == 0 {
+		wantBarrierRegs[6] = 0
+	} else {
+		wantPC = directBarrierTarget
+		wantBarrierRegs[1] = image.Address + 264
+		wantBarrierRegs[6] = oldOpcode
+	}
+	if barrier.PC != wantPC || barrier.Regs != wantBarrierRegs {
+		log.Fatalf("direct push barrier flag %d stopped at %#x with regs %+x; want PC %#x and regs %+x",
+			flag, barrier.PC, barrier.Regs, wantPC, wantBarrierRegs)
+	}
+	if cursor := binary.LittleEndian.Uint32(vm.Read(token+28, 4)); cursor != 3 {
+		log.Fatalf("direct push barrier flag %d changed cursor to %d", flag, cursor)
+	}
+	if opcode := binary.LittleEndian.Uint64(vm.Read(token+40, 8)); opcode != oldOpcode {
+		log.Fatalf("direct push barrier flag %d changed opcode to %#x", flag, opcode)
 	}
 }

@@ -117,17 +117,19 @@ func replayFlushSystemstack(f fixture, dying int32) {
 
 // Check the linked buffer processor through its first work-count branch.
 // Stop before either successor can modify the P-local buffer or call out.
-func replayWorkPrefix(f fixture, words uint64) {
+func replayWorkPrefix(f fixture, words uint64, shadeFlag byte) {
 	vm := unicorn.New()
 	defer vm.Close()
 
 	const bufferStart = processor + 0x2560
 	entry := f.work.Address
+	shadeAddress := entry + 78 + 0xad0000 + 0x74f
 	next := bufferStart + words*8
 	probe := []byte{0x81, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88}
 	vm.MapBytes(entry, f.work.Bytes)
 	vm.MapBytes(processor, probe)
 	vm.MapBytes(bufferNext, binary.LittleEndian.AppendUint64(nil, next))
+	vm.MapBytes(shadeAddress, []byte{shadeFlag})
 	vm.MapBytes(goroutine+24, binary.LittleEndian.AppendUint64(nil, stack-1024))
 	vm.MapBytes(stack-96, make([]byte, 8))
 
@@ -171,4 +173,21 @@ func replayWorkPrefix(f fixture, words uint64) {
 		binary.LittleEndian.Uint64(vm.Read(bufferNext, 8)) == 0 &&
 		bytes.Equal(vm.Read(processor, len(probe)), probe),
 		"ordinary processor changed the saved registers or failed to reset P.wbBuf.next")
+
+	// Resume through the actual PC-relative shading-byte load and conditional
+	// branch. Both endpoints precede the branch bodies and have no new writes.
+	shade := vm.Run(entry+78, 0, 0, entry+100, 8, entry+124)
+	wantShadePC := entry + 100
+	if shadeFlag != 0 {
+		wantShadePC = entry + 124
+	}
+	require(shade.PC == wantShadePC,
+		"shading flag %#x reached %#x, want %#x", shadeFlag, shade.PC, wantShadePC)
+	regs[7], regs[11], regs[31] = uint64(shadeFlag), bufferStart, 0x2560
+	assertRegisters(shadeFlag, "buffer processor shading branch", shade.Regs, regs)
+	require(len(shade.Writes) == 0, "shading flag %#x wrote %+x", shadeFlag, shade.Writes)
+	require(vm.Read(shadeAddress, 1)[0] == shadeFlag &&
+		binary.LittleEndian.Uint64(vm.Read(bufferNext, 8)) == 0 &&
+		bytes.Equal(vm.Read(processor, len(probe)), probe),
+		"shading branch changed its flag, P-local buffer cursor, or P input")
 }

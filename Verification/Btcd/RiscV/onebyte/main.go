@@ -228,8 +228,9 @@ func main() {
 	replayFlushSystemstack(f, 0)
 	replayFlushSystemstack(f, -1)
 	replaySystemstack(f)
-	replayWorkPrefix(f, 3)
-	replayWorkPrefix(f, 513)
+	replayWorkPrefix(f, 3, 0)
+	replayWorkPrefix(f, 3, 1)
+	replayWorkPrefix(f, 513, 0)
 
 	fmt.Printf("%d one-byte returns passed. A short buffer reached the flush block and runtime.wbBufFlush after 23 spills.\n", returns)
 	fmt.Println("The legal capacity mutation flushed an exact fit through the same entry.")
@@ -238,5 +239,5 @@ func main() {
 	fmt.Println("The discard path reset the cursor, preserved the queued pointers and script, and returned to the reload block.")
 	fmt.Println("Both nonpositive cases passed the linked closure pointer to the systemstack ABI entry.")
 	fmt.Println("Systemstack dispatched the linked callback from gsignal, g0, and the ordinary goroutine stack switch.")
-	fmt.Println("The linked buffer processor selected both work-count branches and reset the ordinary buffer cursor.")
+	fmt.Println("The linked buffer processor selected both work-count branches, reset the ordinary buffer cursor, and selected both shading branches.")
 }

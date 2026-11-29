@@ -357,3 +357,45 @@ the new +78, +244 and key-copy-call checkpoints. Independent review found no
 actionable proof or replay defect. It prompted tighter wording: the map theorem
 assumes only a selected empty group and growth count, and the GC theorem
 computes a word count without proving its cursor is valid. Publication remains.
+
+## 2026-11-29 — Independent Script Boolean rule
+
+`ScriptCheck` is still only a function type, so the machine leaves need an
+independent execution rule to refine. The first value leaf defines Script
+Boolean interpretation over raw stack bytes: all-zero strings and negative
+zero are false; any nonzero byte before the final position is true. A theorem
+characterizes these as the only false encodings; six build-time vectors
+separate `00 80` from `80 00`. Bitcoin Core's `CastToBool` and its script-test
+corpus were inspected as external references; no native Core differential run
+was made for this new leaf, and the complete conditional and spend verdict are
+not claimed. [Lean rule](../../BtcVerified/Script/Bool.lean) · [Core source](https://github.com/bitcoin/bitcoin/blob/v28.0/src/script/interpreter.cpp#L46-L63) · [Core script vectors](https://github.com/bitcoin/bitcoin/blob/v28.0/src/test/data/script_tests.json)
+
+## 2026-11-29 — Typed-copy, shading and direct-push branch boundaries
+
+The authenticated `internal/runtime/maps.typedmemmove` wrapper image is 48
+bytes at `0x7a9f0`, with symbol SHA-256
+`c6c58659c763d1073c76feda332ff576bbfaf2b95780b9471ab12d3314c3673e`.
+Its normal-stack theorem checks the goroutine guard, the 32-byte frame, both
+return-address stores and intact key-type, destination and source arguments
+at `runtime.typedmemmove` entry `0x7a928`. The pinned guest's first insertion
+reaches that same endpoint with an unchanged map heap, then resumes all 87
+inserts. The copy body and map invariant remain open. [Wrapper proof](../../BtcVerified/Impl/Btcd/RiscV/SuccessTypedCopy.lean) · [Guest replay](RiscV/successscan/initialize.go)
+
+From `wbBufFlush1+78`, a local theorem reads the global shading flag and
+reaches +100 for zero or +124 for nonzero, without writes. The guest replay
+checks both values after the ordinary P cursor reset. From the concrete
+`02 aa bb` direct-push cursor store at `Next+244`, another theorem reaches
+the disabled successor +272 or the linked `gcWriteBarrier2` trampoline
+`0x282080`, retaining the old opcode pointer and return PC. The guest replay
+checks both flags and no further writes. The shading scan, direct-push token
+publication and both eventual returns remain open. [Shading proof](../../BtcVerified/Impl/Btcd/RiscV/FlushWorkShadeBranch.lean) · [Direct-push proof](../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectBarrierChoice.lean)
+
+The integrated third tranche passed `lake build` (1,100 jobs), `lake test`
+(block 481824), `lake lint`, `lake exe module-audit`, Go vet and artifact
+replay against ELF SHA-256
+`58bdb794f95c2457032324fda5c4a92ee9740222de6a2e687c39bdb4d0c4eaa5`.
+All ten negative controls and the pinned Unicorn `onebyte`, `tokenizer` and
+`successscan` drivers passed. An independent review found no reachable proof
+or replay defect and identified stale wording about the shading check, now
+corrected in the code tour and handoff. The full Script spend theorem remains
+open.

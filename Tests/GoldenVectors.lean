@@ -706,4 +706,13 @@ def txWithOutputs (outs : List TxOut) (h : outs.length < 2 ^ 64 := by decide) :
 #guard (Script.Token.read 0x4e [1, 0, 0]).isNone
 #guard (Script.Token.read 0x4e [0, 0, 0, 0x80, 0]).isNone
 
+/-! ## Script Boolean encodings -/
+
+#guard Script.castToBool [] = false
+#guard Script.castToBool [0x00, 0x00] = false
+#guard Script.castToBool [0x80] = false
+#guard Script.castToBool [0x00, 0x80] = false
+#guard Script.castToBool [0x80, 0x00] = true
+#guard Script.castToBool [0x01, 0x80] = true
+
 end Tests.GoldenVectors

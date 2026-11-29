@@ -53,6 +53,7 @@ func CheckImages(root, path string, write bool) {
 		{HashFallbackName, HashFallbackDigest, "SuccessHashFallbackImage.lean", ".SuccessScan.ByteHash", "Linked Go fallback map hash"},
 		{Hash8Name, Hash8Digest, "SuccessHash8Image.lean", ".SuccessScan.Hash8", "Linked Go one-byte map hash wrapper"},
 		{MapAssignName, MapAssignDigest, "SuccessMapAssignImage.lean", ".SuccessScan.MapAssign", "Linked Go map insertion"},
+		{"internal/runtime/maps.typedmemmove", "c6c58659c763d1073c76feda332ff576bbfaf2b95780b9471ab12d3314c3673e", "SuccessTypedCopyImage.lean", ".SuccessScan.TypedCopy", "Linked Go map typed-copy wrapper"},
 		{Equal8Name, Equal8Digest, "SuccessEqual8Image.lean", ".SuccessScan.Equal8", "Linked Go one-byte key equality"},
 		{HashThunkName, HashThunkDigest, "SuccessHashThunkImage.lean", ".SuccessScan.HashThunk", "Linked Go map hash trampoline"},
 		{scriptPackage + "map.init.2", "f3e189dd9878b6f2601269187e50846478df7a651b3d21fa255611eac6cffc21", "SuccessMapInitImage.lean", ".SuccessScan.MapInit", "Linked initialization of the Tapscript success opcode map"},

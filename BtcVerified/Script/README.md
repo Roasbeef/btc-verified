@@ -53,6 +53,26 @@ The tokenizer supplies the byte and ordinal coordinates used by signature
 checks. Ten executable vectors cover push encodings and truncation.
 [Token rules](Token.lean) · [Vectors](../../Tests/GoldenVectors.lean)
 
+## Boolean stack items
+
+`castToBool` evaluates a stack item as bytes. An all-zero item is false; an
+otherwise zero item ending in `0x80` is negative zero and is also false. A
+nonzero byte before the final position is true even if the final byte is
+`0x80`. This rule is independent of btcd's stack implementation.
+
+Checked claims:
+
+- `castToBool_zero_cons`: a leading zero byte does not change the result.
+- `castToBool_zeros` and `castToBool_negative_zero`: positive and negative zero
+  are false at every prefix length.
+- `castToBool_nonzero_prefix`: a nonzero byte before the final position is true.
+- `castToBool_false_iff`: these are the only false encodings for any byte list.
+
+Why it matters: conditional execution, `OP_VERIFY`, and the final stack
+verdict all consume Script Boolean values. The surrounding VM still needs to
+enforce version-specific minimal-if and clean-stack rules.
+[Lean rule](Bool.lean) · [Vectors](../../Tests/GoldenVectors.lean) · [Bitcoin Core v28.0 reference](https://github.com/bitcoin/bitcoin/blob/v28.0/src/script/interpreter.cpp#L46-L63)
+
 ## Tapscript success opcodes
 
 Once the Taproot commitment has been checked, BIP342 looks for a success

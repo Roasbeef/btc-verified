@@ -51,6 +51,51 @@ Opcode coverage counts and passing vectors are supporting evidence. The
 completion gate is the production spend theorem. The x86-64 release and a
 full block-state transition are separate targets. [Lab notebook](../log.md)
 
+## Building the independent verdict
+
+`ScriptCheck.lean` currently defines the per-input function type and two
+widening adapters. It does not yet define an interpreter or a consensus verdict.
+The existing `Token.read`, `OpSuccessScan`, and executed-code-separator rules
+are the first independent semantic pieces. The next specification leaves need
+to make one executable `ScriptCheck` value from them:
+
+| Layer | Required result |
+| --- | --- |
+| Values and operations | Define Script Boolean and signed-magnitude number decoding, minimal encoding, stack and alt-stack operations, conditional execution, opcode limits, disabled and reserved opcodes, and version-specific errors. |
+| Evaluation | Consume raw script bytes one token at a time. On successful token reads, use `Token.read_progress` to prove termination. Preserve the distinction between a malformed token, a false final stack, and early Tapscript success. |
+| Spend modes | Compose scriptSig, scriptPubKey and redeem/witness programs under the active consensus flags. Include legacy, P2SH, SegWit v0 and Taproot's key, script and upgrade paths. |
+| Cryptography | State and implement the exact sighash bytes and signature checks used at each spend mode, then connect the byte-level primitives and cache entries to those mathematical results. |
+| Boundary | Instantiate `ScriptCheck` with the active rules, transaction, input index and ordered spent coins. Prove the production constructor-plus-execution verdict refines it. |
+
+This specification must remain independent of btcd's opcode table and linked
+control flow. Bitcoin Core comparisons provide finite cross-checks; they do
+not define or prove the Lean rule. [Current interface](../../../BtcVerified/Consensus/ScriptCheck.lean) · [Token reader](../../../BtcVerified/Script/Token.lean) · [Success scan](../../../BtcVerified/Script/OpSuccess.lean)
+
+The first value leaf now defines Script's Boolean interpretation. It proves
+that arbitrary runs of zero bytes, including a final negative-zero sign byte,
+are false, and that these are the only false encodings. Golden
+vectors distinguish `00 80` from `80 00`. Numeric decoding, conditional
+execution and the final stack verdict remain open. [Boolean rule](../../../BtcVerified/Script/Bool.lean) · [Vectors](../../../Tests/GoldenVectors.lean)
+
+### Reducing the linked runtime surface
+
+The present binary proof follows the unchanged btcd executable. Its tokenizer
+uses pointer publication and its OP_SUCCESS set uses a Go map. Those choices
+make write barriers, stack switching, hashing and map insertion reachable in
+the machine proof. A separate btcd-fork experiment could keep the same Script
+verdict while using fixed buffers and a static success lookup. It would need
+an equivalence theorem against the old behavior and a newly pinned executable;
+the current artifact theorem would still describe the original binary.
+
+Handwritten Schnorr or ECDSA assembly could give cryptographic routines a
+smaller memory and call boundary, but it would not remove Go runtime paths in
+the surrounding engine and would need separate RISC-V and x86-64 proofs.
+TinyGo has configurable memory managers, including one that rejects all
+allocations, and a different compiler/runtime pipeline. Its standard-library
+compatibility table does not establish that btcd builds or runs unchanged.
+A bounded verifier kernel is the useful first TinyGo experiment; it would be
+a second target, not evidence for the pinned btcd binary. [TinyGo options](https://tinygo.org/docs/reference/usage/important-options/) · [Package matrix](https://tinygo.org/docs/reference/lang-support/stdlib/) · [Compiler pipeline](https://tinygo.org/docs/concepts/compiler-internals/pipeline/)
+
 ## First checked handler
 
 The first machine theorem starts at `txscript/v2.opcodeCodeSeparator` after
@@ -220,9 +265,11 @@ fails its agreement proof at opcode 75.
 
 The direct-push path has a narrower machine result. For `02 aa bb` at cursor
 zero, the selected width reaches `Next+238` with its two frame stores and
-payload-bound registers. A composed suffix then writes cursor three and
-reaches `Next+244`. It has not yet read the barrier flag, published a token,
-or returned. [Direct-push prefix](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectPush.lean) · [Cursor store](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectPayload.lean)
+payload-bound registers. A composed suffix writes cursor three at `Next+244`.
+A further theorem reads the linked barrier flag and reaches `Next+272` when
+disabled, or the linked trampoline at `0x282080` when enabled. It specifies
+the old opcode pointer and return PC, but neither branch has yet published
+the token or returned. [Direct-push prefix](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectPush.lean) · [Cursor store](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectPayload.lean) · [Barrier choice](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectBarrierChoice.lean)
 
 ### One-byte returns and Go's write barrier
 
@@ -258,8 +305,10 @@ caller must establish cursor validity before interpreting it as occupancy. The t
 checks both successor PCs and the return-address spill. Another local theorem
 starts at the ordinary +66 successor and resets P's buffer cursor at +78,
 after two stack stores. A composed theorem reaches +78 from processor entry
-under its separation and ordinary-count premises. The shading check, remaining
-processor effects and reservation retry stay open. [Processor prefix](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkPrefix.lean) · [Cursor reset](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkOrdinary.lean) · [Composed entry](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkThroughReset.lean)
+under its separation and ordinary-count premises. A local theorem reads the
+linked global shading byte from +78 and selects +100 when zero or +124 when
+nonzero, with unchanged memory. The scan, pointer barriers and reservation
+retry stay open. [Processor prefix](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkPrefix.lean) · [Cursor reset](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkOrdinary.lean) · [Composed entry](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkThroughReset.lean) · [Shading branch](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkShadeBranch.lean)
 
 ```sh
 elf="$PWD/.lake/btcd-riscv64/btcd"
@@ -302,7 +351,7 @@ After btcd checks the Taproot commitment, `ScriptHasOpSuccess` scans token bound
 | Empty script | From scanner entry through its own RET, an empty slice returns false. The proof executes the constructor, the 88-byte copy, and the real `Next`. It restores the link, stack and goroutine register and preserves each read outside its frame range. [Complete theorem](../../../BtcVerified/Impl/Btcd/RiscV/SuccessScanEmpty.lean) · [Copy of all tokenizer fields](../../../BtcVerified/Impl/Btcd/RiscV/SuccessScanCopy.lean) |
 | Current opcode | After a successful `Next`, the linked code copies one byte from the current opcode record to its stack and passes that key and the live map pointer through the trampoline to `runtime.mapaccess2`. The linked return blocks inspect the low Boolean byte, return true on a map hit, retry on a miss, and return false when `Next` stops. [Call with the key](../../../BtcVerified/Impl/Btcd/RiscV/SuccessMapCall.lean) · [Return and retry](../../../BtcVerified/Impl/Btcd/RiscV/SuccessScan.lean) |
 | Success set | The initializer literal at `0x670cb0` has the BIP342 membership result for every byte. Each of the 87 index values passes the corresponding byte’s address to the real `runtime.mapassign`. At the assignment return PC the loop advances, and the barrier-disabled publication stores the map pointer in the package global. [Key-set equality](../../../BtcVerified/Impl/Btcd/RiscV/SuccessMapKeys.lean) · [Initializer instructions](../../../BtcVerified/Impl/Btcd/RiscV/SuccessMapInit.lean) |
-| Insertion prefix | For an idle nonnil map, the linked assignment hashes the entry byte with the live seed and process keys, returning to `runtime.mapassign +96`. Given a represented one-entry directory, the continuation sets the writing byte and loads its table at +282. If the selected group's control word is all empty, the linked probe computes zero occupied-key candidates and reaches vacancy search at +604. A further local theorem uses the linked de Bruijn table to select lane zero and reach +820 with 112 available growth slots and unchanged memory. From +820, the linked code forms the inline key destination and calls `typedmemmove` with the key type, destination and source registers. It stops at callee entry. These are separate local machine theorems; the heap layout, composition and insertion effects remain open. [Hash return](../../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignHashReturn.lean) · [Table selection](../../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignTableEntry.lean) · [Empty-group probe](../../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignEmptyGroup.lean) · [Vacancy selection](../../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignVacancy.lean) · [Copy call](../../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignSlot.lean) |
+| Insertion prefix | For an idle nonnil map, the linked assignment hashes the entry byte with the live seed and process keys, returning to `runtime.mapassign +96`. Given a represented one-entry directory, the continuation sets the writing byte and loads its table at +282. If the selected group's control word is all empty, the linked probe computes zero occupied-key candidates and reaches vacancy search at +604. A composed local theorem selects lane zero, observes 112 available growth slots, forms the inline key destination and calls `internal/runtime/maps.typedmemmove` with the key type, destination and source registers. The authenticated wrapper then checks the stack guard and calls `runtime.typedmemmove` with intact arguments and an exact 32-byte frame. These theorems stop before the byte copy. The earlier assignment prefix, heap layout, copy effects and insertion invariant remain open. [Hash return](../../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignHashReturn.lean) · [Table selection](../../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignTableEntry.lean) · [Empty-group probe](../../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignEmptyGroup.lean) · [Composed copy call](../../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignFirstCopyCall.lean) · [Wrapper](../../../BtcVerified/Impl/Btcd/RiscV/SuccessTypedCopy.lean) |
 | Hashing the current key | For a represented nonempty map with no write in progress, the lookup follows the type descriptor to `runtime.memhash8`. It resumes at `mapaccess2 +102` with the hash of the input byte, the map seed and the process key words. [Composed machine theorem](../../../BtcVerified/Impl/Btcd/RiscV/SuccessMapHashReturn.lean) · [Hash formula](../../../BtcVerified/Impl/Btcd/RiscV/SuccessByteHash.lean) |
 | Selecting a group | The linked lookup handles one-entry and larger directories. It loads the table, chooses a group, and reads its eight control bytes. Subtraction can mark an extra lane when a borrow crosses a byte boundary. Every true tag match is marked. [Directory selection](../../../BtcVerified/Impl/Btcd/RiscV/SuccessDirectory.lean) · [Group mask](../../../BtcVerified/Impl/Btcd/RiscV/SuccessGroupMatch.lean) |
 | Comparing a candidate | The lookup isolates the lowest marked bit, reads Go's trailing-zero table and calls the key type's `runtime.memequal8`. A mismatch removes that candidate before retry. When no candidates remain, a vacant lane ends lookup. Otherwise it advances the group index. For a 128-slot table the first 16 visits cover every group exactly once. [Comparison](../../../BtcVerified/Impl/Btcd/RiscV/SuccessProbeKey.lean) · [Miss and retry](../../../BtcVerified/Impl/Btcd/RiscV/SuccessProbeMiss.lean) · [Probe order](../../../BtcVerified/Impl/Btcd/RiscV/SuccessProbeSequence.lean) |
