@@ -1,0 +1,108 @@
+import Txscript.Sighash.Writer
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedTactic false
+
+namespace Perennial
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
+open github_com.btcsuite.btcd
+
+namespace TxscriptSighash
+
+open TxscriptCrypto _root_.BtcVerified _root_.BtcVerified.Serialize
+
+section
+variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [go.Semantics]
+variable [bytes.Buffer.TypeAssumptions] [bytes.readOp.TypeAssumptions]
+variable [encoding.binary.littleEndian.TypeAssumptions]
+variable [wire.v2.OutPoint.TypeAssumptions] [chainhash.v2.Hash.TypeAssumptions]
+variable [wire.v2.TxWitness.TypeAssumptions]
+variable [wire.v2.TxIn.TypeAssumptions] [wire.v2.TxOut.TypeAssumptions]
+variable [wire.v2.MsgTx.TypeAssumptions]
+variable [FuncUnfold chainhash.v2.HashH [] chainhash.v2.HashH.impl]
+
+theorem wpCalcHashSequence
+    [FuncUnfold txscript.v2.calcHashSequence [] txscript.v2.calcHashSequence.impl]
+    (C : ScriptCryptoContracts GF) (K : SighashContracts GF) (m : Loc) (tx : Tx)
+    (le : encoding.binary.littleEndian) :
+    {{ (ownMsgTx m tx ∗ globalAddr encoding.binary.LittleEndian ↦□ le : IProp GF) }}
+      (App (Val #(functions txscript.v2.calcHashSequence [])) (Val #m))
+    {{ RET #(array.mk 32 (ofU8 (Script.Sighash.Taproot.shaSequences
+          (Script.Sighash.inputCommitments tx.body))) : chainhash.v2.Hash); True }} := by
+  wp_start as ⟨#Htx, #Hle⟩
+  unfold ownMsgTx
+  icases Htx with ⟨%v, %ins, %outs, #Hm, #Hins, #Houts, %Hrel, #Hinputs, #Houtputs⟩
+  ihave ⟨#Hver, #HtxIn, #HtxOut, #Hlock⟩ := MsgTx_fields m v _ $$ Hm
+  wp_auto
+  ihave %Hlen := ownSlice_len $$ Hins
+  ihave Hbuf := ownBuffer_new b_ptr $$ b
+  let seqs : List UInt32 := tx.body.inputs.val.map (·.sequence)
+  ihave HI : iprop(∃ (n : w64) (cur : Loc) (done : List w8),
+      "i" ∷ i_ptr ↦ n ∗ "Hin" ∷ in_ptr ↦ cur ∗ "Hbuf" ∷ ownBuffer GF b_ptr done ∗
+      "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ sint.Z v.TxIn'.len⌝ ∗
+      "%Hdone" ∷ ⌜done = ofU8 (encodeElems (seqs.take (sint.Z n).toNat))⌝) $$ [i «in» Hbuf]
+  · iexists _, _, _
+    iframe
+    ipureintro
+    refine ⟨⟨by word, by word⟩, ?_⟩
+    simp [encodeElems]
+  wp_for HI
+  by_cases live : sint.Z n < sint.Z v.TxIn'.len
+  · rw [decide_eq_true live]
+    simp only [ite_true]
+    wp_auto
+    have hk : (sint.Z n).toNat < ins.length := by word
+    obtain ⟨p, hp⟩ : ∃ p, ins[(sint.Z n).toNat]? = some p := ⟨_, List.getElem?_eq_getElem hk⟩
+    have hk' : (sint.Z n).toNat < tx.body.inputs.val.length := by omega
+    obtain ⟨inp, hinp⟩ : ∃ inp, tx.body.inputs.val[(sint.Z n).toNat]? = some inp :=
+      ⟨_, List.getElem?_eq_getElem hk'⟩
+    obtain ⟨w, hw⟩ : ∃ w, tx.witnesses[(sint.Z n).toNat]? = some w :=
+      ⟨_, List.getElem?_eq_getElem (by rw [Tx.length_witnesses]; exact hk')⟩
+    ihave Hinp := BigSepL.bigSepL_lookup (Φ := fun _ x => (ownTxIn (GF := GF) x.1 x.2.1 x.2.2))
+      (i := (sint.Z n).toNat) (x := (p, inp, w)) (by simp [List.getElem?_zip_eq_some, hp, hinp, hw])
+      $$ Hinputs
+    unfold ownTxIn
+    icases Hinp with ⟨%vi, #Hp, #Hsig, #Hwit, %Hvi⟩
+    ihave ⟨#Hprev, #HsigF, #HwitF, #Hseq⟩ := TxIn_fields p vi _ $$ Hp
+    rw [ite_eq_left ⟨Hn.1, live⟩]
+    wp_apply wp_load_slice_index v.TxIn' (sint.Z n) ins DFrac.discard p Hn.1 $$ [] as -
+    · iframe Hins; ipureintro; exact hp
+    simp only at Hvi
+    ihave Hsl := slice_array (GF := GF) buf_ptr 4 (zero_val (GoArray w8 4)) (by decide) $$ buf
+    rw [slice_full_array]
+    wp_apply (wpPutUint32 le (slice.mk buf_ptr (W64 4) (W64 4)) (zero_val (GoArray w8 4)).arr []
+      vi.Sequence' rfl) $$ [Hsl] as Hsl
+    · rw [List.append_nil]; iframe Hle Hsl
+    rw [List.append_nil, slice_full_array]
+    wp_apply (K.bufferWrite b_ptr done (slice.mk buf_ptr (W64 4) (W64 4)) (DFrac.own 1) _)
+      $$ [Hbuf Hsl] as ⟨Hbuf, -⟩
+    · iframe
+    wp_for_post
+    iframe
+    iexists _, _, _
+    iframe
+    have advance : sint.Z (n + W64 1) = sint.Z n + 1 := by word
+    ipureintro
+    refine ⟨⟨by word, by word⟩, ?_⟩
+    rw [Hdone, advance, show (sint.Z n + 1).toNat = (sint.Z n).toNat + 1 by omega,
+      ofU8_encodeElems_take_succ seqs _ inp.sequence (by simp [seqs, hinp]), Hvi.2]
+  · rw [decide_eq_false live]
+    simp only [Bool.false_eq_true, ite_false]
+    wp_auto
+    wp_apply (K.bufferBytes b_ptr done) $$ [Hbuf] as %s ⟨Hs, -⟩
+    · iframe
+    wp_apply (wpHashH C s done (DFrac.own 1)) $$ [Hs] as -
+    · iframe
+    have hend : (sint.Z n).toNat = seqs.length := by simp [seqs]; word
+    rw [Hdone, encodeElems_take_length _ _ hend.symm.le, toU8_ofU8]
+    have hseq : (Script.Sighash.inputCommitments tx.body).map Prod.snd = seqs := by
+      simp [Script.Sighash.inputCommitments, seqs]
+    rw [Script.Sighash.Taproot.shaSequences, hseq]
+    iapply HΦ
+    itrivial
+
+end
+end TxscriptSighash
+end Perennial

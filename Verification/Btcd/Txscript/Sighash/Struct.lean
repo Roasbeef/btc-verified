@@ -12,24 +12,48 @@ import Perennial.Golang.Theory
   whole-struct points-to needs a `TypedPointsto` instance, and field loads
   and stores through it need `AccessStrict` instances. Goose's `proofgen`
   generates exactly these; this file states them in the same form, for the
-  structs the sighash proofs use (Perennial's own `bytes.Buffer` instances
-  live in `GeneratedProof/bytes`, which is not built in the shared package
+  structs the sighash proofs use (Perennial's own `bytes.Buffer` and
+  `binary.littleEndian` instances live in `GeneratedProof/bytes` and
+  `GeneratedProof/encoding/binary`, which are not built in the shared package
   directory). Each instance is proved by the tactics `proofgen` emits, so
   nothing here is assumed beyond the snapshot's per-type `TypeAssumptions`.
 
   A struct points-to is, by definition, one points-to per field, so a proof
-  may split a struct into its fields (`typedPointstoDef`) and recombine them.
+  may split a struct into its fields (`X_fields`, for each struct `X`).
 -/
 
+set_option linter.unusedSectionVars false
+
 namespace Perennial
-open Iris Iris.BI
+open Iris Iris.BI Iris.ProofMode
 noncomputable section
 open github_com.btcsuite.btcd
+
+namespace TxscriptSighash
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
+
+section littleEndian
+variable [encoding.binary.littleEndian.TypeAssumptions]
+
+/-- Points-to of a `littleEndian`: one points-to per field (Goose `proofgen`). -/
+noncomputable instance littleEndian_typed_pointsto :
+    TypedPointsto (GF := GF) encoding.binary.littleEndian where
+  typedPointstoDef l v dq := iprop(
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+/-- A `littleEndian` value is typed by its underlying struct type (Goose `proofgen`). -/
+noncomputable instance littleEndian_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) encoding.binary.littleEndian encoding.binary.littleEndian.underlying := by
+  solve_into_val_typed_struct
+
+end littleEndian
 
 section Buffer
 variable [bytes.Buffer.TypeAssumptions] [bytes.readOp.TypeAssumptions]
@@ -102,6 +126,17 @@ noncomputable instance Buffer_access_store_lastRead (l : Loc) (v : bytes.Buffer)
       (typedPointsto l ({ v with lastRead' := y } : bytes.Buffer) (DFrac.own 1)) := by
   solve_pointsto_access_struct
 
+/-- A `Buffer` points-to is its fields' points-tos (at the same fraction). -/
+theorem Buffer_fields (l : Loc) (v : bytes.Buffer) (dq : DFrac) :
+    typedPointsto (GF := GF) l v dq ⊢
+      typedPointsto (structFieldRef bytes.Buffer go!"buf" l) v.buf' dq ∗
+      typedPointsto (structFieldRef bytes.Buffer go!"off" l) v.off' dq ∗
+      typedPointsto (structFieldRef bytes.Buffer go!"lastRead" l) v.lastRead' dq := by
+  rw [typedPointsto_unseal_eq]
+  dsimp only [typedPointstoDef]
+  iintro ⟨⟨H0, H1, H2, -⟩, -⟩
+  iframe
+
 end Buffer
 
 section OutPoint
@@ -156,6 +191,16 @@ noncomputable instance OutPoint_access_store_Index (l : Loc) (v : wire.v2.OutPoi
       (typedPointsto l v (DFrac.own 1))
       (typedPointsto l ({ v with Index' := y } : wire.v2.OutPoint) (DFrac.own 1)) := by
   solve_pointsto_access_struct
+
+/-- A `OutPoint` points-to is its fields' points-tos (at the same fraction). -/
+theorem OutPoint_fields (l : Loc) (v : wire.v2.OutPoint) (dq : DFrac) :
+    typedPointsto (GF := GF) l v dq ⊢
+      typedPointsto (structFieldRef wire.v2.OutPoint go!"Hash" l) v.Hash' dq ∗
+      typedPointsto (structFieldRef wire.v2.OutPoint go!"Index" l) v.Index' dq := by
+  rw [typedPointsto_unseal_eq]
+  dsimp only [typedPointstoDef]
+  iintro ⟨⟨H0, H1, -⟩, -⟩
+  iframe
 
 end OutPoint
 
@@ -248,6 +293,18 @@ noncomputable instance TxIn_access_store_Sequence (l : Loc) (v : wire.v2.TxIn) (
       (typedPointsto l ({ v with Sequence' := y } : wire.v2.TxIn) (DFrac.own 1)) := by
   solve_pointsto_access_struct
 
+/-- A `TxIn` points-to is its fields' points-tos (at the same fraction). -/
+theorem TxIn_fields (l : Loc) (v : wire.v2.TxIn) (dq : DFrac) :
+    typedPointsto (GF := GF) l v dq ⊢
+      typedPointsto (structFieldRef wire.v2.TxIn go!"PreviousOutPoint" l) v.PreviousOutPoint' dq ∗
+      typedPointsto (structFieldRef wire.v2.TxIn go!"SignatureScript" l) v.SignatureScript' dq ∗
+      typedPointsto (structFieldRef wire.v2.TxIn go!"Witness" l) v.Witness' dq ∗
+      typedPointsto (structFieldRef wire.v2.TxIn go!"Sequence" l) v.Sequence' dq := by
+  rw [typedPointsto_unseal_eq]
+  dsimp only [typedPointstoDef]
+  iintro ⟨⟨H0, H1, H2, H3, -⟩, -⟩
+  iframe
+
 end TxIn
 
 section TxOut
@@ -302,6 +359,16 @@ noncomputable instance TxOut_access_store_PkScript (l : Loc) (v : wire.v2.TxOut)
       (typedPointsto l v (DFrac.own 1))
       (typedPointsto l ({ v with PkScript' := y } : wire.v2.TxOut) (DFrac.own 1)) := by
   solve_pointsto_access_struct
+
+/-- A `TxOut` points-to is its fields' points-tos (at the same fraction). -/
+theorem TxOut_fields (l : Loc) (v : wire.v2.TxOut) (dq : DFrac) :
+    typedPointsto (GF := GF) l v dq ⊢
+      typedPointsto (structFieldRef wire.v2.TxOut go!"Value" l) v.Value' dq ∗
+      typedPointsto (structFieldRef wire.v2.TxOut go!"PkScript" l) v.PkScript' dq := by
+  rw [typedPointsto_unseal_eq]
+  dsimp only [typedPointstoDef]
+  iintro ⟨⟨H0, H1, -⟩, -⟩
+  iframe
 
 end TxOut
 
@@ -394,6 +461,18 @@ noncomputable instance MsgTx_access_store_LockTime (l : Loc) (v : wire.v2.MsgTx)
       (typedPointsto l ({ v with LockTime' := y } : wire.v2.MsgTx) (DFrac.own 1)) := by
   solve_pointsto_access_struct
 
+/-- A `MsgTx` points-to is its fields' points-tos (at the same fraction). -/
+theorem MsgTx_fields (l : Loc) (v : wire.v2.MsgTx) (dq : DFrac) :
+    typedPointsto (GF := GF) l v dq ⊢
+      typedPointsto (structFieldRef wire.v2.MsgTx go!"Version" l) v.Version' dq ∗
+      typedPointsto (structFieldRef wire.v2.MsgTx go!"TxIn" l) v.TxIn' dq ∗
+      typedPointsto (structFieldRef wire.v2.MsgTx go!"TxOut" l) v.TxOut' dq ∗
+      typedPointsto (structFieldRef wire.v2.MsgTx go!"LockTime" l) v.LockTime' dq := by
+  rw [typedPointsto_unseal_eq]
+  dsimp only [typedPointstoDef]
+  iintro ⟨⟨H0, H1, H2, H3, -⟩, -⟩
+  iframe
+
 end MsgTx
 
 section SegwitSigHashMidstate
@@ -466,6 +545,17 @@ noncomputable instance SegwitSigHashMidstate_access_store_HashOutputsV0 (l : Loc
       (typedPointsto l v (DFrac.own 1))
       (typedPointsto l ({ v with HashOutputsV0' := y } : txscript.v2.SegwitSigHashMidstate) (DFrac.own 1)) := by
   solve_pointsto_access_struct
+
+/-- A `SegwitSigHashMidstate` points-to is its fields' points-tos (at the same fraction). -/
+theorem SegwitSigHashMidstate_fields (l : Loc) (v : txscript.v2.SegwitSigHashMidstate) (dq : DFrac) :
+    typedPointsto (GF := GF) l v dq ⊢
+      typedPointsto (structFieldRef txscript.v2.SegwitSigHashMidstate go!"HashPrevOutsV0" l) v.HashPrevOutsV0' dq ∗
+      typedPointsto (structFieldRef txscript.v2.SegwitSigHashMidstate go!"HashSequenceV0" l) v.HashSequenceV0' dq ∗
+      typedPointsto (structFieldRef txscript.v2.SegwitSigHashMidstate go!"HashOutputsV0" l) v.HashOutputsV0' dq := by
+  rw [typedPointsto_unseal_eq]
+  dsimp only [typedPointstoDef]
+  iintro ⟨⟨H0, H1, H2, -⟩, -⟩
+  iframe
 
 end SegwitSigHashMidstate
 
@@ -576,6 +666,19 @@ noncomputable instance TaprootSigHashMidState_access_store_HashInputAmountsV1 (l
       (typedPointsto l ({ v with HashInputAmountsV1' := y } : txscript.v2.TaprootSigHashMidState) (DFrac.own 1)) := by
   solve_pointsto_access_struct
 
+/-- A `TaprootSigHashMidState` points-to is its fields' points-tos (at the same fraction). -/
+theorem TaprootSigHashMidState_fields (l : Loc) (v : txscript.v2.TaprootSigHashMidState) (dq : DFrac) :
+    typedPointsto (GF := GF) l v dq ⊢
+      typedPointsto (structFieldRef txscript.v2.TaprootSigHashMidState go!"HashPrevOutsV1" l) v.HashPrevOutsV1' dq ∗
+      typedPointsto (structFieldRef txscript.v2.TaprootSigHashMidState go!"HashSequenceV1" l) v.HashSequenceV1' dq ∗
+      typedPointsto (structFieldRef txscript.v2.TaprootSigHashMidState go!"HashOutputsV1" l) v.HashOutputsV1' dq ∗
+      typedPointsto (structFieldRef txscript.v2.TaprootSigHashMidState go!"HashInputScriptsV1" l) v.HashInputScriptsV1' dq ∗
+      typedPointsto (structFieldRef txscript.v2.TaprootSigHashMidState go!"HashInputAmountsV1" l) v.HashInputAmountsV1' dq := by
+  rw [typedPointsto_unseal_eq]
+  dsimp only [typedPointstoDef]
+  iintro ⟨⟨H0, H1, H2, H3, H4, -⟩, -⟩
+  iframe
+
 end TaprootSigHashMidState
 
 section TxSigHashes
@@ -630,6 +733,16 @@ noncomputable instance TxSigHashes_access_store_TaprootSigHashMidState (l : Loc)
       (typedPointsto l v (DFrac.own 1))
       (typedPointsto l ({ v with TaprootSigHashMidState' := y } : txscript.v2.TxSigHashes) (DFrac.own 1)) := by
   solve_pointsto_access_struct
+
+/-- A `TxSigHashes` points-to is its fields' points-tos (at the same fraction). -/
+theorem TxSigHashes_fields (l : Loc) (v : txscript.v2.TxSigHashes) (dq : DFrac) :
+    typedPointsto (GF := GF) l v dq ⊢
+      typedPointsto (structFieldRef txscript.v2.TxSigHashes go!"SegwitSigHashMidstate" l) v.SegwitSigHashMidstate' dq ∗
+      typedPointsto (structFieldRef txscript.v2.TxSigHashes go!"TaprootSigHashMidState" l) v.TaprootSigHashMidState' dq := by
+  rw [typedPointsto_unseal_eq]
+  dsimp only [typedPointstoDef]
+  iintro ⟨⟨H0, H1, -⟩, -⟩
+  iframe
 
 end TxSigHashes
 
@@ -740,8 +853,22 @@ noncomputable instance taprootSigHashOptions_access_store_codeSepPos (l : Loc) (
       (typedPointsto l ({ v with codeSepPos' := y } : txscript.v2.taprootSigHashOptions) (DFrac.own 1)) := by
   solve_pointsto_access_struct
 
+/-- A `taprootSigHashOptions` points-to is its fields' points-tos (at the same fraction). -/
+theorem taprootSigHashOptions_fields (l : Loc) (v : txscript.v2.taprootSigHashOptions) (dq : DFrac) :
+    typedPointsto (GF := GF) l v dq ⊢
+      typedPointsto (structFieldRef txscript.v2.taprootSigHashOptions go!"extFlag" l) v.extFlag' dq ∗
+      typedPointsto (structFieldRef txscript.v2.taprootSigHashOptions go!"annexHash" l) v.annexHash' dq ∗
+      typedPointsto (structFieldRef txscript.v2.taprootSigHashOptions go!"tapLeafHash" l) v.tapLeafHash' dq ∗
+      typedPointsto (structFieldRef txscript.v2.taprootSigHashOptions go!"keyVersion" l) v.keyVersion' dq ∗
+      typedPointsto (structFieldRef txscript.v2.taprootSigHashOptions go!"codeSepPos" l) v.codeSepPos' dq := by
+  rw [typedPointsto_unseal_eq]
+  dsimp only [typedPointstoDef]
+  iintro ⟨⟨H0, H1, H2, H3, H4, -⟩, -⟩
+  iframe
+
 end taprootSigHashOptions
 end
 
+end TxscriptSighash
 end
 end Perennial
