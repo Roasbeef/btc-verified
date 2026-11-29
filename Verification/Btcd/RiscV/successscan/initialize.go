@@ -15,7 +15,7 @@ import (
 // mapassign, typed copies, and final publication all execute from the ELF.
 func initializeMap(a *artifact.Artifact, images []artifact.Image, keys artifact.Image, wantGroups []byte) []artifact.Image {
 	init := a.Code(scriptPackage+"map.init.2", "f3e189dd9878b6f2601269187e50846478df7a651b3d21fa255611eac6cffc21")
-	assign := a.Code("runtime.mapassign", "3e0a6a0c9e8889c6d73f19c8a67bd066f089cf74eaa8a8ec7d17a1f73fc87a21")
+	assign := a.Code(artifact.MapAssignName, artifact.MapAssignDigest)
 	assignThunk := a.Code("runtime.mapassign-tramp1", "82ba07c107fcec0014d736a0d57fc49b5d7f763a565e9d8be668d62d75df10a4")
 	copyABI := a.Code("internal/runtime/maps.typedmemmove", "c6c58659c763d1073c76feda332ff576bbfaf2b95780b9471ab12d3314c3673e")
 	copyType := a.Code("runtime.typedmemmove", "1a86e39ec93cc824d94d03f7de08530fdc0fad5a998a4f685b33fc00ec2a5081")

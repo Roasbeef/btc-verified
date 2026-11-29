@@ -57,7 +57,9 @@ theorem first_group_miss (r : Nat → Word) (m : Memory) (table groups control :
   rw [writes, FirstProbe.read_memory _ _ _ _ _ _ _ (probeSafe safe)]
   exact read_memory r m _ _ safe
 
-private theorem keyView (r : Nat → Word) (m : Memory) (key : Word)
+/-- The lookup and hash spills preserve the inline-key type, equality function,
+lane table and compared bytes, leaving them disjoint from the first probe frame. -/
+theorem keyView (r : Nat → Word) (m : Memory) (key : Word)
     (k : FirstProbe.KeyView m (Hash8.frame (MapLookup.frame (r 2))) (r 12) key 168) :
     FirstProbe.KeyView (memory r m) (MapLookup.frame (r 2)) (r 12) key := by
   have read (a n) (mem : (a, n) ∈ FirstProbe.keyRanges (r 12) key) :=

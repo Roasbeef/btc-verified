@@ -52,6 +52,7 @@ func CheckImages(root, path string, write bool) {
 		{"runtime.mapaccess2", "7a4a87957f53f4889b30b3910acbbb5382bd2ad9d618c305c1a2d25b6c5bf6a5", "SuccessMapLookupImage.lean", ".SuccessScan.MapLookup", "Linked Go map lookup"},
 		{HashFallbackName, HashFallbackDigest, "SuccessHashFallbackImage.lean", ".SuccessScan.ByteHash", "Linked Go fallback map hash"},
 		{Hash8Name, Hash8Digest, "SuccessHash8Image.lean", ".SuccessScan.Hash8", "Linked Go one-byte map hash wrapper"},
+		{MapAssignName, MapAssignDigest, "SuccessMapAssignImage.lean", ".SuccessScan.MapAssign", "Linked Go map insertion"},
 		{Equal8Name, Equal8Digest, "SuccessEqual8Image.lean", ".SuccessScan.Equal8", "Linked Go one-byte key equality"},
 		{HashThunkName, HashThunkDigest, "SuccessHashThunkImage.lean", ".SuccessScan.HashThunk", "Linked Go map hash trampoline"},
 		{scriptPackage + "map.init.2", "f3e189dd9878b6f2601269187e50846478df7a651b3d21fa255611eac6cffc21", "SuccessMapInitImage.lean", ".SuccessScan.MapInit", "Linked initialization of the Tapscript success opcode map"},
@@ -114,7 +115,7 @@ func (a *Artifact) checkSuccessMap(dir string, write bool) {
 	a.checkProbeData(dir, typeAddr, write)
 	descriptor := a.ReadOnlyWord(typeAddr + 72)
 	target := a.Code(Hash8Name, Hash8Digest)
-	assign := a.Code("runtime.mapassign", "3e0a6a0c9e8889c6d73f19c8a67bd066f089cf74eaa8a8ec7d17a1f73fc87a21")
+	assign := a.Code(MapAssignName, MapAssignDigest)
 	require(a.ReadOnlyWord(descriptor) == target.Address, "unexpected one-byte Go map hasher")
 	source := fmt.Sprintf(`import BtcVerified.Impl.Btcd.RiscV.SuccessMapLookupImage
 

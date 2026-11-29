@@ -67,6 +67,11 @@ import BtcVerified.Impl.Btcd.RiscV.SuccessFirstProbeHit
 import BtcVerified.Impl.Btcd.RiscV.SuccessProbeKey
 import BtcVerified.Impl.Btcd.RiscV.SuccessProbeSequence
 import BtcVerified.Impl.Btcd.RiscV.SuccessLookupReturn
+import BtcVerified.Impl.Btcd.RiscV.SuccessCollisionMiss
+import BtcVerified.Impl.Btcd.RiscV.SuccessScanOneHit
+import BtcVerified.Impl.Btcd.RiscV.SuccessScanCollision
+import BtcVerified.Impl.Btcd.RiscV.SuccessScanTokenCall
+import BtcVerified.Impl.Btcd.RiscV.SuccessAssignHash
 import BtcVerified.Impl.Btcd.RiscV.SuccessMapInit
 import BtcVerified.Packed.Codec
 import BtcVerified.Consensus.Rule.Composition

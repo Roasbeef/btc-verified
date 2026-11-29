@@ -77,29 +77,27 @@ theorem read_hitMemory (m : Memory) (sp table groups hash control a : Word) (i :
   ((safe.storeField 80 8 (by decide)).read_store _ _).trans <|
     ((safe.storeField 64 8 (by decide)).read_store _ _).trans (read_memory _ _ _ _ _ _ _ safe)
 
-/-- If the first group lane with the query's tag holds the query byte, then the
-lookup from its hash return retires RET with true and that slot's element address.
-It restores the caller, saves the mask and slot address, and preserves the goroutine. -/
-theorem first_group_hit (r : Nat → Word) (m : Memory) (owner table groups control : Word)
-    (i : Fin 8)
-    (v : View m (r 2) (r 10) owner table groups control)
+/-- The first probe reaches the lowest candidate with its concrete slot, original
+query and key bytes, and the mapped equality routine ready for either comparison outcome. -/
+theorem candidate_view (r : Nat → Word) (m : Memory) (owner table groups control : Word)
+    (i : Fin 8) (v : View m (r 2) (r 10) owner table groups control)
     (k : KeyView m (r 2) (readLE m (r 2 + 128) 8) (ProbeKey.slot (group m table groups (r 10)) i))
-    (sameTag : control.extractLsb' (8 * i.val) 8 = ((r 10).truncate 7).zeroExtend 8)
-    (earlier : ∀ j : Fin 8, j.val < i.val →
-      control.extractLsb' (8 * j.val) 8 ≠ ((r 10).truncate 7).zeroExtend 8)
-    (equal : m (readLE m (r 2 + 128) 8) = m (ProbeKey.slot (group m table groups (r 10)) i))
+    (low : let mask := GroupMatch.candidateMask control ((r 10).truncate 7)
+           (0 - mask) &&& mask = ProbeKey.laneBit i)
     (aligned : readLE m (r 2) 8 &&& ~~~1 = readLE m (r 2) 8) :
-    Finishes ⟨MapLookup.entry + 102, r, m⟩ (fun s =>
-      s.pc = readLE m (r 2) 8 ∧ s.regs 1 = readLE m (r 2) 8 ∧ s.regs 2 = r 2 + 104 ∧
-      s.regs 27 = r 27 ∧ s.regs 10 = ProbeKey.slot (group m table groups (r 10)) i +
-        ProbeData.elemOffset ∧ s.regs 11 = 1 ∧
-      s.mem = hitMemory m (r 2) table groups (r 10) control i) := by
+    let base := group m table groups (r 10)
+    let key := ProbeKey.slot base i
+    Arrives ⟨MapLookup.entry + 102, r, m⟩ (fun s => s.pc = MapLookup.entry + 428 ∧
+      s.regs 2 = r 2 ∧ s.regs 27 = r 27 ∧
+      s.regs 12 = GroupMatch.candidateMask control ((r 10).truncate 7) ∧
+      s.mem = memory m (r 2) table groups (r 10) ∧ ProbeKey.Candidate s.regs s.mem base i ∧
+      s.mem (s.regs 10) = m (readLE m (r 2 + 128) 8) ∧ s.mem key = m key) := by
   obtain ⟨⟨pc, regs, mem⟩, path, pcEq, sp, goroutine, _, _, _, _, typ, query, _, mask, _, ptr,
       writes⟩ := reaches_candidate_loop r m owner table groups control v
   change pc = _ at pcEq
   change mem = _ at writes
   subst pc mem
-  apply Finishes.prepend path
+  apply Arrives.prepend path
   let out := memory m (r 2) table groups (r 10)
   let selected := group m table groups (r 10)
   let key := ProbeKey.slot selected i
@@ -122,7 +120,6 @@ theorem first_group_hit (r : Nat → Word) (m : Memory) (owner table groups cont
       DisjointRead (r 2) 104 (r 2 + off) 8 := by
     have a := DisjointRead.atOffsets (r 2) (dst := 0) h
     rwa [show r 2 + 0 = r 2 from BitVec.add_zero _] at a
-  have low := first_match_lowest _ _ _ sameTag earlier
   have link : readLE out (regs 2) 8 = readLE m (r 2) 8 := by
     rw [sp]
     exact read_link ..
@@ -156,11 +153,35 @@ theorem first_group_hit (r : Nat → Word) (m : Memory) (owner table groups cont
     have keep := read a 1 ha
     rw [readByte, readByte] at keep
     simpa using congrArg (BitVec.truncate 8) keep
-  have live : out (regs 10) = out key := by
-    rw [query, byte queryPtr (by simp [keyRanges]), byte key (by simp [keyRanges])]
-    exact equal
-  have hit := ProbeKey.checks_candidate regs out selected i candidate
+  refine ⟨_, .refl, rfl, sp, goroutine, mask, rfl, candidate, ?_, byte key (by simp [keyRanges])⟩
+  exact (congrArg out query).trans (byte queryPtr (by simp [keyRanges]))
+
+/-- If the first group lane with the query's tag holds the query byte, then the
+lookup from its hash return retires RET with true and that slot's element address.
+It restores the caller, saves the mask and slot address, and preserves the goroutine. -/
+theorem first_group_hit (r : Nat → Word) (m : Memory) (owner table groups control : Word)
+    (i : Fin 8)
+    (v : View m (r 2) (r 10) owner table groups control)
+    (k : KeyView m (r 2) (readLE m (r 2 + 128) 8) (ProbeKey.slot (group m table groups (r 10)) i))
+    (sameTag : control.extractLsb' (8 * i.val) 8 = ((r 10).truncate 7).zeroExtend 8)
+    (earlier : ∀ j : Fin 8, j.val < i.val →
+      control.extractLsb' (8 * j.val) 8 ≠ ((r 10).truncate 7).zeroExtend 8)
+    (equal : m (readLE m (r 2 + 128) 8) = m (ProbeKey.slot (group m table groups (r 10)) i))
+    (aligned : readLE m (r 2) 8 &&& ~~~1 = readLE m (r 2) 8) :
+    Finishes ⟨MapLookup.entry + 102, r, m⟩ (fun s =>
+      s.pc = readLE m (r 2) 8 ∧ s.regs 1 = readLE m (r 2) 8 ∧ s.regs 2 = r 2 + 104 ∧
+      s.regs 27 = r 27 ∧ s.regs 10 = ProbeKey.slot (group m table groups (r 10)) i +
+        ProbeData.elemOffset ∧ s.regs 11 = 1 ∧
+      s.mem = hitMemory m (r 2) table groups (r 10) control i) := by
+  obtain ⟨⟨pc, regs, mem⟩, path, pcEq, sp, goroutine, mask, writes, candidate, query, key⟩ :=
+    candidate_view r m owner table groups control i v k
+      (first_match_lowest _ _ _ sameTag earlier) aligned
+  dsimp only at pcEq sp goroutine mask writes candidate query key
+  subst pc mem
+  apply Finishes.prepend path
+  have live := query.trans (equal.trans key.symm)
+  have hit := ProbeKey.checks_candidate regs _ _ i candidate
   rw [if_pos live] at hit
-  simpa only [sp, goroutine, out, read_link, ProbeKey.candidateMemory, mask] using hit
+  simpa only [sp, goroutine, read_link, ProbeKey.candidateMemory, mask] using hit
 
 end BtcVerified.Impl.Btcd.RiscV.SuccessScan.FirstProbe

@@ -30,6 +30,8 @@ type Artifact struct {
 }
 
 const (
+	MapAssignName       = "runtime.mapassign"
+	MapAssignDigest     = "3e0a6a0c9e8889c6d73f19c8a67bd066f089cf74eaa8a8ec7d17a1f73fc87a21"
 	Equal8Name          = "runtime.memequal8"
 	Equal8Digest        = "dcb0ecb240b884afed99a5c90e651cdda7e445bfed6026f3b68895f777997947"
 	scriptPackage       = "github.com/btcsuite/btcd/txscript/v2."

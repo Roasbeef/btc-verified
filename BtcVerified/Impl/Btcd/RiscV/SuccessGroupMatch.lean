@@ -52,6 +52,27 @@ theorem mask_eq_zero_iff (control : Word) (tag : BitVec 7) :
     simp only [candidateMask, BitVec.sub_eq_add_neg]
     bv_decide
 
+/-- A marked lane contains either the requested tag or the tag differing only
+in bit zero. In particular, an empty or deleted control byte can never match. -/
+theorem candidate_lane_tag (control : Word) (tag : BitVec 7) (i : Fin 8)
+    (marked : (candidateMask control tag).getLsbD (8 * i.val + 7) = true) :
+    let byte := control.extractLsb' (8 * i.val) 8
+    byte = tag.zeroExtend 8 ∨ byte = tag.zeroExtend 8 ^^^ 1 := by
+  obtain ⟨i, hi⟩ := i
+  dsimp only at marked ⊢
+  interval_cases i <;> simp only [candidateMask, BitVec.sub_eq_add_neg] at marked <;> bv_decide
+
+/-- Marked slots have occupied control bytes, including when a subtraction
+borrow marks an extra slot. The lookup never compares an unused slot's key. -/
+theorem candidate_lane_occupied (control : Word) (tag : BitVec 7) (i : Fin 8)
+    (marked : (candidateMask control tag).getLsbD (8 * i.val + 7) = true) :
+    control.extractLsb' (8 * i.val) 8 < 128 := by
+  rcases candidate_lane_tag control tag i marked with exactTag | neighbor
+  · rw [exactTag]
+    bv_decide
+  · rw [neighbor]
+    bv_decide
+
 /-- In the group beginning with control bytes 2 and 3, a search for tag 2 sets
 both low lanes' high bits, including the one for control byte 3. -/
 theorem borrow_marks_unequal_lane :

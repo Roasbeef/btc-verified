@@ -324,6 +324,17 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.LookupEntry.reaches_probe
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.LookupReturn.first_group_miss
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.LookupReturn.first_group_hit
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.CollisionMiss.returns_false
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.CollisionMiss.returns_false_for_0x54
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.OneHit.returns_true
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.ScanCollision.returns_false
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.ScanCollision.returns_false_for_0x54
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.calls_map_with_first_token
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.enters_first_next
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.GroupMatch.candidate_lane_occupied
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.CollisionMiss.singleton_tag
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.CollisionMiss.replay_collision
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.AssignHash.reaches_hash_descriptor
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.ProbeSequence.visits_once
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.ProbeSequence.reaches_vacancy
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.MapKeys.contains_eq

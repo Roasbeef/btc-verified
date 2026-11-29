@@ -107,7 +107,7 @@ The scanner iterates over token boundaries before Tapscript executes. It can acc
 - `SuccessScan.calls_map_with_opcode` follows the current opcode through its one-byte stack slot and the runtime trampoline.
 - `SuccessScan.lookup_refines_scan` and `next_stop_refines_scan` relate the return and retry blocks to the independent rule given the current token, membership or stopping evidence.
 
-For an empty slice, the complete scanner theorem now executes the constructor, copies all 88 bytes, and follows Next and the scanner through their returns. On a nonempty map the runtime reaches table selection with the specified key hash. Insertion and probing remain open. [Empty call](SuccessScanEmpty.lean) · [Map initializer](SuccessMapInit.lean) · [Lookup through hashing](SuccessMapHashReturn.lean). [Constructor](SuccessConstructor.lean) · [Key handoff](SuccessMapCall.lean) · [Return and retry](SuccessScan.lean) · [Cross-checks](../../../../Verification/Btcd/ScriptVM/README.md#the-tapscript-success-scan)
+For an empty slice, the complete scanner theorem executes the constructor, copies all 88 bytes, and follows Next and the scanner through their returns. For a leading one-byte opcode, the linked scanner reaches the real map call. A first matching success key returns true and agrees with the independent scan. The `0x54` collision with resident `0x89` returns false after equality and a second `Next`, agreeing with exhaustion. Both results restore the original caller state and preserve outside-frame reads. [Empty call](SuccessScanEmpty.lean) · [Token to map](SuccessScanTokenCall.lean) · [Success hit](SuccessScanOneHit.lean) · [Collision miss](SuccessScanCollision.lean) · [Cross-checks](../../../../Verification/Btcd/ScriptVM/README.md#the-tapscript-success-scan)
 
 ## Looking up success opcodes
 
@@ -118,3 +118,5 @@ The seven-bit hash tag selects possible keys among eight control bytes. The look
 - `FirstProbe.first_group_miss` follows a vacant first group with no matching tag from the hash return through RET. `FirstProbe.first_group_hit` follows the first matching lane through RET when its key matches. `ProbeSequence.visits_once` establishes the search order for a 16-group table.
 
 The scanner must classify every opcode even when unequal keys have the same tag. The spend proof also needs the relationship between insertion, the live table, and the BIP342 success set. [Script proof map](../../../../Verification/Btcd/ScriptVM/README.md#the-tapscript-success-scan)
+
+The linked insertion prologue reaches its hash-descriptor load on a nonnil idle map, including when the map has zero entries. Its four argument spills have an exact memory description. The rest of insertion, table growth and loop preservation are the next obligations. [Insertion prologue](SuccessAssignHash.lean) · [Initializer call](SuccessMapInit.lean)
