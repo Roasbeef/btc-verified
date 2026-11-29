@@ -79,8 +79,7 @@ ECDSA verification, the legacy, BIP143 and BIP341 signature hashes, the
 interpreter core and the spend modes have landed, and the complete rule
 agrees with Bitcoin Core v28.0 data (750 of 750 runnable `script_tests.json`
 rows, 120 of 120 `tx_valid.json`, 70 of 70 script-decided `tx_invalid.json`
-and 4,136 of 4,136 checks over `script_assets_test.json`). The spend-modes
-merge is in; full-build verification on Lean 4.34.1 is in progress. Evidence
+and 4,136 of 4,136 checks over `script_assets_test.json`). The spend-modes merge is in, and the full build, the axiom audit, the module audit and `lake test` pass on Lean 4.34.1. Evidence
 gaps are tracked in [issue #8](https://github.com/Roasbeef/btc-verified/issues/8). Consequence: new binary proof packets wait for the rule, and the
 existing machine proofs stay as they are. Revisit if the rule cannot be
 finished at a size a second implementation can be checked against.

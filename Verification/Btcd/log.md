@@ -591,9 +591,9 @@ alone agrees on the 767 `script_tests.json` rows that need only it. ECDSA has
 66 Wycheproof rows in the build. The BIP341 wallet vectors agree on every
 entry. The build keeps a 22-entry asset sample; the full asset run is manual
 and takes about an hour and a half. Not judged: 457 `script_tests.json` rows
-that expect failure only under a policy flag. The spend-modes merge was
-verified by a full build on Lean 4.34.1 that was still running when this was
-written; the combined build is not recorded as passing.
+that expect failure only under a policy flag. After the spend-modes
+merge, `lake build` (1,494 jobs, with the axiom audit), `lake exe module-audit`
+(66 types, no violations) and `lake test` passed on Lean 4.34.1.
 
 **Fork corpus.** The fork's ten refactors and two fixes are twelve commits
 ending at `f437783`. A verdict corpus test records the exact verdict of all

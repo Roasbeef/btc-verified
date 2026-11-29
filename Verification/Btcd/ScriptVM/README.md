@@ -68,8 +68,7 @@ full block-state transition are separate targets. [Lab notebook](../log.md)
 `ScriptCheck.lean` defines the per-input function type and two widening
 adapters. The specification leaves, all on branch `ccr-5951c268-m40tlj`, make
 one executable `scriptCheck (flags : Flags) : ScriptCheck` from them. Every
-layer has landed. The spend-modes merge is in; full-build verification on
-Lean 4.34.1 is in progress.
+layer has landed. The spend-modes merge is in, and the full build, the axiom audit, the module audit and `lake test` pass on Lean 4.34.1.
 
 | Layer | Required result | Status |
 | --- | --- | --- |

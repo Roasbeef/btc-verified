@@ -32,16 +32,16 @@ theorem sighash_findAndDeleteFrom_dropRepeatedPrefix {pattern : List UInt8}
       Sighash.findAndDeleteFrom pattern bytes := by
   induction bytes using dropRepeatedPrefix.induct pattern with
   | case1 bytes h ih =>
-    rw [dropRepeatedPrefix, dif_pos h, ih]
+    rw [dropRepeatedPrefix, dite_eq_left h, ih]
     have hpre := List.isPrefixOf_iff_prefix.mp h.2
     match bytes, hpre with
     | op :: rest, hpre =>
       conv => rhs; rw [Sighash.findAndDeleteFrom]
-      rw [if_pos ⟨hne, hpre⟩]
+      rw [ite_eq_left ⟨hne, hpre⟩]
     | [], hpre =>
       exact absurd (List.prefix_nil.mp hpre) hne
   | case2 bytes h =>
-    rw [dropRepeatedPrefix, dif_neg h]
+    rw [dropRepeatedPrefix, dite_eq_right h]
 
 /-- What is left after dropping the back-to-back copies of a non-empty
 pattern does not start with the pattern. -/
@@ -49,10 +49,10 @@ theorem not_prefix_dropRepeatedPrefix {pattern : List UInt8} (hne : pattern ≠ 
     (bytes : List UInt8) : ¬ pattern <+: dropRepeatedPrefix pattern bytes := by
   induction bytes using dropRepeatedPrefix.induct pattern with
   | case1 bytes h ih =>
-    rw [dropRepeatedPrefix, dif_pos h]
+    rw [dropRepeatedPrefix, dite_eq_left h]
     exact ih
   | case2 bytes h =>
-    rw [dropRepeatedPrefix, dif_neg h]
+    rw [dropRepeatedPrefix, dite_eq_right h]
     intro hpre
     exact h ⟨hne, List.isPrefixOf_iff_prefix.mpr hpre⟩
 
@@ -71,7 +71,7 @@ theorem findAndDeleteFrom_eq_sighash {pattern : List UInt8} (hne : pattern ≠ [
       rw [hdrop, Sighash.findAndDeleteFrom]
     · rename_i op tail hdrop
       rw [hdrop] at hnot hlen
-      rw [hdrop, Sighash.findAndDeleteFrom, if_neg (fun hc => hnot hc.2)]
+      rw [hdrop, Sighash.findAndDeleteFrom, ite_eq_right (fun hc => hnot hc.2)]
       split
       · rename_i hread
         split
@@ -101,7 +101,7 @@ theorem findAndDelete_eq_sighash_findAndDelete (script pattern : List UInt8) :
   by_cases hne : pattern = []
   · subst hne
     rw [findAndDelete_nil, Sighash.findAndDelete_nil]
-  · rw [findAndDelete, if_neg hne, Sighash.findAndDelete]
+  · rw [findAndDelete, ite_eq_right hne, Sighash.findAndDelete]
     exact findAndDeleteFrom_eq_sighash hne script
 
 /-- The interpreter's BIP66 check and `Secp256k1.Der`'s literal transcription

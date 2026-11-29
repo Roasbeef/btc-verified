@@ -181,15 +181,15 @@ theorem checkSchnorrSignature_eq_ok_iff (ctx : SpendContext) (annex : Option (Li
       split <;> simp_all
   unfold checkSchnorrSignature schnorrHashType
   by_cases h64 : sig.length = 64
-  · simp only [h64, if_true, Option.some.injEq, Prod.mk.injEq, verify_iff]
+  · simp only [h64, ite_true, Option.some.injEq, Prod.mk.injEq, verify_iff]
     constructor
     · rintro ⟨sighash, h₁, h₂⟩; exact ⟨0, sig, sighash, ⟨rfl, rfl⟩, h₁, h₂⟩
     · rintro ⟨_, _, sighash, ⟨rfl, rfl⟩, h₁, h₂⟩; exact ⟨sighash, h₁, h₂⟩
-  · simp only [h64, if_false]
+  · simp only [h64, ite_false]
     by_cases h65 : sig.length = 65
     · by_cases hz : sig.getLast? = some 0
       · simp [h65, hz]
-      · simp only [h65, hz, if_false, ne_eq, not_false_eq_true, and_self, if_true,
+      · simp only [h65, hz, ite_false, ne_eq, not_false_eq_true, and_self, ite_true,
           Option.some.injEq, Prod.mk.injEq, verify_iff]
         constructor
         · rintro ⟨sighash, h₁, h₂⟩; exact ⟨_, _, sighash, ⟨rfl, rfl⟩, h₁, h₂⟩

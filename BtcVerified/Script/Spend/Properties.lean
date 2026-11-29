@@ -111,7 +111,7 @@ theorem verifyWitnessProgram_upgradable (flags : Flags) (ctx : SpendContext)
     (h0 : version ≠ 0) (hTaproot : ¬ (version = 1 ∧ program.length = 32 ∧ isP2sh = false)) :
     verifyWitnessProgram flags ctx witness version program isP2sh = .ok () := by
   unfold verifyWitnessProgram
-  rw [if_neg h0, if_neg hTaproot]
+  rw [ite_eq_right h0, ite_eq_right hTaproot]
 
 /-- With TAPROOT off, a 32-byte version 1 program outside P2SH succeeds,
 whatever the witness. -/
@@ -143,7 +143,7 @@ byte minus `0x50`. -/
 theorem Opcode.ofByte_of_smallNumber {op : UInt8} (hlo : 0x51 ≤ op.toNat) (hhi : op.toNat ≤ 0x60) :
     Opcode.ofByte op = .pushNumber ((op.toNat : Int) - 0x50) := by
   simp only [Opcode.ofByte]
-  rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_pos hhi]
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left hhi]
 
 /-- The legacy evaluation of a witness-program scriptPubKey `OP_n <program>`
 (`n` from 1 to 16, a program of at most 75 bytes) on an empty stack leaves the
@@ -157,11 +157,11 @@ theorem eval_witnessProgramScript (flags : Flags) (checker : SignatureChecker) {
   have hpush := read_directPush hlen
   have hsize : (UInt8.ofNat program.length).toNat = program.length := by simp; omega
   simp only [eval, evalState]
-  rw [if_neg (by simp; omega), run_cons_of_read _ hread]
+  rw [ite_eq_right (by simp; omega), run_cons_of_read _ hread]
   simp only [step, dispatch, countOpcode, SigVersion.isPreTapscript,
     Opcode.ofByte_of_smallNumber hlo hhi, Opcode.isDisabled, ExecState.initial, execute, push]
   simp only [show ¬ 0x60 < op.toNat by omega, decide_false, Bool.and_false, Bool.false_eq_true,
-    if_false, List.length_nil, Nat.not_lt_zero, bind, Except.bind, checkStackSize, Nat.zero_add]
+    ite_false, List.length_nil, Nat.not_lt_zero, bind, Except.bind, checkStackSize, Nat.zero_add]
   simp only [List.all_nil, ↓reduceIte, List.length_cons, List.length_nil, Nat.zero_add,
     show ¬ 1000 < 1 by omega]
   rw [run_cons_of_read _ hpush, step_push (by simp only; omega) (by simp only; omega) rfl
@@ -184,7 +184,7 @@ theorem verifyScript_upgradable {flags : Flags} (hwitness : flags.witness = true
   have hprogram : witnessProgram? (op :: UInt8.ofNat program.length :: program) =
       some (op.toNat - 0x50, program) := by
     simp only [witnessProgram?, List.length_cons]
-    rw [if_pos (by simp only [UInt8.toNat_ofNat']; omega)]
+    rw [ite_eq_left (by simp only [UInt8.toNat_ofNat']; omega)]
     simp [hop0]
   have hwp : verifyWitnessProgram flags ctx witness (op.toNat - 0x50) program false = .ok () := by
     rcases hTaproot with hnot | hoff
