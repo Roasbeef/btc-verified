@@ -16,6 +16,8 @@ import Iris.BI.BigOp.BigSepList
     reversed list.
   * Zipping two equally long lists commutes with erasing the same index from
     both.
+  * `DupN n`'s loop step: the item it reads after `k` iterations, and the
+    stack one push later.
   * A big separating conjunction of affine resources entails the one over any
     sublist.
 -/
@@ -46,6 +48,27 @@ theorem zip_eraseIdx_eraseIdx {α β : Type _} (l₁ : List α) (l₂ : List β)
       | succ i =>
         simp only [eraseIdx_cons_succ, zip_cons_cons]
         rw [ih u i (by simpa using h)]
+
+/-- After `k < n` of `DupN n`'s iterations on a stack with at least `n` items,
+the item `n - 1` places below the top is the original item `n - 1 - k`. -/
+theorem getElem?_dupPrefix {α : Type _} (items : List α) (n k : Nat) (hk : k < n)
+    (hn : n ≤ items.length) :
+    ((items.take n).drop (n - k) ++ items)[n - 1]? = some (items[n - 1 - k]'(by omega)) := by
+  rw [getElem?_append_right (by simp; omega)]
+  simp only [length_drop, length_take, Nat.min_eq_left hn]
+  rw [show n - 1 - (n - (n - k)) = n - 1 - k by omega]
+  exact getElem?_eq_getElem _
+
+/-- One iteration of `DupN n`: pushing the original item `n - 1 - k` onto the
+stack after `k < n` iterations gives the stack after `k + 1` iterations. -/
+theorem cons_dupPrefix {α : Type _} (items : List α) (n k : Nat) (hk : k < n)
+    (hn : n ≤ items.length) :
+    items[n - 1 - k]'(by omega) :: ((items.take n).drop (n - k) ++ items) =
+      (items.take n).drop (n - (k + 1)) ++ items := by
+  have h1 : n - (k + 1) < (items.take n).length := by rw [length_take]; omega
+  rw [drop_eq_getElem_cons h1, getElem_take, cons_append,
+    show n - (k + 1) + 1 = n - k by omega]
+  simp only [show n - (k + 1) = n - 1 - k by omega]
 
 end List
 
