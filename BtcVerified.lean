@@ -63,8 +63,10 @@ import BtcVerified.Impl.Btcd.RiscV.FlushWorkOrdinary
 import BtcVerified.Impl.Btcd.RiscV.FlushWorkThroughReset
 import BtcVerified.Impl.Btcd.RiscV.FlushWorkShadeBranch
 import BtcVerified.Impl.Btcd.RiscV.FlushWorkZeroShade
+import BtcVerified.Impl.Btcd.RiscV.FlushWorkScanFirst
 import BtcVerified.Impl.Btcd.RiscV.TokenizerDirectBarrierChoice
 import BtcVerified.Impl.Btcd.RiscV.TokenizerDirectPublishPrefix
+import BtcVerified.Impl.Btcd.RiscV.TokenizerDirectComplete
 import BtcVerified.Impl.Btcd.RiscV.SuccessConstructor
 import BtcVerified.Impl.Btcd.RiscV.SuccessMapCall
 import BtcVerified.Impl.Btcd.RiscV.SuccessScanEmpty
@@ -88,6 +90,7 @@ import BtcVerified.Impl.Btcd.RiscV.SuccessAssignSlot
 import BtcVerified.Impl.Btcd.RiscV.SuccessAssignFirstCopyCall
 import BtcVerified.Impl.Btcd.RiscV.SuccessTypedCopy
 import BtcVerified.Impl.Btcd.RiscV.SuccessRuntimeTypedCopyPrefix
+import BtcVerified.Impl.Btcd.RiscV.SuccessMemmoveOneByte
 import BtcVerified.Impl.Btcd.RiscV.SuccessMapInit
 import BtcVerified.Impl.Btcd.RiscV.TokenizerDirectPush
 import BtcVerified.Impl.Btcd.RiscV.TokenizerDirectPayload

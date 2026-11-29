@@ -239,5 +239,5 @@ func main() {
 	fmt.Println("The discard path reset the cursor, preserved the queued pointers and script, and returned to the reload block.")
 	fmt.Println("Both nonpositive cases passed the linked closure pointer to the systemstack ABI entry.")
 	fmt.Println("Systemstack dispatched the linked callback from gsignal, g0, and the ordinary goroutine stack switch.")
-	fmt.Println("The linked buffer processor selected both work-count branches, reset the ordinary buffer cursor, selected both shading branches, and reached the zero-shading scan header.")
+	fmt.Println("The linked buffer processor selected both work-count branches, reset the ordinary buffer cursor, selected both shading branches, and exited after three zero buffered words.")
 }

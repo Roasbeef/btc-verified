@@ -68,6 +68,8 @@ func initializeMap(a *artifact.Artifact, images []artifact.Image, keys artifact.
 		var slotWrites []unicorn.Store
 		var wrapperWrites []unicorn.Store
 		var typedCopyWrites []unicorn.Store
+		var memmoveWrites []unicorn.Store
+		var firstMemmove unicorn.Observation
 		if i == 0 {
 			group := (hash >> 7) & (groupCount - 1)
 			selectedGroup := groupArray + group*groupSize
@@ -153,16 +155,40 @@ func initializeMap(a *artifact.Artifact, images []artifact.Image, keys artifact.
 					vm.Read(fixtureMap, 48), vm.Read(directory, 8),
 					vm.Read(tableObject, 32), vm.Read(groupArray, groupCount*groupSize),
 				)), "initializer first key: wrong runtime typed-copy call")
-			resume = copyBytes.Address
+			firstMemmove = vm.Run(copyBytes.Address, copyType.Address+72,
+				copyBytes.Address, 0, 100)
+			memmoveWrites = firstMemmove.Writes
+			require(firstMemmove.PC == copyType.Address+72 && firstMemmove.Watched &&
+				firstMemmove.WatchRegs[10] == destination &&
+				firstMemmove.WatchRegs[11] == keys.Address &&
+				firstMemmove.WatchRegs[12] == 1 &&
+				firstMemmove.Regs[1] == copyType.Address+72 &&
+				firstMemmove.Regs[2] == typedSP &&
+				firstMemmove.Regs[10] == destination+1 &&
+				firstMemmove.Regs[11] == keys.Address+1 &&
+				firstMemmove.Regs[12] == 0 &&
+				firstMemmove.Regs[14] == uint64(int64(int8(key))) &&
+				firstMemmove.Regs[27] == goroutine &&
+				slices.Equal(firstMemmove.Writes, []unicorn.Store{
+					{Address: destination, Size: 1, Value: uint64(key)},
+				}) && vm.Read(destination, 1)[0] == key &&
+				vm.Read(keys.Address, 1)[0] == key,
+				"initializer first key: wrong one-byte runtime memmove: pc=%#x watch=%+v regs=%+v writes=%+v key=%#x",
+				firstMemmove.PC, firstMemmove.WatchRegs, firstMemmove.Regs, firstMemmove.Writes, key)
+			resume = copyType.Address + 72
 		}
 		got := vm.Run(resume, 0, copyBytes.Address, afterAssign, 2000)
 		require(got.PC == afterAssign && got.Regs[1] == afterAssign && got.Regs[2] == initFrame &&
 			got.Regs[27] == goroutine, "initializer key %d: wrong mapassign return", i)
-		require(got.Watched && got.WatchRegs[10] == got.Regs[10]-1 &&
-			got.WatchRegs[11] == keys.Address+uint64(i) && got.WatchRegs[12] == 1,
+		copyWatch := got
+		if i == 0 {
+			copyWatch = firstMemmove
+		}
+		require(copyWatch.Watched && copyWatch.WatchRegs[10] == got.Regs[10]-1 &&
+			copyWatch.WatchRegs[11] == keys.Address+uint64(i) && copyWatch.WatchRegs[12] == 1,
 			"initializer key %d: native key copy did not receive the exact source and destination", i)
 		for _, store := range slices.Concat(call.Writes, hashed.Writes, selected.Writes,
-			probeWrites, slotWrites, wrapperWrites, typedCopyWrites, got.Writes) {
+			probeWrites, slotWrites, wrapperWrites, typedCopyWrites, memmoveWrites, got.Writes) {
 			require(store.Address+uint64(store.Size) <= successMapSlot || store.Address >= successMapSlot+8,
 				"initializer key %d: map slot was written before publication", i)
 		}

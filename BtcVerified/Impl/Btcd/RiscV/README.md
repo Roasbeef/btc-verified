@@ -67,10 +67,14 @@ write-barrier trampoline at `0x282080` with the old opcode pointer and return
 PC. From the disabled successor, a further local theorem writes the opcode
 record and two-byte payload length and capacity, reaching `Next+304`. A second
 local theorem writes the payload pointer and reaches the success epilogue at
-+340; a third follows that epilogue through RET, returning true. Their input
-and frame premises still need to be composed from the width branch. The compressed shift and subtract
-instructions on this path are decoded from the pinned ELF.
-[Direct-push prefix](TokenizerDirectPush.lean) · [Cursor store](TokenizerDirectPayload.lean) · [Barrier choice](TokenizerDirectBarrierChoice.lean) · [Publication and return](TokenizerDirectPublishPrefix.lean) · [ISA model](../../../../wiki/isa-models.md)
++340; a third follows that epilogue through RET, returning true. A composed
+theorem connects these disabled-barrier segments from the represented width
+branch, with exact final memory and restored stack. Its post-store flag,
+record-width and saved-return readbacks are caller premises. A separate
+theorem checks the literal independent `Token.read` result; connecting that
+abstract token to final heap readbacks remains open. The compressed shift and
+subtract instructions on this path are decoded from the pinned ELF.
+[Direct-push prefix](TokenizerDirectPush.lean) · [Barrier choice](TokenizerDirectBarrierChoice.lean) · [Publication and return](TokenizerDirectPublishPrefix.lean) · [Composed return](TokenizerDirectComplete.lean) · [ISA model](../../../../wiki/isa-models.md)
 
 ## One-byte tokens and Go's write barrier
 
@@ -125,8 +129,10 @@ regions are separate. A local theorem reads the linked global shading byte
 from +78 and selects +100 for zero or +124 for nonzero, without further writes.
 On the zero-shading path, another local theorem saves the buffer bounds,
 initializes the scan registers and reaches the common loop header at +184.
-It stops before reading buffered pointers. The processor scan and reservation
-retry remain open. [Work prefix](FlushWorkPrefix.lean) · [Cursor reset](FlushWorkOrdinary.lean) · [Entry through reset](FlushWorkThroughReset.lean) · [Shading branch](FlushWorkShadeBranch.lean) · [Zero-shading path](FlushWorkZeroShade.lean) · [Stack switch](SystemStackDispatch.lean) · [Callback](FlushCallback.lean) · [Restoration](SystemStackRestore.lean)
+A reusable scan-step theorem skips a zero buffered word. A bounded composition
+skips three zero words and reaches the exit branch at +648 without heap writes.
+The caller still owes a valid pre-reset cursor; nonzero pointer processing and
+the reservation retry remain open. [Work prefix](FlushWorkPrefix.lean) · [Cursor reset](FlushWorkOrdinary.lean) · [Entry through reset](FlushWorkThroughReset.lean) · [Shading branch](FlushWorkShadeBranch.lean) · [Zero-shading path](FlushWorkZeroShade.lean) · [Scan loop](FlushWorkScanFirst.lean) · [Stack switch](SystemStackDispatch.lean) · [Callback](FlushCallback.lean) · [Restoration](SystemStackRestore.lean)
 
 ## Tapscript success scanner
 
@@ -158,6 +164,10 @@ wrapper then checks the live stack guard, creates its 32-byte frame and calls
 `runtime.typedmemmove` with all three arguments intact. On the disabled
 write-barrier path with distinct pointers, a further theorem reads the key
 type's one-byte size and reaches `runtime.memmove` with destination, source,
-size and exact 40-byte frame. It stops before copy effects. The earlier
-assignment prefix and heap layout still need to be connected to these
-theorems. [Composed copy call](SuccessAssignFirstCopyCall.lean) · [Typed-copy wrapper](SuccessTypedCopy.lean) · [Runtime copy prefix](SuccessRuntimeTypedCopyPrefix.lean)
+size and exact 40-byte frame. The authenticated 816-byte `runtime.memmove`
+body now has one-byte entry-to-RET proofs for both address orders. On the
+first guest insertion, destination is below source, so the forward theorem
+applies: it writes the source byte once, increments both pointers and returns
+with zero remaining length. A guest checkpoint verifies that order, store
+and register state. The earlier assignment prefix, the copy callers' returns
+and the map invariant still need to be connected. [Composed copy call](SuccessAssignFirstCopyCall.lean) · [Typed-copy wrapper](SuccessTypedCopy.lean) · [Runtime copy prefix](SuccessRuntimeTypedCopyPrefix.lean) · [One-byte copy](SuccessMemmoveOneByte.lean)

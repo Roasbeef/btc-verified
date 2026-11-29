@@ -428,3 +428,41 @@ against the same pinned ELF. All ten negative controls and the pinned Unicorn
 checked the new theorem premises, decoded instruction paths, guest stop/resume
 assertions, artifact binding and documentation, with no actionable finding.
 The complete Script spend theorem remains open.
+
+## 2026-11-29 — One-byte copy, zero-word scan and direct-push return
+
+The pinned `runtime.memmove` symbol is 816 bytes at `0x81c60`, with SHA-256
+`eb12a2bbfdb84c308645d95943b4959c8e8c3fe974b893f7ece4862b49480ebe`.
+Two Lean theorems execute the linked one-byte path through RET. Each reads the
+source byte and makes exactly one destination-byte store. The first initializer
+insertion has destination `1,081,688` below source `6,753,456`, so its guest
+execution takes the forward path, increments both pointers and returns with
+zero remaining length. The backward-order theorem covers a separate path.
+The typed-copy callers' returns, remaining assignment writes and 87-key table
+invariant are still open. [Copy proof](../../BtcVerified/Impl/Btcd/RiscV/SuccessMemmoveOneByte.lean) · [Guest checkpoint](RiscV/successscan/initialize.go)
+
+From `wbBufFlush1+184`, a local theorem skips three represented zero buffered
+words in finite iterations, leaving memory unchanged and reaching the exit
+branch at +648. The guest checks the first iteration and then the remaining
+two against exact registers, PC and stores. The caller still owes a valid P
+cursor; nonzero pointer processing, flush return and reservation retry are
+open. [Scan proof](../../BtcVerified/Impl/Btcd/RiscV/FlushWorkScanFirst.lean) · [Guest checkpoint](RiscV/onebyte/flush.go)
+
+For the concrete `02 aa bb` direct push, a composed theorem follows the
+represented width branch through disabled-barrier publication and RET. It
+states a true return, restored stack and exact final memory under explicit
+post-store flag, record-width and saved-return readbacks. The independent
+`Token.read` literal result is checked separately. The production-entry
+readbacks, final heap-to-token bridge, enabled barrier and malformed pushes
+remain open. [Composed proof](../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectComplete.lean)
+
+The integrated tranche passed `lake build` (1,108 jobs), `lake test` (block
+481824), `lake lint`, `lake exe module-audit`, Go vet and artifact replay
+against ELF SHA-256
+`58bdb794f95c2457032324fda5c4a92ee9740222de6a2e687c39bdb4d0c4eaa5`.
+All ten negative controls and the pinned Unicorn `onebyte`, `tokenizer` and
+`successscan` drivers passed. The first guest checkpoint exposed an initial
+backward-branch assumption: the actual destination is below source. The
+forward theorem and guest register assertion now match that observed path.
+An independent report-only review found no actionable defect in the proof
+premises, guest checks, artifact binding or nearby address-order paths.

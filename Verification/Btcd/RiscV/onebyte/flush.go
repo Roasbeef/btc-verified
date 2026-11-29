@@ -205,5 +205,25 @@ func replayWorkPrefix(f fixture, words uint64, shadeFlag byte) {
 			binary.LittleEndian.Uint64(vm.Read(stack-24, 8)) == processor+0x1258 &&
 			binary.LittleEndian.Uint64(vm.Read(bufferNext, 8)) == 0,
 			"zero-shading path wrote %+x, want %+x", zero.Writes, wantZeroWrites)
+
+		require(binary.LittleEndian.Uint64(vm.Read(bufferStart, 8)) == 0,
+			"zero-shading fixture's first buffered word is not zero")
+		first := vm.Run(entry+184, 0, 0, 0, 6)
+		regs[8], regs[12], regs[13], regs[14] = bufferStart+8, 1, 0x1000, 0
+		assertRegisters(words, "first zero buffered word", first.Regs, regs)
+		require(first.PC == entry+184 && len(first.Writes) == 0 &&
+			binary.LittleEndian.Uint64(vm.Read(bufferStart, 8)) == 0 &&
+			binary.LittleEndian.Uint64(vm.Read(bufferNext, 8)) == 0,
+			"first zero buffered word reached %#x with writes %+x", first.PC, first.Writes)
+		for offset := uint64(8); offset <= 16; offset += 8 {
+			require(binary.LittleEndian.Uint64(vm.Read(bufferStart+offset, 8)) == 0,
+				"zero-shading fixture's buffered word at offset %d is not zero", offset)
+		}
+		complete := vm.Run(first.PC, 0, 0, 0, 13)
+		regs[8], regs[12] = bufferStart+24, 3
+		assertRegisters(words, "three zero buffered words", complete.Regs, regs)
+		require(complete.PC == entry+648 && len(complete.Writes) == 0 &&
+			binary.LittleEndian.Uint64(vm.Read(bufferNext, 8)) == 0,
+			"three zero buffered words reached %#x with writes %+x", complete.PC, complete.Writes)
 	}
 }

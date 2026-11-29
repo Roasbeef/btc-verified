@@ -296,6 +296,9 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.WriteBarrier.Work.reaches_cursor_reset
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.WriteBarrier.Work.selects_shading_path
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.WriteBarrier.Work.zero_shade_reaches_scan_header
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.WriteBarrier.Work.skips_first_zero_word
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.WriteBarrier.Work.skips_zero_word
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.WriteBarrier.Work.three_zero_words_reach_exit
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.calls_constructor
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.Constructor.returns_initialized
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.Constructor.read_resultMemory
@@ -355,6 +358,8 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.AssignFirstCopyCall.reaches_first_key_copy
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.TypedCopy.calls_runtime_typed_copy
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.RuntimeTypedCopy.calls_one_byte_memmove
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.Memmove.copies_one_byte_and_returns
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.Memmove.copies_one_byte_forward_and_returns
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.decode16_direct_push_alu
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.directPushTwo_reaches_payload
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.directPushTwo_reaches_cursor
@@ -362,6 +367,8 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.directPushTwo_publishes_length
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.directPushTwo_publishes_pointer
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.directPushTwo_success_return
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.directPushTwo_finishes
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.directPushTwo_independent_read
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.ProbeSequence.visits_once
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.ProbeSequence.reaches_vacancy
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.MapKeys.contains_eq
