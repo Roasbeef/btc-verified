@@ -54,6 +54,31 @@ theorem ofU8_encode_uint64 (x : BitVec 64) :
 @[simp] theorem length_ofU8_encode_uint64 (x : UInt64) : (ofU8 (Codec.encode x)).length = 8 := by
   simp [Codec.encode, encodeBitVecLE, ofU8]
 
+/-- `SIGHASH_ANYONECANPAY` of a Go hash-type word is Go's
+`hashType & SigHashAnyOneCanPay != 0`. -/
+theorem anyoneCanPay_ofBitVec (h : BitVec 32) :
+    Script.Sighash.anyoneCanPay (UInt32.ofBitVec h) = !decide (h &&& W32 128 = W32 0) := by
+  simp only [Script.Sighash.anyoneCanPay, bne, W32]
+  congr 1
+  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← UInt32.toBitVec_inj]
+  rfl
+
+/-- `SIGHASH_SINGLE` of a Go hash-type word is Go's
+`hashType & sigHashMask == SigHashSingle`. -/
+theorem isSingle_ofBitVec (h : BitVec 32) :
+    Script.Sighash.isSingle (UInt32.ofBitVec h) = decide (h &&& W32 31 = W32 3) := by
+  simp only [Script.Sighash.isSingle, Script.Sighash.baseType, W32]
+  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← UInt32.toBitVec_inj]
+  rfl
+
+/-- `SIGHASH_NONE` of a Go hash-type word is Go's
+`hashType & sigHashMask == SigHashNone`. -/
+theorem isNone_ofBitVec (h : BitVec 32) :
+    Script.Sighash.isNone (UInt32.ofBitVec h) = decide (h &&& W32 31 = W32 2) := by
+  simp only [Script.Sighash.isNone, Script.Sighash.baseType, W32]
+  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← UInt32.toBitVec_inj]
+  rfl
+
 /-- An outpoint encodes to its txid's 32 bytes and its index's four. -/
 theorem encode_outPoint (op : OutPoint) :
     Codec.encode op = op.txid.bytes ++ Codec.encode op.vout := rfl

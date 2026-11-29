@@ -117,6 +117,16 @@ inductive BinaryWriteData [GooseExts] [GoGlobalContext] : GoInterface → List w
       BinaryWriteData (interface.mkOk txscript.v2.SigHashType.ty #x)
         (ofU8 (Codec.encode (UInt32.ofBitVec x)))
 
+/-- Whether a script is a version-0 pay-to-witness-pubkey-hash program:
+`OP_0 OP_DATA_20` and 20 bytes. -/
+def isP2WPKHProgram [GooseExts] (s : List w8) : Bool :=
+  s.length == 22 && s[0]? == some (W8 0) && s[1]? == some (W8 0x14)
+
+/-- Whether a script is a version-1 (Taproot) witness program: `OP_1
+OP_DATA_32` and 32 bytes. -/
+def isP2TRProgram [GooseExts] (s : List w8) : Bool :=
+  s.length == 34 && s[0]? == some (W8 0x51) && s[1]? == some (W8 0x20)
+
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {hlc : HasLC} (GF : BundledGFunctors) [hG : HeapGS hlc GF]
@@ -233,14 +243,13 @@ Cross-check. Go (`chainhash/hashfuncs.go`): `h := sha256.New();
 _ = serialize(h); buf := make([]byte, 0, HashSize); first := h.Sum(buf);
 h.Reset(); h.Write(first); res := h.Sum(buf); return *(*Hash)(res)`. -/
 def DoubleHashRawContract : Prop :=
-  ∀ (serialize : val) (P : IProp GF) (Q : List w8 → IProp GF) (Φ : val → IProp GF),
-    P -∗
-    (∀ (ii : GoInterfaceOk) (S : List w8 → IProp GF), writeSpec GF ii S -∗ S [] -∗ P -∗
-      WP (App (Val serialize) (Val #(interface.ok ii)))
-        {{ v, ∃ (bs : List w8) (err : GoInterface), ⌜v = #err⌝ ∗ S bs ∗ Q bs }}) -∗
-    (∀ bs : List w8,
-      Q bs -∗ Φ #(array.mk 32 (ofU8 (Sha256.sha256d (toU8 bs))) : chainhash.v2.Hash)) -∗
-    WP (App (Val #(functions chainhash.v2.DoubleHashRaw [])) (Val serialize)) {{ Φ }}
+  ∀ (serialize : val) (P : IProp GF) (Q : List w8 → IProp GF),
+    {{ P ∗ (∀ (ii : GoInterfaceOk) (S : List w8 → IProp GF), writeSpec GF ii S -∗ S [] -∗ P -∗
+        WP (App (Val serialize) (Val #(interface.ok ii)))
+          {{ v, ∃ (bs : List w8) (err : GoInterface), ⌜v = #err⌝ ∗ S bs ∗ Q bs }}) }}
+      (App (Val #(functions chainhash.v2.DoubleHashRaw [])) (Val serialize))
+    {{ (bs : List w8), RET #(array.mk 32 (ofU8 (Sha256.sha256d (toU8 bs))) : chainhash.v2.Hash);
+        Q bs }}
 
 /-! ### Group 3: the `wire/v2` workers the snapshot lacks -/
 
@@ -314,10 +323,47 @@ def SerializeNoWitnessContract : Prop :=
         (Val #(interface.ok ii)))
     {{ RET #interface.nil; S (bs ++ ofU8 (Codec.encode body)) ∗ msgTxBodyAt (GF := GF) q m body }}
 
+/-! ### Group 4: `txscript/standard.go` helpers outside the snapshot
+
+The snapshot translates `script.go` but not `standard.go`, whose script
+template matchers `script.go` (`IsPayToTaproot`) and `sighash.go` call. They
+are byte comparisons, assumed here against `isP2WPKHProgram` and
+`isP2TRProgram`. Go (`standard.go`, fork f437783):
+`extractWitnessPubKeyHash(s)` is `s[2:22]` when `len(s) == 22 && s[0] == OP_0
+&& s[1] == OP_DATA_20`, else `nil`; `isWitnessPubKeyHashScript(s)` is
+`extractWitnessPubKeyHash(s) != nil`; `isWitnessTaprootScript(s)` is
+`extractWitnessV1KeyBytes(s) != nil`, which is `s[2:34]` when `len(s) == 34 &&
+s[0] == OP_1 && s[1] == OP_DATA_32`. -/
+
+/-- `isWitnessPubKeyHashScript(s)` returns whether the slice's bytes are a
+P2WPKH program, `OP_0 OP_DATA_20 <20 bytes>`. -/
+def IsWitnessPubKeyHashScriptContract : Prop :=
+  ∀ (s : GoSlice) (d : List w8) (dq : DFrac),
+    {{ (s ↦*{dq} d : IProp GF) }}
+      (App (Val #(functions txscript.v2.isWitnessPubKeyHashScript [])) (Val #s))
+    {{ RET #(isP2WPKHProgram d); s ↦*{dq} d }}
+
+/-- `extractWitnessPubKeyHash(s)` of a read-only P2WPKH program returns its
+20-byte key hash, a read-only subslice. -/
+def ExtractWitnessPubKeyHashContract : Prop :=
+  ∀ (s : GoSlice) (d : List w8),
+    isP2WPKHProgram d = true →
+    {{ (s ↦*□ d : IProp GF) }}
+      (App (Val #(functions txscript.v2.extractWitnessPubKeyHash [])) (Val #s))
+    {{ (r : GoSlice), RET #r; r ↦*□ d.drop 2 }}
+
+/-- `isWitnessTaprootScript(s)` returns whether the slice's bytes are a P2TR
+program, `OP_1 OP_DATA_32 <32 bytes>`. -/
+def IsWitnessTaprootScriptContract : Prop :=
+  ∀ (s : GoSlice) (d : List w8) (dq : DFrac),
+    {{ (s ↦*{dq} d : IProp GF) }}
+      (App (Val #(functions txscript.v2.isWitnessTaprootScript [])) (Val #s))
+    {{ RET #(isP2TRProgram d); s ↦*{dq} d }}
+
 end
 
 /-- The contracts the sighash proofs assume, in one structure: the digest
-state predicate and the eleven contracts of groups 1–3. -/
+state predicate and the contracts of groups 1–4. -/
 structure SighashContracts [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
     {hlc : HasLC} (GF : BundledGFunctors) [HeapGS hlc GF] [go.Semantics]
     [bytes.Buffer.TypeAssumptions] [bytes.readOp.TypeAssumptions]
@@ -352,6 +398,12 @@ structure SighashContracts [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalC
   writeVarBytesBuf : WriteVarBytesBufContract GF
   /-- `wire.MsgTx.SerializeNoWitness`. -/
   serializeNoWitness : SerializeNoWitnessContract GF
+  /-- `txscript.isWitnessPubKeyHashScript` (not in the snapshot). -/
+  isWitnessPubKeyHashScript : IsWitnessPubKeyHashScriptContract GF
+  /-- `txscript.extractWitnessPubKeyHash` (not in the snapshot). -/
+  extractWitnessPubKeyHash : ExtractWitnessPubKeyHashContract GF
+  /-- `txscript.isWitnessTaprootScript` (not in the snapshot). -/
+  isWitnessTaprootScript : IsWitnessTaprootScriptContract GF
 
 end
 end TxscriptSighash

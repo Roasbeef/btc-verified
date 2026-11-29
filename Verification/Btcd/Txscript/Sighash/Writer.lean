@@ -113,6 +113,52 @@ theorem buffer_writeSpec (hWrite : BufferWriteContract GF) (l : Loc) :
   iintro ⟨HS, Hsl⟩
   iapply HΦ $$ HS Hsl
 
+/-- Writing the prefix `a[:k]` of a local array `a` of `n` bytes (owned as the
+full slice `a[:]`) appends the first `k` bytes and gives the array back. This
+is the `w.Write(scratch[:4])` step after a `PutUint32(scratch[:], …)`. -/
+theorem writeSpec_prefix (ii : GoInterfaceOk) (S : List w8 → IProp GF) (bs : List w8)
+    (p : Loc) (xs : List w8) (k n : Int) (hk : 0 ≤ k ∧ k ≤ n) (hn : (xs.length : Int) = n)
+    (hn63 : n < 2 ^ 63) :
+    {{ writeSpec GF ii S ∗ S bs ∗ slice.mk p (W64 n) (W64 n) ↦* xs }}
+      (App (Val #(methods ii.ty go!"Write" ii.v))
+        (Val #(slice.mk (arrayIndexRef w8 (sint.Z (W64 0)) p) (W64 k - W64 0) (W64 n - W64 0))))
+    {{ RET (PairV #(W64 ((xs.take k.toNat).length : Int)) #interface.nil);
+        S (bs ++ xs.take k.toNat) ∗ slice.mk p (W64 n) (W64 n) ↦* xs }} := by
+  iintro %Φ ⟨#Hw, HS, Hsl⟩ HΦ
+  have hkz : sint.Z (W64 k) = k := by word
+  have hnz : sint.Z (W64 n) = n := by word
+  icases (ownSlice_split_all (W64 k) (slice.mk p (W64 n) (W64 n)) (DFrac.own 1) xs
+    ⟨by rw [hkz]; omega, by simp only; rw [hkz, hnz]; omega⟩).1 $$ Hsl with ⟨H1, H2⟩
+  have hnat : sint.nat (W64 k) = k.toNat := by word
+  rw [hnat]
+  rw [show slice.mk (arrayIndexRef w8 (sint.Z (W64 0)) p) (W64 k - W64 0) (W64 n - W64 0) =
+    slice.slice (slice.mk p (W64 n) (W64 n)) w8 (W64 0) (W64 k) from rfl]
+  unfold writeSpec
+  iapply Hw $$ HS H1
+  inext
+  iintro HS H1
+  iapply HΦ
+  iframe HS
+  iapply (ownSlice_split_all (W64 k) (slice.mk p (W64 n) (W64 n)) (DFrac.own 1) xs
+    ⟨by rw [hkz]; omega, by simp only; rw [hkz, hnz]; omega⟩).2
+  rw [hnat]
+  iframe
+
+/-- Given a writer, writing a slice `d` owned at any fraction appends its bytes;
+`writeSpec` as a triple. -/
+theorem writeSpec_write (ii : GoInterfaceOk) (S : List w8 → IProp GF) (bs : List w8)
+    (sl : GoSlice) (dq : DFrac) (d : List w8) :
+    {{ writeSpec GF ii S ∗ S bs ∗ sl ↦*{dq} d }}
+      (App (Val #(methods ii.ty go!"Write" ii.v)) (Val #sl))
+    {{ RET (PairV #(W64 (d.length : Int)) #interface.nil); S (bs ++ d) ∗ sl ↦*{dq} d }} := by
+  iintro %Φ ⟨#Hw, HS, Hsl⟩ HΦ
+  unfold writeSpec
+  iapply Hw $$ HS Hsl
+  inext
+  iintro HS Hsl
+  iapply HΦ
+  iframe
+
 variable [encoding.binary.littleEndian.TypeAssumptions]
 
 /-- Discharge the bounds check of a constant `IndexRef` (Perennial's
@@ -179,6 +225,98 @@ theorem wpPutUint32 (le : encoding.binary.littleEndian) (b : GoSlice) (space rem
   iapply HΦ
   simp only [List.cons_append, List.set_cons_succ, List.set_cons_zero]
   rw [show UInt32.ofBitVec x = ⟨x⟩ from rfl, ofU8_encode_uint32]
+  simp only [List.nil_append, List.cons_append]
+  iexact Hb
+
+/-- With the initialized `binary.LittleEndian` variable, `PutUint64(b, x)` on a
+slice of at least eight bytes overwrites the first eight with the Lean codec's
+bytes of `x`. -/
+theorem wpPutUint64 (le : encoding.binary.littleEndian) (b : GoSlice) (space rem : List w8)
+    (x : w64) (hlen : space.length = 8) :
+    {{ (globalAddr encoding.binary.LittleEndian ↦□ le ∗ b ↦* (space ++ rem) : IProp GF) }}
+      (App (App (Val (globalAddr encoding.binary.LittleEndian @!!
+        go.GoType.PointerType encoding.binary.littleEndian.ty @!! go!"PutUint64")) (Val #b))
+        (Val #x))
+    {{ RET #(); b ↦* (ofU8 (Codec.encode (UInt64.ofBitVec x)) ++ rem) }} := by
+  obtain ⟨w0, w1, w2, w3, w4, w5, w6, w7, rfl⟩ :
+      ∃ w0 w1 w2 w3 w4 w5 w6 w7, space = [w0, w1, w2, w3, w4, w5, w6, w7] := by
+    match space, hlen with
+    | [w0, w1, w2, w3, w4, w5, w6, w7], _ => exact ⟨w0, w1, w2, w3, w4, w5, w6, w7, rfl⟩
+  wp_start as ⟨#Hle, Hb⟩
+  ihave %Hlen := ownSlice_len _ _ _ $$ Hb
+  wp_auto
+  wp_method_call
+  wp_auto
+  idx_if
+  wp_apply wp_load_slice_index b _ _ _ w7 (by decide) $$ [Hb] with Hb
+  · iframe Hb; ipureintro; rfl
+  (try wp_auto)
+  idx_if
+  wp_pures
+  wp_apply wp_store_slice_index b _ _ _ $$ [Hb] with Hb
+  · iframe Hb; ipureintro
+    simp (disch := decide) only [sint_W64_lit']
+    simp only [List.length_append, List.length_cons, List.length_nil]
+    omega
+  (try wp_auto)
+  idx_if
+  wp_pures
+  wp_apply wp_store_slice_index b _ _ _ $$ [Hb] with Hb
+  · iframe Hb; ipureintro
+    simp (disch := decide) only [sint_W64_lit']
+    simp only [List.length_set, List.length_append, List.length_cons, List.length_nil]
+    omega
+  (try wp_auto)
+  idx_if
+  wp_pures
+  wp_apply wp_store_slice_index b _ _ _ $$ [Hb] with Hb
+  · iframe Hb; ipureintro
+    simp (disch := decide) only [sint_W64_lit']
+    simp only [List.length_set, List.length_append, List.length_cons, List.length_nil]
+    omega
+  (try wp_auto)
+  idx_if
+  wp_pures
+  wp_apply wp_store_slice_index b _ _ _ $$ [Hb] with Hb
+  · iframe Hb; ipureintro
+    simp (disch := decide) only [sint_W64_lit']
+    simp only [List.length_set, List.length_append, List.length_cons, List.length_nil]
+    omega
+  (try wp_auto)
+  idx_if
+  wp_pures
+  wp_apply wp_store_slice_index b _ _ _ $$ [Hb] with Hb
+  · iframe Hb; ipureintro
+    simp (disch := decide) only [sint_W64_lit']
+    simp only [List.length_set, List.length_append, List.length_cons, List.length_nil]
+    omega
+  (try wp_auto)
+  idx_if
+  wp_pures
+  wp_apply wp_store_slice_index b _ _ _ $$ [Hb] with Hb
+  · iframe Hb; ipureintro
+    simp (disch := decide) only [sint_W64_lit']
+    simp only [List.length_set, List.length_append, List.length_cons, List.length_nil]
+    omega
+  (try wp_auto)
+  idx_if
+  wp_pures
+  wp_apply wp_store_slice_index b _ _ _ $$ [Hb] with Hb
+  · iframe Hb; ipureintro
+    simp (disch := decide) only [sint_W64_lit']
+    simp only [List.length_set, List.length_append, List.length_cons, List.length_nil]
+    omega
+  (try wp_auto)
+  idx_if
+  wp_pures
+  wp_apply wp_store_slice_index b _ _ _ $$ [Hb] with Hb
+  · iframe Hb; ipureintro
+    simp (disch := decide) only [sint_W64_lit']
+    simp only [List.length_set, List.length_append, List.length_cons, List.length_nil]
+    omega
+  iapply HΦ
+  simp only [List.cons_append, List.set_cons_succ, List.set_cons_zero]
+  rw [show UInt64.ofBitVec x = ⟨x⟩ from rfl, ofU8_encode_uint64]
   simp only [List.nil_append, List.cons_append]
   iexact Hb
 

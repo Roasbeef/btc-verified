@@ -65,11 +65,8 @@ import BtcVerified.Script.Sighash.Taproot
   Lean constructors' side conditions (non-empty inputs, some non-empty
   witness) are exactly what BIP144 needs for the wire form to be canonical.
   A Go transaction with no inputs is represented only when it also has no
-  outputs (`Tx.empty`); a zero-input transaction *with* outputs has no Lean
-  representative, since no wire encoding decodes to it (the `0x00` input
-  count is the SegWit marker). It never reaches a signature hash:
-  `CheckTransactionSanity` rejects a transaction without inputs, and every
-  sighash needs an input at the signed index.
+  outputs (`Tx.empty`); the triples that use `ownMsgTx` therefore assume a
+  transaction of one of these shapes.
 
   ## Integer widths
 
