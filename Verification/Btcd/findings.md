@@ -17,14 +17,14 @@ The Go-side behaviour in findings 3 and 5 was confirmed by executing the fork. T
 | # | Finding | Reachable by a spend | Status |
 | --- | --- | --- | --- |
 | 1 | Schnorr `s >= n` accepted | Only with a signature whose `s` is below about 2^128 | Fixed in the fork (`8bd1354`) |
-| 2 | TapTweak `>= n` reduced instead of failing | Needs a tweak hash above `n`, about 2^-128 | Fixed on the engine path (`f437783`); exported helpers in progress |
-| 3 | Pre-BIP66 parser rejects long-form lengths Core accepts | Yes, with strict DER off | Fix in progress: port Core's lax parser |
-| 4 | Pre-BIP66 parser rejects a mismatched sequence length Core ignores | Yes, with strict DER off | Fix in progress with finding 3 |
-| 5 | DER parser accepts a trailing byte | No: the engine's BIP66 check rejects first | Recorded; removed by the single-parser change if adopted |
-| 6 | Tweaked key at infinity returned as a zero key | Needs a discrete logarithm | Fixed on the engine path (`ccd09aa`); exported helpers in progress |
-| 7 | Low-S normalisation differs between Go and the rule | No verdict differs if the curve group law holds | Carried as a named hypothesis; [issue #5](https://github.com/Roasbeef/btc-verified/issues/5) |
+| 2 | TapTweak `>= n` reduced instead of failing | Needs a tweak hash above `n`, about 2^-128 | Fixed on the engine path (`f437783`) and in the exported helpers (`69a775c`) |
+| 3 | Pre-BIP66 parser rejects long-form lengths Core accepts | Yes, with strict DER off | Fixed in the fork (`d423ffd`): one port of Core's lax parser for every signature |
+| 4 | Pre-BIP66 parser rejects a mismatched sequence length Core ignores | Yes, with strict DER off | Fixed with finding 3 (`d423ffd`) |
+| 5 | DER parser accepts a trailing byte | No: the engine's BIP66 check rejects first | Gone since `d423ffd`: the strict path uses the lax parser behind the unchanged BIP66 check |
+| 6 | Tweaked key at infinity returned as a zero key | Needs a discrete logarithm | Fixed on the engine path (`ccd09aa`) and in the exported helpers (`69a775c`) |
+| 7 | Low-S normalisation differs between Go and the rule | No verdict differs if the curve group law holds | The fork normalises `s` like Core since `d423ffd`; the Lean triples still carry the hypothesis until they are re-proved on the new snapshot |
 | 8 | Hash and message length preconditions | No: the engine always passes 32 bytes | Stated as contract preconditions |
-| 9 | Goose passes `int32` slice bounds unconverted | Not a behaviour difference | Assumption `SliceInt32Semantics`; fork change in progress |
+| 9 | Goose passes `int32` slice bounds unconverted | Not a behaviour difference | Fork uses `int` bounds since `c0e786e`; the assumption stays until the proofs move to the new snapshot |
 | 10 | `RotN` wraps in `int32` | No: the engine calls it with 1 or 2 | Bound stated as a hypothesis |
 | 11 | `scriptNum.Bytes` panics on the minimum 64-bit integer | Open: handler proofs must show operands cannot reach it | Precondition on `wpBytes` and `wpPushInt` |
 
@@ -38,13 +38,13 @@ Upstream btcd fixed this in commit `83d081a` (7 July 2026), the commit directly 
 
 BIP341 says to fail if the tweak `t = TapTweak(P || root)` is at or above the group order. `txscript.ComputeTaprootOutputKey` calls `SetBytes` on the tweak and ignores the overflow result. Upstream master still does. Triggering it needs a tagged hash above `n`, about 2^-128.
 
-The engine path fails the commitment since `f437783`. The exported helpers `ComputeTaprootOutputKey`, `ComputeTaprootKeyNoScript`, `TweakTaprootPrivKey`, `VerifyTaprootLeafCommitment` and `TapscriptProof.ToControlBlock` are off the engine path and are being fixed in the fork's second round. [Lean rule](../../BtcVerified/Script/Taproot/Tweak.lean)
+The engine path fails the commitment since `f437783`. The exported helpers `ComputeTaprootOutputKey`, `ComputeTaprootKeyNoScript`, `TweakTaprootPrivKey`, `VerifyTaprootLeafCommitment` and `TapscriptProof.ToControlBlock` are off the engine path. Since `69a775c` they follow BIP341: each has an error-returning `…Checked` variant that in-tree callers use, and the old functions return nil in the failure case and are deprecated. [Lean rule](../../BtcVerified/Script/Taproot/Tweak.lean)
 
 ## 3 · The pre-BIP66 parser rejects long-form lengths
 
 Input: `30 81 06 02 01 01 02 01 01`, a signature whose sequence length uses the one-byte long form. Bitcoin Core parses every ECDSA signature with `ecdsa_signature_parse_der_lax`, which reads this as `(r, s) = (1, 1)`. btcd's path for signatures when strict DER is off (btcec's `parseSig` with `der = false`) rejects it; `ECDSASignatureParsesBER` returns false on the fork. An integer length byte at or above `0x80` is likewise read as a short length by btcd and as a long-form prefix by Core.
 
-This matters only when the DERSIG flag is off, that is for blocks before BIP66 activated. Mainnet history is fixed and btcd syncs it, so no existing block is affected; a network where BIP66 is not active from the start could be. Where `r` is the x coordinate of a curve point, a key can be recovered under which `(r, s)` verifies, so verdicts do differ on such inputs. The fork is replacing this path with a Go port of Core's lax parser, written so that Goose translates it and it can be proved equal to `Der.parseLax`. [Witness theorems](Txscript/Crypto/Spec.lean) (`parseLax_longForm`, `parseSignature_longForm`) · [Lean parser](../../BtcVerified/Crypto/Secp256k1/Der.lean)
+This matters only when the DERSIG flag is off, that is for blocks before BIP66 activated. Mainnet history is fixed and btcd syncs it, so no existing block is affected; a network where BIP66 is not active from the start could be. Where `r` is the x coordinate of a curve point, a key can be recovered under which `(r, s)` verifies, so verdicts do differ on such inputs. Since `d423ffd` the fork parses every ECDSA signature with `parseDERLax`, a clause-by-clause Go port of Core's parser that Goose translates with its body, so it can be proved equal to `Der.parseLax`. The strict path keeps the engine's BIP66 check in front of the same parser, as Core does. This loosens pre-BIP66 parsing to match Core. The 6,735-spend verdict corpus is unchanged, and a 300,000-input differential test compares the port with a second rendering of Core's C code. The trusted ECDSA leaf shrank to `ECDSAVerifyRS(pubKey, hash, r, s)` with `r` and `s` already range-checked. The Lean proof of the port against `Der.parseLax` is not yet written. [Witness theorems](Txscript/Crypto/Spec.lean) (`parseLax_longForm`, `parseSignature_longForm`) · [Lean parser](../../BtcVerified/Crypto/Secp256k1/Der.lean)
 
 ## 4 · The pre-BIP66 parser rejects a sequence length that does not match
 
@@ -56,7 +56,7 @@ Input: `30 06 02 01 01 02 01 01 00`. btcec's DER parser accepts it; `Der.isStric
 
 ## 6 · A tweaked key at infinity is returned as a zero key
 
-If `P + t·G` is the point at infinity, BIP341 and Core fail. The fork's `taprootOutputKeyFromTweak` returned a zero key with even parity and no error, so the engine would have compared 32 zero bytes with the witness program. Reaching it needs `t = -log(P)` where `t` is itself the tweak hash of `P`; no input is known. Fixed on the engine path in `ccd09aa`, with a constructed test (`d` known, `t = n - d`). The exported helpers of finding 2 have the same behaviour and are in the same fix. Witness: `outputKeyOfPoint_infinity`.
+If `P + t·G` is the point at infinity, BIP341 and Core fail. The fork's `taprootOutputKeyFromTweak` returned a zero key with even parity and no error, so the engine would have compared 32 zero bytes with the witness program. Reaching it needs `t = -log(P)` where `t` is itself the tweak hash of `P`; no input is known. Fixed on the engine path in `ccd09aa`, with a constructed test (`d` known, `t = n - d`). The exported helpers of finding 2 had the same behaviour and were fixed with them in `69a775c`. Witness: `outputKeyOfPoint_infinity`.
 
 ## 7 · Low-S normalisation
 
@@ -68,7 +68,7 @@ For an ECDSA hash that is not 32 bytes, the library uses the first `min(len, 32)
 
 ## 9 · Goose passes `int32` slice bounds unconverted
 
-`stack.nipN` slices with `int32` bounds (`s.stk[:sz-1]`). Goose converts an index expression to `int` but not slice bounds, and Perennial's slice rule only steps on 64-bit bounds, so the translated `nipN` cannot step in the model. This is a gap in the tools, not a difference in behaviour. The stack proofs carry the missing rule as the typeclass hypothesis `SliceInt32Semantics`. The fork's second round changes those bounds to `int`, after which the hypothesis can be dropped; the upstream fix belongs in Goose. [Hypothesis](Txscript/Stack/SliceInt32.lean)
+`stack.nipN` slices with `int32` bounds (`s.stk[:sz-1]`). Goose converts an index expression to `int` but not slice bounds, and Perennial's slice rule only steps on 64-bit bounds, so the translated `nipN` cannot step in the model. This is a gap in the tools, not a difference in behaviour. The stack proofs carry the missing rule as the typeclass hypothesis `SliceInt32Semantics`. Fork commit `c0e786e` changes those bounds to `int` in `nipN`, `PeekByteArray`, the tokenizer and the opcode-removal helpers. The hypothesis can be dropped once the proofs are moved to a snapshot of that commit; the upstream fix belongs in Goose. [Hypothesis](Txscript/Stack/SliceInt32.lean)
 
 ## 10 · `RotN` wraps in `int32`
 
