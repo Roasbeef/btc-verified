@@ -127,6 +127,101 @@ theorem refines_opcodeDrop [FuncUnfold txscript.v2.opcodeDrop [] txscript.v2.opc
     (by intro v hv; subst hv; decide)
     (by intro v hv ctx data nextByte s; subst hv; exact applyShuffle_eq_liftStack .drop s)
 
+/-- `opcodeToAltStack` refines `OP_TOALTSTACK` for every flag word. -/
+theorem refines_opcodeToAltStack
+    [FuncUnfold txscript.v2.opcodeToAltStack [] txscript.v2.opcodeToAltStack.impl]
+    (I : TokenizerRep GF) (X : ExtrasRep GF) :
+    HandlerRefines I X (fun _ _ => True) txscript.v2.opcodeToAltStack (· = W8 0x6b) := by
+  intro vm opp dataSl F ctx s value name data _ hv hpre
+  subst hv
+  have hexec := runOpcode_of_not_conditional hpre.reachable (by decide)
+  rw [show Opcode.ofByte (UInt8.ofBitVec (W8 0x6b)) = .toAltStack by decide,
+    runOpcode_of_executing hexec]
+  have hsmall := hpre.small
+  wp_start as ⟨Heng, #Hop, #Hdata⟩
+  icases ownEngine_stacks I X vm F ctx s $$ Heng with ⟨Hd, Ha, %Hrel, Hclose⟩
+  wp_auto
+  wp_apply wpPopByteArray (dstackRef vm) F.mode.dstackMinimal (s.stack.map ofU8)
+    (by simp only [List.length_map]; omega) $$ [$Hd] as %so %err Hpost
+  simp only [execute]
+  cases hst : s.stack with
+  | nil =>
+    simp only [List.map_nil]
+    icases Hpost with ⟨%Herr, Hd⟩
+    obtain ⟨rfl, rfl⟩ := Herr
+    simp only [stackError]
+    wp_auto
+    iapply HΦ
+    rw [handlerPost_error]
+    isplitr
+    · ipureintro; exact stackError_ne_nil _
+    · iexists { s with stack := [], altStack := s.altStack }
+      ispecialize Hclose $$ %([] : List (List UInt8)) %s.altStack
+      iapply Hclose $$ [Hd] [$Ha]
+      iExactEq Hd; rfl
+  | cons a rest =>
+    rw [hst] at hsmall
+    simp only [List.map_cons]
+    icases Hpost with ⟨%Herr, #Hso, Hd⟩
+    subst Herr
+    wp_auto
+    wp_apply wpPushByteArray (astackRef vm) F.mode.astackMinimal (s.altStack.map ofU8) so
+      (ofU8 a) $$ [$Ha $Hso] as Ha
+    iapply HΦ
+    rw [handlerPost_ok]
+    isplitr
+    · ipureintro; rfl
+    · ispecialize Hclose $$ %rest %(a :: s.altStack)
+      iapply Hclose $$ [$Hd] [Ha]
+      iExactEq Ha; rfl
+
+/-- `opcodeFromAltStack` refines `OP_FROMALTSTACK` for every flag word. -/
+theorem refines_opcodeFromAltStack
+    [FuncUnfold txscript.v2.opcodeFromAltStack [] txscript.v2.opcodeFromAltStack.impl]
+    (I : TokenizerRep GF) (X : ExtrasRep GF) :
+    HandlerRefines I X (fun _ _ => True) txscript.v2.opcodeFromAltStack (· = W8 0x6c) := by
+  intro vm opp dataSl F ctx s value name data _ hv hpre
+  subst hv
+  have hexec := runOpcode_of_not_conditional hpre.reachable (by decide)
+  rw [show Opcode.ofByte (UInt8.ofBitVec (W8 0x6c)) = .fromAltStack by decide,
+    runOpcode_of_executing hexec]
+  have hsmall := hpre.small
+  wp_start as ⟨Heng, #Hop, #Hdata⟩
+  icases ownEngine_stacks I X vm F ctx s $$ Heng with ⟨Hd, Ha, %Hrel, Hclose⟩
+  wp_auto
+  wp_apply wpPopByteArray (astackRef vm) F.mode.astackMinimal (s.altStack.map ofU8)
+    (by simp only [List.length_map]; omega) $$ [$Ha] as %so %err Hpost
+  simp only [execute]
+  cases hst : s.altStack with
+  | nil =>
+    simp only [List.map_nil]
+    icases Hpost with ⟨%Herr, Ha⟩
+    obtain ⟨rfl, rfl⟩ := Herr
+    simp only [stackError]
+    wp_auto
+    iapply HΦ
+    rw [handlerPost_error]
+    isplitr
+    · ipureintro; exact stackError_ne_nil _
+    · iexists { s with stack := s.stack, altStack := [] }
+      ispecialize Hclose $$ %s.stack %([] : List (List UInt8))
+      iapply Hclose $$ [$Hd] [Ha]
+      iExactEq Ha; rfl
+  | cons a rest =>
+    simp only [List.map_cons]
+    icases Hpost with ⟨%Herr, #Hso, Ha⟩
+    subst Herr
+    wp_auto
+    wp_apply wpPushByteArray (dstackRef vm) F.mode.dstackMinimal (s.stack.map ofU8) so
+      (ofU8 a) $$ [$Hd $Hso] as Hd
+    iapply HΦ
+    rw [handlerPost_ok]
+    isplitr
+    · ipureintro; rfl
+    · ispecialize Hclose $$ %(a :: s.stack) %rest
+      iapply Hclose $$ [Hd] [$Ha]
+      iExactEq Hd; rfl
+
 end
 
 end TxscriptEngine
