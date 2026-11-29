@@ -78,8 +78,11 @@ then checks both values of the linked shading flag: zero reaches +100 and
 nonzero reaches +124 with no further memory writes. The zero case continues
 to the common scan header at +184 with two exact stack stores. Three zero
 buffered words then take three finite skip iterations and reach the exit
-branch at +648 with no additional writes.
-[Replay](onebyte/flush.go) · [Branch theorem](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkPrefix.lean) · [Reset theorem](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkThroughReset.lean) · [Shading theorem](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkShadeBranch.lean) · [Zero path](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkZeroShade.lean) · [Scan proof](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkScanFirst.lean)
+branch at +648 with no additional writes. With x9 zero, the linked exit
+calls `runtime.(*gcWork).putObjBatch` at `0x3fba0`. The guest maps that
+symbol from the pinned ELF and stops before its first instruction; the
+callee's effects remain open.
+[Replay](onebyte/flush.go) · [Branch theorem](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkPrefix.lean) · [Reset theorem](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkThroughReset.lean) · [Shading theorem](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkShadeBranch.lean) · [Zero path](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkZeroShade.lean) · [Exit call](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkZeroExit.lean)
 
 The `tokenizer` driver replays the concrete `02 aa bb` direct-push branch
 from `Next+206` to +244. It checks both frame stores, cursor three, exact
@@ -88,9 +91,10 @@ when disabled or the linked trampoline at `0x282080` when enabled. The
 disabled continuation writes the opcode record and two-byte payload length
 and capacity, then the payload pointer, and returns true through the linked
 epilogue. A Lean theorem composes the disabled path from the represented
-width branch through RET, under explicit post-store readbacks. The bridge
+width branch through RET. An entry theorem derives those post-store readbacks
+from initial values and separation. The bridge
 from final heap fields to the independent token remains open.
-[Replay](tokenizer/direct_push.go) · [Cursor theorem](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectPayload.lean) · [Barrier theorem](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectBarrierChoice.lean) · [Composed return](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectComplete.lean)
+[Replay](tokenizer/direct_push.go) · [Cursor theorem](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectPayload.lean) · [Barrier theorem](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectBarrierChoice.lean) · [Entry readbacks](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectReadbacks.lean)
 
 ## Check the strict boundary independently
 
@@ -114,9 +118,11 @@ to `runtime.memmove`, checking one-byte size, arguments, its 40-byte frame,
 and unchanged map heap. The first insertion's destination is below its
 source, so the guest executes the forward one-byte path through RET. The
 Lean theorem and replay check its single byte store, pointer increments,
-zero remaining length and return frame. The backward address-order theorem
-is separate and was not exercised by this fixture. The typed-copy and map
-insertion returns remain open. [Wrapper theorem](../../../BtcVerified/Impl/Btcd/RiscV/SuccessTypedCopy.lean) · [Runtime prefix](../../../BtcVerified/Impl/Btcd/RiscV/SuccessRuntimeTypedCopyPrefix.lean) · [Byte-copy proof](../../../BtcVerified/Impl/Btcd/RiscV/SuccessMemmoveOneByte.lean) · [Guest checkpoint](successscan/initialize.go)
+zero remaining length and return frame. The guest then checks the linked
+`runtime.typedmemmove` epilogue to the wrapper return address with no new
+stores; a Lean theorem composes that path. The backward address-order theorem
+is separate and was not exercised by this fixture. The wrapper and map
+insertion returns remain open. [Wrapper theorem](../../../BtcVerified/Impl/Btcd/RiscV/SuccessTypedCopy.lean) · [Typed-copy return](../../../BtcVerified/Impl/Btcd/RiscV/SuccessTypedCopyReturn.lean) · [Guest checkpoint](successscan/initialize.go)
 
 The negative control changes the signed branch from `BLT x6,x7` to
 `BGE x7,x6` in a temporary image and updates its decode annotation.

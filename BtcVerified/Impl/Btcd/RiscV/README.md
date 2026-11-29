@@ -69,12 +69,13 @@ record and two-byte payload length and capacity, reaching `Next+304`. A second
 local theorem writes the payload pointer and reaches the success epilogue at
 +340; a third follows that epilogue through RET, returning true. A composed
 theorem connects these disabled-barrier segments from the represented width
-branch, with exact final memory and restored stack. Its post-store flag,
-record-width and saved-return readbacks are caller premises. A separate
+branch, with exact final memory and restored stack. A further theorem derives
+the post-store flag, record-width and saved-return reads from entry values
+and separation of the intervening stores. A separate
 theorem checks the literal independent `Token.read` result; connecting that
 abstract token to final heap readbacks remains open. The compressed shift and
 subtract instructions on this path are decoded from the pinned ELF.
-[Direct-push prefix](TokenizerDirectPush.lean) · [Barrier choice](TokenizerDirectBarrierChoice.lean) · [Publication and return](TokenizerDirectPublishPrefix.lean) · [Composed return](TokenizerDirectComplete.lean) · [ISA model](../../../../wiki/isa-models.md)
+[Direct-push prefix](TokenizerDirectPush.lean) · [Barrier choice](TokenizerDirectBarrierChoice.lean) · [Publication and return](TokenizerDirectPublishPrefix.lean) · [Entry readbacks](TokenizerDirectReadbacks.lean) · [ISA model](../../../../wiki/isa-models.md)
 
 ## One-byte tokens and Go's write barrier
 
@@ -131,8 +132,11 @@ On the zero-shading path, another local theorem saves the buffer bounds,
 initializes the scan registers and reaches the common loop header at +184.
 A reusable scan-step theorem skips a zero buffered word. A bounded composition
 skips three zero words and reaches the exit branch at +648 without heap writes.
-The caller still owes a valid pre-reset cursor; nonzero pointer processing and
-the reservation retry remain open. [Work prefix](FlushWorkPrefix.lean) · [Cursor reset](FlushWorkOrdinary.lean) · [Entry through reset](FlushWorkThroughReset.lean) · [Shading branch](FlushWorkShadeBranch.lean) · [Zero-shading path](FlushWorkZeroShade.lean) · [Scan loop](FlushWorkScanFirst.lean) · [Stack switch](SystemStackDispatch.lean) · [Callback](FlushCallback.lean) · [Restoration](SystemStackRestore.lean)
+With the zero-shading index, the linked continuation passes its saved bounds
+to `runtime.(*gcWork).putObjBatch` at `0x3fba0`, with exact registers and no
+further stores. The caller still owes a valid pre-reset cursor; the batch
+callee, nonzero pointer processing and reservation retry remain open.
+[Work prefix](FlushWorkPrefix.lean) · [Cursor reset](FlushWorkOrdinary.lean) · [Entry through reset](FlushWorkThroughReset.lean) · [Shading branch](FlushWorkShadeBranch.lean) · [Zero-shading path](FlushWorkZeroShade.lean) · [Scan loop](FlushWorkScanFirst.lean) · [Exit call](FlushWorkZeroExit.lean) · [Stack switch](SystemStackDispatch.lean) · [Callback](FlushCallback.lean) · [Restoration](SystemStackRestore.lean)
 
 ## Tapscript success scanner
 
@@ -169,5 +173,7 @@ body now has one-byte entry-to-RET proofs for both address orders. On the
 first guest insertion, destination is below source, so the forward theorem
 applies: it writes the source byte once, increments both pointers and returns
 with zero remaining length. A guest checkpoint verifies that order, store
-and register state. The earlier assignment prefix, the copy callers' returns
-and the map invariant still need to be connected. [Composed copy call](SuccessAssignFirstCopyCall.lean) · [Typed-copy wrapper](SuccessTypedCopy.lean) · [Runtime copy prefix](SuccessRuntimeTypedCopyPrefix.lean) · [One-byte copy](SuccessMemmoveOneByte.lean)
+and register state. A composed theorem now follows that forward copy through
+`runtime.typedmemmove` RET, restoring the wrapper's return PC and stack. The
+earlier assignment prefix, wrapper and `mapassign` returns, and the map
+invariant still need to be connected. [Composed copy call](SuccessAssignFirstCopyCall.lean) · [Typed-copy wrapper](SuccessTypedCopy.lean) · [Runtime copy prefix](SuccessRuntimeTypedCopyPrefix.lean) · [Typed-copy return](SuccessTypedCopyReturn.lean)

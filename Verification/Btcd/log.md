@@ -466,3 +466,42 @@ backward-branch assumption: the actual destination is below source. The
 forward theorem and guest register assertion now match that observed path.
 An independent report-only review found no actionable defect in the proof
 premises, guest checks, artifact binding or nearby address-order paths.
+
+## 2026-11-29 — Typed-copy return, flush exit call and direct-push entry reads
+
+The forward one-byte copy now composes with the linked
+`runtime.typedmemmove` epilogue. After `runtime.memmove` returns at +72, the
+epilogue reloads the wrapper return address, restores the 40-byte frame and
+retires RET without a further store. The composed theorem carries the one
+destination-byte write from the runtime entry to that return. The guest
+checks the same return registers and zero new writes before resuming the
+initializer. The wrapper and `mapassign` return paths remain open.
+[Typed-copy return](../../BtcVerified/Impl/Btcd/RiscV/SuccessTypedCopyReturn.lean) · [Guest checkpoint](RiscV/successscan/initialize.go)
+
+With three zero buffered words and x9 zero, the linked scan exit at
+`wbBufFlush1+648` passes its saved bounds to
+`runtime.(*gcWork).putObjBatch` at `0x3fba0`. The theorem specifies the
+complete call registers, link address, unchanged memory and readable frame
+words. The guest maps the 340-byte target from the pinned ELF using symbol
+SHA-256 `0125aebc7d2eae974e23c6274610bf70fd0bc6791a6e9b5c954da7c33acbe542`
+and stops before executing the callee. Its body, nonzero pointers and the
+reservation retry remain open. [Exit proof](../../BtcVerified/Impl/Btcd/RiscV/FlushWorkZeroExit.lean) · [Guest checkpoint](RiscV/onebyte/flush.go)
+
+The concrete disabled-barrier `02 aa bb` direct-push proof no longer needs
+post-store flag, opcode-width or saved-return values as unrelated caller
+assertions. A new entry theorem derives each readback from initial memory
+and separation of the frame, cursor and publication stores. The caller still
+owes those entry and separation premises, plus the represented width-branch
+state. Reading the final heap back into the independent `Token.read` result
+remains open. [Entry readbacks](../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectReadbacks.lean)
+
+The integrated tranche passed `lake build` (1,111 jobs), `lake test` (block
+481824), `lake lint`, `lake exe module-audit`, Go vet, and artifact replay
+against the same pinned ELF SHA-256
+`58bdb794f95c2457032324fda5c4a92ee9740222de6a2e687c39bdb4d0c4eaa5`.
+The pinned Unicorn `onebyte`, `tokenizer` and `successscan` drivers passed.
+All ten negative controls rejected their altered implementations or parser
+table as expected. Independent review found one missing axiom-audit
+registration for the saved-frame composition. It is now registered, and
+`lake build Tests.AxiomAudit` passes without warnings. The reviewer found
+no remaining actionable defect.

@@ -113,6 +113,7 @@ func main() {
 		"BtcVerified.Impl.Btcd.RiscV.FlushWorkShadeBranch",
 		"BtcVerified.Impl.Btcd.RiscV.FlushWorkZeroShade",
 		"BtcVerified.Impl.Btcd.RiscV.FlushWorkScanFirst",
+		"BtcVerified.Impl.Btcd.RiscV.FlushWorkZeroExit",
 		"BtcVerified.Impl.Btcd.RiscV.SuccessConstructor",
 		"BtcVerified.Impl.Btcd.RiscV.SuccessMapCall",
 		"BtcVerified.Impl.Btcd.RiscV.SuccessScanEmpty",
@@ -137,12 +138,14 @@ func main() {
 		"BtcVerified.Impl.Btcd.RiscV.SuccessTypedCopy",
 		"BtcVerified.Impl.Btcd.RiscV.SuccessRuntimeTypedCopyPrefix",
 		"BtcVerified.Impl.Btcd.RiscV.SuccessMemmoveOneByte",
+		"BtcVerified.Impl.Btcd.RiscV.SuccessTypedCopyReturn",
 		"BtcVerified.Impl.Btcd.RiscV.SuccessMapInit",
 		"BtcVerified.Impl.Btcd.RiscV.TokenizerDirectPush",
 		"BtcVerified.Impl.Btcd.RiscV.TokenizerDirectPayload",
 		"BtcVerified.Impl.Btcd.RiscV.TokenizerDirectBarrierChoice",
 		"BtcVerified.Impl.Btcd.RiscV.TokenizerDirectPublishPrefix",
 		"BtcVerified.Impl.Btcd.RiscV.TokenizerDirectComplete",
+		"BtcVerified.Impl.Btcd.RiscV.TokenizerDirectReadbacks",
 		"Tests.AxiomAudit",
 	).Run())
 }

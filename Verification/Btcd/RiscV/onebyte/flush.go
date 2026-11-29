@@ -127,6 +127,7 @@ func replayWorkPrefix(f fixture, words uint64, shadeFlag byte) {
 	next := bufferStart + words*8
 	probe := []byte{0x81, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88}
 	vm.MapBytes(entry, f.work.Bytes)
+	vm.MapBytes(f.batchPut.Address, f.batchPut.Bytes)
 	vm.MapBytes(processor, probe)
 	vm.MapBytes(bufferNext, binary.LittleEndian.AppendUint64(nil, next))
 	vm.MapBytes(shadeAddress, []byte{shadeFlag})
@@ -225,5 +226,12 @@ func replayWorkPrefix(f fixture, words uint64, shadeFlag byte) {
 		require(complete.PC == entry+648 && len(complete.Writes) == 0 &&
 			binary.LittleEndian.Uint64(vm.Read(bufferNext, 8)) == 0,
 			"three zero buffered words reached %#x with writes %+x", complete.PC, complete.Writes)
+		call := vm.Run(complete.PC, 0, 0, f.batchPut.Address, 8)
+		regs[1], regs[10], regs[12], regs[13] = entry+662, regs[7], 0, regs[6]
+		assertRegisters(words, "zero-word scan exit call", call.Regs, regs)
+		require(call.PC == f.batchPut.Address && len(call.Writes) == 0 &&
+			binary.LittleEndian.Uint64(vm.Read(stack-8, 8)) == bufferStart &&
+			binary.LittleEndian.Uint64(vm.Read(stack-24, 8)) == processor+0x1258,
+			"zero-word scan exit called %#x with writes %+x", call.PC, call.Writes)
 	}
 }

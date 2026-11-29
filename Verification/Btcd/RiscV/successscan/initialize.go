@@ -175,7 +175,20 @@ func initializeMap(a *artifact.Artifact, images []artifact.Image, keys artifact.
 				vm.Read(keys.Address, 1)[0] == key,
 				"initializer first key: wrong one-byte runtime memmove: pc=%#x watch=%+v regs=%+v writes=%+v key=%#x",
 				firstMemmove.PC, firstMemmove.WatchRegs, firstMemmove.Regs, firstMemmove.Writes, key)
-			resume = copyType.Address + 72
+			typedReturn := vm.Run(copyType.Address+72, 0, 0,
+				copyABI.Address+40, 6)
+			require(typedReturn.PC == copyABI.Address+40 &&
+				typedReturn.Regs[1] == copyABI.Address+40 &&
+				typedReturn.Regs[2] == wrapperSP &&
+				typedReturn.Regs[10] == destination+1 &&
+				typedReturn.Regs[11] == keys.Address+1 &&
+				typedReturn.Regs[12] == 0 &&
+				typedReturn.Regs[14] == uint64(int64(int8(key))) &&
+				typedReturn.Regs[27] == goroutine &&
+				len(typedReturn.Writes) == 0,
+				"initializer first key: wrong runtime typed-copy return: pc=%#x regs=%+v writes=%+v",
+				typedReturn.PC, typedReturn.Regs, typedReturn.Writes)
+			resume = copyABI.Address + 40
 		}
 		got := vm.Run(resume, 0, copyBytes.Address, afterAssign, 2000)
 		require(got.PC == afterAssign && got.Regs[1] == afterAssign && got.Regs[2] == initFrame &&
