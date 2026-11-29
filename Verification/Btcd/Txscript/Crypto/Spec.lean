@@ -44,7 +44,9 @@ import BtcVerified.Script.Taproot.Tweak
     verification is invariant under `s ↦ n - s`.
   * `parseLax_longForm`, `parseSignature_longForm`: a concrete signature with
     a long-form sequence length parses under Core's lax rules and is
-    rejected by btcd's BER parser (finding F1).
+    rejected by btcd's BER parser (finding F1); `parseLax_seqLength`,
+    `parseSignature_seqLength` the same for a sequence length that
+    disagrees with the content (finding F2).
   * `parseSignature_der_trailing`, `isStrict_trailing`: btcd's DER parser
     ignores a trailing byte that BIP66 rejects (finding F3).
   * `schnorrSigParses_of_verify`, `parseXOnly_isSome_of_verify`: a Lean
@@ -349,6 +351,18 @@ theorem parseLax_longForm : Der.parseLax longFormSig = some (1, 1) := by decide
 /-- btcd's BER parser rejects `longFormSig`: `0x81 + 2 = 131` exceeds its
 9 bytes. -/
 theorem parseSignature_longForm : parseSignature false longFormSig = none := by decide
+
+/-- Finding F2's input: `30 07 02 01 01 02 01 01 00`, an `(1, 1)` whose
+sequence length `07` counts one byte more than the two integers. -/
+def seqLengthSig : List UInt8 := [0x30, 0x07, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01, 0x00]
+
+/-- Core's lax parser ignores the sequence length and reads `seqLengthSig` as
+`(1, 1)`. -/
+theorem parseLax_seqLength : Der.parseLax seqLengthSig = some (1, 1) := by decide
+
+/-- btcd's BER parser rejects `seqLengthSig`: the integers end one byte
+before `sig[1] + 2`. -/
+theorem parseSignature_seqLength : parseSignature false seqLengthSig = none := by decide
 
 /-- Finding F3's input: the strict DER `(1, 1)` signature followed by one
 trailing zero byte. -/

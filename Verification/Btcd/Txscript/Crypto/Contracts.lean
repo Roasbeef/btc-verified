@@ -53,7 +53,7 @@ import Txscript.Crypto.Spec
   `scriptcrypto.go`, the Lean definition it is stated against, and the
   library source (btcec v2.5.0, dcrd secp256k1 v4.4.0) where the doc comment
   leaves something open. Disagreements between the documented Go behaviour
-  and the Lean rule are *findings*, numbered F1–F7 in `README.md`; the
+  and the Lean rule are *findings*, numbered F1–F8 in `README.md`; the
   contracts follow the Go, and `Spec.lean` proves where the two meet.
 
   No proof obligations live here beyond the conversion lemmas.
