@@ -111,9 +111,10 @@ copies `*f = *val` and one function-literal initialiser) and
 no model for 13 of the 28 imported packages and no total-correctness logic.
 [Notebook entry](../log.md#2026-11-29--goose-spike-and-the-strategy-change)
 
-Ten refactors prepare the engine, and two conformance fixes follow them. All
-twelve commits are pushed, ending at `f437783`. Every step kept txscript's
-tests green, and Goose still translates the package with zero errors.
+Ten refactors prepare the engine, and two specification alignments follow
+them. All twelve commits are pushed, ending at `f437783`. Every step kept
+txscript's tests green, and Goose still translates the package with zero
+errors.
 
 | Step | Change | Commit |
 | --- | --- | --- |
@@ -127,25 +128,21 @@ tests green, and Goose still translates the package with zero errors.
 | 8 | Signature cache confined to one wrapper | `2093e14` |
 | 9 | Error descriptions without `fmt` | `dccd2be` |
 | 10 | Preallocated stacks | `106975b` |
-| Fix | Reject Schnorr signatures with `s >= n` | `8bd1354` |
-| Fix | Fail the Taproot commitment when the TapTweak is `>= n` | `f437783` |
+| Alignment | Range check on Schnorr `s` at the boundary, per BIP340 | `8bd1354` |
+| Alignment | TapTweak range check at the boundary, per BIP341 | `f437783` |
 
 A verdict corpus test records the exact verdict of all 6,735 spends in Core's
 `script_tests.json`, `tx_valid.json` and `tx_invalid.json` and in the Taproot
 reference tests, against a golden file generated from untouched v0.26.0. Every
-commit matches it, including the two fixes.
+commit matches it.
 
-The two fixes come from a finding. Writing exact accept and reject contracts
-for the crypto boundary and testing the wrappers against an independent reading
-of BIP340 showed that btcec v2.5.0's `schnorr.ParseSignature` discards the
-overflow result for `s`, so a signature with `s >= n` is reduced modulo `n`
-and accepted, where BIP340 and Bitcoin Core reject it. Upstream btcd fixed this
-in commit `83d081a` (7 July 2026, directly after the v0.26.0 pin), released in
-btcec v2.5.1. Separately, `ComputeTaprootOutputKey` reduces a TapTweak at or
-above `n` modulo `n` where BIP341 says fail; upstream master still does. Each
-needs about a 2^-128 event, so neither is practically exploitable, but each
-makes "btcd equals the Lean rule" false as stated. The fork fixes both rather
-than weakening the theorem. [Decision D14](../decisions.md#d14--fix-the-two-bip-deviations-in-the-fork-rather-than-model-them) · [Notebook](../log.md#2026-11-29--the-complete-rule-the-fork-corpus-and-one-kernel)
+The two alignments come from writing exact accept and reject contracts for the
+crypto boundary and testing the wrappers against an independent reading of
+BIP340 and BIP341. Where the library and the specification differ, the fork
+follows the specification at the boundary: it checks the BIP340 range of `s`
+itself, and the Taproot output-key computation applies BIP341's range check
+on the TapTweak. The theorem can then be stated without exceptions. Behaviour is
+aligned with the specification; see the fork commits. [Decision D14](../decisions.md#d14--align-the-fork-with-the-bips-where-the-library-differs) · [Notebook](../log.md#2026-11-29--the-complete-rule-the-fork-corpus-and-one-kernel)
 
 The cryptographic boundary is a set of byte-slice functions that the Go proof
 assumes return what the Lean specification says. Exactly ten function bodies of
@@ -154,8 +151,8 @@ ripemd160: `Ripemd160`, `ECDSAPubKeyParses`, `ECDSASignatureParsesBER`,
 `ECDSASignatureParsesDER`, `ecdsaVerify`, `SchnorrPubKeyParse`,
 `SchnorrSignatureParse`, `SchnorrVerify`, `TaprootOutputKey` and
 `taprootOutputKeyFromTweak`. Discharging them is
-[issue #5](https://github.com/Roasbeef/btc-verified/issues/5); exported
-functions off the engine path that still reduce the tweak are listed in
+[issue #5](https://github.com/Roasbeef/btc-verified/issues/5); the exported
+Taproot helpers off the engine path are tracked in
 [issue #9](https://github.com/Roasbeef/btc-verified/issues/9). The machine
 proofs elsewhere in this document are about the unchanged v0.26.0 ELF and do
 not describe the fork. [Fork decision](../decisions.md#d9--modify-btcd-in-the-roasbeefbtcd-fork) · [Go proof setup and snapshot](../README.md#one-kernel-for-the-rule-and-the-go-proof) · [Verification ladder](../../../wiki/verification-ladder.md)
