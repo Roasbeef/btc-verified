@@ -251,6 +251,14 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcVerified.Impl.Btcd.finality_eq_isLockTimeSatisfied
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.executesFinality
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.returns_isLockTimeSatisfied
+
+/-! ## Script tokenization and the linked btcd separator -/
+
+#assert_axioms BtcVerified.Script.Token.read_consumes
+#assert_axioms BtcVerified.Script.Token.read_progress
+#assert_axioms BtcVerified.Script.CodeSeparator.executed_byteAfter
+#assert_axioms BtcVerified.Script.CodeSeparator.executed_tapPosition
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.CodeSeparator.returns_executed
 /-! ## Bitcoin Core's ComputeMerkleRoot -/
 
 #assert_axioms BtcVerified.Impl.BitcoinCore.computeRoot_eq_root

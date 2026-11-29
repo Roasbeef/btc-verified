@@ -690,4 +690,20 @@ def txWithOutputs (outs : List TxOut) (h : outs.length < 2 ^ 64 := by decide) :
     && !decide b.witnessCommits
   | none => false
 
+/-! ## Script token boundaries -/
+
+-- The bytes inside the direct push are opaque, even if they equal a separator.
+#guard Script.Token.read 0x02 [0xab, 0xbb, 0xab] = some (⟨2, [0xab, 0xbb]⟩, [0xab])
+#guard Script.Token.read 0xab [0x01] = some (⟨0xab, []⟩, [1])
+-- Empty and non-minimal push encodings still tokenize.
+#guard Script.Token.read 0x4c [0, 0xab] = some (⟨0x4c, []⟩, [0xab])
+#guard Script.Token.read 0x4d [1, 0, 0xbb, 0xab] = some (⟨0x4d, [0xbb]⟩, [0xab])
+#guard Script.Token.read 0x4e [1, 0, 0, 0, 0xbb] = some (⟨0x4e, [0xbb]⟩, [])
+-- Missing length bytes and partial payloads fail at the current opcode.
+#guard (Script.Token.read 2 [0xaa]).isNone
+#guard (Script.Token.read 0x4c []).isNone
+#guard (Script.Token.read 0x4d [1]).isNone
+#guard (Script.Token.read 0x4e [1, 0, 0]).isNone
+#guard (Script.Token.read 0x4e [0, 0, 0, 0x80, 0]).isNone
+
 end Tests.GoldenVectors

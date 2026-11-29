@@ -12,6 +12,7 @@ import BtcVerified.Crypto.Hash256
 import BtcVerified.Crypto.Sha256
 import BtcVerified.Crypto.Merkle
 import BtcVerified.Script.Script
+import BtcVerified.Script.Token
 import BtcVerified.Transaction.OutPoint
 import BtcVerified.Transaction.TxIn
 import BtcVerified.Transaction.TxOut
@@ -47,6 +48,7 @@ import BtcVerified.Impl.BitcoinCore.Merkle
 import BtcVerified.Impl.Btcd.Finality
 import BtcVerified.Impl.Btcd.Refinement
 import BtcVerified.Impl.Btcd.RiscV.Proof
+import BtcVerified.Impl.Btcd.RiscV.CodeSeparator
 import BtcVerified.Packed.Codec
 import BtcVerified.Consensus.Rule.Composition
 import BtcVerified.Consensus.Activation.Finality
