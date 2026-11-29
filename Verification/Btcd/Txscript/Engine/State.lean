@@ -272,11 +272,11 @@ noncomputable def ownMode (vm : Loc) (m : EngineMode) : IProp GF :=
     engineField go!"taprootCtx" vm ↦ m.taprootCtx)
 
 /-- The data stack holds the Lean stack `st` (top first). -/
-noncomputable def ownDStack (vm : Loc) (m : EngineMode) (st : List (List UInt8)) : IProp GF :=
+noncomputable abbrev ownDStack (vm : Loc) (m : EngineMode) (st : List (List UInt8)) : IProp GF :=
   ownStack (GF := GF) (dstackRef vm) m.dstackMinimal (st.map ofU8)
 
 /-- The alt stack holds the Lean alt stack `st` (top first). -/
-noncomputable def ownAStack (vm : Loc) (m : EngineMode) (st : List (List UInt8)) : IProp GF :=
+noncomputable abbrev ownAStack (vm : Loc) (m : EngineMode) (st : List (List UInt8)) : IProp GF :=
   ownStack (GF := GF) (astackRef vm) m.astackMinimal (st.map ofU8)
 
 /-- The condition stack: a fully owned `[]int` slice, with its capacity,
