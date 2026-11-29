@@ -15,6 +15,8 @@
     opcodes, the range Core evaluates even in an unexecuted branch.
   * `ofByte_isDisabled`: exactly the fifteen bytes Core lists at
     `interpreter.cpp:456-471` are disabled.
+  * `ofByte_eq_pushNumber`: the small-integer pushes push values from `-1`
+    to `16`.
 -/
 
 namespace BtcVerified.Script
@@ -245,6 +247,23 @@ theorem ofByte_isDisabled (byte : UInt8) :
   have h := ofByte_isDisabled_table byte.toNat byte.toNat_lt
   rw [UInt8.ofNat_toNat] at h
   simp [h]
+
+/-- The small integer a `pushNumber` meaning pushes, and `none` otherwise. -/
+def pushedNumber? : Opcode → Option Int
+  | .pushNumber n => some n
+  | _ => none
+
+private theorem ofByte_pushedNumber_table :
+    ∀ n < 256, ((ofByte (UInt8.ofNat n)).pushedNumber?).all
+      (fun v => decide (-1 ≤ v ∧ v ≤ 16)) = true := by
+  decide +kernel
+
+/-- A byte that means a small-integer push pushes a value from `-1` to `16`. -/
+theorem ofByte_eq_pushNumber {byte : UInt8} {n : Int} (h : ofByte byte = .pushNumber n) :
+    -1 ≤ n ∧ n ≤ 16 := by
+  have t := ofByte_pushedNumber_table byte.toNat byte.toNat_lt
+  rw [UInt8.ofNat_toNat, h] at t
+  simpa [pushedNumber?] using t
 
 end Opcode
 
