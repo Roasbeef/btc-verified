@@ -60,8 +60,8 @@ import Txscript.Sighash.Repr
 
   ## Group 3: `wire/v2` functions whose bodies the snapshot lacks
 
-  The snapshot keeps the wrappers `WriteTxOut`, `WriteOutPoint`,
-  `WriteVarBytes` and `MsgTx.SerializeNoWitness`, which borrow an 8-byte
+  The snapshot keeps the wrappers `WriteTxOut`, `WriteOutPoint` and
+  `WriteVarBytes`, which borrow an 8-byte
   scratch buffer from the package's `binarySerializer` free list, call a
   `…Buf` worker and return the buffer in a `defer`; the workers and the free
   list are not in the snapshot (`generate_txscript.py` keeps only the wire
@@ -78,8 +78,10 @@ import Txscript.Sighash.Repr
   * `WriteVarBytesBuf`: `WriteVarIntBuf(w, pver, uint64(len(bytes)), buf)`
     then `w.Write(bytes)`: CompactSize length and bytes
     (`Sighash.serializeScriptCode`).
-  * `MsgTx.BtcEncode(w, pver, BaseEncoding)`: with `BaseEncoding` the
-    witness test is short-circuited, so it writes the version, the input
+  * `MsgTx.SerializeNoWitness(w)`, that is `BtcEncode(w, 0, BaseEncoding)`
+    (the wrapper is in the snapshot, but passes the opaque constant
+    `BaseEncoding`, which the WP tactics cannot step, so the contract is on
+    the wrapper): with `BaseEncoding` the witness test is short-circuited, so it writes the version, the input
     count, each input (`writeTxInBuf`: outpoint, `SignatureScript` as var
     bytes, sequence), the output count, each output, and the lock time: the
     witness-free encoding `Codec.encode body` of the represented `TxBody`.
@@ -300,14 +302,16 @@ def WriteVarBytesBufContract : Prop :=
           (toU8 d))) ∗ sl ↦*{dq} d ∗
         ∃ scratch' : List w8, buf ↦* scratch' ∗ ⌜scratch'.length = 8⌝ }}
 
-/-- `msg.BtcEncode(w, pver, BaseEncoding)` writes the witness-free encoding of
-the transaction body `msg` represents and returns `nil`. -/
-def BtcEncodeContract : Prop :=
-  ∀ (ii : GoInterfaceOk) (S : List w8 → IProp GF) (bs : List w8) (pver : w32)
+/-- `msg.SerializeNoWitness(w)`, that is `msg.BtcEncode(w, 0, BaseEncoding)`,
+writes the witness-free encoding of the transaction body `msg` represents and
+returns `nil`. Stated for the method itself: its translated body passes the
+opaque constant `wire.BaseEncoding`, which the WP tactics cannot step. -/
+def SerializeNoWitnessContract : Prop :=
+  ∀ (ii : GoInterfaceOk) (S : List w8 → IProp GF) (bs : List w8)
     (m : Loc) (body : _root_.BtcVerified.TxBody) (q : DFrac),
     {{ writeSpec GF ii S ∗ S bs ∗ msgTxBodyAt (GF := GF) q m body }}
-      (App (App (App (Val (m @!! go.GoType.PointerType wire.v2.MsgTx.ty @!! go!"BtcEncode"))
-        (Val #(interface.ok ii))) (Val #pver)) (Val wire.v2.BaseEncoding))
+      (App (Val (m @!! go.GoType.PointerType wire.v2.MsgTx.ty @!! go!"SerializeNoWitness"))
+        (Val #(interface.ok ii)))
     {{ RET #interface.nil; S (bs ++ ofU8 (Codec.encode body)) ∗ msgTxBodyAt (GF := GF) q m body }}
 
 end
@@ -346,8 +350,8 @@ structure SighashContracts [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalC
   writeOutPointBuf : WriteOutPointBufContract GF
   /-- `wire.WriteVarBytesBuf`. -/
   writeVarBytesBuf : WriteVarBytesBufContract GF
-  /-- `wire.MsgTx.BtcEncode` with `BaseEncoding`. -/
-  btcEncode : BtcEncodeContract GF
+  /-- `wire.MsgTx.SerializeNoWitness`. -/
+  serializeNoWitness : SerializeNoWitnessContract GF
 
 end
 end TxscriptSighash
