@@ -1,6 +1,6 @@
 # Current handoff
 
-Updated November 28, 2026 on `codex/consensus-verification-roadmap`. The
+Updated November 28, 2026 on [`bitcoin-isa-proofs`](https://github.com/Roasbeef/btc-verified/tree/bitcoin-isa-proofs). The
 checked proof is at `28f6621` and its replay tools are at `131b6c9`. The target is the full input-spend verdict
 from production btcd's `NewEngine` and `Execute` for mainnet consensus rules
 through Taproot. The RISC-V ELF digest starts with `58bdb794`. The hash, Go
@@ -13,6 +13,13 @@ records the measurements and counterexamples. The Go source proof has its own
 toolchain and replay history. An archive of `131b6c9` rebuilt the pinned ELF
 and checked the headline theorems with a fresh Go build cache and empty project
 Lean output. The root build, fixture, linter and module audit also passed locally.
+
+## Reading order
+
+1. The [consensus verification roadmap](../reports/Bitcoin%20consensus%20verification%20roadmap.md) explains the shared Lean rule, the role of Goose and the separate obligations for each binary and architecture.
+2. The [Script VM wiki](../Verification/Btcd/ScriptVM/README.md) follows one spend from the intended interface down to the handler and tokenizer proofs.
+3. The [RISC-V architecture guide](../Verification/Btcd/RiscV/architecture.md) describes how the theorem fetches authenticated instructions and where the ISA, memory and ABI assumptions enter.
+4. The [decision register](../Verification/Btcd/decisions.md) gives the reasons behind the current scope. The [lab notebook](../Verification/Btcd/log.md) contains the dated experiments and counterexamples.
 
 ## Where the proof stands
 
