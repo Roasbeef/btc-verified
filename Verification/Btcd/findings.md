@@ -27,7 +27,7 @@ The Go-side behaviour in findings 3 and 5 was confirmed by executing the fork. T
 | 9 | Goose passes `int32` slice bounds unconverted | Not a behaviour difference | Fork uses `int` bounds since `c0e786e`; the assumption stays until the proofs move to the new snapshot |
 | 10 | `RotN` wraps in `int32` | No: the engine calls it with 1 or 2 | Bound stated as a hypothesis |
 | 11 | `scriptNum.Bytes` panics on the minimum 64-bit integer | Open: handler proofs must show operands cannot reach it | Precondition on `wpBytes` and `wpPushInt` |
-| 12 | `removeOpcodeByData` is not Core's `FindAndDelete` on three input classes | Argued not to change any verdict; not proved | Recorded; fork change proposed |
+| 12 | `removeOpcodeByData` is not Core's `FindAndDelete` on three input classes | Argued not to change any verdict; not proved | Fixed in the fork (`bfb9708`): a port of Core's `FindAndDelete` |
 | 13 | The opcode tables are not in the snapshot | Not a behaviour difference | Transcribed and checked for all 256 bytes; table contents are a heap hypothesis |
 
 ## 1 · btcec accepts a Schnorr signature with `s >= n`
@@ -88,7 +88,11 @@ Before a legacy signature check, Core removes every occurrence of the pushed sig
 2. One-byte signature with value at most 16. For the signature `05` on the script `01 05 ac`, the rule removes `01 05`. Go keeps it, because it only removes pushes it considers canonical and `OP_DATA_1 0x05` is not.
 3. Malformed tail after a match. For the signature `77 88` on the script `02 77 88 4c`, the rule returns `4c`. Go returns the empty script, dropping the unparsed tail once a match was made.
 
-The argument that no verdict changes: an empty or one-byte signature never verifies, `OP_CHECKMULTISIG` succeeds only if every signature verifies, and the engine rejects scripts that do not tokenize before executing, so case 3 cannot arise there. That argument has not been turned into a theorem. The tokenizer proofs stop at this function. The simpler route is to make the fork's function follow Core exactly, after which it can be proved equal to `findAndDelete` outright. Found while stating the triple for `removeOpcodeByData`. [Lean rule](../../BtcVerified/Script/Interpreter/FindAndDelete.lean) · [Tokenizer proofs](Txscript/Tokenizer/)
+All three were then confirmed by executing the old Go function (`TestOldRemoveOpcodeByDataBehaviour` in the fork). The one-byte case covers signature values `00` to `10`; `81` was never a difference.
+
+The argument that no verdict changes: an empty or one-byte signature never verifies, `OP_CHECKMULTISIG` succeeds only if every signature verifies, and the engine rejects scripts that do not tokenize before executing, so case 3 cannot arise there. That argument has not been turned into a theorem. The tokenizer proofs stop at this function. Since `bfb9708` the fork removes signatures with `findAndDelete` and `pushEncoding`, a port of Core's functions that Goose translates with bodies, so they can be proved equal to the Lean `findAndDelete` outright; that proof is not yet written. The 6,735-spend corpus is unchanged, and a 300,000-case differential test compares the port with a second rendering of Core's C++. For signatures longer than one byte on scripts that tokenize, the result is identical to the old function.
+
+Two differences in the order of checks remain and are left alone, because they change only which policy error is raised first: Core runs `FindAndDelete` before the signature-encoding checks in `OP_CHECKSIG` and for an empty signature too, where btcd returns early on an empty signature; and btcd checks the `OP_CHECKMULTISIG` dummy element before removing signatures, where Core checks it after. The related `OP_CODESEPARATOR` removal, `removeOpcodeRaw`, agrees with Core's script-code serialisation on every script that tokenizes and differs on scripts that do not, which the engine never executes. Found while stating the triple for `removeOpcodeByData`. [Lean rule](../../BtcVerified/Script/Interpreter/FindAndDelete.lean) · [Tokenizer proofs](Txscript/Tokenizer/)
 
 ## 13 · The opcode tables are not in the snapshot
 
