@@ -29,6 +29,8 @@ The Go-side behaviour in findings 3 and 5 was confirmed by executing the fork. T
 | 11 | `scriptNum.Bytes` panics on the minimum 64-bit integer | Open: handler proofs must show operands cannot reach it | Precondition on `wpBytes` and `wpPushInt` |
 | 12 | `removeOpcodeByData` is not Core's `FindAndDelete` on three input classes | Argued not to change any verdict; not proved | Fixed in the fork (`bfb9708`): a port of Core's `FindAndDelete` |
 | 13 | The opcode tables are not in the snapshot | Not a behaviour difference | Transcribed and checked for all 256 bytes; table contents are a heap hypothesis |
+| 14 | btcd keys MINIMALIF on the witness version, not the running script | No: the affected scripts cannot contain `OP_IF` | Handlers proved under `IfModeAgrees`; the spend-mode proof must discharge it |
+| 15 | `executeOpcode` checks limits in a different order from the rule | Verdicts agree; the error class can differ | Obligation of the `executeOpcode` proof |
 
 ## 1 · btcec accepts a Schnorr signature with `s >= n`
 
@@ -97,3 +99,13 @@ Two differences in the order of checks remain and are left alone, because they c
 ## 13 · The opcode tables are not in the snapshot
 
 Goose's package initialiser is dropped because it needs a model of `bufio`, so `opcodeArray`, `opcodeArrayRef` and `successOpcodes` are global names without contents in the snapshot. The tokenizer proofs transcribe both tables from `opcode.go`, check all 256 entries against the Lean rule by kernel evaluation (`opcodeLength_cases`, `opcodeLength_token`, `successOpcodeTable_eq`), and assume as a heap hypothesis (`isOpcodeTable`, `isSuccessTable`) that the globals hold those tables. The engine-level proof must discharge that hypothesis from package initialisation, or the tables must be made compile-time constants in the fork. The same applies to `groupOrder`, `halfOrder` and the tag strings the boundary proofs assume are initialised. [Tables](Txscript/Tokenizer/Table.lean)
+
+## 14 · MINIMALIF is keyed on the witness version
+
+`popIfBool` decides whether `OP_IF` requires a minimal argument from the engine's witness version and Taproot context, not from which script is running. For a version 1 spend it therefore applies the Tapscript rule to the scriptSig, the scriptPubKey and a P2SH redeem script as well, which the Lean rule runs as base scripts. Example: `OP_IF` on the item `02` fails in btcd and takes the branch in the rule. A spend cannot reach it, because in a version 1 spend those scripts are empty, push-only or the witness-program template, and none contains `OP_IF`. For version 0 the same keying applies the MINIMALIF policy flag to every script of the spend where Core applies it only to the witness script; that is policy only.
+
+The conditional handlers are proved under `IfModeAgrees`, which says btcd's test agrees with the rule's signature version. It holds in Tapscript, in every legacy script without a witness program, and in version 0 scripts with the policy flag off. The spend-mode proof must show the remaining scripts never execute `OP_IF`. Found while stating the triple for `popIfBool`. [Handlers](Txscript/Engine/If.lean)
+
+## 15 · Order of the per-opcode checks
+
+btcd's `executeOpcode` checks, in order: disabled opcode, `OP_VERIF` and `OP_VERNOTIF`, then the opcode count or else the push size, then whether the branch is skipped. The rule checks push size, opcode count, then disabled. Both check the stack size after a successful step. The verdict is the same, since each check that fails in one fails in the other; which error is reported differs only when two checks fail on the same opcode. btcd skips the push-size check for counted opcodes, which carry no data. Several handlers likewise fail with a different error class from the rule on the same input (`OP_FROMALTSTACK` on an empty alt stack, a non-number operand to `OP_ADD`). The handler template therefore asks only that an error on one side is an error on the other. Showing the orders agree at verdict level is an obligation of the `executeOpcode` proof. [Handler template](Txscript/Engine/Handler.lean)
