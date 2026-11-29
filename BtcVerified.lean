@@ -10,6 +10,10 @@ import BtcVerified.Serialize.CompactSize
 import BtcVerified.Crypto.Collision
 import BtcVerified.Crypto.Hash256
 import BtcVerified.Crypto.Sha256
+import BtcVerified.Crypto.Sha1
+import BtcVerified.Crypto.Ripemd160
+import BtcVerified.Crypto.Hash160
+import BtcVerified.Crypto.Secp256k1
 import BtcVerified.Crypto.Merkle
 import BtcVerified.Script.Script
 import BtcVerified.Script.Token

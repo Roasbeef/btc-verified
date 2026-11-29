@@ -84,3 +84,49 @@ hypothesis because a 64-byte transaction can confuse a leaf with an interior
 node across heights (the ambiguity the Great Consensus Cleanup proposes to
 close); for block validity the transaction count is in hand, so the hypothesis
 is free.
+
+## SHA-1, RIPEMD-160 and HASH160
+
+Computable SHA-1 (FIPS 180-4) and RIPEMD-160 (from the original
+specification), and Bitcoin's `hash160 = ripemd160 ∘ sha256`. Script's
+`OP_SHA1`, `OP_RIPEMD160` and `OP_HASH160` call these and nothing else.
+
+Checked claims:
+
+- `Sha1.sha1_length`, `Ripemd160.ripemd160_length` and
+  `Hash160.hash160_length`: each digest is exactly 20 bytes for every message.
+
+Why it matters: pay-to-pubkey-hash, pay-to-script-hash and the SegWit v0
+programs all commit to keys and scripts through these digests, so the
+independent spend rule needs its own definitions of them.
+[SHA-1](Sha1.lean) · [RIPEMD-160](Ripemd160.lean) · [HASH160](Hash160.lean) · [Vectors](../../Tests/ScriptHashes.lean)
+
+## `BtcVerified.Secp256k1`
+
+The secp256k1 curve as a readable, executable specification: field
+arithmetic on reduced naturals, affine points with a point at infinity, the
+chord-and-tangent operations, public-key parsing as consensus accepts it
+(x-only, compressed, uncompressed and hybrid), BIP340 tagged hashes and
+BIP340 Schnorr verification.
+
+Checked claims:
+
+- `Point.generator_onCurve`, `liftX_onCurve` and `parseSec1_onCurve`: the
+  generator, every lifted x coordinate and every parsed public key satisfy
+  the curve equation with reduced coordinates.
+- `liftX_hasEvenY`: lifting an x coordinate returns the point with even y.
+- `parseSec1_serializeUncompressed`: parsing the uncompressed encoding of an
+  on-curve point returns that point.
+- `Schnorr.verify_eq_false_of_pubkey_length_ne` and
+  `Schnorr.verify_eq_false_of_sig_length_ne`: verification rejects any key
+  that is not 32 bytes and any signature that is not 64 bytes.
+
+The official BIP340 verification vectors pass. Primality of the field and
+group orders, the group law, and closure of addition and scalar
+multiplication on the curve are not yet proved; they are tracked in
+[issue #5](https://github.com/Roasbeef/btc-verified/issues/5).
+
+Why it matters: signature checks decide most spends, and the Go-source proof
+of btcd's Script engine treats its cryptographic calls as trusted against
+exactly these definitions.
+[Curve and keys](Secp256k1/) · [Vectors](../../Tests/Secp256k1.lean) · [BIP340](https://bips.dev/340/)
