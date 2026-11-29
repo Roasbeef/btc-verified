@@ -10,3 +10,4 @@ import Tests.CollisionScope
 import Tests.ScriptNum
 import Tests.ScriptHashes
 import Tests.Secp256k1
+import Tests.Sighash

@@ -100,6 +100,41 @@ opcode goes through this decoding, and the 4-byte operand limit with 5-byte
 results is where implementations have historically diverged.
 [Lean rule](Num.lean) · [Vectors](../../Tests/ScriptNum.lean)
 
+## Legacy and SegWit v0 signature hashes
+
+A signature commits to a digest of the spending transaction, chosen by the
+hash type that follows the signature. `Sighash.legacy` is the original
+algorithm, including the removal of `OP_CODESEPARATOR` from the script code
+and the value `01 00…00` returned when `SIGHASH_SINGLE` has no matching
+output. `Sighash.witnessV0` is the BIP143 digest, which also commits to the
+spent amount. `findAndDelete` removes a pattern at token boundaries, as the
+legacy signature opcodes require.
+
+Checked claims:
+
+- `Sighash.legacy_eq_digest`, `Sighash.legacy_single_bug` and
+  `Sighash.legacy_of_length_le_index`: the legacy result is the double
+  SHA-256 of the stated preimage, except in the two cases that return one.
+- `Sighash.witnessV0Preimage_eq`: the BIP143 preimage is the field sequence
+  the BIP lists.
+- `Sighash.legacy_eq_of_inputCommitments` and
+  `Sighash.witnessV0_eq_of_inputCommitments`: neither digest depends on any
+  input's scriptSig or witness.
+- `Sighash.legacy_anyoneCanPay_eq`, `Sighash.legacy_none_eq`,
+  `Sighash.legacy_single_eq` and their `witnessV0` counterparts: each hash
+  type ignores exactly the inputs or outputs it is meant to leave unsigned.
+- `Sighash.findAndDelete_of_not_infix` and
+  `Sighash.findAndDelete_length_le`: deleting a pattern that never occurs
+  changes nothing, and deletion never lengthens a script.
+
+All 500 rows of Bitcoin Core's `sighash.json` and every worked example in
+BIP143 agree with these definitions; twelve rows and the BIP143 examples are
+kept as build-time checks.
+
+Why it matters: the digest is what a signature check verifies, so a spend
+rule is only as exact as its signature hash.
+[Legacy](Sighash/Legacy.lean) · [BIP143](Sighash/WitnessV0.lean) · [Vectors](../../Tests/Sighash.lean) · [BIP143 text](https://bips.dev/143/)
+
 ## Tapscript success opcodes
 
 Once the Taproot commitment has been checked, BIP342 looks for a success

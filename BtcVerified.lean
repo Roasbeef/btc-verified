@@ -19,6 +19,9 @@ import BtcVerified.Script.Script
 import BtcVerified.Script.Token
 import BtcVerified.Script.Bool
 import BtcVerified.Script.Num
+import BtcVerified.Script.Sighash.Common
+import BtcVerified.Script.Sighash.Legacy
+import BtcVerified.Script.Sighash.WitnessV0
 import BtcVerified.Script.OpSuccess
 import BtcVerified.Transaction.OutPoint
 import BtcVerified.Transaction.TxIn
