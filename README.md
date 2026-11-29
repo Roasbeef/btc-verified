@@ -47,8 +47,9 @@ statement of what stands.
   CompactSize integers.
 - [`Crypto/`](BtcVerified/Crypto/README.md) — Computable SHA-256, SHA-1,
   RIPEMD-160 and HASH160 checked against published test vectors, the secp256k1
-  curve with public-key parsing and BIP340 Schnorr verification checked
-  against the official vectors, and Bitcoin's merkle tree with proofs of
+  curve with public-key parsing, BIP340 Schnorr verification and ECDSA
+  verification with both DER parsers checked against the official and
+  Wycheproof vectors, and Bitcoin's merkle tree with proofs of
   exactly what a merkle root does and does not commit to, including the
   defense against the CVE-2012-2459 duplication attack.
 - [`Transaction/`](BtcVerified/Transaction/README.md) — Bitcoin transactions,
@@ -63,8 +64,9 @@ statement of what stands.
 - [`Script/`](BtcVerified/Script/README.md) — Raw Bitcoin scripts with proofs
   of token boundaries, Boolean and signed-number stack values, executed code
   separator positions and when a Tapscript success opcode ends validation, plus
-  legacy and SegWit v0 signature hashes that agree with Bitcoin Core's test
-  vectors; the interpreter and spend rule are still in progress.
+  an independent spend rule, with signature hashes, interpreter and spend
+  modes, that agrees with Bitcoin Core's script, transaction and Taproot test
+  vectors.
 - [`Chainstate/`](BtcVerified/Chainstate/README.md) — The set of spendable
   coins and the single action every transaction performs on it, with the
   accounting identity the supply-limit theorem will be built on.
@@ -76,6 +78,10 @@ statement of what stands.
   and btcd’s Linux/riscv64 instructions for transaction finality, Script
   tokenization through one-byte returns, and an executed code separator
   agree with their Lean rules on their stated domains.
+  The Go source of a btcd fork is checked separately, in
+  [`Verification/Btcd/`](Verification/Btcd/README.md): one proof kernel checks
+  the finality rule together with its Go proof, and the first Script
+  functions are proved against the Lean rules.
 - [`Packed/`](BtcVerified/Packed/README.md) — A fast packed-byte form of
   every serializer, proved to compute exactly what the specification
   computes and measured at hundreds of times the spec decoder's speed on a

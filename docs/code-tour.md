@@ -12,7 +12,7 @@ Suppose an output contains the five script bytes `02 aa bb ab 51`. Where do they
 | [Linked RISC-V proof](../BtcVerified/Impl/Btcd/RiscV/README.md) | Machine proofs fetch the bytes produced by the stock Go toolchain and follow calls, memory writes and returns under its ABI. |
 | [Artifact replay](../Verification/Btcd/RiscV/README.md) and [axiom audit](../Tests/AxiomAudit.lean) | Replay rebuilds and authenticates the executable. The audit checks the axioms each headline theorem depends on. |
 
-For finality, the source and executable proofs meet at one word-level contract. For Script, we have machine proofs for the empty Tapscript success scan, parts of the tokenizer and map lookup, and one opcode handler. Proving the production input-spend verdict requires composing those pieces.
+For finality, the source and executable proofs meet at one word-level contract. For Script, we have machine proofs for the empty Tapscript success scan, parts of the tokenizer and map lookup, and one opcode handler. The independent Lean spend rule, `scriptCheck`, now exists and agrees with Bitcoin Core's vectors, but the machine proofs of the unchanged binary do not yet refine it. Proving the production input-spend verdict on that binary requires composing those pieces.
 
 ## From block bytes to a spent coin
 
