@@ -46,6 +46,21 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [go.Semantics]
 variable [bytes.Buffer.TypeAssumptions] [bytes.readOp.TypeAssumptions]
 
+/-- Slicing an array is also a step at the `under` tag, so that slicing a value
+of a *named* array type (`chainhash.Hash`, whose underlying type is
+`[32]byte`) steps through Perennial's `slice_underlying`. Perennial states
+`slice_array_step` untagged, while `slice_underlying` asks for the underlying
+type's step at the `under` tag (as `index_ref_underlying` does, whose array
+step Perennial does tag); this instance is that step, re-tagged. It is a
+consequence of the semantics class, not an assumption. -/
+instance (priority := high) slice_array_under (n : Int) (elem_type : go.GoType) (p : Loc)
+    (low high : w64) {V : Type} {zv : ZeroVal V} [TypeRepr elem_type V] :
+    ⟦Slice (go.ArrayType n elem_type), (#p, #low, #high)⟧ ⤳[under]
+      (if 0 ≤ sint.Z low ∧ sint.Z low ≤ sint.Z high ∧ sint.Z high ≤ n then
+          #(slice.mk (arrayIndexRef V (sint.Z low) p) (high - low) (W64 n - low))
+        else Panic "slice bounds out of range") :=
+  ⟨go.slice_array_step n elem_type p low high⟩
+
 /-- The full slice `a[:]` of an array at `p` of length `n`, as `Slice` computes
 it, is the slice at `p` of length and capacity `n`. -/
 theorem slice_full_array (p : Loc) (n : Int) :
@@ -53,6 +68,22 @@ theorem slice_full_array (p : Loc) (n : Int) :
       slice.mk p (W64 n) (W64 n) := by
   rw [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0,
     show W64 n - W64 0 = W64 n by word]
+
+/-- An array points-to at any fraction is a points-to of the full slice of the
+array at that fraction (Perennial's `slice_array`, for any fraction). -/
+theorem slice_array_dq {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V]
+    (l : Loc) (n : Int) (a : GoArray V n) (dq : DFrac) (hlen : a.arr.length < 2 ^ 63) :
+    (typedPointsto l a dq : IProp GF) ⊢ slice.mk l (W64 n) (W64 n) ↦*{dq} a.arr := by
+  obtain ⟨arr⟩ := a
+  iintro H
+  icases array_len _ _ _ _ $$ H with %Hn
+  rw [ownSlice_unseal]; unfold ownSliceDef
+  iright
+  have : sint.Z (W64 n) = n := by subst Hn; word
+  simp only
+  rw [this]
+  iframe H
+  ipureintro; omega
 
 /-- A zero `bytes.Buffer` (what `var b bytes.Buffer` allocates) holds no bytes:
 its `buf` is the nil slice and its offset 0. -/

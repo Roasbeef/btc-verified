@@ -54,6 +54,15 @@ theorem ofU8_encode_uint64 (x : BitVec 64) :
 @[simp] theorem length_ofU8_encode_uint64 (x : UInt64) : (ofU8 (Codec.encode x)).length = 8 := by
   simp [Codec.encode, encodeBitVecLE, ofU8]
 
+/-- An outpoint encodes to its txid's 32 bytes and its index's four. -/
+theorem encode_outPoint (op : OutPoint) :
+    Codec.encode op = op.txid.bytes ++ Codec.encode op.vout := rfl
+
+/-- An output encodes to its amount's eight bytes and its CompactSize-prefixed
+script. -/
+theorem encode_txOut (out : TxOut) :
+    Codec.encode out = Codec.encode out.value ++ Codec.encode out.scriptPubKey := rfl
+
 /-- The encoding of a concatenation is the concatenation of the encodings. -/
 theorem encodeElems_append {α : Type} [Codec α] (a b : List α) :
     encodeElems (a ++ b) = encodeElems a ++ encodeElems b := by
