@@ -1,5 +1,7 @@
 # btcd finality at the RISC-V instruction level
 
+[Code tour](../../../docs/code-tour.md) · [Wiki index](../../../wiki/) · [ISA models](../../../wiki/isa-models.md)
+
 For the Linux/riscv64 executable below, Lean proves that entering
 `blockchain.IsFinalizedTransaction` with a represented transaction and
 context reaches the caller’s return address in finitely many instruction
@@ -10,20 +12,20 @@ slice satisfying the heap representation, with no separate proof bound. [Headlin
 
 ## Rebuild and verify
 
-From the btc-verified root, with Python 3, Go and elan available, run:
+Run the build and proof replay from the btc-verified root with Go and elan installed.
 
 ```sh
 lake exe cache get
-python3 -B Verification/Btcd/RiscV/replay.py
+go -C Verification/Btcd/RiscV run ./replay
 ```
 
 The replay downloads the pinned Go toolchain and modules if needed, builds
 the **full btcd executable** under `.lake/btcd-riscv64/btcd`, verifies the
-ELF, six linked function symbols and the opcode table, then runs Lean and
+ELF, eight linked function symbols and the opcode table, then runs Lean and
 the axiom audit. The executable is a
 research build of the unmodified btcd release. The function was compiled
 with the stock optimizer and inlining enabled. To check an existing ELF,
-supply its path with `--elf`. [Replay](replay.py) · [Extraction checks](artifact.py) · [btcd release](https://github.com/btcsuite/btcd/releases/tag/v0.26.0)
+supply its absolute path with `--elf`. [Replay](replay/) · [Extraction checks](internal/artifact/) · [btcd release](https://github.com/btcsuite/btcd/releases/tag/v0.26.0)
 
 | Artifact | Pin |
 | --- | --- |
@@ -34,27 +36,58 @@ supply its path with `--elf`. [Replay](replay.py) · [Extraction checks](artifac
 | Symbol | `github.com/btcsuite/btcd/blockchain.IsFinalizedTransaction`, entry `0x2f0d50`, exclusive end `0x2f0df2`, file offset `0x2e0d50` |
 | Symbol SHA-256 | `e05e6856d27b7b0ce59c4f06b2e837bf01282e8503d7b6aa17aab9db4fea4e9e`, 162 bytes, 50 instructions (19 compressed) |
 
-## Check the strict boundary independently
+The same ELF contains the tokenizer, separator handler, and Go runtime code. For a short write-barrier buffer, Lean starts at the reservation entry, checks the capacity branch and 23 register spills, then follows the ABI thunk to the flush body entry. The theorem specifies the stack writes and saved return PC. A second theorem follows the signed `m.dying` test to the discard block or the system-stack call setup. The downstream effects and retry still require a proof. [Flush branch](../../../BtcVerified/Impl/Btcd/RiscV/BarrierFlush.lean#L122) · [Short-buffer theorem](../../../BtcVerified/Impl/Btcd/RiscV/BarrierFlush.lean#L87) · [Script VM proof](../ScriptVM/README.md#one-byte-returns-and-gos-write-barrier)
+
+To check an existing executable or regenerate the Lean image declarations, pass the absolute path. The extractor compares the generated files by default. Use `--write` to replace those files with the authenticated images.
 
 ```sh
-elf=.lake/btcd-riscv64/btcd
-python3 -B Verification/Btcd/RiscV/negative.py "$elf"
-uv run --no-project --with unicorn==2.1.4 python -B Verification/Btcd/RiscV/smoke.py "$elf"
+elf="$PWD/.lake/btcd-riscv64/btcd"
+go -C Verification/Btcd/RiscV run ./replay --elf "$elf"
+go -C Verification/Btcd/RiscV run ./artifact --write "$elf"
 ```
 
-The first command changes the signed branch from `BLT x6,x7` to
+## Native Unicorn setup
+
+The four emulator commands (`finality`, `separator`, `tokenizer`, and `onebyte`) use cgo to call the host's native Unicorn 2.1.4 library. Install matching headers and library for the machine running the emulator. In the shell that runs the emulators, obtain the compiler and linker flags from its pkg-config entry.
+
+```sh
+pkg-config --exact-version=2.1.4 unicorn &&
+  export CGO_CFLAGS="$(pkg-config --cflags unicorn)" \
+         CGO_LDFLAGS="$(pkg-config --libs unicorn)"
+```
+
+For an installation without a pkg-config entry, set `unicorn_prefix` to the installation directory containing `include/unicorn/unicorn.h` and `lib/libunicorn` with the host library suffix. The runtime search path lets the emulator load the library from that directory.
+
+```sh
+unicorn_prefix=/absolute/path/to/unicorn-2.1.4
+export CGO_CFLAGS="-I$unicorn_prefix/include"
+export CGO_LDFLAGS="-L$unicorn_prefix/lib -Wl,-rpath,$unicorn_prefix/lib -lunicorn"
+```
+
+The artifact extractor, proof replay, and negative controls use the Go standard library. The linked Linux/riscv64 target itself is built with cgo disabled. [Host bindings](internal/unicorn/) · [Target build](replay/)
+
+## Check the strict boundary independently
+
+Run from the repository root after setting up Unicorn for the emulator.
+
+```sh
+elf="$PWD/.lake/btcd-riscv64/btcd"
+go -C Verification/Btcd/RiscV run ./negative "$elf"
+go -C Verification/Btcd/RiscV run ./finality "$elf"
+```
+
+The negative control changes the signed branch from `BLT x6,x7` to
 `BGE x7,x6` in a temporary image and updates its decode annotation.
 Both instructions are legal. The altered one accepts equality. The command also checks the inclusive
 cursor boundary, a changed opcode-record stride, a skipped byte and the runtime buffer’s exact-fit boundary. The finality operands
-decode and the original verdict proof fails. The second command runs the
-actual bytes in a separate RISC-V emulator, checking the result, return PC,
-preserved registers and writes. It also runs the mutant. At lock time 1,
-height 1 and input sequence 0, the original returns 0 and the mutant
-returns 1. The emulator is optional for replaying the theorem.
-[Negative control](negative.py) · [Emulator cases](smoke.py) · [Lab notebook](../log.md)
+decode and the original verdict proof fails. The finality emulator runs the
+actual bytes and checks the result, return PC, preserved registers and writes.
+It also runs the altered bytes. At lock time 1, height 1 and input sequence 0,
+the original returns 0 and the altered function returns 1.
+[Negative control](negative/) · [Emulator cases](finality/) · [Lab notebook](../log.md)
 
-The project’s `lake build` checks the theorem and axiom audit using the
-checked-in image declaration. Run the Python replay to check that source
-against the pinned ELF. The proof uses btc-verified’s Lean toolchain and
+The project's `lake build` checks the theorem and axiom audit using the
+checked-in image declarations. The artifact replay also checks those declarations
+against the pinned ELF. The proof uses btc-verified's Lean toolchain and
 imports the same word contract and Bitcoin rule as the Goose experiment.
 [ELF bytes](../../../BtcVerified/Impl/Btcd/RiscV/Image.lean) · [Source-level proof](../README.md)

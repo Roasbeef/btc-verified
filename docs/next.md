@@ -1,18 +1,19 @@
 # Current handoff
 
-Updated November 28, 2026 on [`bitcoin-isa-proofs`](https://github.com/Roasbeef/btc-verified/tree/bitcoin-isa-proofs). The
-checked proof is at `28f6621` and its replay tools are at `131b6c9`. The target is the full input-spend verdict
+[Code tour](code-tour.md) · [Wiki index](../wiki/) · [ISA models](../wiki/isa-models.md)
+
+Updated November 28, 2026 on [`bitcoin-isa-proofs`](https://github.com/Roasbeef/btc-verified/tree/bitcoin-isa-proofs). The target is the full input-spend verdict
 from production btcd's `NewEngine` and `Execute` for mainnet consensus rules
 through Taproot. The RISC-V ELF digest starts with `58bdb794`. The hash, Go
 version, target settings and replay command are in the [artifact guide](../Verification/Btcd/RiscV/README.md).
 
-The previous wiki checkpoint ended at the opcode-width branch. The one-byte
-proof now covers both returns on the non-flushing runtime path. The
-[dated notebook entry](../Verification/Btcd/log.md#2026-11-28--one-byte-returns-and-the-go-runtime)
-records the measurements and counterexamples. The Go source proof has its own
-toolchain and replay history. An archive of `131b6c9` rebuilt the pinned ELF
-and checked the headline theorems with a fresh Go build cache and empty project
-Lean output. The root build, fixture, linter and module audit also passed locally.
+The Go replay and the short-buffer proofs are at [4958e92](https://github.com/Roasbeef/btc-verified/commit/4958e92). The one-byte proof covers both returns on the non-flushing runtime path.
+For a short buffer, the proof starts at the reservation entry, checks 23
+register spills, and follows the ABI thunk to the first instruction of
+`runtime.wbBufFlush`. At that entry a second theorem follows the signed `m.dying` test. Positive values select the discard path, and zero or negative values select the system-stack call setup. Executing those paths and the retry remains open.
+[Short-buffer theorem](../BtcVerified/Impl/Btcd/RiscV/BarrierFlush.lean#L87)
+
+The [latest notebook entry](../Verification/Btcd/log.md#2026-11-28--short-write-barrier-reservation-and-go-replay) records the migrated Go runners, exact instruction mutations and signed branch cases. The [Go source proof](../Verification/Btcd/README.md) has its own toolchain and replay.
 
 ## Reading order
 
@@ -27,7 +28,7 @@ Lean output. The root build, fixture, linter and module audit also passed locall
 | --- | --- | --- |
 | Absolute finality | Goose/Perennial checks the translated Go helper. Lean also checks finite return of the optimized RISC-V function, including Unix seconds and its input loop. [Source proof](../Verification/Btcd/README.md) · [Binary proof](../BtcVerified/Impl/Btcd/RiscV/Proof.lean) | Supply the transaction, height and clock selected by the active consensus rules. |
 | Script token framing | The raw reader partitions consumed and remaining bytes. The linked tokenizer returns false on sticky error or exhaustion. A live call selects the correct width for all 256 bytes. [Reader](../BtcVerified/Script/Token.lean) · [Linked lookup](../BtcVerified/Impl/Btcd/RiscV/TokenizerLookup.lean) | Establish the initialized table pointer, mapping and adequate stack at the production caller. |
-| One-byte tokens | Lean follows the call from entry through RET with the barrier disabled or with 24 bytes available. The enabled theorem composes both returns and checks the outgoing script and buffer metadata under heap separation. Unicorn exercised all 178 opcodes in three settings. [Theorems, conditions and replay](../Verification/Btcd/ScriptVM/README.md#one-byte-returns-and-gos-write-barrier) | The short-buffer path enters the runtime flush block. Its return and progress require a checked runtime argument. |
+| One-byte tokens | Lean follows the call from entry through RET with the barrier disabled or with 24 bytes available. The enabled theorem composes both returns and checks the outgoing script and buffer metadata under heap separation. Unicorn exercised all 178 opcodes in three settings. [Theorems, conditions and replay](../Verification/Btcd/ScriptVM/README.md#one-byte-returns-and-gos-write-barrier) | The short-buffer and flush-prologue theorems reach the signed runtime branch. Prove both selected paths and finite return through the reservation retry. |
 | Execution | The executed code-separator handler records the byte offset and, under Tapscript, the opcode ordinal. [Handler](../BtcVerified/Impl/Btcd/RiscV/CodeSeparator.lean) | Prove the record-byte and handler-pointer loads, reach the handler from dispatch with the right condition state and consume its positions in the correct signature message. |
 | Full spend check | The per-input interface, historical spend modes and final theorem obligations are recorded in the [VM roadmap](../Verification/Btcd/ScriptVM/README.md). | Constructor rejection, dispatch, termination, signatures, resource checks and the final per-spend equivalence remain open. |
 
@@ -59,12 +60,13 @@ block fixture. The Unicorn commands and negative controls are in the
 [VM replay guide](../Verification/Btcd/ScriptVM/README.md).
 
 ```sh
-python3 -B Verification/Btcd/RiscV/replay.py
+go -C Verification/Btcd/RiscV run ./replay
 lake build
 lake test
 lake lint
 lake exe module-audit
-python3 -B Verification/Btcd/RiscV/negative.py .lake/btcd-riscv64/btcd
+elf="$PWD/.lake/btcd-riscv64/btcd"
+go -C Verification/Btcd/RiscV run ./negative "$elf"
 ```
 
 At each proof milestone update the affected row, its baseline, evidence and next

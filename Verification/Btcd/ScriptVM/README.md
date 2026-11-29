@@ -1,6 +1,6 @@
 # Bitcoin Script VM binary verification
 
-[Current handoff](../../../docs/next.md) · [Decision register](../decisions.md) · [Lab notebook](../log.md)
+[Code tour](../../../docs/code-tour.md) · [Wiki index](../../../wiki/) · [ISA models](../../../wiki/isa-models.md) · [Current handoff](../../../docs/next.md) · [Decision register](../decisions.md) · [Lab notebook](../log.md)
 
 **Active goal.** Prove the full input-spend verdict in the pinned btcd v0.26.0
 Linux/riscv64 ELF. Start at the production construction and execution path.
@@ -79,14 +79,12 @@ change. The end-to-end spend-verdict negative control remains open.
 | Tokenizer offsets | `offset` 28 and `opcodePos` 32, giving engine offsets 196 and 200 |
 | Taproot context offset | `codeSepPos` 24 |
 
-From the repository root, the first command rebuilds btcd, authenticates the linked
-functions and opcode table, and checks the binary proofs and axiom audit. The second independently
-executes the extracted handler under Unicorn, checks the memory writes and
-preserved registers, and exercises the altered instruction.
+From the repository root, replay the binary proofs and axiom audit. The separator driver independently executes the extracted handler under Unicorn, checks the memory writes and preserved registers, and exercises the altered instruction. The emulator commands below use the shared native library setup. [Unicorn setup](../RiscV/README.md#native-unicorn-setup)
 
 ```sh
-python3 -B Verification/Btcd/RiscV/replay.py
-uv run --no-project --with unicorn==2.1.4 python -B Verification/Btcd/RiscV/script_smoke.py .lake/btcd-riscv64/btcd
+go -C Verification/Btcd/RiscV run ./replay
+elf="$PWD/.lake/btcd-riscv64/btcd"
+go -C Verification/Btcd/RiscV run ./separator "$elf"
 ```
 
 To inspect the field offsets independently, run the following against the
@@ -97,7 +95,7 @@ llvm-dwarfdump --show-children \
   -n github.com/btcsuite/btcd/txscript/v2.Engine \
   -n github.com/btcsuite/btcd/txscript/v2.ScriptTokenizer \
   -n github.com/btcsuite/btcd/txscript/v2.taprootExecutionCtx \
-  .lake/btcd-riscv64/btcd
+  "$PWD/.lake/btcd-riscv64/btcd"
 ```
 
 ## Independent Bitcoin Core comparison
@@ -149,7 +147,7 @@ the function-value pointer at record offset 32 names descriptor `0x661738`,
 whose first word is the proved entry `0x2cafe0`. The ELF supplies the
 table's initial contents. A machine proof still has to establish that Go
 initialization sets `opcodeArrayRef` to this table and that dispatch reads
-the represented entry. [Replay implementation](../RiscV/artifact.py)
+the represented entry. [Replay implementation](../RiscV/internal/artifact/)
 
 ### Linked tokenizer entry
 
@@ -185,9 +183,9 @@ classification proof to fail. Run from the repository root after the ordinary
 ELF replay.
 
 ```sh
-elf=.lake/btcd-riscv64/btcd
-python3 -B Verification/Btcd/RiscV/negative.py "$elf"
-uv run --no-project --with unicorn==2.1.4 python -B Verification/Btcd/RiscV/tokenizer_smoke.py "$elf"
+elf="$PWD/.lake/btcd-riscv64/btcd"
+go -C Verification/Btcd/RiscV run ./negative "$elf"
+go -C Verification/Btcd/RiscV run ./tokenizer "$elf"
 ```
 
 ### Linked opcode lookup
@@ -235,7 +233,7 @@ execute or reject the opcode according to its Script version and flags.
 | --- | --- |
 | Flag word at `0xb1c310` equals zero | Finite return from the actual entry. The frame consists of the saved return address, ordinal, byte cursor, opcode pointer and nil slice. A disjoint backing array retains the same bytes for the next call. |
 | Flag nonzero and 24 bytes available | The actual trampoline at `0x28b6d0`, three-pointer stub at `0x81ad8` and reservation routine at `0x7ff80` reserve the words and return. Next logs the new opcode pointer, old opcode pointer and old data pointer before publishing the token. Lean proves both RETs, the full caller-visible frame, the outgoing script view, the advanced buffer cursor and preserved buffer limit. |
-| Flag nonzero and fewer than 24 bytes available | The independent emulator reached the first instruction of the flush path. Its progress, GC heap effects, retry and final return remain open. |
+| Flag nonzero and fewer than 24 bytes available | From the reservation entry, Lean follows the capacity test, 23 register spills and the ABI thunk to the entry of `runtime.wbBufFlush`. The emulator independently reaches the same PC from the tokenizer entry. [Short-buffer theorem](../../../BtcVerified/Impl/Btcd/RiscV/BarrierFlush.lean#L87) |
 
 The enabled theorem requires the caller to represent the per-P buffer after
 the initial stack and tokenizer writes. The room bound rules out address wrap.
@@ -246,13 +244,13 @@ supply a mapping for the record's first byte and function descriptor and prove
 that they survive subsequent writes. The ELF extractor checks their initial
 contents for the opcode bytes and the separator descriptor. A general
 disjoint-read theorem is available for carrying mapped data through this call.
-[Runtime contracts](../../../BtcVerified/Impl/Btcd/RiscV/WriteBarrier.lean) · [Data and code extraction](../RiscV/artifact.py)
+[Runtime contracts](../../../BtcVerified/Impl/Btcd/RiscV/WriteBarrier.lean) · [Data and code extraction](../RiscV/internal/artifact/)
 
 ```sh
-elf=.lake/btcd-riscv64/btcd
-python3 -B Verification/Btcd/RiscV/replay.py
-python3 -B Verification/Btcd/RiscV/negative.py "$elf"
-uv run --no-project --with unicorn==2.1.4 python -B Verification/Btcd/RiscV/one_byte_smoke.py "$elf"
+elf="$PWD/.lake/btcd-riscv64/btcd"
+go -C Verification/Btcd/RiscV run ./replay
+go -C Verification/Btcd/RiscV run ./negative "$elf"
+go -C Verification/Btcd/RiscV run ./onebyte "$elf"
 ```
 
 The emulator starts at Next's entry with a nonempty previous data slice. All
@@ -261,12 +259,18 @@ buffer bytes, and with 32 available buffer bytes. It checks all 32 registers, ev
 write and the script bytes. A legal increment by two skips the following
 opcode. An inclusive buffer comparison sends an exact fit to flush.
 Lean rejects each corresponding semantic proof after decoding the mutation.
-[Independent replay](../RiscV/one_byte_smoke.py) · [Negative controls](../RiscV/negative.py)
+[Independent replay](../RiscV/onebyte/) · [Negative controls](../RiscV/negative/)
 
-The remaining one-byte path calls `runtime.wbBufFlush.abi0` at `0x82850`
-and retries the reservation. Go's implementation can discard the buffer on a
-dying machine or switch stacks and process buffered pointers. The proof needs
-a runtime contract for those effects and finite retry under an explicit
-runtime invariant. Direct and length-prefixed pushes, malformed errors and
-stack growth remain on the [current handoff](../../../docs/next.md).
+The short-buffer proof sets the return address to the reload block and follows
+`runtime.wbBufFlush.abi0` at `0x82850` to `runtime.wbBufFlush` at `0x4b5e8`.
+From that entry, `WriteBarrier.selects_flush_path` follows seven instructions
+through the signed comparison on `g.m.dying`. A positive 32-bit value selects
+the discard block at `0x4b5fe`. Zero and negative values select the
+system-stack call setup at `0x4b620`. Both paths have saved the return address
+16 bytes below the incoming stack pointer. The emulator checks 1, 0 and −1,
+including the two writes of that same address. [Flush branch](../../../BtcVerified/Impl/Btcd/RiscV/BarrierFlush.lean#L122) · [Signed emulator cases](../RiscV/onebyte/flush.go)
+
+Executing the selected blocks, processing buffered pointers, reloading
+registers and proving progress on retry remain open. Direct and length-prefixed
+pushes, malformed errors and stack growth remain on the [current handoff](../../../docs/next.md).
 [Go flush implementation](https://github.com/golang/go/blob/go1.26.11/src/runtime/mwbbuf.go#L166-L224)

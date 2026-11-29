@@ -55,3 +55,7 @@ dated notebook owns experiment results. Add a row for a new extension with
 the evidence it would require and record a scope change here before changing
 the full-spend acceptance target. The local `.notes/` handoff points to the
 same checkpoint. [Current handoff](../../docs/next.md) · [Experiment log](log.md)
+
+## D6 · Write the RISC-V replay tools in Go
+
+The artifact reader, pinned build, Lean mutation checks and four Unicorn runners share a single Go module. The rebuild and mutation commands use the standard library. The emulators link to host Unicorn 2.1.4 through cgo. Each fixture keeps its setup, expected machine state and discriminating mutations beside its executable checks so a reader can follow the experiment from source to output. The separate Goose source translator keeps its pinned Perennial replay. [Go module](RiscV/) · [Worked one-byte fixture](RiscV/onebyte/main.go)

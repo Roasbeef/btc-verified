@@ -1,0 +1,14 @@
+# Bitcoin verification wiki
+
+Start with the [code tour](../docs/code-tour.md) for a walk from a serialized transaction to a return instruction in btcd. Use the [current handoff](../docs/next.md) to pick up the next proof.
+
+| Question | Where to read |
+| --- | --- |
+| How do Goose and Perennial turn an unchanged Go function into a claim about Bitcoin? | [Walkthrough](../docs/code-tour.md) · [Generated finality helper](../Verification/Btcd/BtcdGoose.lean#L145) · [Source proof and replay](../Verification/Btcd/README.md) |
+| Which Bitcoin rule can we prove all the way to a machine return? | [RISC-V finality](../Verification/Btcd/RiscV/README.md) · [Return theorem](../BtcVerified/Impl/Btcd/RiscV/Proof.lean#L291) |
+| Which parts of a Script spend can we prove today? | [Script VM proof map](../Verification/Btcd/ScriptVM/README.md) · [Transaction validation boundary](../BtcVerified/Consensus/ApplyChecked.lean) |
+| Where do the instruction semantics come from, and what can we share with Verified Garbage? | [Comparing the ISA models](isa-models.md) · [Machine and ABI assumptions](../Verification/Btcd/RiscV/architecture.md) |
+| Why start on RISC-V, and what would an amd64 or Bitcoin Core proof reuse? | [Roadmap and target matrix](../reports/Bitcoin%20consensus%20verification%20roadmap.md) · [Decision register](../Verification/Btcd/decisions.md) |
+| What actually ran, what changed, and how can I reproduce it? | [Dated lab notebook](../Verification/Btcd/log.md) · [Executable replay](../Verification/Btcd/RiscV/README.md#rebuild-and-verify) · [Mainnet block fixture](../Tests/BlockFixtures.lean) |
+
+The [repository index](../README.md#current-proof-leaves) covers the other proof modules, including serialization, hash commitments, activation and BitVM. Each directory lists its checked theorems. Dated observations belong in the notebook, current work in the handoff, and choices with their rationale in the decision register.

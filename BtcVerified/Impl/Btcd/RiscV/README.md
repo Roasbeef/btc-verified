@@ -71,5 +71,16 @@ Checked claims:
 
 Why it matters: another tokenizer step reuses the same backing array and the
 Go runtime reuses its buffer cursor. The heap readbacks connect the cell
-updates to those next consumers. The short-buffer flush remains open.
+updates to those next consumers. On a short buffer, the reservation enters the flush routine. See the next section for its first branch.
 [Machine proof](TokenizerBarrier.lean) · [Replay and next obligations](../../../../Verification/Btcd/ScriptVM/README.md#one-byte-returns-and-gos-write-barrier)
+
+## Short write-barrier reservations
+
+The reservation advances the buffer cursor only if the three pointer words fit. On the short branch it saves the caller's registers and transfers control to the Go runtime.
+
+Checked claims:
+
+- `WriteBarrier.reaches_flush_of_short` starts at the reservation entry. The machine checks capacity, executes 23 integer spills, calls the ABI thunk, and reaches the flush entry with x1 pointing at the reload sequence. The statement specifies the entire register file and memory.
+- `WriteBarrier.selects_flush_path` starts at the flush entry. It allocates a 16-byte frame, reads the signed 32-bit `m.dying` field and selects offset 22 when positive or offset 56 otherwise. It preserves memory outside the return-address spill.
+
+Why it matters: the normal runtime path prepares to process buffered GC pointers on the system stack. Its effects and progress determine whether the tokenizer can retry the reservation and finish publishing the token. [Proofs](BarrierFlush.lean) · [Runtime path and replay](../../../../Verification/Btcd/ScriptVM/README.md#one-byte-returns-and-gos-write-barrier)

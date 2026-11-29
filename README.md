@@ -1,6 +1,6 @@
 # btc-verified
 
-[Current verification handoff](docs/next.md) · [Proof decisions](Verification/Btcd/decisions.md)
+[Code tour](docs/code-tour.md) · [Wiki index](wiki/) · [ISA models](wiki/isa-models.md) · [Current verification handoff](docs/next.md) · [Proof decisions](Verification/Btcd/decisions.md)
 
 [![CI](https://github.com/ProofOfKeags/btc-verified/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/ProofOfKeags/btc-verified/actions/workflows/ci.yml?query=branch%3Amaster)
 

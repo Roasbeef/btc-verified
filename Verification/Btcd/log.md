@@ -205,3 +205,19 @@ next acceptance gates, extension candidates and durable decisions. The
 inspected Loom handoff blob was `559e14412dd66813a88f600f71deff33d7e62716`,
 identical in the local checkout and on main at the referenced revision.
 [Loom model](https://github.com/Roasbeef/loom/blob/aee47b25cfe6ab22abba60859012bcec7035556a/docs/next.md) · [Decision register](decisions.md)
+
+## 2026-11-28 — Short write-barrier reservation and Go replay
+
+At `4958e92` the pinned btcd ELF still hashes to `58bdb794f95c2457032324fda5c4a92ee9740222de6a2e687c39bdb4d0c4eaa5`. The Go extractor checks eight code symbols, all 256 opcode widths, and the separator handler address. The two new symbols are the four-byte ABI thunk and 78-byte flush function. [Build and replay](RiscV/README.md) · [Artifact reader](RiscV/internal/artifact/)
+
+| Experiment | Observed result |
+| --- | --- |
+| Short reservation | From the reservation entry the machine follows the capacity branch, saves 23 registers and reaches the flush body with the reload PC in x1. Starting separately at flush entry, the seven-instruction prologue reads the runtime thread's signed dying field and selects the discard or system-stack path. Both theorems passed the transitive axiom audit. [Proof](../../BtcVerified/Impl/Btcd/RiscV/BarrierFlush.lean) |
+| Clean replay | A source archive of `4958e92` rebuilt the same executable with a new Go build cache and no project Lean outputs. It checked all eight linked code symbols, the opcode table and the axiom audit. This run reused the installed compilers, Go module cache and pinned Lake dependency packages. |
+| Native Unicorn 2.1.4 | The Go runners reproduced the Python baseline for 15 finality cases, four separator cases, six tokenizer cases, 256 opcode lookups and 534 one-byte returns. The short and exact-fit mutation cases also checked the 23 spills and all registers at the flush entry. New cases checked the branch PC, saved return address and all registers for dying values of 1, 0 and −1. [Worked one-byte fixture](RiscV/onebyte/main.go) · [Signed branch](RiscV/onebyte/flush.go) |
+| Negative controls | Six controls changed an actual instruction or the Lean parser and failed at the intended semantic check. A trimmed Go build reproduced the six failures. The finality equality case changed the verdict from 0 to 1 in the independent emulator. [Controls](RiscV/negative/) · [Verdict case](RiscV/finality/) |
+| Source and project gates | The separate pinned Goose replay regenerated the helper and clock declarations and checked the Perennial proof and its audit. The Go artifact rebuild, root Lean build, mainnet block fixture, linter, module audit and Go vet passed. [Source replay](README.md#replay) · [Machine replay](RiscV/README.md#rebuild-and-verify) |
+
+The flush branch is the current proof boundary. Its normal path prepares a call on the system stack. Its positive dying path discards buffered pointers. The effects of those paths, register reloads and finite retry must be established before the one-byte tokenizer proof covers a short buffer. [Next acceptance check](../../docs/next.md#what-to-do-next)
+
+The [code tour](../../docs/code-tour.md) traces one spend and one finality decision through the actual modules. The [wiki index](../../wiki/) organizes the underlying evidence by question. The [ISA comparison](../../wiki/isa-models.md) traces a compressed add and a Go stack frame against the pinned Verified Garbage source. The navigation follows two existing examples. [Loom code tour](https://github.com/Roasbeef/loom/blob/aee47b25cfe6ab22abba60859012bcec7035556a/docs/code-tour.md) · [Fermion research index](https://github.com/Roasbeef/fermion/blob/a7b8f3c941993dc22cd4ba80b2647e23116a94ed/wiki/index.md)

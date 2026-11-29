@@ -1,5 +1,7 @@
 # Architecture of the RISC-V finality proof
 
+[Code tour](../../../docs/code-tour.md) · [Wiki index](../../../wiki/) · [ISA models](../../../wiki/isa-models.md)
+
 This proof connects one symbol in the pinned btcd v0.26.0 ELF to the Bitcoin
 absolute finality rule at btc-verified baseline `d16a5c3`. The executable
 hash and replay instructions identify the build. The paths below identify
@@ -17,7 +19,7 @@ flowchart LR
 
 | Component | Responsibility |
 | --- | --- |
-| [Artifact extractor](artifact.py) | Pins the whole-file digest, checks ELF64 little-endian RISC-V, locates the function symbol, and reconciles section offsets with the executable, file-backed load segment. It byte-compares the resulting Lean source. |
+| [Artifact extractor](internal/artifact/) | Pins the whole-file digest, checks ELF64 little-endian RISC-V, locates the function symbol, and reconciles section offsets with the executable, file-backed load segment. It byte-compares the resulting Lean source. |
 | [Instruction decoder](../../../BtcVerified/Impl/Btcd/RiscV/Instruction.lean) | Reads the real 16- or 32-bit encoding. It reconstructs immediates and branch displacements, including sign extension. Compressed forms carry a two-byte fallthrough. |
 | [Machine](../../../BtcVerified/Impl/Btcd/RiscV/Machine.lean) | Owns the PC, integer registers and byte-addressed memory. Instruction fetch and data accesses use the same memory. x0 always reads zero. JALR clears bit zero of its destination. |
 | [Text mapping](../../../BtcVerified/Impl/Btcd/RiscV/Execution.lean) | Proves each in-range read in mapped memory equals a read of the ELF image. Each proof annotation must decode from the bytes before it can advance the machine. |
@@ -55,6 +57,10 @@ proofs use the same definition, `unixSecondsOfWords`, for x12 and x13.
 `Time.unixSeconds_eq_words` proves that this value equals the seconds returned
 by the translated Go method for every represented `time.Time`. Run the
 source replay to check that theorem on Perennial’s Lean pin. [Shared definition](../../../BtcVerified/Impl/Btcd/Finality.lean) · [Clock bridge](../Unix.lean) · [Source replay](../README.md#replay)
+
+## A trace that stops at a call
+
+The write-barrier proof uses the same fetch and decode rules to specify an intermediate state. Starting at the reservation routine with a three-word request that exceeds the buffer limit, `reaches_flush_of_short` follows the capacity branch, 23 register spills, and the ABI thunk to the entry of `runtime.wbBufFlush`. Its postcondition names the exact stack writes and the return address at the reload block. Proving that the flush body returns, and that retry eventually reserves space, requires a runtime invariant. [Short-buffer theorem](../../../BtcVerified/Impl/Btcd/RiscV/BarrierFlush.lean#L87) · [Tokenizer and runtime](../ScriptVM/README.md#one-byte-returns-and-gos-write-barrier)
 
 ## Evidence and trust
 
