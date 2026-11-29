@@ -113,6 +113,7 @@ noncomputable def ownOpcode (opp : Loc) (value : w8) (name : GoString) : IProp G
   iprop(structFieldRef txscript.v2.opcode go!"value" opp ↦□ value ∗
     structFieldRef txscript.v2.opcode go!"name" opp ↦□ name)
 
+/-- The opcode struct's read-only fields are persistent. -/
 instance ownOpcode_persistent (opp : Loc) (value : w8) (name : GoString) :
     Persistent (ownOpcode (GF := GF) opp value name) := by
   unfold ownOpcode; infer_instance

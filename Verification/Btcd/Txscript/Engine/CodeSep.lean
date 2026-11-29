@@ -44,7 +44,7 @@ section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [go.Semantics]
-variable [txscript.v2.Engine.TypeAssumptions] [txscript.v2.ScriptTokenizer.TypeAssumptions]
+variable [txscript.v2.Engine.TypeAssumptions]
 variable [txscript.v2.taprootExecutionCtx.TypeAssumptions]
 variable (I : TokenizerRep GF) (X : ExtrasRep GF)
 

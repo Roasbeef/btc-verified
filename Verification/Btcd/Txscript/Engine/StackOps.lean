@@ -48,7 +48,7 @@ variable [txscript.v2.stack.TypeAssumptions] [txscript.v2.Engine.TypeAssumptions
 variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
 variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]
 
-omit [SliceInt32Semantics] [txscript.v2.stack.TypeAssumptions]
+omit [GooseSemantics] [GooseInterp] [SliceInt32Semantics] [txscript.v2.stack.TypeAssumptions]
   [txscript.v2.Engine.TypeAssumptions] [txscript.v2.ErrorCode.TypeAssumptions]
   [txscript.v2.Error.TypeAssumptions]
   [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl] in

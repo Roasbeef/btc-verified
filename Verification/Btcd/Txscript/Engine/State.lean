@@ -30,18 +30,29 @@ import Txscript.Engine.CondStack
   their conjunction, so a handler proof opens only the pieces it touches and
   frames the rest.
 
-  | conjunct | Go fields | Lean side |
-  | --- | --- | --- |
-  | `ownMode vm m` | `flags`, `version`, `bip16`, `scriptIdx`, `witnessVersion`, `witnessProgram` (+ its bytes, read-only), `taprootCtx` (the pointer) | `ctx.flags`, `ctx.sigVersion` (through `FrameRel`) |
-  | `ownDStack vm m st` | `dstack` | `s.stack` |
-  | `ownAStack vm m st` | `astack` | `s.altStack` |
-  | `ownCondStack vm cs` | `condStack` | `s.conditions` |
-  | `ownNumOps vm n` | `numOps` | `s.opCount` |
-  | `ownCodeSep vm m cs` | `lastCodeSep`, and `taprootCtx.codeSepPos` when `taprootCtx ≠ nil` | `s.codeSeparator` |
-  | `ownTapBudget m w` | `taprootCtx.sigOpsBudget` when `taprootCtx ≠ nil` | `s.validationWeight` |
-  | `I.own (tokenizerRef vm) F.tok` | `tokenizer` | `ctx.script`; `s.opcodePosition` and the step's `nextByte` (through the handler template) |
-  | `X.own vm F.mode F.extra` | everything else: `tx`, `txIdx`, `sigCache`, `hashCache`, `prevOuts`, `scripts`, `opcodeIdx`, `savedFirstStack`, `inputAmount`, `stepCallback`, and the other `taprootCtx` fields (`annex`, `tapLeafHash`, `mustSucceed`) | `ctx.checker` (through `X.checker`) |
-  | `⌜FrameRel I X F ctx⌝` | — | the pure links below |
+  Conjuncts (Go fields ↦ Lean side):
+
+  * `ownMode vm m`: `flags`, `version`, `bip16`, `scriptIdx`,
+    `witnessVersion`, `witnessProgram` (and its bytes, read-only),
+    `taprootCtx` (the pointer) ↦ `ctx.flags`, `ctx.sigVersion` (through
+    `FrameRel`);
+  * `ownDStack vm m st`: `dstack` ↦ `s.stack`;
+  * `ownAStack vm m st`: `astack` ↦ `s.altStack`;
+  * `ownCondStack vm cs`: `condStack` ↦ `s.conditions`;
+  * `ownNumOps vm n`: `numOps` ↦ `s.opCount`;
+  * `ownCodeSep vm m cs`: `lastCodeSep`, and `taprootCtx.codeSepPos` when
+    `taprootCtx ≠ nil` ↦ `s.codeSeparator`;
+  * `ownTapBudget m w`: `taprootCtx.sigOpsBudget` when `taprootCtx ≠ nil`
+    ↦ `s.validationWeight`;
+  * `I.own (tokenizerRef vm) F.tok`: `tokenizer` ↦ `ctx.script`, and
+    `s.opcodePosition` and the step's `nextByte` through the handler
+    template;
+  * `X.own vm F.mode F.extra`: everything else (`tx`, `txIdx`, `sigCache`,
+    `hashCache`, `prevOuts`, `scripts`, `opcodeIdx`, `savedFirstStack`,
+    `inputAmount`, `stepCallback`, and the other `taprootCtx` fields
+    `annex`, `tapLeafHash`, `mustSucceed`) ↦ `ctx.checker` (through
+    `X.checker`);
+  * `⌜FrameRel I X F ctx⌝`: the pure links below.
 
   Stacks. Both stacks are `ownStack` (`TxscriptStack.lean`) of the Lean
   stack converted to Go bytes with `ofU8`: the interpreter's items are
@@ -160,12 +171,12 @@ non-nil. -/
 theorem EngineMode.sigVersion_eq_tapscript_iff (m : EngineMode) :
     m.sigVersion = .tapscript ↔ m.taprootCtx ≠ null := by
   unfold EngineMode.sigVersion
-  by_cases h : m.taprootCtx ≠ null
-  · rw [if_pos h]; simp [h]
-  · rw [if_neg h]
+  by_cases h : m.taprootCtx = null
+  · simp only [h, ne_eq, not_true_eq_false, ↓reduceIte, iff_false]
     by_cases hw : m.witnessActive (W64 0) ∧ m.scriptIdx = (if m.bip16 then W64 3 else W64 2)
-    · rw [if_pos hw]; simp [h]
-    · rw [if_neg hw]; simp [h]
+    · simp only [hw]; simp
+    · simp only [hw, ↓reduceIte]; simp
+  · simp [h]
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]

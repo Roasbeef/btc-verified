@@ -71,8 +71,8 @@ recorded and its version is `v`. -/
 theorem wpIsWitnessVersionActive (vm : Loc) (prog : GoSlice) (wv v : w64) :
     {{ (engineField go!"witnessProgram" vm ↦ prog ∗ engineField go!"witnessVersion" vm ↦ wv :
         IProp GF) }}
-      (App (Val (vm @!! go.GoType.PointerType txscript.v2.Engine.ty @!! go!"isWitnessVersionActive"))
-        (Val #v))
+      (App (Val (vm @!! go.GoType.PointerType txscript.v2.Engine.ty @!!
+          go!"isWitnessVersionActive")) (Val #v))
     {{ RET #(decide (prog ≠ slice.nil ∧ wv = v));
         engineField go!"witnessProgram" vm ↦ prog ∗ engineField go!"witnessVersion" vm ↦ wv }} := by
   wp_start as ⟨Hp, Hv⟩
@@ -342,7 +342,7 @@ theorem refines_opcodeIf [FuncUnfold txscript.v2.popIfBool [] txscript.v2.popIfB
       all_goals first | exact absurd rfl Herr | skip
       wp_auto
       iapply HΦ
-      simp only [_root_.and_self, ite_true, ite_false, Bool.false_eq_true, ↓reduceIte]
+      simp only [↓reduceIte]
       rw [handlerPost_error]
       isplitr
       · ipureintro; exact Herr
@@ -379,7 +379,7 @@ theorem refines_opcodeIf [FuncUnfold txscript.v2.popIfBool [] txscript.v2.popIfB
           iExactEq Hd; rfl
       · have hlean : ¬ (ctx.sigVersion = .tapscript ∧ x ≠ [] ∧ x ≠ [1]) := by
           rintro ⟨h1, h2⟩; exact hns ⟨htap.mp h1, hbytes.mp h2⟩
-        rw [ite_cond_eq_false _ _ (eq_false hlean)]
+        simp only [hlean, ↓reduceIte]
         simp only [Bool.false_eq_true, ite_false, toU8_ofU8]
         wp_auto
         by_cases hb : castToBool x = true
@@ -396,7 +396,6 @@ theorem refines_opcodeIf [FuncUnfold txscript.v2.popIfBool [] txscript.v2.popIfB
           wp_apply wp_slice_append (V := w64) (t := go.int) sl gs _ [W64 1] (DFrac.own 1)
             $$ [$Hsl $Hcap $Hsingle] as %grown ⟨Hsl, Hcap, -⟩
           iapply HΦ
-          simp only [_root_.and_self, ite_true, ite_false, Bool.false_eq_true, ↓reduceIte]
           rw [handlerPost_ok]
           isplitr
           · ipureintro; rfl
@@ -406,7 +405,8 @@ theorem refines_opcodeIf [FuncUnfold txscript.v2.popIfBool [] txscript.v2.popIfB
             iexists grown, gs ++ [W64 1]
             iframe
             ipureintro
-            simp only [List.map_append, List.map_singleton, List.reverse_append, List.reverse_singleton,
+            simp only [List.map_append, List.map_singleton, List.reverse_append,
+              List.reverse_singleton,
               List.singleton_append]
             exact CondRel.push_exec Hcr hex true
         · rw [Bool.not_eq_true] at hb
@@ -423,7 +423,6 @@ theorem refines_opcodeIf [FuncUnfold txscript.v2.popIfBool [] txscript.v2.popIfB
           wp_apply wp_slice_append (V := w64) (t := go.int) sl gs _ [W64 0] (DFrac.own 1)
             $$ [$Hsl $Hcap $Hsingle] as %grown ⟨Hsl, Hcap, -⟩
           iapply HΦ
-          simp only [_root_.and_self, ite_true, ite_false, Bool.false_eq_true, ↓reduceIte]
           rw [handlerPost_ok]
           isplitr
           · ipureintro; rfl
@@ -433,7 +432,8 @@ theorem refines_opcodeIf [FuncUnfold txscript.v2.popIfBool [] txscript.v2.popIfB
             iexists grown, gs ++ [W64 0]
             iframe
             ipureintro
-            simp only [List.map_append, List.map_singleton, List.reverse_append, List.reverse_singleton,
+            simp only [List.map_append, List.map_singleton, List.reverse_append,
+              List.reverse_singleton,
               List.singleton_append]
             exact CondRel.push_exec Hcr hex false
   · rw [Bool.not_eq_true] at hex
@@ -453,7 +453,7 @@ theorem refines_opcodeIf [FuncUnfold txscript.v2.popIfBool [] txscript.v2.popIfB
     wp_apply wp_slice_append (V := w64) (t := go.int) sl gs _ [W64 2] (DFrac.own 1)
       $$ [$Hsl $Hcap $Hsingle] as %grown ⟨Hsl, Hcap, -⟩
     iapply HΦ
-    simp only [_root_.and_self, ite_true, ite_false, Bool.false_eq_true, ↓reduceIte]
+    simp only [Bool.false_eq_true, ↓reduceIte]
     rw [handlerPost_ok]
     isplitr
     · ipureintro; rfl
@@ -499,7 +499,7 @@ theorem refines_opcodeNotIf [FuncUnfold txscript.v2.popIfBool [] txscript.v2.pop
       all_goals first | exact absurd rfl Herr | skip
       wp_auto
       iapply HΦ
-      simp only [_root_.and_self, ite_true, ite_false, Bool.false_eq_true, ↓reduceIte]
+      simp only [↓reduceIte]
       rw [handlerPost_error]
       isplitr
       · ipureintro; exact Herr
@@ -536,8 +536,8 @@ theorem refines_opcodeNotIf [FuncUnfold txscript.v2.popIfBool [] txscript.v2.pop
           iExactEq Hd; rfl
       · have hlean : ¬ (ctx.sigVersion = .tapscript ∧ x ≠ [] ∧ x ≠ [1]) := by
           rintro ⟨h1, h2⟩; exact hns ⟨htap.mp h1, hbytes.mp h2⟩
-        rw [if_neg hlean]
-        simp only [ite_true, toU8_ofU8]
+        simp only [hlean, ↓reduceIte]
+        simp only [toU8_ofU8]
         wp_auto
         by_cases hb : castToBool x = true
         · rw [hb]
@@ -563,7 +563,8 @@ theorem refines_opcodeNotIf [FuncUnfold txscript.v2.popIfBool [] txscript.v2.pop
             iexists grown, gs ++ [W64 0]
             iframe
             ipureintro
-            simp only [List.map_append, List.map_singleton, List.reverse_append, List.reverse_singleton,
+            simp only [List.map_append, List.map_singleton, List.reverse_append,
+              List.reverse_singleton,
               List.singleton_append]
             exact CondRel.push_exec Hcr hex false
         · rw [Bool.not_eq_true] at hb
@@ -590,7 +591,8 @@ theorem refines_opcodeNotIf [FuncUnfold txscript.v2.popIfBool [] txscript.v2.pop
             iexists grown, gs ++ [W64 1]
             iframe
             ipureintro
-            simp only [List.map_append, List.map_singleton, List.reverse_append, List.reverse_singleton,
+            simp only [List.map_append, List.map_singleton, List.reverse_append,
+              List.reverse_singleton,
               List.singleton_append]
             exact CondRel.push_exec Hcr hex true
   · rw [Bool.not_eq_true] at hex
@@ -610,7 +612,7 @@ theorem refines_opcodeNotIf [FuncUnfold txscript.v2.popIfBool [] txscript.v2.pop
     wp_apply wp_slice_append (V := w64) (t := go.int) sl gs _ [W64 2] (DFrac.own 1)
       $$ [$Hsl $Hcap $Hsingle] as %grown ⟨Hsl, Hcap, -⟩
     iapply HΦ
-    simp only [_root_.and_self, ite_true, ite_false, Bool.false_eq_true, ↓reduceIte]
+    simp only [Bool.false_eq_true, ↓reduceIte]
     rw [handlerPost_ok]
     isplitr
     · ipureintro; rfl

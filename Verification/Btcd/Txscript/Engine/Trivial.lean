@@ -45,6 +45,15 @@ open _root_.BtcVerified.Script.Interpreter (execute conditional)
 
 namespace TxscriptEngine
 
+/-- In a call btcd makes, the Lean `runOpcode` fails on an opcode whose
+execution fails, if it is not conditional. -/
+theorem runOpcode_error_of_execute {ctx : Context} {data : List UInt8} {nextByte : Nat}
+    {op : Opcode} {s : ExecState} {e : ScriptError}
+    (hr : s.conditions.all id = true ∨ op.isConditional = true) (hc : op.isConditional = false)
+    (he : execute ctx data nextByte op s = .error e) :
+    ∃ e, runOpcode ctx data nextByte op s = .error e :=
+  ⟨e, by rw [runOpcode_of_executing (runOpcode_of_not_conditional hr hc), he]⟩
+
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
@@ -53,6 +62,7 @@ variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumpti
 variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]
 variable (I : TokenizerRep GF) (X : ExtrasRep GF)
 
+omit [GooseSemantics] [GooseInterp] in
 /-- A `scriptError` converted to `error` is not nil. -/
 theorem scriptErrorValue_ne_nil (code : w64) (d : GoString) :
     interface.mkOk txscript.v2.Error.ty #(txscript.v2.Error.mk code d) ≠ interface.nil := by
@@ -86,7 +96,8 @@ theorem refines_of_error {h : GoString} {handles : w8 → Prop}
   · iexists s; iexact Heng
 
 /-- `opcodeDisabled` always returns a non-nil error. -/
-theorem wpOpcodeDisabled [txscript.v2.opcode.TypeAssumptions] [FuncUnfold txscript.v2.opcodeDisabled [] txscript.v2.opcodeDisabled.impl]
+theorem wpOpcodeDisabled [txscript.v2.opcode.TypeAssumptions]
+    [FuncUnfold txscript.v2.opcodeDisabled [] txscript.v2.opcodeDisabled.impl]
     (vm opp : Loc) (dataSl : GoSlice) (value : w8) (name : GoString) :
     {{ (ownOpcode opp value name : IProp GF) }}
       (App (App (App (Val #(functions txscript.v2.opcodeDisabled [])) (Val #opp)) (Val #dataSl))
@@ -150,15 +161,6 @@ theorem wpOpcodeReturn [txscript.v2.opcode.TypeAssumptions]
   iapply HΦ
   ipureintro; exact scriptErrorValue_ne_nil _ _
 
-/-- In a call btcd makes, the Lean `runOpcode` fails on an opcode whose
-execution fails, if it is not conditional. -/
-theorem runOpcode_error_of_execute {ctx : Context} {data : List UInt8} {nextByte : Nat}
-    {op : Opcode} {s : ExecState} {e : ScriptError}
-    (hr : s.conditions.all id = true ∨ op.isConditional = true) (hc : op.isConditional = false)
-    (he : execute ctx data nextByte op s = .error e) :
-    ∃ e, runOpcode ctx data nextByte op s = .error e :=
-  ⟨e, by rw [runOpcode_of_executing (runOpcode_of_not_conditional hr hc), he]⟩
-
 /-- `opcodeDisabled` refines the disabled opcodes for every flag word. -/
 theorem refines_opcodeDisabled [txscript.v2.opcode.TypeAssumptions]
     [FuncUnfold txscript.v2.opcodeDisabled [] txscript.v2.opcodeDisabled.impl] :
@@ -206,6 +208,8 @@ theorem refines_opcodeReturn [txscript.v2.opcode.TypeAssumptions]
       rw [show Opcode.ofByte (UInt8.ofBitVec (W8 0x6a)) = .opReturn by decide] at hr ⊢
       exact runOpcode_error_of_execute hr rfl rfl)
 
+omit [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
+  [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl] in
 /-- `opcodeNop` refines `OP_NOP` and the upgradable NOPs with
 `ScriptDiscourageUpgradableNops` clear. -/
 theorem refines_opcodeNop [txscript.v2.opcode.TypeAssumptions]

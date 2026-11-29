@@ -187,6 +187,8 @@ theorem refines_opcodeVerify
     (by intro v hv; subst hv; decide)
     (by intro v hv ctx data nextByte s; subst hv; exact verifyTop_eq_liftStack _ s)
 
+omit [txscript.v2.opcode.TypeAssumptions]
+  [FuncUnfold txscript.v2.asBool [] txscript.v2.asBool.impl] in
 /-- `opcodeEqual` computes `OP_EQUAL`'s stack function, given `bytes.Equal`'s
 contract. -/
 theorem stackHandler_opcodeEqual (beq : BytesEqualContract (GF := GF))
@@ -247,6 +249,8 @@ theorem stackHandler_opcodeEqual (beq : BytesEqualContract (GF := GF))
         apply decide_eq_decide.mpr
         exact ⟨fun h => (ofU8_injective h).symm, fun h => by rw [h]⟩
 
+omit [txscript.v2.opcode.TypeAssumptions]
+  [FuncUnfold txscript.v2.asBool [] txscript.v2.asBool.impl] in
 /-- `opcodeEqual` refines `OP_EQUAL` (`0x87`) for every flag word, given
 `bytes.Equal`'s contract. -/
 theorem refines_opcodeEqual (beq : BytesEqualContract (GF := GF))
@@ -297,7 +301,7 @@ theorem stackHandler_opcodeEqualVerify (beq : BytesEqualContract (GF := GF))
       ((encodeBool (decide (a = b)) :: rest).map ofU8) _
       (by simp only [List.length_map, List.length_cons] at hsmall ⊢; omega) $$ [$Hd $Hop]
       as %err Hpost
-    simp only [List.map_cons, toU8_ofU8, castToBool_encodeBool]
+    simp only [toU8_ofU8, castToBool_encodeBool]
     by_cases hab : a = b
     · simp only [hab, decide_true, ite_true]
       icases Hpost with ⟨%Herr, Hd⟩
