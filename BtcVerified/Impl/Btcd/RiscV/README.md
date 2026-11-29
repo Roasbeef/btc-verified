@@ -119,4 +119,4 @@ The seven-bit hash tag selects possible keys among eight control bytes. The look
 
 The scanner must classify every opcode even when unequal keys have the same tag. The spend proof also needs the relationship between insertion, the live table, and the BIP342 success set. [Script proof map](../../../../Verification/Btcd/ScriptVM/README.md#the-tapscript-success-scan)
 
-The linked insertion prologue reaches its hash-descriptor load on a nonnil idle map, including when the map has zero entries. Its four argument spills have an exact memory description. The rest of insertion, table growth and loop preservation are the next obligations. [Insertion prologue](SuccessAssignHash.lean) · [Initializer call](SuccessMapInit.lean)
+The linked insertion prologue reaches `runtime.memhash8` on a nonnil idle map, including when the map has zero entries. It passes the key pointer and live seed after four exact frame writes. The hash return, insertion writes, table growth and loop preservation are the next obligations. [Insertion hasher call](SuccessAssignHash.lean) · [Initializer call](SuccessMapInit.lean)

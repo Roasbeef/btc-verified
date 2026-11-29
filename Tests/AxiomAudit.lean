@@ -335,6 +335,8 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.CollisionMiss.singleton_tag
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.CollisionMiss.replay_collision
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.AssignHash.reaches_hash_descriptor
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.AssignHash.descriptor_calls_hasher
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.AssignHash.calls_hasher
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.ProbeSequence.visits_once
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.ProbeSequence.reaches_vacancy
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.MapKeys.contains_eq

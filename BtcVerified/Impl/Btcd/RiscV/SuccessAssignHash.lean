@@ -11,7 +11,8 @@ import BtcVerified.Impl.Btcd.RiscV.SuccessMapAssignImage
   Checked claims:
   * The linked entry reaches the hash-descriptor load on an idle nonnil map,
     including a map whose used count is still zero.
-  * The proof accounts for the four spills before the descriptor load.
+  * The descriptor points to the real byte hasher, which receives the key
+    pointer and live map seed after the four modeled spills.
 -/
 
 namespace BtcVerified.Impl.Btcd.RiscV.SuccessScan.AssignHash
@@ -102,5 +103,58 @@ theorem reaches_hash_descriptor (r : Nat → Word) (m : Memory)
   have flag := (read_saved r m _ _ (mapSafe.field 34 1 (by decide))).trans idle
   erw [if_pos (beq_iff_eq.mpr flag)]
   exact ⟨_, .refl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- From the descriptor load, the linked assignment resolves the one-byte
+hasher and transfers to it with the original key pointer and map seed. -/
+theorem descriptor_calls_hasher (r : Nat → Word) (m : Memory)
+    (code : Text.Mapped MapAssign.entry MapAssign.image m)
+    (typ : r 10 = mapType)
+    (desc : readLE m (mapType + 72) 8 = hashDescriptor)
+    (target : readLE m hashDescriptor 8 = Hash8.entry) :
+    Arrives ⟨MapAssign.entry + 80, r, m⟩ (fun s => s.pc = Hash8.entry ∧
+      s.regs 1 = MapAssign.entry + 96 ∧ s.regs 2 = r 2 ∧ s.regs 10 = r 12 ∧
+      s.regs 11 = readLE m (r 11 + 8) 8 ∧ s.regs 27 = r 27 ∧ s.mem = m) := by
+  symbol_step (MapAssign.entry, MapAssign.image, code) 80 4 (.load 26 10 8 72)
+  erw [typ, desc]
+  symbol_step (MapAssign.entry, MapAssign.image, code) 84 4 (.load 5 26 8 0)
+  erw [target]
+  symbol_step (MapAssign.entry, MapAssign.image, code) 88 2 (.load 11 11 8 8)
+  symbol_step (MapAssign.entry, MapAssign.image, code) 90 2 (.add 10 0 12)
+  symbol_step (MapAssign.entry, MapAssign.image, code) 92 4 (.jalr 1 5 0)
+  exact ⟨_, .refl, rfl, rfl, rfl, BitVec.zero_add _, rfl, rfl, rfl⟩
+
+/-- The linked insertion enters the real byte hasher with the initializer's
+key pointer and the live map seed. This covers maps with zero used entries. -/
+theorem calls_hasher (r : Nat → Word) (m : Memory)
+    (code : Text.Mapped MapAssign.entry MapAssign.image m)
+    (codeSafe : Outside (r 2) MapAssign.entry MapAssign.image.size)
+    (room : (readLE m (r 27 + 16) 8).toNat + 168 < (r 2).toNat)
+    (live : r 11 ≠ 0) (idle : readLE m (r 11 + 34) 1 = 0)
+    (mapSafe : Outside (r 2) (r 11) 35)
+    (typ : r 10 = mapType)
+    (desc : readLE m (mapType + 72) 8 = hashDescriptor)
+    (typeSafe : Outside (r 2) (mapType + 72) 8)
+    (target : readLE m hashDescriptor 8 = Hash8.entry)
+    (descSafe : Outside (r 2) hashDescriptor 8) :
+    Arrives ⟨MapAssign.entry, r, m⟩ (fun s => s.pc = Hash8.entry ∧
+      s.regs 1 = MapAssign.entry + 96 ∧ s.regs 2 = frame (r 2) ∧
+      s.regs 10 = r 12 ∧ s.regs 11 = readLE m (r 11 + 8) 8 ∧
+      s.regs 27 = r 27 ∧ s.mem = saved r m) := by
+  obtain ⟨⟨pc, regs, mem⟩, path, hpc, stack, typeArg, mapArg, keyArg, g, hm⟩ :=
+    reaches_hash_descriptor r m code codeSafe room live idle mapSafe
+  dsimp only at hpc stack typeArg mapArg keyArg g hm
+  subst pc mem
+  apply Arrives.prepend path
+  have code' := savedCode r m code codeSafe
+  have desc' : readLE (saved r m) (mapType + 72) 8 = hashDescriptor :=
+    (read_saved r m _ _ typeSafe).trans desc
+  have target' : readLE (saved r m) hashDescriptor 8 = Hash8.entry :=
+    (read_saved r m _ _ descSafe).trans target
+  obtain ⟨state, steps, pcEq, link, sp, key, seed, goroutine, writes⟩ :=
+    descriptor_calls_hasher regs (saved r m) code' (typeArg.trans typ) desc' target'
+  refine ⟨state, steps, pcEq, link, sp.trans stack, key.trans keyArg, ?_, goroutine.trans g,
+    writes⟩
+  rw [mapArg] at seed
+  exact seed.trans (read_saved r m _ _ (mapSafe.field 8 8 (by decide)))
 
 end BtcVerified.Impl.Btcd.RiscV.SuccessScan.AssignHash
