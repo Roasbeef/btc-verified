@@ -269,8 +269,11 @@ zero, the selected width reaches `Next+238` with its two frame stores and
 payload-bound registers. A composed suffix writes cursor three at `Next+244`.
 A further theorem reads the linked barrier flag and reaches `Next+272` when
 disabled, or the linked trampoline at `0x282080` when enabled. It specifies
-the old opcode pointer and return PC, but neither branch has yet published
-the token or returned. [Direct-push prefix](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectPush.lean) · [Cursor store](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectPayload.lean) · [Barrier choice](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectBarrierChoice.lean)
+the old opcode pointer and return PC. The disabled branch then stores the
+opcode record and two-byte payload length and capacity before reaching
+`Next+304`. Separate local theorems write the payload pointer, then return
+true through the linked epilogue. Their representation and frame premises
+still need to be composed with the earlier path. [Direct-push prefix](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectPush.lean) · [Cursor store](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectPayload.lean) · [Barrier choice](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectBarrierChoice.lean) · [Publication and return](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectPublishPrefix.lean)
 
 ### One-byte returns and Go's write barrier
 
@@ -308,8 +311,9 @@ starts at the ordinary +66 successor and resets P's buffer cursor at +78,
 after two stack stores. A composed theorem reaches +78 from processor entry
 under its separation and ordinary-count premises. A local theorem reads the
 linked global shading byte from +78 and selects +100 when zero or +124 when
-nonzero, with unchanged memory. The scan, pointer barriers and reservation
-retry stay open. [Processor prefix](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkPrefix.lean) · [Cursor reset](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkOrdinary.lean) · [Composed entry](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkThroughReset.lean) · [Shading branch](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkShadeBranch.lean)
+nonzero, with unchanged memory. The zero branch reaches the common scan
+header at +184 after two exact stack writes. The scan, pointer barriers and
+reservation retry stay open. [Processor prefix](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkPrefix.lean) · [Cursor reset](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkOrdinary.lean) · [Composed entry](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkThroughReset.lean) · [Shading branch](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkShadeBranch.lean) · [Zero path](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkZeroShade.lean)
 
 ```sh
 elf="$PWD/.lake/btcd-riscv64/btcd"
@@ -360,6 +364,13 @@ After btcd checks the Taproot commitment, `ScriptHasOpSuccess` scans token bound
 | Colliding key | For a first group with one candidate and a vacancy, the lookup calls `memequal8`, rejects an unequal byte, clears that candidate and returns false. The pinned seed and process keys place `0x54` and resident `0x89` at the same tag and group. [Machine proof](../../../BtcVerified/Impl/Btcd/RiscV/SuccessCollisionMiss.lean) |
 | Complete scanner cases | From scanner entry through RET, a leading success byte whose first candidate stores that byte returns true. The singleton `0x54` collides with `0x89`, returns false, retries `Next` and agrees with the independent exhausted result. Both theorems carry the original frame and goroutine. [Hit](../../../BtcVerified/Impl/Btcd/RiscV/SuccessScanOneHit.lean) · [Collision miss](../../../BtcVerified/Impl/Btcd/RiscV/SuccessScanCollision.lean) |
 | Cross-checks | The default Go command compares the Lean scan with btcd on 535 inputs. The native command compares btcd and Bitcoin Core on nine committed script-path spends, including rejection of `54 6a` and acceptance of `89 6a`. [Replay](opsuccess/) |
+
+The first map insertion now has a further local runtime-copy proof. After the
+wrapper, the linked `runtime.typedmemmove` body takes its distinct-pointer,
+disabled-barrier branch, reads the one-byte key type and calls
+`runtime.memmove` with the destination, source, size and exact frame. The
+guest checks the same boundary before executing the byte copy. The copy
+body, call returns and map invariant remain open. [Runtime copy prefix](../../../BtcVerified/Impl/Btcd/RiscV/SuccessRuntimeTypedCopyPrefix.lean) · [Guest checkpoint](../RiscV/successscan/initialize.go)
 
 For a nonempty script, the general proof must relate each probed group to the keys placed by insertion, carry that invariant through candidate and group retries, and show that completed tokenizer calls advance the remaining script. After `mapassign` returns, the initializer loads from its returned element pointer even though the instruction discards the value. A runtime contract must therefore supply readable memory there. Frame writes must also preserve the script backing bytes and caller text. btcd narrows the slice length to signed 32 bits when testing exhaustion. A caller proving equivalence for Bitcoin spends must supply that length bound from the enclosing transaction and block. The independent Lean scan accepts arbitrary lists. [Tokenizer domain](../../../BtcVerified/Impl/Btcd/RiscV/Tokenizer.lean) · [Current handoff](../../../docs/next.md)
 

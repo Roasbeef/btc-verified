@@ -188,7 +188,7 @@ func main() {
 	trampoline := binary.Code("runtime.gcWriteBarrier2-tramp1",
 		"6e4e8c1d1b48c9bf22c3dbc716288d56151a08341077d8b434a4dccaa748f2eb")
 	runDirectPushCheckpoint(image, table, trampoline)
-	fmt.Println("The bounded 02 aa bb direct push reached +244, then both linked barrier successors without publication.")
+	fmt.Println("The bounded 02 aa bb direct push reached both barrier successors; the disabled path published its record and payload slice, then returned true.")
 	for op := range 256 {
 		// One prior two-byte push ends at offset three with ordinal zero.
 		script := []byte{2, 0xaa, 0xbb, byte(op)}

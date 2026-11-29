@@ -190,4 +190,20 @@ func replayWorkPrefix(f fixture, words uint64, shadeFlag byte) {
 		binary.LittleEndian.Uint64(vm.Read(bufferNext, 8)) == 0 &&
 		bytes.Equal(vm.Read(processor, len(probe)), probe),
 		"shading branch changed its flag, P-local buffer cursor, or P input")
+
+	if shadeFlag == 0 {
+		zero := vm.Run(entry+100, 0, 0, entry+184, 12)
+		require(zero.PC == entry+184, "zero-shading path reached %#x, want scan header", zero.PC)
+		wantZeroWrites := []unicorn.Store{
+			{Address: stack - 8, Size: 8, Value: bufferStart},
+			{Address: stack - 24, Size: 8, Value: processor + 0x1258},
+		}
+		regs[7], regs[8], regs[9], regs[12], regs[31] = processor+0x1258, bufferStart, 0, 0, 0x1258
+		assertRegisters(words, "zero-shading scan header", zero.Regs, regs)
+		require(slices.Equal(zero.Writes, wantZeroWrites) &&
+			binary.LittleEndian.Uint64(vm.Read(stack-8, 8)) == bufferStart &&
+			binary.LittleEndian.Uint64(vm.Read(stack-24, 8)) == processor+0x1258 &&
+			binary.LittleEndian.Uint64(vm.Read(bufferNext, 8)) == 0,
+			"zero-shading path wrote %+x, want %+x", zero.Writes, wantZeroWrites)
+	}
 }

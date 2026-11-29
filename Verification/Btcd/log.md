@@ -399,3 +399,32 @@ All ten negative controls and the pinned Unicorn `onebyte`, `tokenizer` and
 or replay defect and identified stale wording about the shading check, now
 corrected in the code tour and handoff. The full Script spend theorem remains
 open.
+
+## 2026-11-29 — Copy, zero-shading and direct-push continuations
+
+The pinned 92-byte `runtime.typedmemmove` symbol at `0x7a928` has SHA-256
+`1a86e39ec93cc824d94d03f7de08530fdc0fad5a998a4f685b33fc00ec2a5081`.
+On a distinct-pointer, disabled-barrier path, the linked theorem reads the
+key type's size one and reaches `runtime.memmove` at `0x81c60` with exact
+destination, source, length and 40-byte frame. The first-insertion guest
+checks the same endpoint, two ordered return-address stores and unchanged
+map heap, then resumes all 87 insertions. The byte copy and its return are
+still open. [Runtime prefix](../../BtcVerified/Impl/Btcd/RiscV/SuccessRuntimeTypedCopyPrefix.lean) · [Guest checkpoint](RiscV/successscan/initialize.go)
+
+With the global shading byte zero, the linked processor continues from
+`wbBufFlush1+100` to its common scan header at +184. It saves two words on
+the stack and initializes scan registers without reading buffered pointers.
+The guest checks those exact stores and registers. For the concrete
+`02 aa bb` direct push, the disabled-barrier continuation stores the opcode
+record, payload length, capacity and pointer, then returns true through the
+linked epilogue. Lean proves three local segments; their representation
+premises remain to be composed from the width branch. The guest executes
+the full continuation on one VM and checks the return frame. [Zero-shading proof](../../BtcVerified/Impl/Btcd/RiscV/FlushWorkZeroShade.lean) · [Push publication](../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectPublishPrefix.lean)
+
+The fourth tranche passed `lake build` (1,104 jobs), `lake test` (block
+481824), `lake lint`, `lake exe module-audit`, Go vet and artifact replay
+against the same pinned ELF. All ten negative controls and the pinned Unicorn
+`onebyte`, `tokenizer` and `successscan` drivers passed. An independent review
+checked the new theorem premises, decoded instruction paths, guest stop/resume
+assertions, artifact binding and documentation, with no actionable finding.
+The complete Script spend theorem remains open.

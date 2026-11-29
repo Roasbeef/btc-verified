@@ -29,7 +29,9 @@ func runDirectPushBarrierCheckpoint(image, table, trampoline artifact.Image, fla
 	vm := unicorn.New()
 	defer vm.Close()
 	vm.MapBytes(image.Address, image.Bytes)
+	vm.MapBytes(table.Address, table.Bytes)
 	vm.Map(goroutine, 3*4096)
+	vm.Map(returnPC&^4095, 4096)
 	if trampoline.Address != directBarrierTarget {
 		log.Fatalf("direct push trampoline at %#x, want %#x", trampoline.Address,
 			directBarrierTarget)
@@ -59,6 +61,7 @@ func runDirectPushBarrierCheckpoint(image, table, trampoline artifact.Image, fla
 	vm.Write(scriptData, script)
 	oldOpcode := table.Address + 40*0xab
 	vm.Write(token+40, binary.LittleEndian.AppendUint64(nil, oldOpcode))
+	vm.Write(frame, binary.LittleEndian.AppendUint64(nil, returnPC))
 	vm.MapBytes(directBarrierFlag, binary.LittleEndian.AppendUint32(nil, flag))
 
 	got := vm.Run(image.Address+otherWidthOffset, 0, 0,
@@ -122,5 +125,47 @@ func runDirectPushBarrierCheckpoint(image, table, trampoline artifact.Image, fla
 	}
 	if opcode := binary.LittleEndian.Uint64(vm.Read(token+40, 8)); opcode != oldOpcode {
 		log.Fatalf("direct push barrier flag %d changed opcode to %#x", flag, opcode)
+	}
+	if flag == 0 {
+		published := vm.Run(barrier.PC, 0, 0, image.Address+304, 12)
+		wantPublishedRegs := wantBarrierRegs
+		wantPublishedRegs[5], wantPublishedRegs[6] = 2, 1
+		wantPublishedWrites := []unicorn.Store{
+			{Address: token + 40, Size: 8, Value: record},
+			{Address: token + 56, Size: 8, Value: 2},
+			{Address: token + 64, Size: 8, Value: 2},
+		}
+		if published.PC != image.Address+304 || published.Regs != wantPublishedRegs ||
+			!slices.Equal(published.Writes, wantPublishedWrites) {
+			log.Fatalf("direct push length publication stopped at %#x with regs %+x and writes %+x",
+				published.PC, published.Regs, published.Writes)
+		}
+		if binary.LittleEndian.Uint64(vm.Read(token+40, 8)) != record ||
+			binary.LittleEndian.Uint64(vm.Read(token+48, 8)) != 0 ||
+			binary.LittleEndian.Uint64(vm.Read(token+56, 8)) != 2 ||
+			binary.LittleEndian.Uint64(vm.Read(token+64, 8)) != 2 ||
+			!bytes.Equal(vm.Read(scriptData, 3), script) {
+			log.Fatal("direct push length publication changed an unexpected field or script byte")
+		}
+		pointer := vm.Run(published.PC, 0, 0, image.Address+340, 8)
+		wantPointerRegs := wantPublishedRegs
+		wantPointerRegs[5], wantPointerRegs[6] = 0, scriptData+1
+		if pointer.PC != image.Address+340 || pointer.Regs != wantPointerRegs ||
+			!slices.Equal(pointer.Writes, []unicorn.Store{
+				{Address: token + 48, Size: 8, Value: scriptData + 1},
+			}) || binary.LittleEndian.Uint64(vm.Read(token+48, 8)) != scriptData+1 {
+			log.Fatalf("direct push pointer publication stopped at %#x with regs %+x and writes %+x",
+				pointer.PC, pointer.Regs, pointer.Writes)
+		}
+		returned := vm.Run(pointer.PC, returnPC, 0, 0, 8)
+		wantReturnedRegs := wantPointerRegs
+		wantReturnedRegs[1], wantReturnedRegs[2], wantReturnedRegs[10] = returnPC, stack, 1
+		if returned.PC != returnPC || returned.Regs != wantReturnedRegs ||
+			len(returned.Writes) != 0 ||
+			binary.LittleEndian.Uint64(vm.Read(frame, 8)) != returnPC ||
+			!bytes.Equal(vm.Read(scriptData, 3), script) {
+			log.Fatalf("direct push return reached %#x with regs %+x and writes %+x",
+				returned.PC, returned.Regs, returned.Writes)
+		}
 	}
 }

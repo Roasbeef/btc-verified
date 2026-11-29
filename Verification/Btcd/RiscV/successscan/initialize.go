@@ -67,6 +67,7 @@ func initializeMap(a *artifact.Artifact, images []artifact.Image, keys artifact.
 		var probeWrites []unicorn.Store
 		var slotWrites []unicorn.Store
 		var wrapperWrites []unicorn.Store
+		var typedCopyWrites []unicorn.Store
 		if i == 0 {
 			group := (hash >> 7) & (groupCount - 1)
 			selectedGroup := groupArray + group*groupSize
@@ -137,7 +138,22 @@ func initializeMap(a *artifact.Artifact, images []artifact.Image, keys artifact.
 					vm.Read(fixtureMap, 48), vm.Read(directory, 8),
 					vm.Read(tableObject, 32), vm.Read(groupArray, groupCount*groupSize),
 				)), "initializer first key: wrong typed-copy wrapper call")
-			resume = copyType.Address
+			typedSP := wrapperSP - 40
+			typed := vm.Run(copyType.Address, 0, 0, copyBytes.Address, 30)
+			typedCopyWrites = typed.Writes
+			require(typed.PC == copyBytes.Address && typed.Regs[1] == copyType.Address+72 &&
+				typed.Regs[2] == typedSP && typed.Regs[5] == 1 &&
+				typed.Regs[10] == destination && typed.Regs[11] == keys.Address &&
+				typed.Regs[12] == 1 && typed.Regs[27] == goroutine &&
+				slices.Equal(typed.Writes, []unicorn.Store{
+					{Address: typedSP, Size: 8, Value: copyABI.Address + 40},
+					{Address: typedSP, Size: 8, Value: copyABI.Address + 40},
+				}) && binary.LittleEndian.Uint64(vm.Read(typedSP, 8)) == copyABI.Address+40 &&
+				slices.Equal(heapBeforeCopy, slices.Concat(
+					vm.Read(fixtureMap, 48), vm.Read(directory, 8),
+					vm.Read(tableObject, 32), vm.Read(groupArray, groupCount*groupSize),
+				)), "initializer first key: wrong runtime typed-copy call")
+			resume = copyBytes.Address
 		}
 		got := vm.Run(resume, 0, copyBytes.Address, afterAssign, 2000)
 		require(got.PC == afterAssign && got.Regs[1] == afterAssign && got.Regs[2] == initFrame &&
@@ -146,7 +162,7 @@ func initializeMap(a *artifact.Artifact, images []artifact.Image, keys artifact.
 			got.WatchRegs[11] == keys.Address+uint64(i) && got.WatchRegs[12] == 1,
 			"initializer key %d: native key copy did not receive the exact source and destination", i)
 		for _, store := range slices.Concat(call.Writes, hashed.Writes, selected.Writes,
-			probeWrites, slotWrites, wrapperWrites, got.Writes) {
+			probeWrites, slotWrites, wrapperWrites, typedCopyWrites, got.Writes) {
 			require(store.Address+uint64(store.Size) <= successMapSlot || store.Address >= successMapSlot+8,
 				"initializer key %d: map slot was written before publication", i)
 		}

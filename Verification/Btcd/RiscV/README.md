@@ -75,14 +75,20 @@ set valid cursors; the local branch theorem itself only computes the word
 count from the supplied cursor. A composed theorem checks processor entry
 through the ordinary +78 reset with explicit separation premises. The guest
 then checks both values of the linked shading flag: zero reaches +100 and
-nonzero reaches +124 with no further memory writes.
-[Replay](onebyte/flush.go) · [Branch theorem](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkPrefix.lean) · [Reset theorem](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkThroughReset.lean) · [Shading theorem](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkShadeBranch.lean)
+nonzero reaches +124 with no further memory writes. The zero case continues
+to the common scan header at +184 with two exact stack stores and no buffered
+pointer reads.
+[Replay](onebyte/flush.go) · [Branch theorem](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkPrefix.lean) · [Reset theorem](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkThroughReset.lean) · [Shading theorem](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkShadeBranch.lean) · [Zero path](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkZeroShade.lean)
 
 The `tokenizer` driver replays the concrete `02 aa bb` direct-push branch
 from `Next+206` to +244. It checks both frame stores, cursor three, exact
 registers and unchanged script bytes. The barrier choice then reaches +272
-when disabled or the linked trampoline at `0x282080` when enabled, before
-token publication. [Replay](tokenizer/direct_push.go) · [Cursor theorem](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectPayload.lean) · [Barrier theorem](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectBarrierChoice.lean)
+when disabled or the linked trampoline at `0x282080` when enabled. The
+disabled continuation writes the opcode record and two-byte payload length
+and capacity, then the payload pointer, and returns true through the linked
+epilogue. Lean proves these three continuations locally; their premises still
+need to be composed from the width branch.
+[Replay](tokenizer/direct_push.go) · [Cursor theorem](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectPayload.lean) · [Barrier theorem](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectBarrierChoice.lean) · [Publication and return](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectPublishPrefix.lean)
 
 ## Check the strict boundary independently
 
@@ -101,8 +107,10 @@ The first insertion replay also executes the authenticated
 `internal/runtime/maps.typedmemmove` wrapper to the first instruction of
 `runtime.typedmemmove`. It checks the stack-guard read, 32-byte frame,
 argument registers, ordered return-address stores and unchanged map heap.
-The subsequent byte copy remains an unproved machine obligation.
-[Wrapper theorem](../../../BtcVerified/Impl/Btcd/RiscV/SuccessTypedCopy.lean) · [Guest checkpoint](successscan/initialize.go)
+The guest then follows the disabled-barrier, distinct-pointer runtime path
+to `runtime.memmove`, checking one-byte size, arguments, its 40-byte frame,
+and unchanged map heap. The subsequent byte copy remains an unproved machine
+obligation. [Wrapper theorem](../../../BtcVerified/Impl/Btcd/RiscV/SuccessTypedCopy.lean) · [Runtime prefix](../../../BtcVerified/Impl/Btcd/RiscV/SuccessRuntimeTypedCopyPrefix.lean) · [Guest checkpoint](successscan/initialize.go)
 
 The negative control changes the signed branch from `BLT x6,x7` to
 `BGE x7,x6` in a temporary image and updates its decode annotation.

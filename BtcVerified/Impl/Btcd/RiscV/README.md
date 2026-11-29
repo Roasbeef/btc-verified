@@ -64,9 +64,13 @@ file. A second theorem composes the following two instructions and reaches
 `Next+244` after writing cursor three. A third reads the linked barrier flag:
 the disabled path reaches `Next+272`, while the enabled path calls the linked
 write-barrier trampoline at `0x282080` with the old opcode pointer and return
-PC. Neither result includes token publication or return. The compressed shift and subtract
+PC. From the disabled successor, a further local theorem writes the opcode
+record and two-byte payload length and capacity, reaching `Next+304`. A second
+local theorem writes the payload pointer and reaches the success epilogue at
++340; a third follows that epilogue through RET, returning true. Their input
+and frame premises still need to be composed from the width branch. The compressed shift and subtract
 instructions on this path are decoded from the pinned ELF.
-[Direct-push prefix](TokenizerDirectPush.lean) · [Cursor store](TokenizerDirectPayload.lean) · [Barrier choice](TokenizerDirectBarrierChoice.lean) · [ISA model](../../../../wiki/isa-models.md)
+[Direct-push prefix](TokenizerDirectPush.lean) · [Cursor store](TokenizerDirectPayload.lean) · [Barrier choice](TokenizerDirectBarrierChoice.lean) · [Publication and return](TokenizerDirectPublishPrefix.lean) · [ISA model](../../../../wiki/isa-models.md)
 
 ## One-byte tokens and Go's write barrier
 
@@ -119,7 +123,10 @@ cursor at +78. A composed theorem reaches that reset from processor entry
 when the computed count is at most 512 and the stated text, stack and P cursor
 regions are separate. A local theorem reads the linked global shading byte
 from +78 and selects +100 for zero or +124 for nonzero, without further writes.
-The processor scan and reservation retry remain open. [Work prefix](FlushWorkPrefix.lean) · [Cursor reset](FlushWorkOrdinary.lean) · [Entry through reset](FlushWorkThroughReset.lean) · [Shading branch](FlushWorkShadeBranch.lean) · [Stack switch](SystemStackDispatch.lean) · [Callback](FlushCallback.lean) · [Restoration](SystemStackRestore.lean)
+On the zero-shading path, another local theorem saves the buffer bounds,
+initializes the scan registers and reaches the common loop header at +184.
+It stops before reading buffered pointers. The processor scan and reservation
+retry remain open. [Work prefix](FlushWorkPrefix.lean) · [Cursor reset](FlushWorkOrdinary.lean) · [Entry through reset](FlushWorkThroughReset.lean) · [Shading branch](FlushWorkShadeBranch.lean) · [Zero-shading path](FlushWorkZeroShade.lean) · [Stack switch](SystemStackDispatch.lean) · [Callback](FlushCallback.lean) · [Restoration](SystemStackRestore.lean)
 
 ## Tapscript success scanner
 
@@ -148,6 +155,9 @@ vacancy selection and +820 destination formation into a single linked path to
 `typedmemmove`. It retains the caller's key pointer, type fields, and exact
 two stack writes. The authenticated `internal/runtime/maps.typedmemmove`
 wrapper then checks the live stack guard, creates its 32-byte frame and calls
-`runtime.typedmemmove` with all three arguments intact. That theorem stops
-before copy effects. The earlier assignment prefix and heap layout still need
-to be connected to these theorems. [Composed copy call](SuccessAssignFirstCopyCall.lean) · [Typed-copy wrapper](SuccessTypedCopy.lean)
+`runtime.typedmemmove` with all three arguments intact. On the disabled
+write-barrier path with distinct pointers, a further theorem reads the key
+type's one-byte size and reaches `runtime.memmove` with destination, source,
+size and exact 40-byte frame. It stops before copy effects. The earlier
+assignment prefix and heap layout still need to be connected to these
+theorems. [Composed copy call](SuccessAssignFirstCopyCall.lean) · [Typed-copy wrapper](SuccessTypedCopy.lean) · [Runtime copy prefix](SuccessRuntimeTypedCopyPrefix.lean)
