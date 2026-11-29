@@ -59,7 +59,7 @@ import Txscript.Crypto.Spec
   No proof obligations live here beyond the conversion lemmas.
 
   Checked claims:
-  * `toU8_ofU8`: converting Lean bytes to Go bytes and back is the identity.
+  * `toU8_ofU8`, `ofU8_toU8`: the two byte conversions are inverse.
 -/
 
 namespace Perennial
@@ -83,6 +83,9 @@ abbrev ofU8 (bytes : List UInt8) : List w8 := bytes.map UInt8.toBitVec
 /-- Converting Go bytes to Lean bytes and back returns them. -/
 @[simp] theorem ofU8_toU8 (bytes : List w8) : ofU8 (toU8 bytes) = bytes := by
   simp [toU8, ofU8, List.map_map, Function.comp_def]
+
+/-- The conversion of a concatenation is the concatenation of the conversions. -/
+theorem toU8_append (a b : List w8) : toU8 (a ++ b) = toU8 a ++ toU8 b := List.map_append
 
 /-- The conversion keeps the length. -/
 @[simp] theorem length_toU8 (bytes : List w8) : (toU8 bytes).length = bytes.length := by
@@ -159,16 +162,16 @@ their keys, and `sha256.New`/`Write`/`Sum` compute SHA-256 (Perennial does
 not translate them). -/
 def ChainhashTaggedHashContract : Prop :=
   ∀ (stag smsgs : GoSlice) (tag : List w8) (slices : List GoSlice) (msgs : List (List w8))
-    (dq : DFrac),
+    (dqTag dqMsgs dqMsg : DFrac),
     slices.length = msgs.length →
-    {{ (stag ↦*{dq} tag ∗ smsgs ↦*{dq} slices ∗
-        [∗list] p ∈ slices.zip msgs, p.1 ↦*{dq} p.2 : IProp GF) }}
+    {{ (stag ↦*{dqTag} tag ∗ smsgs ↦*{dqMsgs} slices ∗
+        [∗list] p ∈ slices.zip msgs, p.1 ↦*{dqMsg} p.2 : IProp GF) }}
       (App (App (Val #(functions chainhash.v2.TaggedHash [])) (Val #stag)) (Val #smsgs))
     {{ (p : Loc), RET #p;
         p ↦ (array.mk 32 (ofU8 (taggedHashBytes (toU8 tag) (toU8 msgs.flatten))) :
           chainhash.v2.Hash) ∗
-        stag ↦*{dq} tag ∗ smsgs ↦*{dq} slices ∗
-        [∗list] p ∈ slices.zip msgs, p.1 ↦*{dq} p.2 }}
+        stag ↦*{dqTag} tag ∗ smsgs ↦*{dqMsgs} slices ∗
+        [∗list] p ∈ slices.zip msgs, p.1 ↦*{dqMsg} p.2 }}
 
 /-! ### The ten trusted `scriptcrypto` leaves -/
 
