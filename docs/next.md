@@ -35,13 +35,15 @@ The [lab notebook](../Verification/Btcd/log.md#2026-11-29--probing-the-opcode-ma
 
 ## What to do next
 
-1. Finish the interpreter core, a port of Core's `EvalScript` that is parametric in signature checking. Finish ECDSA with strict and lax DER, and the BIP341 signature message and Taproot commitment.
+1. Finish the interpreter core, an independent specification of the behaviour of Core's `EvalScript`, parametric in signature checking. Finish ECDSA with strict and lax DER, and the BIP341 signature message and Taproot commitment.
 2. Write the spend modes: legacy, P2SH, SegWit v0, Taproot key path and Tapscript, and the upgrade paths, composed into one `ScriptCheck`.
 3. Replay Core's `script_tests.json` against the Lean rule and record the results in the [lab notebook](../Verification/Btcd/log.md).
 4. Finish fork steps 5 to 10 on `roasbeef/btcd` branch `script-verify`, each with its equivalence test and the `script_tests.json` replay kept green. [Fork route](../Verification/Btcd/ScriptVM/README.md#the-fork-route)
 5. Merge the Lean toolchain migration to Perennial's version, now on a separate branch, so one kernel checks the rule and the Go proof. [D12](../Verification/Btcd/decisions.md#d12--move-to-perennials-lean-toolchain)
 6. Write the representation relation between Go heap objects and the Lean spend inputs, and the first Perennial triples for the engine.
 7. Build the RISC-V binary framework. [Issue #7](https://github.com/Roasbeef/btc-verified/issues/7)
+
+`lake lint` currently fails on one declaration that predates this work, `Bytes.length_val` in [`Serialize/Bytes.lean`](../BtcVerified/Serialize/Bytes.lean), which the `simpNF` linter reports as provable by `simp`. Fix it with the toolchain migration.
 
 ## Decisions and extensions
 
