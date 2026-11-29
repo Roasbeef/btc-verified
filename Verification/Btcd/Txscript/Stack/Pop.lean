@@ -97,5 +97,54 @@ theorem wpPopBool (s : Loc) (minimal : Bool) (items : List (List w8))
     dsimp only
     iframe
     ipureintro; exact ⟨rfl, rfl⟩
+
+variable [txscript.v2.scriptNum.TypeAssumptions]
+variable [FuncUnfold txscript.v2.checkMinimalDataEncoding []
+  txscript.v2.checkMinimalDataEncoding.impl]
+variable [FuncUnfold txscript.v2.MakeScriptNum [] txscript.v2.MakeScriptNum.impl]
+
+theorem wpPopInt (s : Loc) (minimal : Bool) (items : List (List w8))
+    (fits : items.length < 2 ^ 31) :
+    {{ (ownStack s minimal items : IProp GF) }}
+      (App (Val (s @!! go.GoType.PointerType txscript.v2.stack.ty @!! go!"PopInt"))
+        (Val #()))
+    {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+       match items with
+       | item :: rest =>
+           ⌜match _root_.BtcVerified.Script.ScriptNum.read minimal 4 (item.map UInt8.ofBitVec) with
+             | some k => err = interface.nil ∧ sint.Z n = k
+             | none => n = 0 ∧ err ≠ interface.nil⌝ ∗ ownStack s minimal rest
+       | [] => ⌜n = 0 ∧ err = stackError go!"index is invalid for stack size"⌝ ∗
+           ownStack s minimal [] }} := by
+  wp_start as Hstack
+  wp_auto
+  wp_apply wpPopByteArray s minimal items fits $$ [$Hstack] as %so %err Hpost
+  cases items with
+  | nil =>
+    icases Hpost with ⟨%Herr, Hstack⟩
+    obtain ⟨rfl, rfl⟩ := Herr
+    simp only [stackError]
+    wp_auto
+    iapply HΦ
+    iframe
+    ipureintro; exact ⟨rfl, rfl⟩
+  | cons item rest =>
+    icases Hpost with ⟨%Herr, #Hso, Hstack⟩
+    subst Herr
+    icases ownStack_elim s minimal rest $$ Hstack with
+      ⟨%sl, %slots, Hstk, Hmin, Hsl, Hcap, %Hlen, #Hitems⟩
+    wp_auto
+    rw [FuncUnfold.func_unfold (f := txscript.v2.MakeScriptNum) (type_args := [])]
+    wp_apply wpMakeScriptNum so item DFrac.discard minimal (W64 4) ⟨by decide, by decide⟩
+      $$ [$Hso] as %n %err ⟨-, %Hres⟩
+    iapply HΦ
+    dsimp only
+    isplitr
+    · ipureintro; exact Hres
+    · iapply ownStack_intro
+      iframe
+      isplitr
+      · ipureintro; exact Hlen
+      · iexact Hitems
 end
 end Perennial
