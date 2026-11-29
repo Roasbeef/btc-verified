@@ -96,6 +96,84 @@ theorem scalarBelowOrder_eq (b : List UInt8) :
     scalarBelowOrder b = true ↔ b.length = 32 ∧ natOfBytes b < groupOrder := by
   simp [scalarBelowOrder]
 
+/-- `groupOrderBytes` is the fork's array literal `groupOrder`, byte for byte. -/
+theorem groupOrderBytes_eq : groupOrderBytes =
+    [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xfe,
+     0xba, 0xae, 0xdc, 0xe6, 0xaf, 0x48, 0xa0, 0x3b, 0xbf, 0xd2, 0x5e, 0x8c, 0xd0, 0x36, 0x41,
+     0x41] := by decide
+
+/-- `groupOrderBytes` has 32 bytes. -/
+theorem groupOrderBytes_length : groupOrderBytes.length = 32 := bytesOfNat_length _ _
+
+/-- `groupOrderBytes` reads as the group order. -/
+theorem natOfBytes_groupOrderBytes : natOfBytes groupOrderBytes = groupOrder :=
+  natOfBytes_bytesOfNat (by decide)
+
+/-- Reading `p ++ l` big-endian shifts `p`'s value past `l`. -/
+theorem natOfBytes_append (p l : List UInt8) :
+    natOfBytes (p ++ l) = natOfBytes p * 256 ^ l.length + natOfBytes l := by
+  rw [natOfBytes, List.foldl_append, Der.foldl_natOfBytes_eq]
+  rfl
+
+/-- Big-endian strings of the same length sharing a prefix compare as their
+first differing bytes: `p ++ x :: r₁ < p ++ y :: r₂` exactly when `x < y`. -/
+theorem natOfBytes_append_cons_lt_iff (p r₁ r₂ : List UInt8) {x y : UInt8} (hxy : x ≠ y)
+    (hl : r₁.length = r₂.length) :
+    natOfBytes (p ++ x :: r₁) < natOfBytes (p ++ y :: r₂) ↔ x < y := by
+  rw [natOfBytes_append, natOfBytes_append, Der.natOfBytes_cons, Der.natOfBytes_cons,
+    List.length_cons, List.length_cons, ← hl]
+  have h₁ := natOfBytes_lt r₁
+  have h₂ := natOfBytes_lt r₂
+  rw [← hl] at h₂
+  generalize natOfBytes p = a
+  generalize natOfBytes r₁ = u at *
+  generalize natOfBytes r₂ = v at *
+  generalize hB : 256 ^ r₁.length = B at *
+  have hxy' : x.toNat ≠ y.toNat := fun h => hxy (UInt8.toNat_inj.mp h)
+  rw [UInt8.lt_iff_toNat_lt, pow_succ, hB]
+  constructor
+  · intro h
+    by_contra hge
+    have hlt : y.toNat < x.toNat := by omega
+    have : (y.toNat + 1) * B ≤ x.toNat * B := Nat.mul_le_mul_right _ hlt
+    nlinarith
+  · intro hlt
+    have : (x.toNat + 1) * B ≤ y.toNat * B := Nat.mul_le_mul_right _ hlt
+    nlinarith
+
+/-- Indexed form: two byte strings of the same length that agree before
+position `i` and hold different bytes `x`, `y` at `i` compare as `x` and `y`. -/
+theorem natOfBytes_lt_iff_of_getElem? {b g : List UInt8} {i : Nat} {x y : UInt8}
+    (hl : b.length = g.length) (hpre : ∀ j < i, b[j]? = g[j]?) (hx : b[i]? = some x)
+    (hy : g[i]? = some y) (hne : x ≠ y) :
+    natOfBytes b < natOfBytes g ↔ x < y := by
+  obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hx
+  obtain ⟨hi', rfl⟩ := List.getElem?_eq_some_iff.mp hy
+  have htake : b.take i = g.take i := by
+    apply List.ext_getElem?
+    intro j
+    rw [List.getElem?_take, List.getElem?_take]
+    split_ifs with hj
+    · exact hpre j hj
+    · rfl
+  have hb : b = b.take i ++ b[i] :: b.drop (i + 1) := by
+    rw [← List.drop_eq_getElem_cons hi, List.take_append_drop]
+  have hg : g = g.take i ++ g[i] :: g.drop (i + 1) := by
+    rw [← List.drop_eq_getElem_cons hi', List.take_append_drop]
+  have key := natOfBytes_append_cons_lt_iff (g.take i) (b.drop (i + 1)) (g.drop (i + 1)) hne
+    (by simp [hl])
+  rw [← htake, ← hb, htake, ← hg] at key
+  exact key
+
+/-- Two byte strings of the same length that agree at every position are
+equal. -/
+theorem eq_of_getElem?_eq {b g : List UInt8} (hl : b.length = g.length)
+    (h : ∀ j < b.length, b[j]? = g[j]?) : b = g := by
+  apply List.ext_getElem? ; intro j
+  by_cases hj : j < b.length
+  · exact h j hj
+  · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
+
 /-! ### ECDSA -/
 
 /-- btcec/v2.5.0 `ecdsa.parseSig(sig, der)` (`ECDSASignatureParsesBER`/`DER`),
