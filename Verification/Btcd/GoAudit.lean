@@ -1,6 +1,7 @@
 import EndToEnd
 import TxscriptAsBool
 import TxscriptScriptNum
+import TxscriptStack
 import Lean
 
 /-!
@@ -29,7 +30,8 @@ run_cmd do
       ``Perennial.TxscriptNum.sint_neg_eq_decode_of_sign_set,
       ``Perennial.wpScriptError,
       ``Perennial.wpCheckMinimalDataEncoding,
-      ``Perennial.wpMakeScriptNum] do
+      ``Perennial.wpMakeScriptNum,
+      ``Perennial.wpPushByteArray] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax => !allowed.contains ax
     unless extra.isEmpty do

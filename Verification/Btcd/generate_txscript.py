@@ -21,7 +21,8 @@ HERE = Path(__file__).resolve().parent
 FORK = "106975b11cddc9418d9e4a7c052293b597e02be8"
 PACKAGE = "github.com/btcsuite/btcd/txscript/v2"
 TRANSLATED = ["asBool", "checkMinimalDataEncoding", "MakeScriptNum", "scriptNum",
-              "scriptError", "Error", "ErrorCode", "ErrMinimalData", "ErrNumberTooBig"]
+              "scriptError", "Error", "ErrorCode", "ErrMinimalData", "ErrNumberTooBig",
+              "stack", "stack.PushByteArray"]
 # Each retained declaration is the generated paragraph that starts with this
 # text, in dependency order.
 RETAINED = [
@@ -44,6 +45,14 @@ RETAINED = [
     "class Error.TypeAssumptions", "attribute [instance] Error.TypeAssumptions.type_repr",
     "abbrev scriptNum", "@[reducible] noncomputable def scriptNum.underlying",
     "class scriptNum.TypeAssumptions", "attribute [instance] scriptNum.TypeAssumptions.underlying",
+    "noncomputable def stack.ty", "attribute [irreducible] stack.ty",
+    "noncomputable def stack.PushByteArray.impl",
+    "structure stack", "noncomputable instance stack.zero_val",
+    "@[reducible] noncomputable def stack.fieldsUnsealed",
+    "@[irreducible] noncomputable def stack.fields",
+    "noncomputable instance equals_unfold_stack",
+    "@[reducible] noncomputable def stack.underlying",
+    "class stack.TypeAssumptions", "attribute [instance] stack.TypeAssumptions.type_repr",
 ]
 
 # Paragraphs retained from Goose's proofgen output: the points-to and typed-value

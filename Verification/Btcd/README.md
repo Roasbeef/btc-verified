@@ -88,6 +88,15 @@ loop's invariant is the little-endian value of the bytes read so far. The
 error's code is not part of the claim. The calls to `scriptError` and
 `checkMinimalDataEncoding` resolve through explicit `FuncUnfold` parameters. [Script number triple](TxscriptScriptNum.lean) · [Lean rule](../../BtcVerified/Script/Num.lean)
 
+`TxscriptStack.lean` defines the representation predicate the engine proof
+will reuse. `ownStack s minimal items` says the Go `stack` at `s` holds the
+Lean list `items`, top first: its `stk` slice holds slot slices in reverse
+order, owned with spare capacity, and each slot points to its item's bytes
+read-only, since btcd's items alias the script and each other and are never
+written. `PushByteArray` takes a stack representing `items` to one
+representing `bs :: items`. `PopByteArray` goes through `nipN`'s reslicing
+and is the next stack triple. [Stack representation](TxscriptStack.lean)
+
 ## What the proofs cover
 
 | Obligation | Checked result |

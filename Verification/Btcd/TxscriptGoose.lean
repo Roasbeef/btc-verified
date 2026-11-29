@@ -338,6 +338,68 @@ attribute [instance] scriptNum.TypeAssumptions.underlying
   scriptNum.TypeAssumptions.method_set
   scriptNum.TypeAssumptions.ptr_method_set
 
+noncomputable def stack.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"github.com/btcsuite/btcd/txscript/v2.stack" [])
+
+attribute [irreducible] stack.ty
+
+noncomputable def stack.PushByteArray.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam "so"
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType stack.ty)))) (Var "s"))
+  (Let "so" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "so"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (App (Val (GoInstruction (StructFieldRef stack.ty go!"stk"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType stack.ty)))) (Var "s"))))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "so"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.SliceType go.byte) (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType (go.GoType.SliceType go.byte))]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Pair (App (Val (GoInstruction (StructFieldRef stack.ty go!"stk"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType stack.ty)))) (Var "s"))) (Var "$r0"))))))))
+  (Val #()))))
+
+structure stack [GooseExts] where
+  mk ::
+  stk' : GoSlice
+  verifyMinimalData' : Bool
+
+noncomputable instance stack.zero_val [GooseExts] : ZeroVal stack :=
+  ⟨stack.mk zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def stack.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"stk" (go.GoType.SliceType (go.GoType.SliceType go.byte))),
+(go.field_decl.FieldDecl go!"verifyMinimalData" go.bool)]
+
+@[irreducible] noncomputable def stack.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  stack.fieldsUnsealed
+
+noncomputable instance equals_unfold_stack [GooseExts] [GoGlobalContext] :
+    EqualsUnfold stack.fields stack.fieldsUnsealed :=
+  ⟨by unfold stack.fields; rfl⟩
+
+@[reducible] noncomputable def stack.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType stack.fields)
+
+class stack.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying stack.underlying stack
+  underlying : go.UnderlyingDirectedEq stack.ty stack.underlying
+  get_stk : ∀ (x : stack), go.IsGoStepPureDetTagged under (StructFieldGet stack.underlying go!"stk") #x (Val #(x.stk'))
+  set_stk : ∀ (x : stack) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet stack.underlying go!"stk") (PairV #x #y) (Val #(({ x with stk' := y } : stack)))
+  get_verifyMinimalData : ∀ (x : stack), go.IsGoStepPureDetTagged under (StructFieldGet stack.underlying go!"verifyMinimalData") #x (Val #(x.verifyMinimalData'))
+  set_verifyMinimalData : ∀ (x : stack) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet stack.underlying go!"verifyMinimalData") (PairV #x #y) (Val #(({ x with verifyMinimalData' := y } : stack)))
+  method_set : go.MethodSetIs stack.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType stack.ty) [(go!"Depth", (some (go.signature.Signature [] false [go.int32]))), (go!"DropN", (some (go.signature.Signature [go.int32] false [go.error]))), (go!"DupN", (some (go.signature.Signature [go.int32] false [go.error]))), (go!"NipN", (some (go.signature.Signature [go.int32] false [go.error]))), (go!"OverN", (some (go.signature.Signature [go.int32] false [go.error]))), (go!"PeekBool", (some (go.signature.Signature [go.int32] false [go.bool, go.error]))), (go!"PeekByteArray", (some (go.signature.Signature [go.int32] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PeekInt", (some (go.signature.Signature [go.int32] false [scriptNum.ty, go.error]))), (go!"PickN", (some (go.signature.Signature [go.int32] false [go.error]))), (go!"PopBool", (some (go.signature.Signature [] false [go.bool, go.error]))), (go!"PopByteArray", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PopInt", (some (go.signature.Signature [] false [scriptNum.ty, go.error]))), (go!"PushBool", (some (go.signature.Signature [go.bool] false []))), (go!"PushByteArray", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false []))), (go!"PushInt", (some (go.signature.Signature [scriptNum.ty] false []))), (go!"RollN", (some (go.signature.Signature [go.int32] false [go.error]))), (go!"RotN", (some (go.signature.Signature [go.int32] false [go.error]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"SwapN", (some (go.signature.Signature [go.int32] false [go.error]))), (go!"Tuck", (some (go.signature.Signature [] false [go.error]))), (go!"github.com/btcsuite/btcd/txscript/v2.nipN", (some (go.signature.Signature [go.int32] false [(go.GoType.SliceType go.byte), go.error])))]
+  ptr_PushByteArray_unfold : MethodUnfold (go.GoType.PointerType stack.ty) go!"PushByteArray" stack.PushByteArray.impl
+
+attribute [instance] stack.TypeAssumptions.type_repr
+  stack.TypeAssumptions.underlying
+  stack.TypeAssumptions.get_stk
+  stack.TypeAssumptions.set_stk
+  stack.TypeAssumptions.get_verifyMinimalData
+  stack.TypeAssumptions.set_verifyMinimalData
+  stack.TypeAssumptions.method_set
+  stack.TypeAssumptions.ptr_method_set
+  stack.TypeAssumptions.ptr_PushByteArray_unfold
+
 end github_com.btcsuite.btcd.txscript.v2
 
 end
