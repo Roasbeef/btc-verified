@@ -182,6 +182,12 @@ structure TokenizerState where
 /-- The unconsumed suffix of the script. -/
 def TokenizerState.remaining (st : TokenizerState) : List w8 := st.script.drop st.offset
 
+/-- The payload of the last token, empty before any token. -/
+def TokenizerState.lastData (st : TokenizerState) : List w8 :=
+  match st.last with
+  | none => []
+  | some (_, d) => d
+
 /-- The state `MakeScriptTokenizer` returns: nothing consumed, no token, and
 the sticky error set exactly for a non-zero version. -/
 def TokenizerState.init (version : w16) (script : List w8) : TokenizerState :=
