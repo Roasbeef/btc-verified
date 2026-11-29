@@ -1,9 +1,25 @@
 import Txscript.Engine.Numeric
 
 /-!
-  # Unary numeric handlers
+  # Unary numeric handlers: `OP_1SUB`, `OP_NEGATE`, `OP_ABS`, `OP_NOT`, `OP_0NOTEQUAL`
 
-  Test.
+  Each handler pops a number with `PopInt`, applies a function and pushes
+  the result with `PushInt`, exactly as `opcode1Add` (`Numeric.lean`, whose
+  proof these follow). The 4-byte operand rule bounds the operand's
+  magnitude below `2 ^ 31`, so `m - 1` and `-m` are exact in `int64` and
+  never reach `-2 ^ 63`, the one value `PushInt` cannot encode; `abs`,
+  `not` and `0notequal` push `m`, `0` or `1`. The cover is
+  `dstackMinimal = false`, for the reason given in `Numeric.lean`.
+
+  Snapshot bodies unfolded: `opcode1Sub`, `opcodeNegate`, `opcodeAbs`,
+  `opcodeNot`, `opcode0NotEqual`; through the stack triples
+  `stack.PopInt`, `stack.PushInt` and the helpers `Numeric.lean` lists.
+
+  Checked claims:
+  * `refines_opcode1Sub` (`0x8c`), `refines_opcodeNegate` (`0x8f`),
+    `refines_opcodeAbs` (`0x90`), `refines_opcodeNot` (`0x91`),
+    `refines_opcode0NotEqual` (`0x92`): the Go handler agrees with the Lean
+    `unary` rule, including the error cases.
 -/
 
 namespace Perennial
@@ -27,6 +43,8 @@ variable [FuncUnfold txscript.v2.checkMinimalDataEncoding []
   txscript.v2.checkMinimalDataEncoding.impl]
 variable [FuncUnfold txscript.v2.MakeScriptNum [] txscript.v2.MakeScriptNum.impl]
 
+/-- `opcode1Sub` computes `OP_1SUB`'s stack function, with MINIMALDATA
+off. -/
 theorem stackHandler_opcode1Sub [FuncUnfold txscript.v2.opcode1Sub [] txscript.v2.opcode1Sub.impl] :
     StackHandler (GF := GF) (· = false) txscript.v2.opcode1Sub (unaryStack (· - 1)) := by
   intro vm opp dataSl minimal st value name data hmin hsmall
@@ -80,6 +98,8 @@ theorem stackHandler_opcode1Sub [FuncUnfold txscript.v2.opcode1Sub [] txscript.v
         rw [List.map_cons, ← Hbs, TxscriptCrypto.ofU8_toU8]
 
 
+/-- `opcodeAbs` computes `OP_ABS`'s stack function, with MINIMALDATA
+off. -/
 theorem stackHandler_opcodeAbs [FuncUnfold txscript.v2.opcodeAbs [] txscript.v2.opcodeAbs.impl] :
     StackHandler (GF := GF) (· = false) txscript.v2.opcodeAbs (unaryStack (fun n => |n|)) := by
   intro vm opp dataSl minimal st value name data hmin hsmall
@@ -156,6 +176,8 @@ theorem refines_opcode1Sub [FuncUnfold txscript.v2.opcode1Sub [] txscript.v2.opc
     (by intro v hv ctx data nextByte s; subst hv; exact unary_eq_liftStack _ s)
 
 
+/-- `opcodeNegate` computes `OP_NEGATE`'s stack function, with MINIMALDATA
+off. -/
 theorem stackHandler_opcodeNegate
     [FuncUnfold txscript.v2.opcodeNegate [] txscript.v2.opcodeNegate.impl] :
     StackHandler (GF := GF) (· = false) txscript.v2.opcodeNegate (unaryStack (- ·)) := by
@@ -209,8 +231,10 @@ theorem stackHandler_opcodeNegate
         rw [hneg] at Hbs
         rw [List.map_cons, ← Hbs, TxscriptCrypto.ofU8_toU8]
 
+/-- `opcodeNot` computes `OP_NOT`'s stack function, with MINIMALDATA
+off. -/
 theorem stackHandler_opcodeNot [FuncUnfold txscript.v2.opcodeNot [] txscript.v2.opcodeNot.impl] :
-    StackHandler (GF := GF) (· = false) txscript.v2.opcodeNot (unaryStack (fun n => _root_.BtcVerified.Script.Interpreter.boolNumber (n = 0))) := by
+    StackHandler (GF := GF) (· = false) txscript.v2.opcodeNot (unaryStack (fun n => boolNumber (n = 0))) := by
   intro vm opp dataSl minimal st value name data hmin hsmall
   subst hmin
   wp_start as ⟨Hd, #Hop, #Hdata⟩
@@ -302,9 +326,11 @@ theorem refines_opcodeNot [FuncUnfold txscript.v2.opcodeNot [] txscript.v2.opcod
     (by intro v hv; subst hv; decide)
     (by intro v hv ctx data nextByte s; subst hv; exact unary_eq_liftStack _ s)
 
+/-- `opcode0NotEqual` computes `OP_0NOTEQUAL`'s stack function, with MINIMALDATA
+off. -/
 theorem stackHandler_opcode0NotEqual
     [FuncUnfold txscript.v2.opcode0NotEqual [] txscript.v2.opcode0NotEqual.impl] :
-    StackHandler (GF := GF) (· = false) txscript.v2.opcode0NotEqual (unaryStack (fun n => _root_.BtcVerified.Script.Interpreter.boolNumber (n ≠ 0))) := by
+    StackHandler (GF := GF) (· = false) txscript.v2.opcode0NotEqual (unaryStack (fun n => boolNumber (n ≠ 0))) := by
   intro vm opp dataSl minimal st value name data hmin hsmall
   subst hmin
   wp_start as ⟨Hd, #Hop, #Hdata⟩
