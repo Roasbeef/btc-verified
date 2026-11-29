@@ -1,0 +1,133 @@
+// Package artifact authenticates the pinned btcd executable and its symbols.
+package artifact
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"debug/elf"
+	"fmt"
+	"io"
+	"log"
+	"os"
+)
+
+// Authenticate the executable before mapping anything. The digest pins the
+// linked addresses as well as the instruction bytes. The symbol digests
+// identify the components this fixture actually maps.
+const ELFDigest = "58bdb794f95c2457032324fda5c4a92ee9740222de6a2e687c39bdb4d0c4eaa5"
+
+// Image holds the file-backed bytes and linked address of one symbol.
+type Image struct {
+	Address uint64
+	Bytes   []byte
+}
+
+// Artifact is the authenticated ELF and its static symbol table.
+type Artifact struct {
+	file    *elf.File
+	symbols []elf.Symbol
+}
+
+const (
+	scriptPackage       = "github.com/btcsuite/btcd/txscript/v2."
+	TokenizerName       = scriptPackage + "(*ScriptTokenizer).Next"
+	TokenizerDigest     = "9f313228062c85d4baabb0f05955e4c47c0d5f1f554becd4a712274297d4b62c"
+	ReserveName         = "gcWriteBarrier"
+	ReserveDigest       = "36f56ada4f8efa773a48b6dcab003a8585f269f3053905b31e6e5c3ccc4508a9"
+	FinalityName        = "github.com/btcsuite/btcd/blockchain.IsFinalizedTransaction"
+	FinalityDigest      = "e05e6856d27b7b0ce59c4f06b2e837bf01282e8503d7b6aa17aab9db4fea4e9e"
+	CodeSeparatorName   = scriptPackage + "opcodeCodeSeparator"
+	CodeSeparatorDigest = "aee711dfcaf15e9d4d49f8e6e357d4a453619c47eb8a9c6698c84f4d3304232e"
+	OpcodeTableName     = scriptPackage + "opcodeArray"
+	OpcodeTableDigest   = "d4022dfa79a5d8ba317490763b832584f1c14d0dca01338d62107793950f6297"
+	TrampolineName      = "runtime.gcWriteBarrier3-tramp1"
+	TrampolineDigest    = "085c14779bc2d84a7f2699d19e7417ed954fa2d3664e22815ea5a62d49456132"
+	ThreeName           = "runtime.gcWriteBarrier3"
+	ThreeDigest         = "9c399b3707c9bc3b0e3887ddb3bd5fb6365da6ee0f66573a7c3aed6188afedea"
+	FlushThunkName      = "runtime.wbBufFlush.abi0"
+	FlushThunkDigest    = "21625027369b45de70938c267f1f7943c129fc162d7a78c8e72157320df863b1"
+	FlushName           = "runtime.wbBufFlush"
+	FlushDigest         = "b3faf0526781f2e1d53d0d0ad3b4dd31287468f217463e3aced683ac29282ffb"
+)
+
+func check(err error) {
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+
+func require(ok bool, format string, args ...any) {
+	if !ok {
+		log.Fatalf(format, args...)
+	}
+}
+
+// Read checks the whole-file digest before inspecting the ELF.
+func Read(path string) *Artifact {
+	body, err := os.ReadFile(path)
+	check(err)
+	require(fmt.Sprintf("%x", sha256.Sum256(body)) == ELFDigest, "unexpected whole-ELF SHA-256")
+	file, err := elf.NewFile(bytes.NewReader(body))
+	check(err)
+	require(file.Class == elf.ELFCLASS64 && file.Data == elf.ELFDATA2LSB &&
+		file.Type == elf.ET_EXEC && file.Machine == elf.EM_RISCV, "expected a little-endian RV64 executable")
+	symbols, err := file.Symbols()
+	check(err)
+
+	return &Artifact{file, symbols}
+}
+
+// Symbol checks the symbol type, mapping, and digest before returning its bytes.
+func (a *Artifact) Symbol(name, digest string, kind elf.SymType, flags elf.ProgFlag) Image {
+	file := a.file
+	var found []elf.Symbol
+	for _, symbol := range a.symbols {
+		if symbol.Name == name && elf.ST_TYPE(symbol.Info) == kind {
+			found = append(found, symbol)
+		}
+	}
+	require(len(found) == 1, "%s: expected exactly one matching symbol", name)
+	symbol := found[0]
+	require(symbol.Size > 0 && int(symbol.Section) < len(file.Sections), "%s: invalid symbol", name)
+	section := file.Sections[symbol.Section]
+
+	// Both the section table and the load map must identify the same
+	// file-backed bytes. Unicorn uses the program's virtual address.
+	end := symbol.Value + symbol.Size
+	require(section.Flags&elf.SHF_ALLOC != 0 &&
+		(section.Flags&elf.SHF_EXECINSTR != 0) == (flags&elf.PF_X != 0) &&
+		section.Type != elf.SHT_NOBITS && section.Addr <= symbol.Value &&
+		end <= section.Addr+section.Size, "%s: invalid symbol section", name)
+	segment := a.loadSegment(symbol.Value, symbol.Size, flags)
+	offset := symbol.Value - segment.Vaddr
+	require(segment.Off+offset == section.Offset+symbol.Value-section.Addr,
+		"%s: section and load segment disagree", name)
+	instructions := readSegment(segment, offset, symbol.Size)
+	require(fmt.Sprintf("%x", sha256.Sum256(instructions)) == digest, "%s: unexpected symbol SHA-256", name)
+	return Image{symbol.Value, instructions}
+}
+
+// Code extracts a function from the read-execute load segment.
+func (a *Artifact) Code(name, digest string) Image {
+	return a.Symbol(name, digest, elf.STT_FUNC, elf.PF_R|elf.PF_X)
+}
+
+func (a *Artifact) loadSegment(address, size uint64, flags elf.ProgFlag) *elf.Prog {
+	var segments []*elf.Prog
+	for _, program := range a.file.Progs {
+		if program.Type == elf.PT_LOAD && program.Flags == flags &&
+			program.Vaddr <= address && size <= program.Filesz &&
+			address-program.Vaddr <= program.Filesz-size {
+			segments = append(segments, program)
+		}
+	}
+	require(len(segments) == 1, "%#x: expected one file-backed load segment", address)
+	return segments[0]
+}
+
+func readSegment(segment *elf.Prog, offset, size uint64) []byte {
+	body := make([]byte, size)
+	_, err := io.ReadFull(io.NewSectionReader(segment, int64(offset), int64(size)), body)
+	check(err)
+	return body
+}

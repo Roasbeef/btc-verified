@@ -59,6 +59,12 @@ def Finishes (s : State) (post : State → Prop) : Prop :=
   ∃ before after, Reaches s before ∧ readLE before.mem before.pc 4 = 0x00008067 ∧
     step before = some after ∧ post after
 
+/-- A finite prefix followed by a finite subroutine return gives a finite return. -/
+theorem Finishes.prepend {s t : State} {post : State → Prop} (prefixSteps : Reaches s t)
+    (tail : Finishes t post) : Finishes s post := by
+  obtain ⟨before, after, suffixSteps, ret⟩ := tail
+  exact ⟨before, after, prefixSteps.trans suffixSteps, ret⟩
+
 /-- A successful instruction followed by a finite return gives a finite return. -/
 theorem advance {s t : State} {post : State → Prop} (h : step s = some t)
     (tail : Finishes t post) : Finishes s post := by

@@ -50,6 +50,7 @@ import BtcVerified.Impl.Btcd.Refinement
 import BtcVerified.Impl.Btcd.RiscV.Proof
 import BtcVerified.Impl.Btcd.RiscV.CodeSeparator
 import BtcVerified.Impl.Btcd.RiscV.TokenizerBarrier
+import BtcVerified.Impl.Btcd.RiscV.BarrierFlush
 import BtcVerified.Packed.Codec
 import BtcVerified.Consensus.Rule.Composition
 import BtcVerified.Consensus.Activation.Finality

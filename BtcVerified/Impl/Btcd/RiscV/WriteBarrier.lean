@@ -88,6 +88,68 @@ private theorem savedWords (r : Nat → Word) (m : Memory) :
       readLE_store64 mem a v
     simp (disch := decide) only [store64, word, DisjointRead.read_field, and_self]
 
+/-- The register file immediately before the write-barrier capacity test. -/
+def capacityRegs (r : Nat → Word) (p start limit : Word) : Nat → Word :=
+  put (put (put (put r 2 (frame (r 2))) 10 p) 11 (start + 24)) 31 limit
+
+/-- From its actual entry the reservation code loads both bounds from the
+current P and reaches its capacity test with the candidate new cursor in x11. -/
+theorem reaches_capacity (r : Nat → Word) (m : Memory) (machine p start limit : Word)
+    (mapped : Text.Mapped Reserve.entry Reserve.image m)
+    (textSafe : DisjointRead (frame (r 2)) 216 Reserve.entry Reserve.image.size)
+    (g : readLE m (r 27 + 48) 8 = machine)
+    (gSafe : DisjointRead (frame (r 2)) 216 (r 27 + 48) 8)
+    (proc : readLE m (machine + 208) 8 = p)
+    (procSafe : DisjointRead (frame (r 2)) 216 (machine + 208) 8)
+    (next : readLE m (nextSlot p) 8 = start)
+    (nextSafe : DisjointRead (frame (r 2)) 216 (nextSlot p) 8)
+    (ending : readLE m (endSlot p) 8 = limit)
+    (endSafe : DisjointRead (frame (r 2)) 216 (endSlot p) 8)
+    (request : r 24 = 24) :
+    Reaches ⟨Reserve.entry, r, m⟩
+      ⟨Reserve.entry + 38, capacityRegs r p start limit, saved r m⟩ := by
+  suffices arrived : Arrives ⟨Reserve.entry, r, m⟩ (fun t =>
+      t = ⟨Reserve.entry + 38, capacityRegs r p start limit, saved r m⟩) by
+    obtain ⟨_, path, rfl⟩ := arrived
+    exact path
+  have m1 := mapped.afterStore 8 (r 1) (saveBase textSafe)
+  have m2 := m1.afterStore 8 (r 10) (textSafe.storeField 192 8 (by decide))
+  have m3 : Text.Mapped Reserve.entry Reserve.image (saved r m) :=
+    m2.afterStore 8 (r 11) (textSafe.storeField 200 8 (by decide))
+  have gRead := (readSaved gSafe m).trans g
+  have pRead := (readSaved procSafe m).trans proc
+  have nextRead := (readSaved nextSafe m).trans next
+  have endRead := (readSaved endSafe m).trans ending
+  symbol_step (Reserve.entry, Reserve.image, mapped) 0 4 (.sd 2 1 (-216))
+  symbol_step (Reserve.entry, Reserve.image, m1) 4 4 (.addi 2 2 (-216))
+  symbol_step (Reserve.entry, Reserve.image, m1) 8 2 (.sd 2 1 0)
+  change Arrives ⟨_, _, store64 (store64 m (frame (r 2)) (r 1)) (frame (r 2)) (r 1)⟩ _
+  rw [store64_twice]
+  symbol_step (Reserve.entry, Reserve.image, m1) 10 2 (.sd 2 10 192)
+  symbol_step (Reserve.entry, Reserve.image, m2) 12 2 (.sd 2 11 200)
+  change Arrives ⟨_, _, saved r m⟩ _
+  symbol_step (Reserve.entry, Reserve.image, m3) 14 4 (.load 10 27 8 48)
+  rw [gRead]
+  symbol_step (Reserve.entry, Reserve.image, m3) 18 2 (.load 10 10 8 208)
+  rw [pRead]
+  symbol_step (Reserve.entry, Reserve.image, m3) 20 2 (.lui 31 0x2000)
+  symbol_step (Reserve.entry, Reserve.image, m3) 22 2 (.add 31 31 10)
+  symbol_step (Reserve.entry, Reserve.image, m3) 24 4 (.load 11 31 8 0x550)
+  unfold nextSlot at nextRead
+  rw [nextRead]
+  symbol_step (Reserve.entry, Reserve.image, m3) 28 2 (.lui 31 0x2000)
+  symbol_step (Reserve.entry, Reserve.image, m3) 30 2 (.add 31 31 10)
+  symbol_step (Reserve.entry, Reserve.image, m3) 32 4 (.load 31 31 8 0x558)
+  unfold endSlot at endRead
+  rw [endRead]
+  symbol_step (Reserve.entry, Reserve.image, m3) 36 2 (.add 11 11 24)
+  rw [request]
+  refine ⟨_, .refl, ?_⟩
+  congr 1
+  funext i
+  simp (config := { contextual := true }) [capacityRegs, frame, put]
+  grind only
+
 /-- Starting at the runtime reservation entry with a request for three words,
 sufficient buffer space yields a finite return. The old cursor becomes x24,
 the cursor in memory advances by 24, and only the cursor and stack spills change. -/
@@ -108,15 +170,10 @@ theorem reserves_three (r : Nat → Word) (m : Memory) (machine p start limit : 
     Finishes ⟨Reserve.entry, r, m⟩ (fun t => t.pc = r 1 ∧
       t.mem = store64 (saved r m) (nextSlot p) (start + 24) ∧
       t.regs = put (put r 24 start) 31 (0x2000 + p)) := by
-  have m1 := mapped.afterStore 8 (r 1) (saveBase textSafe)
-  have m2 := m1.afterStore 8 (r 10) (textSafe.storeField 192 8 (by decide))
-  have m3 : Text.Mapped Reserve.entry Reserve.image (saved r m) :=
-    m2.afterStore 8 (r 11) (textSafe.storeField 200 8 (by decide))
+  apply Finishes.prepend (reaches_capacity r m machine p start limit mapped textSafe g gSafe
+    proc procSafe next nextSafe ending endSafe request)
+  have m3 := mappedSaved r mapped textSafe
   have m4 := m3.afterStore 8 (start + 24) cursorCode
-  have gRead := (readSaved gSafe m).trans g
-  have pRead := (readSaved procSafe m).trans proc
-  have nextRead := (readSaved nextSafe m).trans next
-  have endRead := (readSaved endSafe m).trans ending
   have bound : ¬limit.toNat < (start + (24 : Word)).toNat := by
     rw [BitVec.toNat_add]
     have fits := limit.isLt
@@ -131,31 +188,8 @@ theorem reserves_three (r : Nat → Word) (m : Memory) (machine p start limit : 
     ((nextSafe.flip.field 192 8 (by decide)).read_store _ _).trans a0
   have a1Out : readLE out (frame (r 2) + 200) 8 = r 11 :=
     ((nextSafe.flip.field 200 8 (by decide)).read_store _ _).trans a1
-  symbol_step (Reserve.entry, Reserve.image, mapped) 0 4 (.sd 2 1 (-216))
-  symbol_step (Reserve.entry, Reserve.image, m1) 4 4 (.addi 2 2 (-216))
-  symbol_step (Reserve.entry, Reserve.image, m1) 8 2 (.sd 2 1 0)
-  change Finishes ⟨_, _, store64 (store64 m (frame (r 2)) (r 1)) (frame (r 2)) (r 1)⟩ _
-  rw [store64_twice]
-  symbol_step (Reserve.entry, Reserve.image, m1) 10 2 (.sd 2 10 192)
-  symbol_step (Reserve.entry, Reserve.image, m2) 12 2 (.sd 2 11 200)
-  change Finishes ⟨_, _, saved r m⟩ _
-  symbol_step (Reserve.entry, Reserve.image, m3) 14 4 (.load 10 27 8 48)
-  rw [gRead]
-  symbol_step (Reserve.entry, Reserve.image, m3) 18 2 (.load 10 10 8 208)
-  rw [pRead]
-  symbol_step (Reserve.entry, Reserve.image, m3) 20 2 (.lui 31 0x2000)
-  symbol_step (Reserve.entry, Reserve.image, m3) 22 2 (.add 31 31 10)
-  symbol_step (Reserve.entry, Reserve.image, m3) 24 4 (.load 11 31 8 0x550)
-  unfold nextSlot at nextRead
-  rw [nextRead]
-  symbol_step (Reserve.entry, Reserve.image, m3) 28 2 (.lui 31 0x2000)
-  symbol_step (Reserve.entry, Reserve.image, m3) 30 2 (.add 31 31 10)
-  symbol_step (Reserve.entry, Reserve.image, m3) 32 4 (.load 31 31 8 0x558)
-  unfold endSlot at endRead
-  rw [endRead]
-  symbol_step (Reserve.entry, Reserve.image, m3) 36 2 (.add 11 11 24)
-  rw [request]
   symbol_step (Reserve.entry, Reserve.image, m3) 38 4 (.bltu 31 11 30)
+  simp (config := { decide := true }) only [capacityRegs, put_apply, ↓reduceIte]
   rw [if_neg (fun h => bound (of_decide_eq_true h))]
   symbol_step (Reserve.entry, Reserve.image, m3) 42 2 (.lui 31 0x2000)
   symbol_step (Reserve.entry, Reserve.image, m3) 44 2 (.add 31 31 10)
@@ -164,13 +198,13 @@ theorem reserves_three (r : Nat → Word) (m : Memory) (machine p start limit : 
   symbol_step (Reserve.entry, Reserve.image, m4) 50 4 (.sub 24 11 24)
   rw [request, BitVec.add_sub_cancel]
   symbol_step (Reserve.entry, Reserve.image, m4) 54 2 (.load 10 2 8 192)
-  rw [show readLE out (r 2 + (-216) + 192) 8 = r 10 from a0Out]
+  rw [a0Out]
   symbol_step (Reserve.entry, Reserve.image, m4) 56 2 (.load 11 2 8 200)
-  rw [show readLE out (r 2 + (-216) + 200) 8 = r 11 from a1Out]
+  rw [a1Out]
   symbol_step (Reserve.entry, Reserve.image, m4) 58 2 (.load 1 2 8 0)
-  rw [show readLE out (r 2 + (-216)) 8 = r 1 from raOut]
+  rw [raOut]
   symbol_step (Reserve.entry, Reserve.image, m4) 60 4 (.addi 2 2 216)
-  rw [show r 2 + (-216) + 216 = r 2 by rw [BitVec.add_assoc]; exact BitVec.add_zero _]
+  rw [show frame (r 2) + 216 = r 2 by unfold frame; rw [BitVec.add_assoc]; exact BitVec.add_zero _]
   apply retireReturn (Text.decodedStep (entry := Reserve.entry) (image := Reserve.image) (by decide)
     64 4 (.jalr 0 1 0) (by decide) (by decide) (by decide) (by decide) _ _ m4)
     ((Text.readText (by decide) m4 64 4 (by decide)).trans (by decide))

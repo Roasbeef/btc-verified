@@ -110,7 +110,12 @@ def decode16 (w : Nat) : Option Instruction := Id.run do
   | 1, 1 => return if rd = 0 then none else some (.addiw rd rd (sx 6 ci))
   | 1, 2 => return some (.addi rd 0 (sx 6 ci))
   | 1, 3 =>
-    return if rd ≠ 0 ∧ rd ≠ 2 ∧ ci ≠ 0 then some (.lui rd (sx 18 (ci * 4096))) else none
+    if rd = 0 ∨ ci = 0 then return none
+    if rd = 2 then
+      let offset := bits w 12 1 * 512 + bits w 3 2 * 128 + bits w 5 1 * 64 +
+        bits w 2 1 * 32 + bits w 6 1 * 16
+      return some (.addi 2 2 (sx 10 offset))
+    return some (.lui rd (sx 18 (ci * 4096)))
   | 1, 4 =>
     return if bits w 10 2 = 0 then some (.srli (8 + bits w 7 3) (8 + bits w 7 3) ci) else none
   | 2, 0 => return some (.slli rd rd ci)
@@ -122,5 +127,9 @@ def decode16 (w : Nat) : Option Instruction := Id.run do
     return some (.add rd (if bits w 12 1 = 0 then 0 else rd) rs)
   | 2, 7 => return some (.sd 2 rs (BitVec.ofNat 64 (bits w 7 3 * 64 + bits w 10 3 * 8)))
   | _, _ => return none
+
+-- The flush frame uses both signs of C.ADDI16SP. An immediate of zero is reserved.
+example : decode16 0x717d = some (.addi 2 2 (-16)) ∧
+    decode16 0x6141 = some (.addi 2 2 16) ∧ decode16 0x6101 = none := by decide
 
 end BtcVerified.Impl.Btcd.RiscV

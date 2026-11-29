@@ -273,6 +273,8 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.ReturnedOne.scriptView
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.returns_one_of_barrier_disabled
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.WriteBarrier.enters_reservation
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.WriteBarrier.reaches_flush_of_short
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.WriteBarrier.selects_flush_path
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.WriteBarrier.reserves_three
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.WriteBarrier.returns_from_trampoline
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.read_after_barrier_token

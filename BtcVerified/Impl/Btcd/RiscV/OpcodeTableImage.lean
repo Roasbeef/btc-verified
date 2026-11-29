@@ -4,7 +4,7 @@ import BtcVerified.Impl.Btcd.RiscV.Machine
   # Linked btcd opcode lengths
 
   Generated from each record's eight little-endian length bytes in the
-  authenticated ELF data segment by Verification/Btcd/RiscV/artifact.py.
+  authenticated ELF data segment by Verification/Btcd/RiscV/artifact/main.go.
 -/
 
 namespace BtcVerified.Impl.Btcd.RiscV.OpcodeTable
