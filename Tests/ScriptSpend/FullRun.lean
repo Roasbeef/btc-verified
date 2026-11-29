@@ -13,7 +13,12 @@ import Tests.ScriptSpend.AssetTests
   gitignored). From the repository root, after building the test modules
   (`lake build Tests.ScriptSpend.FullRun`):
 
-      lake env lean --run Tests/ScriptSpend/FullRun.lean
+      ulimit -s unlimited
+      lake env lean --tstack=4000000 --run Tests/ScriptSpend/FullRun.lean
+
+  The large stack is needed for the few asset entries with witness elements
+  of tens of kilobytes: the repository's byte-list decoder recurses once per
+  byte, which exceeds the interpreter's default stack.
 
   Pass `--assets-only` to skip the embedded sets, and `--every N --rem R`
   (run the asset entries whose index is `R` modulo `N`) or `--from K` (start
