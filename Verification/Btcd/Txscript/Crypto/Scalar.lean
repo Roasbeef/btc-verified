@@ -1,5 +1,31 @@
 import Txscript.Crypto.Contracts
 
+/-!
+  # `ScalarBelowOrder` is the 32-byte range check against `n`
+
+  The fork's `ScalarBelowOrder(b)` returns false unless `len(b) = 32`, then
+  scans `b` against the package array `groupOrder` (the 32 big-endian bytes of
+  `n`) from the most significant byte: the first differing byte decides
+  `b[i] < groupOrder[i]`, and a scan that finds no difference (`b = n`)
+  returns false. It is the range check BIP340 applies to `s` and BIP341 to
+  the TapTweak hash, and it is not trusted: its body is in the snapshot.
+
+  The proof reads `groupOrder` through its package-variable address, so the
+  triple requires that variable to hold `groupOrderBytes` (read-only), as its
+  Go initializer leaves it; `groupOrderBytes_eq` checks the bytes against
+  the literal in `scriptcrypto.go`. The loop invariant says the first `i`
+  bytes of `b` equal those of `n`; Goose's array range runs a counter from 0
+  to 32, so the loop has exactly 32 iterations. At the first difference,
+  `natOfBytes_lt_iff_of_getElem?` turns the byte comparison into the
+  comparison of the big-endian values.
+
+  Checked claims:
+  * `wpScalarBelowOrder`: given read access to a slice holding `b` and the
+    initialized `groupOrder`, the translated `ScalarBelowOrder` returns
+    `scalarBelowOrder b` (`length = 32 ∧ natOfBytes b < groupOrder`) and gives
+    the slice back.
+-/
+
 namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
@@ -13,7 +39,12 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [go.Semantics]
 
+-- `irename` below names an inaccessible Iris hypothesis; the unused-tactic
+-- linter cannot see that change and reports it as doing nothing.
 set_option linter.unusedTactic false in
+/-- Given read access to a slice holding `b` and the package variable
+`groupOrder` holding the bytes of `n`, the translated `ScalarBelowOrder`
+returns whether `b` is 32 bytes reading below `n`, and gives the slice back. -/
 theorem wpScalarBelowOrder
     [FuncUnfold scriptcrypto.ScalarBelowOrder [] scriptcrypto.ScalarBelowOrder.impl]
     (s : GoSlice) (b : List w8) (dq : DFrac) :
@@ -89,7 +120,7 @@ theorem wpScalarBelowOrder
         have Hval : scalarBelowOrder (toU8 b) = decide (uint.Z x < uint.Z y) := by
           have Hiff : natOfBytes (toU8 b) < groupOrder ↔ uint.Z x < uint.Z y := by
             rw [← natOfBytes_groupOrderBytes, Hcmp, UInt8.lt_iff_toNat_lt]
-            show x.toNat < y.toNat ↔ _
+            change x.toNat < y.toNat ↔ _
             constructor <;> intro h <;> word
           simp [scalarBelowOrder, H32, Hiff]
         rw [Hval]

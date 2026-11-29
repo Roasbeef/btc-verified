@@ -41,7 +41,8 @@ variable [go.Semantics]
 /-- With read access to the key, signature and hash slices and a 32-byte hash,
 the translated `ECDSAVerifyBER` returns the fork's BER verdict
 `ecdsaVerify false` on their bytes and gives the slices back. -/
-theorem wpECDSAVerifyBER [FuncUnfold scriptcrypto.ECDSAVerifyBER [] scriptcrypto.ECDSAVerifyBER.impl]
+theorem wpECDSAVerifyBER
+    [FuncUnfold scriptcrypto.ECDSAVerifyBER [] scriptcrypto.ECDSAVerifyBER.impl]
     (C : ScriptCryptoContracts GF) (spk ssig shash : GoSlice) (pubKey sig hash : List w8)
     (dq : DFrac) (hlen : hash.length = 32) :
     {{ (spk ↦*{dq} pubKey ∗ ssig ↦*{dq} sig ∗ shash ↦*{dq} hash : IProp GF) }}
@@ -60,7 +61,8 @@ theorem wpECDSAVerifyBER [FuncUnfold scriptcrypto.ECDSAVerifyBER [] scriptcrypto
 /-- With read access to the key, signature and hash slices and a 32-byte hash,
 the translated `ECDSAVerifyDER` returns the fork's DER verdict
 `ecdsaVerify true` on their bytes and gives the slices back. -/
-theorem wpECDSAVerifyDER [FuncUnfold scriptcrypto.ECDSAVerifyDER [] scriptcrypto.ECDSAVerifyDER.impl]
+theorem wpECDSAVerifyDER
+    [FuncUnfold scriptcrypto.ECDSAVerifyDER [] scriptcrypto.ECDSAVerifyDER.impl]
     (C : ScriptCryptoContracts GF) (spk ssig shash : GoSlice) (pubKey sig hash : List w8)
     (dq : DFrac) (hlen : hash.length = 32) :
     {{ (spk ↦*{dq} pubKey ∗ ssig ↦*{dq} sig ∗ shash ↦*{dq} hash : IProp GF) }}

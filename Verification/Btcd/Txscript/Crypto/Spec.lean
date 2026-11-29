@@ -269,7 +269,8 @@ private theorem parseSignature_strict_form (der : Bool) (total lenR lenS : UInt8
   rw [show lenR.toNat = rBytes.length from hr.symm, List.take_left' rfl,
     List.drop_left' rfl]
   simp only
-  rw [ite_eq_right (by simp; omega), List.take_of_length_le (by omega), ite_eq_right (by simp [hmin])]
+  rw [ite_eq_right (by simp; omega), List.take_of_length_le (by omega),
+    ite_eq_right (by simp [hmin])]
 
 /-- On a BIP66-strict encoding (sighash byte excluded), btcd's BER and DER
 parsers agree, and return `(r, s)` exactly when Core's lax parser returns
@@ -284,7 +285,8 @@ theorem parseSignature_of_isStrict (der : Bool) {sig : List UInt8} (h : Der.isSt
   · rename_i rBytes sBytes hparts
     simp only [Bool.and_eq_true] at h
     rw [Der.parseLax_of_strictParts hparts]
-    obtain ⟨total, lenR, lenS, rfl, hr, hs, htotal, hmax⟩ := Der.eq_of_strictParts_eq_some hparts
+    obtain ⟨total, lenR, lenS, rfl, hr, hs, htotal, hmax⟩ :=
+      Der.eq_of_strictParts_eq_some hparts
     rw [parseSignature_strict_form der total lenR lenS rBytes sBytes hr hs htotal hmax
       (Der.length_pos_of_minimalInteger h.1) (Der.length_pos_of_minimalInteger h.2) h]
     simp only [Der.laxValues]

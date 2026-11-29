@@ -265,41 +265,43 @@ def EcdsaVerifyContract : Prop :=
     {{ RET #(ecdsaVerify der (toU8 pubKey) (toU8 sig) (toU8 hash));
         spk ↦*{dq} pubKey ∗ ssig ↦*{dq} sig ∗ shash ↦*{dq} hash }}
 
-/-- `SchnorrPubKeyParse(pubKey)` returns nil exactly when `parseXOnly`
-accepts the bytes (32 bytes, `x < p`, lifts), and otherwise the non-nil
-error `pubKeyError s pubKey`, a function of the slice value and its bytes.
+/-- `SchnorrPubKeyParse(pubKey)` returns an error that is nil exactly when
+`parseXOnly` accepts the bytes (32 bytes, `x < p`, lifts).
 
 Cross-check. Go doc: nil exactly when `len = 32`, `x < p` and `x³ + 7` is a
 square; "the engine propagates this error value unchanged"; a nil slice gives
-an error distinct from a non-nil empty slice (btcec's "nil pubkey byte
-string"), which is why the error may depend on the slice, not only its
-bytes. Lean: `parseXOnly` (= `liftX` after the length check); "is a square"
-vs the candidate-root test as in `ECDSAPubKeyParsesContract`. The engine
-only tests the result against nil. -/
-def SchnorrPubKeyParseContract (pubKeyError : GoSlice → List w8 → GoInterface) : Prop :=
+an error distinct from a non-nil empty slice. Lean: `parseXOnly` (= `liftX`
+after the length check); "is a square" vs the candidate-root test as in
+`ECDSAPubKeyParsesContract`. The rejecting error is left unconstrained beyond
+non-nil on purpose: btcec v2.5.0 builds the nil-slice and wrong-length errors
+with `fmt.Errorf`, a fresh pointer on every call, so the value is not a
+function of the input (two calls on the same bytes return unequal errors).
+The engine only tests the result against nil. -/
+def SchnorrPubKeyParseContract : Prop :=
   ∀ (s : GoSlice) (pubKey : List w8) (dq : DFrac),
     {{ (s ↦*{dq} pubKey : IProp GF) }}
       (App (Val #(functions scriptcrypto.SchnorrPubKeyParse [])) (Val #s))
-    {{ RET #(if (parseXOnly (toU8 pubKey)).isSome then interface.nil
-        else pubKeyError s pubKey); s ↦*{dq} pubKey }}
+    {{ (err : GoInterface), RET #err; s ↦*{dq} pubKey ∗
+        ⌜err = interface.nil ↔ (parseXOnly (toU8 pubKey)).isSome⌝ }}
 
-/-- `SchnorrSignatureParse(sig)` returns nil exactly when `schnorrSigParses`
-holds (64 bytes, `r < p`, `s < n`), and otherwise the non-nil error
-`sigError s sig`.
+/-- `SchnorrSignatureParse(sig)` returns an error that is nil exactly when
+`schnorrSigParses` holds (64 bytes, `r < p`, `s < n`).
 
 Cross-check. Go doc: nil exactly when `len = 64`, `int(sig[0:32]) < p`,
 `int(sig[32:64]) < n`; else the first failure's error (length, `r ≥ p`, then
 `errSchnorrSTooBig`). btcec v2.5.0 `ParseSignature` checks length and
-`r ≥ p` only; the fork adds the `s` check through `ScalarBelowOrder`. Lean:
-the same three checks inside `Schnorr.verify` (BIP340 steps 2–3), packaged
-as `schnorrSigParses` (`schnorrSigParses_of_verify`). The engine only tests
-the error against nil, so the error's kind is not part of the contract. -/
-def SchnorrSignatureParseContract (sigError : GoSlice → List w8 → GoInterface) : Prop :=
+`r ≥ p` only; the fork adds the `s` check through `ScalarBelowOrder`. The
+fork's tests (`TestSchnorr`, `TestSchnorrRejectsHighS`) check `s = n - 1`
+passes and `s ≥ n` fails. Lean: the same three checks inside `Schnorr.verify`
+(BIP340 steps 2–3), packaged as `schnorrSigParses`
+(`schnorrSigParses_of_verify`). The engine only tests the error against nil,
+so the error's kind is not part of the contract. -/
+def SchnorrSignatureParseContract : Prop :=
   ∀ (s : GoSlice) (sig : List w8) (dq : DFrac),
     {{ (s ↦*{dq} sig : IProp GF) }}
       (App (Val #(functions scriptcrypto.SchnorrSignatureParse [])) (Val #s))
-    {{ RET #(if schnorrSigParses (toU8 sig) then interface.nil else sigError s sig);
-        s ↦*{dq} sig }}
+    {{ (err : GoInterface), RET #err; s ↦*{dq} sig ∗
+        ⌜err = interface.nil ↔ schnorrSigParses (toU8 sig) = true⌝ }}
 
 /-- `SchnorrVerify(pubKey, sig, hash)` returns `len(hash) = 32 ∧
 Schnorr.verify pubKey hash sig`.
@@ -331,21 +333,23 @@ def TweakOutcome (P : Point) (t : Nat) (tweakError : GoInterface) (key : GoArray
   else key = zeroKey ∧ odd = false ∧ err = tweakError
 
 /-- `TaprootOutputKey(internalKey, merkleRoot)` returns
-`(outputKey, yIsOdd, err)`: with the key's parse error and zeros if
-`parseXOnly` rejects the key; otherwise, with `t = int(tapTweak key root)`,
-`ErrTapTweakOutOfRange` and zeros if `t ≥ n`, else the fork's serialisation
-of `P + t⋅G` and nil. `ErrTapTweakOutOfRange` is the value of the package
-variable, read from its address, so the engine's `err ==
-scriptcrypto.ErrTapTweakOutOfRange` sees the same value.
+`(outputKey, yIsOdd, err)`: zeros and a non-nil error other than
+`ErrTapTweakOutOfRange` if `parseXOnly` rejects the key; otherwise, with
+`t = int(tapTweak key root)`, zeros and `ErrTapTweakOutOfRange` if `t ≥ n`,
+else the fork's serialisation of `P + t⋅G` and nil. `ErrTapTweakOutOfRange`
+is the value of the package variable, read from its address, so the
+engine's `err == scriptcrypto.ErrTapTweakOutOfRange` sees the same value.
 
 Cross-check. Go doc: exactly this, including "If Q is the point at infinity
-the result is x = 32 zero bytes with yIsOdd = false". Lean rule:
-`Taproot.tweakPubKey`, which agrees except that it fails at infinity, where
-Go returns `(zeros, false, nil)` (finding F5, `tweakPubKey_eq_some_iff`,
-`outputKeyOfPoint_infinity`); the engine then compares the zeros with the
-witness program instead of failing. The parse-error case returns the same
-error value as `SchnorrPubKeyParse` on the same slice. -/
-def TaprootOutputKeyContract (pubKeyError : GoSlice → List w8 → GoInterface) : Prop :=
+the result is x = 32 zero bytes with yIsOdd = false". The parse error is
+btcec's (a `fmt.Errorf` pointer or a `secp256k1.Error` value), never the
+`errors.New` pointer of `ErrTapTweakOutOfRange`. The fork's test
+`TestTaprootTweakRange` checks `n - 1` in range and `n`, `n + 1`,
+`2²⁵⁶ - 1` rejected. Lean rule: `Taproot.tweakPubKey`, which agrees except
+that it fails at infinity, where Go returns `(zeros, false, nil)` (finding
+F5, `tweakPubKey_eq_some_iff`, `outputKeyOfPoint_infinity`); the engine then
+compares the zeros with the witness program instead of failing. -/
+def TaprootOutputKeyContract : Prop :=
   ∀ (sik smr : GoSlice) (internalKey merkleRoot : List w8) (dq : DFrac)
     (tweakError : GoInterface),
     {{ (sik ↦*{dq} internalKey ∗ smr ↦*{dq} merkleRoot ∗
@@ -355,58 +359,52 @@ def TaprootOutputKeyContract (pubKeyError : GoSlice → List w8 → GoInterface)
         RET (PairV (PairV #key #odd) #err);
         sik ↦*{dq} internalKey ∗ smr ↦*{dq} merkleRoot ∗
         ⌜match parseXOnly (toU8 internalKey) with
-          | none => key = zeroKey ∧ odd = false ∧ err = pubKeyError sik internalKey
+          | none =>
+            key = zeroKey ∧ odd = false ∧ err ≠ interface.nil ∧ err ≠ tweakError
           | some P =>
             TweakOutcome P (natOfBytes (Script.Taproot.tapTweak (toU8 internalKey)
               (toU8 merkleRoot))) tweakError key odd err⌝ }}
 
 /-- `taprootOutputKeyFromTweak(internalKey, tapTweakHash)` returns
-`(outputKey, yIsOdd, err)`: `ErrTapTweakOutOfRange` and zeros if
-`ScalarBelowOrder(tapTweakHash)` fails; else the key's parse error and zeros
-if `parseXOnly` rejects it; else the fork's serialisation of
-`P + int(tapTweakHash)⋅G` and nil.
+`(outputKey, yIsOdd, err)`: zeros and `ErrTapTweakOutOfRange` if
+`ScalarBelowOrder(tapTweakHash)` fails; else zeros and a non-nil error other
+than `ErrTapTweakOutOfRange` if `parseXOnly` rejects the key; else the fork's
+serialisation of `P + int(tapTweakHash)⋅G` and nil.
 
 Cross-check. Go doc: "the range check on the tweak is made here ...
 internalKey must satisfy SchnorrPubKeyParse"; the body checks the tweak
 first, then re-parses the key and returns its error. The computation is
 btcec's `ScalarBaseMultNonConst`/`AddNonConst`/`ToAffine`, then x-only
-serialisation and the compressed prefix's parity. Lean: as for
+serialisation and the compressed prefix's parity; `TestTaprootTweakRange`
+compares it with `P + t⋅G` computed directly. Lean: as for
 `TaprootOutputKey` with the tweak given. -/
-def TaprootOutputKeyFromTweakContract (pubKeyError : GoSlice → List w8 → GoInterface) : Prop :=
+def TaprootOutputKeyFromTweakContract : Prop :=
   ∀ (sik : GoSlice) (internalKey : List w8) (tweak : GoArray w8 32) (dq : DFrac)
     (tweakError : GoInterface),
     tweak.arr.length = 32 →
-    {{ (sik ↦*{dq} internalKey ∗ globalAddr scriptcrypto.ErrTapTweakOutOfRange ↦□ tweakError :
-        IProp GF) }}
-      (App (App (Val #(functions scriptcrypto.taprootOutputKeyFromTweak [])) (Val #sik)) (Val #tweak))
+    {{ (sik ↦*{dq} internalKey ∗
+        globalAddr scriptcrypto.ErrTapTweakOutOfRange ↦□ tweakError : IProp GF) }}
+      (App (App (Val #(functions scriptcrypto.taprootOutputKeyFromTweak [])) (Val #sik))
+        (Val #tweak))
     {{ (key : GoArray w8 32) (odd : Bool) (err : GoInterface),
         RET (PairV (PairV #key #odd) #err);
         sik ↦*{dq} internalKey ∗
         ⌜match parseXOnly (toU8 internalKey) with
           | none =>
             key = zeroKey ∧ odd = false ∧
-              err = (if natOfBytes (toU8 tweak.arr) < groupOrder then
-                pubKeyError sik internalKey else tweakError)
+              (if natOfBytes (toU8 tweak.arr) < groupOrder then
+                err ≠ interface.nil ∧ err ≠ tweakError else err = tweakError)
           | some P => TweakOutcome P (natOfBytes (toU8 tweak.arr)) tweakError key odd err⌝ }}
 
 end contracts
 
 /-- **The trusted set.** Every assumption the spend path makes about
-cryptography, in one structure: the hash primitives the present `scriptcrypto`
-bodies call, the ten `scriptcrypto` functions whose bodies are absent, and the
-error values the Schnorr parsers return (non-nil, otherwise unconstrained).
-A theorem that depends on cryptography takes `C : ScriptCryptoContracts GF`. -/
+cryptography, in one structure: the four hash functions outside
+`scriptcrypto` that the present bodies call, and the ten `scriptcrypto`
+functions whose bodies are absent. A theorem that depends on cryptography
+takes `C : ScriptCryptoContracts GF`. -/
 structure ScriptCryptoContracts [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
-    {hlc : HasLC} (GF : BundledGFunctors) [HeapGS hlc GF] [go.Semantics] where
-  /-- The error `SchnorrPubKeyParse` (and `TaprootOutputKey`) returns for a
-  rejected key, as a function of the slice value and its bytes. -/
-  pubKeyError : GoSlice → List w8 → GoInterface
-  /-- A rejected key's error is not nil. -/
-  pubKeyError_ne_nil : ∀ s k, pubKeyError s k ≠ interface.nil
-  /-- The error `SchnorrSignatureParse` returns for a rejected signature. -/
-  sigError : GoSlice → List w8 → GoInterface
-  /-- A rejected signature's error is not nil. -/
-  sigError_ne_nil : ∀ s k, sigError s k ≠ interface.nil
+    {hlc : HasLC} (GF : BundledGFunctors) [HeapGS hlc GF] [go.Semantics] : Prop where
   /-- `crypto/sha256.Sum256` is SHA-256. -/
   sum256 : Sum256Contract GF
   /-- `crypto/sha1.Sum` is SHA-1. -/
@@ -426,15 +424,15 @@ structure ScriptCryptoContracts [GooseExts] [GooseSemantics] [GooseInterp] [GoGl
   /-- `scriptcrypto.ecdsaVerify` is key parse, signature parse, textbook ECDSA. -/
   ecdsaVerify : EcdsaVerifyContract GF
   /-- `scriptcrypto.SchnorrPubKeyParse` is `parseXOnly` success. -/
-  schnorrPubKeyParse : SchnorrPubKeyParseContract GF pubKeyError
+  schnorrPubKeyParse : SchnorrPubKeyParseContract GF
   /-- `scriptcrypto.SchnorrSignatureParse` is `schnorrSigParses`. -/
-  schnorrSignatureParse : SchnorrSignatureParseContract GF sigError
+  schnorrSignatureParse : SchnorrSignatureParseContract GF
   /-- `scriptcrypto.SchnorrVerify` is BIP340 verification of a 32-byte hash. -/
   schnorrVerify : SchnorrVerifyContract GF
   /-- `scriptcrypto.TaprootOutputKey` is the BIP341 tweak (zeros at infinity). -/
-  taprootOutputKey : TaprootOutputKeyContract GF pubKeyError
+  taprootOutputKey : TaprootOutputKeyContract GF
   /-- `scriptcrypto.taprootOutputKeyFromTweak` is the tweak with a given hash. -/
-  taprootOutputKeyFromTweak : TaprootOutputKeyFromTweakContract GF pubKeyError
+  taprootOutputKeyFromTweak : TaprootOutputKeyFromTweakContract GF
 
 end TxscriptCrypto
 end Perennial
