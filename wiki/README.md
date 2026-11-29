@@ -24,5 +24,6 @@ Start with the [code tour](../docs/code-tour.md) for a walk from a serialized tr
 | Where do btcd, the BIPs, Bitcoin Core and the Lean rule disagree, and how was each case found? | [Findings register](../Verification/Btcd/findings.md) · [Witness theorems](../Verification/Btcd/Txscript/Crypto/Spec.lean) · [Decision D14](../Verification/Btcd/decisions.md#d14--fix-the-two-bip-deviations-in-the-fork-rather-than-model-them) |
 | What is a triple, and how does one tie a Go function to the Lean rule? | [Reading a triple](triples.md) · [`asBool` against `castToBool`](../Verification/Btcd/TxscriptAsBool.lean) · [Stack predicate](../Verification/Btcd/TxscriptStack.lean) |
 | Which parts of this approach are established, which are new, and where do Iris, Perennial and Goose come from? | [What is borrowed and what is new](prior-work.md) · [Reading a triple](triples.md) |
+| Would the same approach work for a functional language such as Gleam? | [Would the Goose approach work for Gleam?](gleam.md) · [Prior work](prior-work.md) |
 
 The [repository index](../README.md#current-proof-leaves) covers the other proof modules, including serialization, hash commitments, activation and BitVM. Each directory lists its checked theorems. Dated observations belong in the notebook, current work in the handoff, and choices with their rationale in the decision register.
