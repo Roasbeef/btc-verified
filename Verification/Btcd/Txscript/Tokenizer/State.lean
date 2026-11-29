@@ -1,6 +1,7 @@
 import TxscriptGooseProof
 import Perennial.Golang.Theory
 import Txscript.Tokenizer.Table
+import Txscript.Stack.SliceInt32
 
 /-!
   # The fork's `ScriptTokenizer` as a Lean tokenizer state
@@ -130,39 +131,43 @@ theorem sint_W32 (z : Int) (h : -2 ^ 31 ≤ z ∧ z < 2 ^ 31) : sint.Z (W32 z) =
   simp only [sint.Z, W32, BitVec.toInt_ofInt]
   apply Int.bmod_eq_of_le <;> omega
 
-/-- Go-semantics assumption: a slice expression `s[low:high]` accepts `int32`
-indices, with the value of each index (Go spec, "Slice expressions": the
-indices may be of any integer type). Perennial's `go.SliceSemantics` only
-steps `Slice` on `int` (`w64`) indices, but Goose passes the fork's `int32`
-offsets (`t.script[t.offset:]`, `script[:dataLen]`, ...) to `Slice` without a
-conversion, so without this the translated tokenizer is stuck. Each field is
-Perennial's `slice_slice_step_pure` with the `int32` index sign-extended. -/
-class Int32SliceIndices [GooseExts] [GoLocalContext] [GoGlobalContext] [GoSemanticsFunctions] :
-    Prop where
-  /-- `s[low:high]` with an `int32` low index and an `int` high index. -/
-  slice_low (elem_type : go.GoType) (s : GoSlice) (low : w32) (high : w64) {V : Type}
+/-- Go-semantics assumption completing `SliceInt32Semantics`
+(`Txscript/Stack/SliceInt32.lean`) with the one shape it lacks: a slice
+expression `s[low:high]` with an `int32` low bound and an `int` high bound,
+which Goose emits for the fork's `t.script[t.offset:]` and
+`t.script[t.offset+1:]` (the high bound is `len(s)`). It behaves as Perennial's
+`slice_slice_step_pure` on the low bound sign-extended to `int`, the Go
+specification's rule. Like `SliceInt32Semantics` it only gives behaviour to an
+instruction Perennial leaves stuck; both go away once the snapshot moves to
+fork commit `c0e786e`, which makes these bounds `int`. -/
+class SliceInt32LowSemantics [GooseExts] [GoLocalContext] [GoGlobalContext]
+    [GoSemanticsFunctions] : Prop where
+  /-- `s[low:high]` with an `int32` low bound and an `int` high bound. -/
+  slice_int32_int (elem_type : go.GoType) (s : GoSlice) (low : w32) (high : w64) {V : Type}
     {zv : ZeroVal V} [TypeRepr elem_type V] :
     ⟦Slice (go.SliceType elem_type), (#s, #low, #high)⟧ ⤳[under]
     (if 0 ≤ sint.Z low ∧ sint.Z low ≤ sint.Z high ∧ sint.Z high ≤ sint.Z s.cap then
        #(slice.slice s V (W64 (sint.Z low)) high)
      else Panic "slice bounds out of range")
-  /-- `s[low:high]` with an `int` low index and an `int32` high index. -/
-  slice_high (elem_type : go.GoType) (s : GoSlice) (low : w64) (high : w32) {V : Type}
+
+attribute [instance] SliceInt32LowSemantics.slice_int32_int
+
+/-- The `SliceInt32Semantics` step for an `int` low and an `int32` high bound,
+with the sign extension of the high bound simplified away (an `int32` value
+is always an `int` value). Preferred over the original, so the tokenizer
+proofs see the simpler bound. -/
+instance (priority := high + 1) instSliceIntInt32Simplified [GooseExts] [GoLocalContext]
+    [GoGlobalContext] [GoSemanticsFunctions] [SliceInt32Semantics]
+    (elem_type : go.GoType) (s : GoSlice) (low : w64) (high : w32) {V : Type}
     {zv : ZeroVal V} [TypeRepr elem_type V] :
     ⟦Slice (go.SliceType elem_type), (#s, #low, #high)⟧ ⤳[under]
     (if 0 ≤ sint.Z low ∧ sint.Z low ≤ sint.Z high ∧ sint.Z high ≤ sint.Z s.cap then
        #(slice.slice s V low (W64 (sint.Z high)))
-     else Panic "slice bounds out of range")
-  /-- `s[low:high]` with two `int32` indices. -/
-  slice_both (elem_type : go.GoType) (s : GoSlice) (low high : w32) {V : Type}
-    {zv : ZeroVal V} [TypeRepr elem_type V] :
-    ⟦Slice (go.SliceType elem_type), (#s, #low, #high)⟧ ⤳[under]
-    (if 0 ≤ sint.Z low ∧ sint.Z low ≤ sint.Z high ∧ sint.Z high ≤ sint.Z s.cap then
-       #(slice.slice s V (W64 (sint.Z low)) (W64 (sint.Z high)))
-     else Panic "slice bounds out of range")
-
-attribute [instance] Int32SliceIndices.slice_low Int32SliceIndices.slice_high
-  Int32SliceIndices.slice_both
+     else Panic "slice bounds out of range") := by
+  have h : sint.Z (W64 (sint.Z high)) = sint.Z high := by word
+  have := SliceInt32Semantics.slice_int_int32 elem_type s low high (V := V)
+  rw [h] at this
+  exact this
 
 /-- The Lean-side state of a `ScriptTokenizer`. -/
 structure TokenizerState where

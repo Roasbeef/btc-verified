@@ -34,7 +34,7 @@ import TxscriptScriptNum
 
   Assumptions beyond the snapshot, all explicit: the opcode table
   (`isOpcodeTable`, inside `ownTokenizer`), `int32` slice indices
-  (`Int32SliceIndices`), and `LittleEndian.Uint16`/`Uint32`
+  (`SliceInt32Semantics` and `SliceInt32LowSemantics`), and `LittleEndian.Uint16`/`Uint32`
   (`LittleEndianUint16Spec`, `LittleEndianUint32Spec`).
 
   Checked claims:
@@ -191,7 +191,7 @@ theorem wpDone (t : Loc) (st : TokenizerState) :
     exact ⟨Herr, Hbound, Hoff, Hp1, Hp2⟩
 
 variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
-variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl] [Int32SliceIndices]
+variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl] [SliceInt32Semantics] [SliceInt32LowSemantics]
 
 set_option maxHeartbeats 1600000 in
 /-- `Next` on a represented tokenizer returns `st.next.1` and leaves it
