@@ -32,11 +32,12 @@ with cgo disabled and the `goose,purego` build tags. The root module is
 v0.26.0. Its go.mod selects the v2.0.0 wire, btcutil, chainhash and txscript
 modules. [Generator](generate.py) · [Generated declarations](BtcdGoose.lean) · [Release go.mod](https://github.com/btcsuite/btcd/blob/280d4d2db6400136f284f121189d9c2942425a78/go.mod)
 
-Two Lean kernels check the same contract source. btc-verified’s 4.30.0-rc2
-checks equality to the consensus predicate. Perennial’s 4.34.1 checks the
-translated program against the contract. The replay compiles the same
-`Finality.lean` file in both environments. This source-level link assumes the
-two Lean versions agree on the core operations used here. Each environment
+Two Lean environments check the same contract source, both on Lean 4.34.1.
+btc-verified’s checks equality to the consensus predicate. Perennial’s checks
+the translated program against the contract. The replay compiles the same
+`Finality.lean` file in both environments. This remains a source-level link:
+each build elaborates the file separately, against its own dependencies, and
+the link assumes both elaborate it to the same definitions. Each environment
 audits the axioms of its headline theorems. The normal root build checks
 the consensus side. Run the replay script for the Go side. [Shared contract](../../BtcVerified/Impl/Btcd/Finality.lean) · [Root audit](../../Tests/AxiomAudit.lean) · [Perennial audit](Audit.lean)
 
