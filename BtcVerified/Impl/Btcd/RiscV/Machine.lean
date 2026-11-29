@@ -105,6 +105,7 @@ def execute (op : Instruction) (width : Nat) (s : State) : State :=
   | .bxor d a b => set d (r a ^^^ r b)
   | .slli d a n => set d (r a <<< n)
   | .srli d a n => set d (r a >>> n)
+  | .srai d a n => set d ((r a).sshiftRight n)
   | .srl d a b => set d (r a >>> ((r b) &&& 63).toNat)
   | .load d a n v => set d (readLE s.mem (r a + v) n)
   | .lw d a v => set d (((readLE s.mem (r a + v) 4).truncate 32).signExtend 64)

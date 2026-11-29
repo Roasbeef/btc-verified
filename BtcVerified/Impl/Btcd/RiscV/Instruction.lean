@@ -30,6 +30,7 @@ inductive Instruction where
   | bxor (rd rs rt : Nat)
   | slli (rd rs count : Nat)
   | srli (rd rs count : Nat)
+  | srai (rd rs count : Nat)
   | srl (rd rs rt : Nat)
   | load (rd rs width : Nat) (imm : Word)
   | lw (rd rs : Nat) (imm : Word)
@@ -141,8 +142,10 @@ def decode16 (w : Nat) : Option Instruction := Id.run do
   | 1, 4 =>
     let dst := 8 + bits w 7 3
     if bits w 10 2 = 0 then return some (.srli dst dst ci)
+    if bits w 10 2 = 1 then return some (.srai dst dst ci)
     if bits w 10 3 = 3 then
       let src := 8 + bits w 2 3
+      if bits w 5 2 = 0 then return some (.sub dst dst src)
       if bits w 5 2 = 1 then return some (.bxor dst dst src)
       if bits w 5 2 = 3 then return some (.band dst dst src)
     return none
@@ -166,5 +169,12 @@ example : decode16 0x717d = some (.addi 2 2 (-16)) ∧
 
 -- The scanner forms the tokenizer address with C.ADDI4SPN. Zero is reserved.
 example : decode16 0x1808 = some (.addi 10 2 48) ∧ decode16 0x0008 = none := by decide
+
+/-- The compressed arithmetic parcels on the linked direct-push path decode to
+an arithmetic shift, an AND, and a subtraction of the specified registers. -/
+theorem decode16_direct_push_alu :
+    decode16 0x977d = some (.srai 14 14 63) ∧
+    decode16 0x8f61 = some (.band 14 14 8) ∧
+    decode16 0x8e81 = some (.sub 13 13 8) := by decide
 
 end BtcVerified.Impl.Btcd.RiscV
