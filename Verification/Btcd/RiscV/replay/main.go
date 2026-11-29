@@ -104,6 +104,11 @@ func main() {
 		"BtcVerified.Impl.Btcd.RiscV.TokenizerBarrier",
 		"BtcVerified.Impl.Btcd.RiscV.FlushDiscard",
 		"BtcVerified.Impl.Btcd.RiscV.FlushSystemStack",
+		"BtcVerified.Impl.Btcd.RiscV.SystemStackDispatch",
+		"BtcVerified.Impl.Btcd.RiscV.SystemStackRestore",
+		"BtcVerified.Impl.Btcd.RiscV.FlushCallback",
+		"BtcVerified.Impl.Btcd.RiscV.SuccessConstructor",
+		"BtcVerified.Impl.Btcd.RiscV.SuccessMapCall",
 		"Tests.AxiomAudit",
 	).Run())
 }

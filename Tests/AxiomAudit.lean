@@ -256,6 +256,9 @@ elab "#assert_axioms " id:ident : command => do
 
 #assert_axioms BtcVerified.Script.Token.read_consumes
 #assert_axioms BtcVerified.Script.Token.read_progress
+#assert_axioms BtcVerified.Script.read_of_isOpSuccess
+#assert_axioms BtcVerified.Script.OpSuccessScan.scan_eq_iff
+#assert_axioms BtcVerified.Script.OpSuccessScan.scan_eq_found_iff
 #assert_axioms BtcVerified.Script.CodeSeparator.executed_byteAfter
 #assert_axioms BtcVerified.Script.CodeSeparator.executed_tapPosition
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.CodeSeparator.returns_executed
@@ -277,6 +280,21 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.WriteBarrier.selects_flush_path
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.WriteBarrier.returns_flush_of_dying
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.WriteBarrier.reaches_systemStack_of_nonpositive
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SystemStack.reaches_callback_on_system_stack
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SystemStack.read_saved_schedule
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SystemStack.reaches_callback_on_user_stack
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SystemStack.returns_from_callback
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.WriteBarrier.Callback.calls_buffer_processor
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.WriteBarrier.Callback.returns_from_processor
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.calls_constructor
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.Constructor.returns_initialized
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.Constructor.read_resultMemory
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.calls_map_with_opcode
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.returns_false_after_next
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.returns_true_after_lookup
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.retries_after_lookup
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.lookup_refines_scan
+#assert_axioms BtcVerified.Impl.Btcd.RiscV.SuccessScan.next_stop_refines_scan
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.WriteBarrier.reserves_three
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.WriteBarrier.returns_from_trampoline
 #assert_axioms BtcVerified.Impl.Btcd.RiscV.Tokenizer.read_after_barrier_token

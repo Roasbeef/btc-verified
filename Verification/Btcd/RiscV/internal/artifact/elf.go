@@ -53,6 +53,12 @@ const (
 	FlushCallbackName   = "runtime.wbBufFlush.func1"
 	FlushCallbackDigest = "c0c28fa98bde31e1d5c463c68e1bae5cf362bbaed84413c2b62dce52cfda5b90"
 	FlushDescriptor     = 0x661530
+	GoSaveName          = "gosave_systemstack_switch"
+	GoSaveDigest        = "aa7b5812e0b27596a4852ac480919bbe4677f961a6a64c926c954e6a23214724"
+	SaveGName           = "runtime.save_g.abi0"
+	SaveGDigest         = "11297dbe45186deedd038ae2c5d50355a413b50840ffe1201f495eab7d2ccf7f"
+	stackMarkerName     = "runtime.systemstack_switch.abi0"
+	stackMarkerDigest   = "e5743d03da3ce9d8b6f9597d6378a754666c3951962b80be34b199c6e2ab6ca4"
 )
 
 func check(err error) {
@@ -80,6 +86,37 @@ func Read(path string) *Artifact {
 	check(err)
 
 	return &Artifact{file, symbols}
+}
+
+// CgoFlag returns the address of the one-byte runtime flag. It lies wholly
+// in the zero-filled tail of a writable load segment. A running process
+// supplies the byte read by save_g at this address.
+func (a *Artifact) CgoFlag() uint64 {
+	return a.zeroGlobal("runtime.iscgo", 1)
+}
+
+// zeroGlobal checks both the named BSS object and its loader mapping.
+func (a *Artifact) zeroGlobal(name string, size uint64) uint64 {
+	for _, symbol := range a.symbols {
+		if symbol.Name != name {
+			continue
+		}
+		section := a.file.Sections[symbol.Section]
+		require(elf.ST_TYPE(symbol.Info) == elf.STT_OBJECT && symbol.Size == size &&
+			section.Type == elf.SHT_NOBITS && section.Flags&(elf.SHF_ALLOC|elf.SHF_WRITE) == elf.SHF_ALLOC|elf.SHF_WRITE &&
+			size <= section.Size && symbol.Value >= section.Addr && symbol.Value-section.Addr <= section.Size-size, "incorrect section for %s", name)
+		for _, segment := range a.file.Progs {
+			if segment.Type == elf.PT_LOAD && segment.Flags == elf.PF_R|elf.PF_W && symbol.Value >= segment.Vaddr {
+				offset := symbol.Value - segment.Vaddr
+				if segment.Filesz <= offset && size <= segment.Memsz && offset <= segment.Memsz-size {
+					return symbol.Value
+				}
+			}
+		}
+		break
+	}
+	log.Fatalf("%s is outside the writable zero-filled region", name)
+	return 0
 }
 
 // Symbol checks the symbol type, mapping, and digest before returning its bytes.

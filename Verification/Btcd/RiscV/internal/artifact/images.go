@@ -40,6 +40,14 @@ func CheckImages(root, path string, write bool) {
 		{CodeSeparatorName, CodeSeparatorDigest, "CodeSeparatorImage.lean", ".CodeSeparator", "Linked OP_CODESEPARATOR handler"},
 		{FlushThunkName, FlushThunkDigest, "BarrierFlushThunkImage.lean", ".WriteBarrier.FlushThunk", "Go flush ABI thunk"},
 		{FlushName, FlushDigest, "BarrierFlushImage.lean", ".WriteBarrier.Flush", "Go write-barrier flush"},
+		{FlushCallbackName, FlushCallbackDigest, "FlushCallbackImage.lean", ".WriteBarrier.Callback", "Go write-barrier flush callback"},
+		{"runtime.wbBufFlush1", "abc8cfdfc65ab0620820a202398f4222bedbf17e786c89f44afbb120771c0e3c", "FlushWorkImage.lean", ".WriteBarrier.Work", "Go write-barrier buffer processor"},
+		{SystemStackName, SystemStackDigest, "SystemStackImage.lean", ".SystemStack", SystemStackName},
+		{GoSaveName, GoSaveDigest, "SystemStackSaveImage.lean", ".SystemStack.Save", GoSaveName},
+		{SaveGName, SaveGDigest, "SaveGImage.lean", ".SystemStack.SaveG", SaveGName},
+		{scriptPackage + "ScriptHasOpSuccess", "ab5d31b97d427aa2f897adc2b607c6bfaa061e83dfb3bfafda82af29cdcb1f73", "SuccessScanImage.lean", ".SuccessScan", "Linked Tapscript success scanner"},
+		{scriptPackage + "MakeScriptTokenizer", "c8162cff916fb1cd6f1cdf1ced65a071d58f7bd8bddff4fd7a4dfc8ab84f20f5", "SuccessTokenizerImage.lean", ".SuccessScan.Constructor", "Linked Go tokenizer constructor"},
+		{"runtime.mapaccess2-tramp1", "83b442ffed489398e437fba64c19e1ec5ffd646285a7f3381454adbbc5989696", "SuccessMapThunkImage.lean", ".SuccessScan.MapThunk", "Linked Go map lookup trampoline"},
 		{TokenizerName, TokenizerDigest, "TokenizerImage.lean", ".Tokenizer", "Linked btcd Script tokenizer"},
 		{TrampolineName, TrampolineDigest, "BarrierTrampolineImage.lean", ".WriteBarrier.Trampoline", TrampolineName},
 		{ThreeName, ThreeDigest, "BarrierThreeImage.lean", ".WriteBarrier.Three", ThreeName},
@@ -53,6 +61,59 @@ func CheckImages(root, path string, write bool) {
 		fmt.Printf("Verified %s at %#x, %d bytes in ELF %s.\n", symbol.name, code.Address, len(code.Bytes), ELFDigest)
 	}
 	a.checkFlushTargets(target, write)
+	a.checkStackGlobals(target, write)
+	a.checkSuccessMap(target, write)
+}
+
+// Bind the scanner's global map slot and the lookup routine reached by its trampoline.
+func (a *Artifact) checkSuccessMap(dir string, write bool) {
+	slot := a.zeroGlobal(scriptPackage+"successOpcodes", 8)
+	lookup := a.Code("runtime.mapaccess2", "7a4a87957f53f4889b30b3910acbbb5382bd2ad9d618c305c1a2d25b6c5bf6a5")
+	source := fmt.Sprintf(`import BtcVerified.Impl.Btcd.RiscV.Machine
+
+/-!
+  # Linked addresses used by the success-opcode map lookup
+
+  The ELF loader zero-fills the global map slot. The scanner reads its live
+  value after package initialization and calls the linked runtime lookup.
+-/
+
+namespace %s.SuccessScan
+
+/-- Address of the txscript package's successOpcodes map variable. -/
+def mapSlot : Word := %#x
+
+/-- Entry of the Go runtime routine that returns the map membership Boolean. -/
+def mapEntry : Word := %#x
+
+end %s.SuccessScan
+`, namespace, slot, lookup.Address, namespace)
+	checkFile(filepath.Join(dir, "SuccessMapTargets.lean"), source, write)
+}
+
+// The runtime saves a PC inside its stack marker and reads the live iscgo byte.
+func (a *Artifact) checkStackGlobals(dir string, write bool) {
+	marker := a.Code(stackMarkerName, stackMarkerDigest)
+	source := fmt.Sprintf(`import BtcVerified.Impl.Btcd.RiscV.Machine
+
+/-!
+  # Linked Go stack-switch globals
+
+  The marker symbol belongs to executable text. The ELF loader initially
+  zero-fills the runtime cgo flag in a writable segment.
+-/
+
+namespace %s.SystemStack
+
+/-- Entry of the stack marker the Go runtime uses for unwinding. -/
+def marker : Word := %#x
+
+/-- Address of the one-byte cgo flag read from live process memory. -/
+def cgoFlag : Word := %#x
+
+end %s.SystemStack
+`, namespace, marker.Address, a.CgoFlag(), namespace)
+	checkFile(filepath.Join(dir, "SystemStackGlobals.lean"), source, write)
 }
 
 // FlushClosure returns the read-only function descriptor and authenticates the

@@ -7,6 +7,9 @@ import (
 )
 
 type fixture struct {
+	callback                                                                artifact.Image
+	goSave, saveG                                                           artifact.Image
+	iscgo                                                                   uint64
 	tokenizer, table, trampoline, three, reserve, thunk, flush, systemStack artifact.Image
 	closure                                                                 artifact.Image
 	callbackEntry                                                           uint64
@@ -16,7 +19,11 @@ func loadFixture(path string) fixture {
 	a := artifact.Read(path)
 	closure, callback := a.FlushClosure()
 	return fixture{
-		closure: closure, callbackEntry: callback,
+		callback: a.Code(artifact.FlushCallbackName, artifact.FlushCallbackDigest),
+		goSave:   a.Code(artifact.GoSaveName, artifact.GoSaveDigest),
+		saveG:    a.Code(artifact.SaveGName, artifact.SaveGDigest),
+		iscgo:    a.CgoFlag(),
+		closure:  closure, callbackEntry: callback,
 		tokenizer:   a.Code(artifact.TokenizerName, artifact.TokenizerDigest),
 		table:       a.Symbol(artifact.OpcodeTableName, artifact.OpcodeTableDigest, elf.STT_OBJECT, elf.PF_R|elf.PF_W),
 		trampoline:  a.Code(artifact.TrampolineName, artifact.TrampolineDigest),

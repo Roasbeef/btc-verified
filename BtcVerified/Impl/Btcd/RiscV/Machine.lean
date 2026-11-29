@@ -96,11 +96,14 @@ def execute (op : Instruction) (width : Nat) (s : State) : State :=
   | .lb d a v => set d ((s.mem (r a + v)).signExtend 64)
   | .lui d v => set d v
   | .add d a b => set d (r a + r b)
+  | .andi d a v => set d (r a &&& v)
   | .band d a b => set d (r a &&& r b)
   | .slli d a n => set d (r a <<< n)
   | .srli d a n => set d (r a >>> n)
   | .load d a n v => set d (readLE s.mem (r a + v) n)
   | .lw d a v => set d (((readLE s.mem (r a + v) 4).truncate 32).signExtend 64)
+  | .sb a b v => { s with pc := next, mem := storeLE 1 s.mem (r a + v) (r b) }
+  | .sh a b v => { s with pc := next, mem := storeLE 2 s.mem (r a + v) (r b) }
   | .sw a b v => { s with pc := next, mem := storeLE 4 s.mem (r a + v) (r b) }
   | .sd a b v => { s with pc := next, mem := store64 s.mem (r a + v) (r b) }
   | .beq a b v => branch (r a == r b) v

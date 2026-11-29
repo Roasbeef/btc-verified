@@ -21,11 +21,14 @@ inductive Instruction where
   | lb (rd rs : Nat) (imm : Word)
   | lui (rd : Nat) (imm : Word)
   | add (rd rs rt : Nat)
+  | andi (rd rs : Nat) (imm : Word)
   | band (rd rs rt : Nat)
   | slli (rd rs count : Nat)
   | srli (rd rs count : Nat)
   | load (rd rs width : Nat) (imm : Word)
   | lw (rd rs : Nat) (imm : Word)
+  | sb (rs rt : Nat) (imm : Word)
+  | sh (rs rt : Nat) (imm : Word)
   | sw (rs rt : Nat) (imm : Word)
   | sd (rs rt : Nat) (imm : Word)
   | beq (rs rt : Nat) (disp : Word)
@@ -59,6 +62,7 @@ def decode32 (w : Nat) : Option Instruction := Id.run do
   | 0x13 =>
     match f, bits w 26 6 with
     | 0, _ => return some (.addi rd a imm)
+    | 7, _ => return some (.andi rd a imm)
     | 1, 0 => return some (.slli rd a (bits w 20 6))
     | 5, 0 => return some (.srli rd a (bits w 20 6))
     | _, _ => return none
@@ -73,6 +77,7 @@ def decode32 (w : Nat) : Option Instruction := Id.run do
     match f with
     | 0 => return some (.lb rd a imm)
     | 4 => return some (.load rd a 1 imm)
+    | 5 => return some (.load rd a 2 imm)
     | 2 => return some (.lw rd a imm)
     | 3 => return some (.load rd a 8 imm)
     | 6 => return some (.load rd a 4 imm)
@@ -80,6 +85,8 @@ def decode32 (w : Nat) : Option Instruction := Id.run do
   | 0x23 =>
     let offset := sx 12 (bits w 25 7 * 32 + bits w 7 5)
     match f with
+    | 0 => return some (.sb a b offset)
+    | 1 => return some (.sh a b offset)
     | 2 => return some (.sw a b offset)
     | 3 => return some (.sd a b offset)
     | _ => return none
@@ -119,12 +126,16 @@ def decode16 (w : Nat) : Option Instruction := Id.run do
   | 1, 4 =>
     return if bits w 10 2 = 0 then some (.srli (8 + bits w 7 3) (8 + bits w 7 3) ci) else none
   | 2, 0 => return some (.slli rd rd ci)
+  | 2, 2 =>
+    let offset := bits w 2 2 * 64 + bits w 12 1 * 32 + bits w 4 3 * 4
+    return if rd = 0 then none else some (.lw rd 2 (BitVec.ofNat 64 offset))
   | 2, 3 =>
     let offset := bits w 2 3 * 64 + bits w 12 1 * 32 + bits w 5 2 * 8
     return if rd = 0 then none else some (.load rd 2 8 (BitVec.ofNat 64 offset))
   | 2, 4 =>
     if rd = 0 ∨ rs = 0 then return none
     return some (.add rd (if bits w 12 1 = 0 then 0 else rd) rs)
+  | 2, 6 => return some (.sw 2 rs (BitVec.ofNat 64 (bits w 7 2 * 64 + bits w 9 4 * 4)))
   | 2, 7 => return some (.sd 2 rs (BitVec.ofNat 64 (bits w 7 3 * 64 + bits w 10 3 * 8)))
   | _, _ => return none
 
