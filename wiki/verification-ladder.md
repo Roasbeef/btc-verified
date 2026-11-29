@@ -86,6 +86,8 @@ Goose translates Go source to a GooseLang term. For the finality helper that ter
 
 Perennial's ordinary weakest precondition gives partial correctness: the postcondition holds if the call returns. Termination is argued separately, as the finality proof does for its input loop with a decreasing measure. The same shape is the plan for the engine, with `ScriptCheck` in place of the finality predicate. A spike on November 29, 2026 found that Goose translates all of `txscript/v2` v2.0.0 with no errors but rejects the two secp256k1 packages, which motivated the fork refactors. [Source proof](../Verification/Btcd/README.md) · [Spike result](../Verification/Btcd/log.md#2026-11-29--goose-spike-and-the-strategy-change) · [Generated helper](../Verification/Btcd/BtcdGoose.lean) · [Shared contract](../BtcVerified/Impl/Btcd/Finality.lean) · [Equality to the rule](../BtcVerified/Impl/Btcd/Refinement.lean)
 
+For what a triple states and how triples compose, with the `asBool` proof as the worked example, see [Reading a triple](triples.md).
+
 ## Bitcoin Core and C++
 
 There is no Lean program logic for C++, and the plan does not build one. Today Core is covered in two ways. The transcription proofs under `BtcVerified/Impl/BitcoinCore/` restate Core algorithms in Lean and prove them against the specification. The differential harness compares Core and the Lean rule on finite inputs; those are test results, not proofs.
