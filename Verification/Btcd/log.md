@@ -1,0 +1,207 @@
+# Verification log
+
+[Current handoff](../../docs/next.md) · [Decisions](decisions.md)
+
+## 2026-11-28 — unchanged btcd v0.26.0 finality helper
+
+The experiment started from btc-verified `d16a5c3`, which already contained
+`TxBody.isLockTimeSatisfied`. The word-level contract compiles under both
+repositories’ Lean pins. The larger Go semantics lives in the separate replay
+target. [Proof guide and pins](README.md)
+
+| Check | Observation |
+| --- | --- |
+| Source regeneration | The pinned Goose translator loaded the release module and its dependencies. The selected declarations matched the snapshot byte for byte. The clock bodies and time representation in Perennial matched a fresh Goose translation of Go 1.26.11. btcd’s published main-module digest was `h1:yntnSshlG3+H7dTwIOR4LTFXDPojVBsFORBNN5y5c/c=`. |
+| `Verification/Btcd/check.sh` | Both kernels accepted the common contract. The Bitcoin kernel accepted the equality to the existing rule. The Perennial kernel accepted the accessor, the translated helper, the Unix proofs and their axiom audit. The new Perennial files compiled with warnings treated as errors. Pinned upstream modules emitted existing linter warnings. |
+| Axiom inspection | The translated helper and the public time constructor each depended only on `propext`, `Classical.choice` and `Quot.sound`. The semantic typeclasses are explicit hypotheses. [Go audit](Audit.lean) |
+| Strict cutoff control | In a temporary copy, the signed comparison in the generated helper was changed from `GoLt` to `GoLe`. That declaration compiled. The unchanged proof failed at the early success return. The implementation branch supplied a non-strict inequality while the contract still required a strict one. At height 1, lock time 1 and sequence 0 the original returns false and the altered version would return true. |
+| Repository checks | `lake build` passed, including the root axiom audit. `lake test` decoded block 481824, checked its header hash and round-tripped its bytes. `lake lint` passed. `lake exe module-audit` reported no violations. The historical block fixture exercises the repository codecs. |
+
+The Unix proof uses the translated `Time.sec` result for both representations,
+then establishes the exact epoch arithmetic. Perennial’s existing public
+`Time.Unix` spec leaves the word unconstrained, which is too weak for lock
+times exactly on the boundary. The reusable result is the stronger method
+contract plus the public constructor theorem. [Existing Unix spec](https://github.com/mit-pdos/perennial/blob/4b18a8f4bb14e57a2eec31007f881afa45711f2e/Perennial/Spec/time/Time__Unix.lean) · [Exact contracts](Unix.lean)
+
+The input proof uses a prefix invariant because btcd returns on the first
+nonfinal sequence. The signed counter lemma discharges the increment in the
+translated loop. Its well-founded relation separately records why the loop
+cannot take infinitely many backedges. [Input proof](Proof.lean) · [Counter lemmas](../../BtcVerified/Impl/Btcd/Finality.lean)
+
+An independent in-workspace review traced both return paths, the Unix call, the range increment and the release pins. It found no blocking issues.
+
+## 2026-11-28 — Linux/riscv64 executable
+
+The first full btcd v0.26.0 build used Go 1.26.11, Linux/riscv64, the
+rva20u64 profile, cgo disabled and trimpath. The ELF symbol starts at
+`0x2f0d50` and spans 162 bytes. The compiler inlined the message accessor
+and Unix conversion, including both wall-clock representations. The entry
+stores the location pointer at `sp + 40`; the memory postcondition must
+account for this write. The next check is to reproduce the complete ELF and
+bind instruction fetch to its file-backed executable segment.
+
+A second build started from the authenticated module archive in a separate
+source directory with an empty build cache. Both builds used the same host,
+compiler and module download cache and produced identical complete ELFs.
+The byte extractor independently checked the symbol, the file-backed
+executable segment, and the generated Lean image. [Pins and commands](RiscV/README.md)
+
+The machine proof closes every branch with finite execution. It imports the
+original Bitcoin rule in the same Lean environment. The register frame includes
+x1 and x2; x10 returns the full Boolean word. The compiler uses x13 as scratch
+for packed wall time. A local RV64I/C model gives checked fetch and decode
+semantics for this symbol. The [architecture note](RiscV/architecture.md)
+records the trust boundary, the Go ABI and the verified-garbage comparison.
+
+A separate Unicorn 2.1.4 run exercised 15 cases, including the strict
+boundary in both time representations, signed height/time extremes, and
+1,025 inputs. Each returned to the supplied PC and wrote only the argument
+spill. Changing the strict branch made the equality witness accept.
+[Emulator and negative controls](RiscV/README.md#check-the-strict-boundary-independently)
+
+The cutoff mutant also decoded after its proof annotation was updated. Lean
+then rejected the verdict proof at the signed comparison. The final theorem
+records a fetched RET instruction and its immediate successor for every exit.
+`Time.unixSeconds_eq_words` ties the binary’s raw wall/extended register
+formula to the exact Goose `Time.Unix` result across both representations.
+[Shared clock definition](../../BtcVerified/Impl/Btcd/Finality.lean) · [Go clock theorem](Unix.lean)
+
+The full ELF replay, the Goose clock replay, `lake build`, the block 481824
+fixture, module discipline and lint all passed. The two binary headline
+theorems depend only on `propext`, `Classical.choice` and `Quot.sound`.
+An independent in-workspace review followed all four return sites and checked
+the heap domain, exact spill, decode annotations and clock bridge. The
+architecture diagram rendered and the local documentation links resolved.
+
+## 2026-11-28 — full Script VM goal
+
+The chosen endpoint is the complete Linux/riscv64 spend verdict through
+Taproot. The existing `ScriptCheck` already exposes ordered coins, an input
+index and a transaction. The ELF contains `NewEngine` at `0x2c5e90`,
+`(*Engine).Execute` at `0x2c4b98`, `(*Engine).Step` at `0x2c4650`
+and `(*ScriptTokenizer).Next` at `0x2d5ca0`. The first opcode leaf selected
+is the 32-byte executed `opcodeCodeSeparator` handler at `0x2cafe0`.
+It records the next byte offset and, under Tapscript, the current opcode
+position. Dispatcher eligibility, position derivation, and signature hash
+consumption are separate obligations. [Goal and milestones](ScriptVM/README.md)
+
+Lean checked all nine instructions of the separator handler, both possible
+return paths and the exact memory and register frame. DWARF reported tokenizer
+offsets 28 and 32 inside the engine field at 168. On four emulator inputs
+the real instructions agreed with the two abstract positions. Substituting
+the byte-offset load for the opcode-position load wrote 4 where Tapscript
+requires 1. A separate native run against Bitcoin Core
+`cf0368fb76e4ee07fc1a461d73eaff3e4ddb5e6b` confirmed ordinal 1 after a
+multi-byte push, the sentinel in an inactive branch and ordinal 4 after it.
+A fresh in-workspace review independently traced the bytes, frame and RET
+and repeated the emulator check. The project build, block fixture, lint,
+module and axiom audits passed. Next, connect the raw script to the tokenizer
+positions and prove when btcd dispatch executes this handler.
+[Replay and scope](ScriptVM/README.md#first-checked-handler)
+
+The first lexical specification proves an exact partition of the input and a
+strictly smaller suffix for each successful token. Ten Lean vectors exercise
+the push widths and truncation. The ELF replay also checked all 256 opcode
+lengths and followed the separator's function-value descriptor to the proved
+entry. The pinned Go package passed eight Taproot separator reference subtests,
+its five executed/unexecuted-branch cases and the unsupported tokenizer version
+test. Its general `TestScriptTokenizer` has an unconditional upstream `t.Skip()`
+and contributed no evidence. The RISC-V theorem for `Next` remains open.
+[Tokenizer spec and linked table](ScriptVM/README.md#from-raw-bytes-to-the-tokenizer)
+
+## 2026-11-28 — tokenizer entry and first ordinal store
+
+The linked `Next` method checks Go's stack guard, saves its return address
+twice at `sp-168`, and tests the error interface before loading the cursor.
+The kernel now proves branch selection from the actual entry, false return
+at EOF or after a previous error, and the first counter store on the live
+path. The list-level statement identifies exhaustion with an empty script
+suffix when the signed fields represent its length and cursor. The live
+theorem stops at `0x2d5cee`, before loading the table pointer. Its frame
+specifies the two changed memory regions and the surviving registers.
+Both return and ordinal theorems use only the three standard Lean axioms.
+
+The unchanged ELF replay bound the entire 1,408-byte symbol. Six independent
+Unicorn cases covered the two outcomes. Changing the strict signed cursor
+comparison to accept equality made the emulator increment at EOF and made
+the kernel reject the classification proof after it decoded the new instruction.
+Independent in-workspace review checked the disassembly, memory and register
+frames, and both replay results. Full build, fixture, lint, module and axiom
+audits passed. [Proof, domain and replay](ScriptVM/README.md#linked-tokenizer-entry)
+
+For the following table proof, LLVM locates the tokenizer package initializer
+at `txscript/v2.init.2`, `0x2d5c50` (76 bytes). It is the fourth function
+pointer in the linked package init task at `0xa939e0`. Its common store at
+`0x2d5c90` writes the table address `0xaf49a0` to the BSS slot
+`0xaf75a0`. The AUIPC/LD pair at tokenizer offset 78 addresses that same
+slot. The initializer branches on the Go write barrier before the common
+store. These addresses are ELF observations; its execution and runtime
+reachability are pending.
+
+## 2026-11-28 — Script opcode lookup in the linked executable
+
+The kernel now checks the trace from the live entry of `ScriptTokenizer.Next`
+through its width branch. The byte index and opcode ordinal can differ. The
+lookup reads the byte at the index and uses a 40-byte stride to select its
+linked record. The independent parser and the table theorem share direct-push
+and prefix-length decoding. The new one-byte theorem holds for any trailing
+script bytes. The machine proof takes Go package initialization, mapped RAM,
+sufficient stack and the stated disjointness conditions as premises.
+[Theorem and replay instructions](ScriptVM/README.md#linked-opcode-lookup)
+
+| Check | Result |
+| --- | --- |
+| Artifact and kernel | The rebuild reproduced the pinned full ELF. The extractor compared the 256 length words with the generated Lean array. The kernel checked the two machine theorems, the table equality and the one-byte reader theorem. |
+| Independent execution | Unicorn ran the actual entry and table for every opcode at byte index three after a two-byte push. Each run checked the branch PC, record address, width, register frame and writes. |
+| Negative controls | A 32-byte stride selected the wrong record and sent an executed lookup of byte `0xab` to `+206`. Lean rejected the altered width load after decoding the changed instruction. Changing the parser cutoff from 75 to 74 compiled the parser and failed its agreement with the unchanged table. The EOF and finality controls also passed. |
+| Repository | The root build and axiom audit, block 481824 round trip, lint and module discipline checks passed. |
+| Independent review | The reviewer checked the instructions against LLVM disassembly and identified duplicated direct-push classification. The parser and the table proof now use one definition. |
+
+The next block increments the four-byte cursor and reads
+`runtime.writeBarrier` at `0xb1c310`. The enabled branch calls
+`runtime.gcWriteBarrier3-tramp1` at `0x28b6d0`. The paths join at
+`Next+178` to set the opcode pointer and clear the token data slice.
+The trampoline lands at `runtime.gcWriteBarrier3` (`0x81ad8`), which
+requests 24 bytes in x24 and jumps to `gcWriteBarrier` (`0x7ff80`). Its
+fast path advances the buffer pointer and returns the start of the three
+slots. Insufficient room branches to a call of `runtime.wbBufFlush.abi0`.
+The fast and flush paths have different frame obligations. These are
+disassembly observations for the next proof.
+
+Three Verified Garbage guides now have btc-verified versions on the fork.
+They cover linking a proof to an executable, controlling symbolic-execution cost,
+and profiling Lean. Their provenance and BSD terms are in the skills directory.
+[Skills at the published commit](https://github.com/Roasbeef/btc-verified/tree/32bd5c7221d978fc3ab8ef3394fffa4fc8f1e0dc/.agents/skills)
+
+## 2026-11-28 — One-byte returns and the Go runtime
+
+The proof checkpoint is `28f6621`. The replay code is at `131b6c9`.
+The one-byte branch now returns through the fetched RET at `Next+202` for
+the disabled and non-flushing enabled barrier. Both proofs begin at the actual
+function entry. For the enabled case the executable calls the trampoline,
+requests 24 bytes, compares against the exclusive end and returns to the
+tokenizer with x24 pointing at the reserved words. Exact fits succeed. The
+heap readbacks use the separation between backing bytes, runtime writes and
+metadata that the caller must establish. [Binary proof and replay](ScriptVM/README.md#one-byte-returns-and-gos-write-barrier)
+
+| Check | Observation |
+| --- | --- |
+| Clean replay | An archive of commit `131b6c9` with a fresh Go build cache and empty project Lean output rebuilt the full pinned ELF, authenticated the six linked symbols and 256 opcode widths, then passed the headline axiom audit. The installed pinned toolchain, Go module cache and Lake dependency packages were reused. |
+| Lean | Both one-byte results refine the independent reader. The enabled result checks the outgoing script representation, live buffer cursor and unchanged exclusive end. The axiom audit includes both the runtime and composed caller theorems. |
+| ISA comparison | Unicorn ran all 178 one-byte opcodes with the barrier off, with an exact fit and with spare room. All 534 calls returned. With only 16 bytes free, the independent run stopped at the first flush instruction. |
+| Controls | Incrementing the byte cursor by two skipped the next opcode. An inclusive capacity check sent an exact fit to the flush block. Both changed instructions decoded, and both semantic proofs failed. |
+| Repository | The root build, block 481824 round trip, lint and module audit passed. All six semantic negative controls failed at their intended checks. |
+| Independent review | The reviewer confirmed the two returns and identified two missing outgoing-heap guarantees. Allowing the log to overlap either the script or its own cursor would have invalidated reuse. The enabled theorem now takes the corresponding separation conditions and proves those readbacks. Record-byte and handler dereferences remain caller obligations. |
+
+The next unproved runtime edge reaches `runtime.wbBufFlush.abi0` at
+`0x82850`, a thunk for `runtime.wbBufFlush` at `0x4b5e8`. It may switch stacks
+and call `runtime.wbBufFlush1`. Returning from that call and retrying with
+room needs both a memory contract and a progress argument. The Go source
+identifies the separate discard path for a dying machine.
+[Go source](https://github.com/golang/go/blob/go1.26.11/src/runtime/mwbbuf.go#L166-L224) · [Current acceptance checks](../../docs/next.md#what-to-do-next)
+
+The current handoff now lives at `docs/next.md`. It links proofs, test evidence,
+next acceptance gates, extension candidates and durable decisions. The
+inspected Loom handoff blob was `559e14412dd66813a88f600f71deff33d7e62716`,
+identical in the local checkout and on main at the referenced revision.
+[Loom model](https://github.com/Roasbeef/loom/blob/aee47b25cfe6ab22abba60859012bcec7035556a/docs/next.md) · [Decision register](decisions.md)

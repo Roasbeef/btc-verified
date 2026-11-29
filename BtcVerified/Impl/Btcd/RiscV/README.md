@@ -1,0 +1,75 @@
+# Linked RISC-V btcd functions
+
+This directory proves the finality verdict for the Linux/riscv64 btcd symbol
+starting at `0x2f0d50`. Instruction fetch and Go data loads share a single
+byte-addressed memory. [Architecture and ABI](../../../../Verification/Btcd/RiscV/architecture.md)
+
+Checked claims:
+
+- `readText` and `decodedStep` connect the pinned bytes loaded in memory to
+  the machine step at each instruction. [Execution](Execution.lean)
+- `read_after_spill`, `Mapped.after` and `InputCells.after` prove that the
+  entry spill preserves the executable text and represented data reads. [Go heap](Heap.lean)
+- `executesFinality` proves finite return with the machine-word verdict.
+  `returns_isLockTimeSatisfied` connects the return register to the existing
+  Boolean Bitcoin rule and specifies the final memory. [Return theorems](Proof.lean)
+
+Why it matters: a compiler change can affect signed comparisons, clock
+extraction or the range loop even when the source helper is unchanged.
+Replaying against the pinned ELF checks exactly which bytes the theorem
+covers. [Reproduction and negative controls](../../../../Verification/Btcd/RiscV/README.md)
+
+## Executed OP_CODESEPARATOR
+
+`CodeSeparator.returns_executed` proves that the linked handler returns a nil
+error, records the byte offset and conditionally records the Tapscript ordinal.
+The memory-frame equality specifies both stores, and the theorem identifies
+every preserved register. The handler uses the same instruction-fetch proof
+as the finality symbol. [Theorem](CodeSeparator.lean) · [VM goal, ABI and replay](../../../../Verification/Btcd/ScriptVM/README.md)
+
+## Script tokenizer entry
+
+`Tokenizer.reaches_stopping_or_opcode` proves which block the linked
+sufficient-stack entry path reaches and specifies its frame.
+`stopped_iff_error_or_empty` connects that decision to the remaining script.
+`returns_false_of_stopped` follows both stopping paths through the real RET,
+including reloading the caller’s PC and restoring its stack pointer.
+`advances_ordinal_before_lookup` proves the live path increments the
+four-byte opcode position before table lookup. These are the positions the
+code-separator handler will later consume.
+[Proof](Tokenizer.lean) · [ELF replay, domain and mutation](../../../../Verification/Btcd/ScriptVM/README.md#linked-tokenizer-entry)
+
+## Script opcode width lookup
+
+The tokenizer reads the opcode at its byte cursor and dispatches on the width
+stored in a 40-byte record. That width selects the next parsing block.
+
+Checked claims:
+
+- `OpcodeTable.width_eq` relates each of the 256 linked words to the Lean token framing.
+- `OpcodeTable.read_of_width_one` proves the parser consumes only the opcode when its width is one.
+- `Tokenizer.lookup_selects_width` follows the lookup instructions through the branch.
+- `Tokenizer.entry_selects_width` composes that execution with the function prologue
+  and proves the ordinal, selected record, branch PC and caller-visible frame.
+
+Why it matters: the parser must choose its next block from the script byte,
+including when the ordinal differs from the byte offset. The caller supplies
+the initialized table pointer and the mapped length fields.
+[Entry-to-branch theorem](TokenizerLookup.lean) · [Runtime assumptions and replay](../../../../Verification/Btcd/ScriptVM/README.md#linked-opcode-lookup)
+
+## One-byte tokens and Go's write barrier
+
+Starting at the guarded entry of `Next`, the machine produces the selected
+opcode record, a nil payload and the next signed cursor. The enabled barrier
+calls the linked Go runtime to reserve three pointer words.
+
+Checked claims:
+
+- `Tokenizer.returns_one_of_barrier_disabled` gives the parser result and frame when the flag is zero.
+- `WriteBarrier.returns_from_trampoline` follows the trampoline, stub and reservation through RET for a buffer with at least 24 available bytes.
+- `Tokenizer.returns_one_of_barrier_room` includes both returns, updated ordinal and cursor, preserved script bytes and buffer metadata under their heap-separation conditions.
+
+Why it matters: another tokenizer step reuses the same backing array and the
+Go runtime reuses its buffer cursor. The heap readbacks connect the cell
+updates to those next consumers. The short-buffer flush remains open.
+[Machine proof](TokenizerBarrier.lean) · [Replay and next obligations](../../../../Verification/Btcd/ScriptVM/README.md#one-byte-returns-and-gos-write-barrier)

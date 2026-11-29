@@ -1,5 +1,7 @@
 # btc-verified
 
+[Current verification handoff](docs/next.md) · [Proof decisions](Verification/Btcd/decisions.md)
+
 [![CI](https://github.com/ProofOfKeags/btc-verified/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/ProofOfKeags/btc-verified/actions/workflows/ci.yml?query=branch%3Amaster)
 
 Machine-checked components of the Bitcoin protocol, in Lean 4.
@@ -57,8 +59,8 @@ statement of what stands.
   provably binds every witness in the block, and a chain's tip hash provably
   commits to the entire history behind it.
 - [`Script/`](BtcVerified/Script/README.md) — Bitcoin Script programs
-  modeled as the raw bytes consensus actually validates, with the boundary
-  between parsing and execution drawn where the protocol draws it.
+  modeled as raw bytes, with proofs of how many bytes an opcode consumes
+  and which positions an executed code separator records.
 - [`Chainstate/`](BtcVerified/Chainstate/README.md) — The set of spendable
   coins and the single action every transaction performs on it, with the
   accounting identity the supply-limit theorem will be built on.
@@ -66,9 +68,10 @@ statement of what stands.
   requirements, composable height-activated checks, and guarded transition
   step that block-extension validity composes, with proofs connecting executable
   decisions to the facts the ledger accounting needs.
-- [`Impl/`](BtcVerified/Impl/README.md) — Functions transcribed from Bitcoin
-  Core's own source code and proved to satisfy the specification, starting
-  with its merkle-root computation.
+- [`Impl/`](BtcVerified/Impl/README.md) — Bitcoin Core’s merkle-root algorithm
+  and btcd’s Linux/riscv64 instructions for transaction finality, Script
+  tokenization through one-byte returns, and an executed code separator
+  agree with their Lean rules on their stated domains.
 - [`Packed/`](BtcVerified/Packed/README.md) — A fast packed-byte form of
   every serializer, proved to compute exactly what the specification
   computes and measured at hundreds of times the spec decoder's speed on a

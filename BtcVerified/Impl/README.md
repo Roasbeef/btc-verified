@@ -2,8 +2,8 @@
 
 Models of code that exists in the world, checked against the abstract
 consensus specs it must realize: level-order vector layouts and
-transcriptions of Bitcoin Core's own consensus code, with other
-implementations (btcd, rust-bitcoin) as future candidates. Everything here
+transcriptions of Bitcoin Core's own consensus code, and a Goose translation
+of btcd's absolute finality helper with a proof over its linked RISC-V instructions. Everything here
 is evidence about an implementation, not infrastructure of our own — the
 packed executable forms of the spec codecs live beside their types, with
 the class and combinators described in the [`Packed` overview](../Packed/README.md).
@@ -57,3 +57,18 @@ duplicate scan into one pass; the spec factors them apart, and passing Core's
 scan is proved to imply the canonicality that recovers the binding — the one-way
 direction that matters, since Core is strictly stronger than canonicality
 requires.
+
+## `BtcVerified.Impl.Btcd`
+
+The word-level result of btcd’s Go helper agrees with the existing Boolean
+absolute lock-time rule on every represented transaction and context. The
+Perennial proof follows the translated function through the Unix method and
+the input loop. [Checked claims](Btcd/README.md) · [Replay the Go proof](../../Verification/Btcd/README.md)
+
+The Linux/riscv64 proof fetches the linked bytes and follows execution through
+the return instruction, including the Go argument spill and both Unix clock
+representations. [Executable proof and replay](../../Verification/Btcd/RiscV/README.md)
+
+The same executable records the next byte offset and Tapscript opcode ordinal
+for an executed `OP_CODESEPARATOR`, as specified by the Lean execution rule.
+[Script handler proof and replay](../../Verification/Btcd/ScriptVM/README.md)

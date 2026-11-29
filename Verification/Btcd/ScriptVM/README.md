@@ -1,0 +1,272 @@
+# Bitcoin Script VM binary verification
+
+[Current handoff](../../../docs/next.md) · [Decision register](../decisions.md) · [Lab notebook](../log.md)
+
+**Active goal.** Prove the full input-spend verdict in the pinned btcd v0.26.0
+Linux/riscv64 ELF. Start at the production construction and execution path.
+The final proof must cover both rejection and success, finite execution and
+caller-visible memory. Use the same authenticated ELF and instruction-fetch
+discipline as the finality pilot. [Binary baseline](../RiscV/README.md)
+
+## What the VM sees
+
+The existing Lean interface is `ScriptCheck := List Coin → Nat → Tx → Bool`.
+Instantiate a check for the **consensus flags active at the candidate block**.
+Supply the spending transaction with its witnesses, the input index and
+the spent coins in input order. Taproot signature hashing can commit to
+all inputs’ amounts and scripts. A missing prevout is a caller-level failure.
+In btcd’s production path the validator obtains the referenced output, passes
+its script and amount and the prevout fetcher to `NewEngine`, then calls
+`Execute` only if construction succeeds. Cached sighashes and signature-cache
+hits must represent their mathematical values. [Existing interface](../../../BtcVerified/Consensus/ScriptCheck.lean) · [btcd caller](https://github.com/btcsuite/btcd/blob/280d4d2db6400136f284f121189d9c2942425a78/blockchain/scriptval.go) · [BIP341](https://bips.dev/341/) · [BIP342](https://bips.dev/342/)
+
+A useful outer specification is
+`connectBlock(serializedBlock, parentUTXOs, chainContext) → reject | accept(updatedUTXOs)`.
+It applies to a candidate extension of a specified parent. Decode according to
+the chosen framing, validate the header and block commitments, derive the
+active rules from history, then process transactions in order. A later
+transaction can spend an output created earlier in the same block. The
+semantic state update becomes visible on acceptance. Rejection yields no
+committed change. The context must supply enough authenticated history for
+rules such as work, median time and activation, plus any time input required
+by the claimed validation boundary. Deriving that context, connecting a block
+and selecting the best chain each need their own statements. No new public Go
+entry point is required to prove the existing Script calls.
+[Checked transaction transition](../../../BtcVerified/Consensus/ApplyChecked.lean)
+
+## Milestones and acceptance
+
+| Milestone | Evidence required |
+| --- | --- |
+| Bind the machine path | Rebuild the ELF, identify real symbols and reachable code/static tables, and verify the live call boundary for construction, dispatch and execution. |
+| Tokenization and execution | Specify push encodings and truncation, stack/alt-stack, conditionals, opcode semantics, numeric and Boolean encodings, budgets and per-version completion. Prove finite machine refinements for the live paths. |
+| Spend modes | Compose legacy, P2SH, native and nested SegWit v0, Taproot key-path and Tapscript, including unknown-version/upgrade behavior and historical consensus flags. Track policy-only flags separately. |
+| Signatures and hashes | Bind the actual sighash preimages and byte-level cryptographic calls to checked contracts, including ECDSA, Schnorr, key tweaks and Taproot commitments. Cover cache assumptions and error returns. |
+| Production verdict | Prove that constructor rejection or the subsequent execution result equals the independent Lean spend rule for every represented input in scope, with finite return and caller-visible frame. Instantiate `ScriptCheck` at the transaction boundary. |
+
+Completion requires a documented clean artifact replay, the headline theorem
+in the axiom audit, `lake build`, `lake test`, `lake lint` and
+`lake exe module-audit`. Include a consensus-changing negative control.
+Opcode coverage counts and passing vectors are supporting evidence. The
+completion gate is the production spend theorem. The x86-64 release and a
+full block-state transition are separate targets. [Lab notebook](../log.md)
+
+## First checked handler
+
+The first machine theorem starts at `txscript/v2.opcodeCodeSeparator` after
+dispatch. For every represented tokenizer position it returns a nil Go error
+in x10 and x11. It writes the byte offset following the separator to the
+engine. With a non-nil Taproot context it also writes the current opcode's
+zero-based ordinal to that context. Lean specifies the entire resulting
+memory as these ordered field stores, the return PC, and the preserved
+registers. Interpreting the stores as separate fields uses ordinary disjoint
+Go objects. The machine assumes successful ordinary RAM accesses. The
+caller still owes the connection from script bytes and branch execution to
+the supplied positions, and from the saved fields to the signature hash.
+[Independent rule](../../../BtcVerified/Script/CodeSeparator.lean) · [Machine theorem](../../../BtcVerified/Impl/Btcd/RiscV/CodeSeparator.lean) · [BIP342 signature message](https://bips.dev/342/#common-signature-message-extension)
+
+In the byte sequence `02 aa bb ab`, the three bytes `02 aa bb` form one
+push. The separator `ab` has ordinal 1, and the next byte offset is 4.
+In the emulator check, changing the load at instruction offset 16 substitutes
+4 for 1 in the Taproot field. That experiment tests the handler's state
+change. The end-to-end spend-verdict negative control remains open.
+
+| ELF observation | Value |
+| --- | --- |
+| Entry and size | `0x2cafe0`, 32 bytes, nine instructions |
+| SHA-256 of symbol | `aee711dfcaf15e9d4d49f8e6e357d4a453619c47eb8a9c6698c84f4d3304232e` |
+| Engine offsets in ELF debug information | `lastCodeSep` 160, `tokenizer` 168, `taprootCtx` 416 |
+| Tokenizer offsets | `offset` 28 and `opcodePos` 32, giving engine offsets 196 and 200 |
+| Taproot context offset | `codeSepPos` 24 |
+
+From the repository root, the first command rebuilds btcd, authenticates the linked
+functions and opcode table, and checks the binary proofs and axiom audit. The second independently
+executes the extracted handler under Unicorn, checks the memory writes and
+preserved registers, and exercises the altered instruction.
+
+```sh
+python3 -B Verification/Btcd/RiscV/replay.py
+uv run --no-project --with unicorn==2.1.4 python -B Verification/Btcd/RiscV/script_smoke.py .lake/btcd-riscv64/btcd
+```
+
+To inspect the field offsets independently, run the following against the
+same ELF and read the corresponding `DW_AT_data_member_location` entries.
+
+```sh
+llvm-dwarfdump --show-children \
+  -n github.com/btcsuite/btcd/txscript/v2.Engine \
+  -n github.com/btcsuite/btcd/txscript/v2.ScriptTokenizer \
+  -n github.com/btcsuite/btcd/txscript/v2.taprootExecutionCtx \
+  .lake/btcd-riscv64/btcd
+```
+
+## Independent Bitcoin Core comparison
+
+At Core commit `cf0368fb76e4ee07fc1a461d73eaff3e4ddb5e6b`, `EvalScript`
+advances a byte iterator with `GetOp` and increments an ordinal once per
+opcode, including opcodes in an inactive branch. An executed separator saves
+the advanced iterator and the ordinal. The Taproot signature message
+serializes the ordinal. Core stores this ordinal in its execution data even
+in modes where the signature message ignores it. The btcd handler branches
+on the presence of a Taproot context. [Core execution loop](https://github.com/bitcoin/bitcoin/blob/cf0368fb76e4ee07fc1a461d73eaff3e4ddb5e6b/src/script/interpreter.cpp#L443-L457) · [Separator case](https://github.com/bitcoin/bitcoin/blob/cf0368fb76e4ee07fc1a461d73eaff3e4ddb5e6b/src/script/interpreter.cpp#L1058-L1066) · [Taproot signature message](https://github.com/bitcoin/bitcoin/blob/cf0368fb76e4ee07fc1a461d73eaff3e4ddb5e6b/src/script/interpreter.cpp#L1570-L1576)
+
+The four-case native check calls Core's Tapscript interpreter directly. It
+observes an ordinal of 0 for an initial separator, 1 after a two-byte data
+push, 0xffffffff when the only separator is skipped, and 4 for the separator
+after that skipped branch. These cases exercise parsing and conditional
+execution in Core. The programs contain no signature opcode and the harness
+does not call the full spend verifier. [Harness](core_separator.cpp)
+
+Run from the btc-verified root. Set `core_src` to the pinned Core checkout
+and `core_build` to its static kernel build. The following paths match the
+local comparison checkout on this host.
+
+```sh
+core_src=/Users/roasbeef/codez/bitcoin-btcd-oracle
+core_build="$core_src/build-btcd-consensus-oracle"
+test "$(git -C "$core_src" rev-parse HEAD)" = cf0368fb76e4ee07fc1a461d73eaff3e4ddb5e6b &&
+  c++ -std=c++20 -I"$core_src/src" -I"$core_build/src" \
+    Verification/Btcd/ScriptVM/core_separator.cpp \
+    "$core_build/lib/libbitcoinkernel.a" "$core_build/lib/libbitcoin_crypto.a" \
+    "$core_build/src/secp256k1/lib/libsecp256k1.a" -o .lake/btcd-riscv64/core-separator &&
+  .lake/btcd-riscv64/core-separator
+```
+
+## From raw bytes to the tokenizer
+
+Lean now parses one opcode at a time. `Token.read_consumes` gives the exact
+byte partition and payload on success. `Token.read_progress` gives a finite
+measure for a loop that repeatedly reads tokens. Ten checked examples include
+truncated length fields, a high-bit PUSHDATA4 length, non-minimal pushes and
+a separator byte inside a push. Lexical parsing leaves policy, stack-element
+limits and OP_SUCCESSx handling to the interpreter. The latter can finish
+without parsing a later malformed push. [Lean reader](../../../BtcVerified/Script/Token.lean) · [Golden vectors](../../../Tests/GoldenVectors.lean) · [Core parser](https://github.com/bitcoin/bitcoin/blob/cf0368fb76e4ee07fc1a461d73eaff3e4ddb5e6b/src/script/script.cpp#L313-L365)
+
+The ELF replay verifies the static Go opcode table at `0xaf49a0`
+(SHA-256 `d4022dfa79a5d8ba317490763b832584f1c14d0dca01338d62107793950f6297`).
+All 256 records have the expected opcode and length. For opcode `0xab`,
+the function-value pointer at record offset 32 names descriptor `0x661738`,
+whose first word is the proved entry `0x2cafe0`. The ELF supplies the
+table's initial contents. A machine proof still has to establish that Go
+initialization sets `opcodeArrayRef` to this table and that dispatch reads
+the represented entry. [Replay implementation](../RiscV/artifact.py)
+
+### Linked tokenizer entry
+
+The replay authenticates all 1,408 bytes of `(*ScriptTokenizer).Next` at
+`0x2d5ca0` (symbol SHA-256
+`9f313228062c85d4baabb0f05955e4c47c0d5f1f554becd4a712274297d4b62c`).
+The checked entry paths assume the Go stack guard at `g+16` is below
+`sp-40` in the unsigned comparison, so no stack growth is needed. The
+168-byte frame's return-address slot must be disjoint from code and the
+88-byte tokenizer. The stopping proof requires a halfword-aligned return PC.
+The RV64 model assumes the ordinary memory accesses succeed.
+[Entry, frame and ordinal theorems](../../../BtcVerified/Impl/Btcd/RiscV/Tokenizer.lean)
+
+| Entry condition | Checked machine outcome |
+| --- | --- |
+| Error interface already set | The call returns false without inspecting the cursor. |
+| Error interface nil, signed cursor at or past signed length | The call returns false. For a represented list length and natural cursor this is exactly an empty remaining suffix. |
+| Error interface nil, signed cursor below signed length | The call reaches the opcode block at `+68` and increments `opcodePos` before lookup at `+78`. The first increment takes the initial 32-bit all-ones word to zero. |
+
+On both stopping paths the last instruction is a real RET. The return PC,
+stack pointer, return-address register, false result and preserved registers
+are specified. Memory equals one eight-byte return-address spill. The machine
+executes two stores of the same word at that address. On the live path the
+memory equality also includes the four-byte ordinal store. The byte cursor
+has yet to advance. Even an attempt that later sees a malformed push has
+already counted its opcode.
+
+The emulator covers an empty script, exact EOF, a cursor past the end, a
+sticky error with bytes left, and two live attempts. Altering the strict
+cursor comparison to accept equality makes it count another opcode at EOF.
+The negative Lean replay updates the decode annotation before requiring the
+classification proof to fail. Run from the repository root after the ordinary
+ELF replay.
+
+```sh
+elf=.lake/btcd-riscv64/btcd
+python3 -B Verification/Btcd/RiscV/negative.py "$elf"
+uv run --no-project --with unicorn==2.1.4 python -B Verification/Btcd/RiscV/tokenizer_smoke.py "$elf"
+```
+
+### Linked opcode lookup
+
+`Tokenizer.entry_selects_width` follows a live call from the actual entry
+through the branch at `Next+132`. The PC-relative load at `+82` reads the
+pointer at `0xaf75a0`. The code bounds-checks the cursor, loads one unsigned
+script byte, multiplies it by 40 and loads the eight-byte length at record
+offset 24. Lean checks each of the 256 extracted words against the token
+framing. The parser and table proof share the direct-push length and length-prefix
+classifications. For width one, Lean also proves that the actual reader consumes
+only the opcode and leaves any following bytes untouched. Opcode zero and bytes
+`0x4f…0xff` have width one and reach `+136`. Direct pushes of 1–75 bytes and
+PUSHDATA1/2/4 reach `+206`. The latter three encode the length-prefix size as −1, −2 or −4.
+The theorem specifies the register values, the saved return address and the
+incremented ordinal. The byte cursor still points at the original opcode.
+[Proof](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerLookup.lean) · [Table theorem](../../../BtcVerified/Impl/Btcd/RiscV/OpcodeTable.lean)
+
+The caller supplies a represented in-range cursor, sufficient stack, the
+initialized package pointer, and the mapped table length words. The frame
+spill and ordinal store must leave the code, script, pointer and length
+words readable. The proof derives preservation of the tokenizer header from
+its field offsets. Go package initialization and concurrent runtime activity
+remain caller obligations. The emulator installs the initialized pointer and
+executes the pinned instruction and data bytes. For each opcode, it starts
+at byte offset three after a two-byte push. Changing the stride to 32 sends
+`OP_CODESEPARATOR` to `+206`. The Lean mutation replay changes the
+instruction annotation too, then requires failure at the width load. Both
+checks use the commands above. A separate control changes the Lean parser’s
+direct-push cutoff from 75 to 74. The parser compiles and the unchanged ELF table
+fails its agreement proof at opcode 75.
+
+### One-byte returns and Go's write barrier
+
+For opcode zero and bytes `0x4f…0xff`, btcd advances its signed 32-bit cursor
+by one, stores the selected record at tokenizer offset 40, clears all three
+data-slice words and returns true. The represented ordinal already advanced
+during lookup. On a live entry the signed length exceeds the current cursor,
+so the successor fits in int32. The independent reader returns the same opcode,
+empty payload and unchanged trailing bytes. The interpreter still has to
+execute or reject the opcode according to its Script version and flags.
+[Disabled-barrier theorem](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerOneByte.lean) · [Enabled-barrier theorem](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerBarrier.lean)
+
+| Runtime condition | Checked result |
+| --- | --- |
+| Flag word at `0xb1c310` equals zero | Finite return from the actual entry. The frame consists of the saved return address, ordinal, byte cursor, opcode pointer and nil slice. A disjoint backing array retains the same bytes for the next call. |
+| Flag nonzero and 24 bytes available | The actual trampoline at `0x28b6d0`, three-pointer stub at `0x81ad8` and reservation routine at `0x7ff80` reserve the words and return. Next logs the new opcode pointer, old opcode pointer and old data pointer before publishing the token. Lean proves both RETs, the full caller-visible frame, the outgoing script view, the advanced buffer cursor and preserved buffer limit. |
+| Flag nonzero and fewer than 24 bytes available | The independent emulator reached the first instruction of the flush path. Its progress, GC heap effects, retry and final return remain open. |
+
+The enabled theorem requires the caller to represent the per-P buffer after
+the initial stack and tokenizer writes. The room bound rules out address wrap.
+The outgoing script and buffer metadata require the stated separation between
+the script backing bytes, tokenizer object, frames, metadata and log writes.
+The published opcode field is the record's **address**. Dispatch must still
+supply a mapping for the record's first byte and function descriptor and prove
+that they survive subsequent writes. The ELF extractor checks their initial
+contents for the opcode bytes and the separator descriptor. A general
+disjoint-read theorem is available for carrying mapped data through this call.
+[Runtime contracts](../../../BtcVerified/Impl/Btcd/RiscV/WriteBarrier.lean) · [Data and code extraction](../RiscV/artifact.py)
+
+```sh
+elf=.lake/btcd-riscv64/btcd
+python3 -B Verification/Btcd/RiscV/replay.py
+python3 -B Verification/Btcd/RiscV/negative.py "$elf"
+uv run --no-project --with unicorn==2.1.4 python -B Verification/Btcd/RiscV/one_byte_smoke.py "$elf"
+```
+
+The emulator starts at Next's entry with a nonempty previous data slice. All
+178 one-byte opcode values return with the barrier off, with 24 available
+buffer bytes, and with 32 available buffer bytes. It checks all 32 registers, every
+write and the script bytes. A legal increment by two skips the following
+opcode. An inclusive buffer comparison sends an exact fit to flush.
+Lean rejects each corresponding semantic proof after decoding the mutation.
+[Independent replay](../RiscV/one_byte_smoke.py) · [Negative controls](../RiscV/negative.py)
+
+The remaining one-byte path calls `runtime.wbBufFlush.abi0` at `0x82850`
+and retries the reservation. Go's implementation can discard the buffer on a
+dying machine or switch stacks and process buffered pointers. The proof needs
+a runtime contract for those effects and finite retry under an explicit
+runtime invariant. Direct and length-prefixed pushes, malformed errors and
+stack growth remain on the [current handoff](../../../docs/next.md).
+[Go flush implementation](https://github.com/golang/go/blob/go1.26.11/src/runtime/mwbbuf.go#L166-L224)
