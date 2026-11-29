@@ -160,11 +160,36 @@ variable [wire.v2.TxWitness.TypeAssumptions]
 variable [wire.v2.TxIn.TypeAssumptions] [wire.v2.TxOut.TypeAssumptions]
 variable [wire.v2.MsgTx.TypeAssumptions]
 
-/-- The Go `*TxOut` at `p` is the Lean output `out`, read-only: `Value` has the
-amount's bit pattern and `PkScript` holds the script bytes. -/
-def ownTxOut (p : Loc) (out : _root_.BtcVerified.TxOut) : IProp GF :=
-  iprop(∃ v : wire.v2.TxOut, p ↦□ v ∗ v.PkScript' ↦*□ ofU8 out.scriptPubKey.code.val ∗
+/-- The Go `*TxOut` at `p` is the Lean output `out`, the struct owned at the
+fraction `q` and the script read-only: `Value` has the amount's bit pattern
+and `PkScript` holds the script bytes. -/
+def txOutAt (q : DFrac) (p : Loc) (out : _root_.BtcVerified.TxOut) : IProp GF :=
+  iprop(∃ v : wire.v2.TxOut, p ↦{q} v ∗ v.PkScript' ↦*□ ofU8 out.scriptPubKey.code.val ∗
     ⌜v.Value' = out.value.toBitVec⌝)
+
+/-- The Go `*TxOut` at `p` is the Lean output `out`, read-only. -/
+def ownTxOut (p : Loc) (out : _root_.BtcVerified.TxOut) : IProp GF :=
+  txOutAt DFrac.discard p out
+
+/-- The Go `*TxIn` at `p` is the Lean input `input` as the witness-free
+serialization reads it, the struct owned at the fraction `q`: outpoint and
+sequence as Lean words, `SignatureScript` holding the `scriptSig` bytes
+read-only. The `Witness` field is not described. -/
+def txInBodyAt (q : DFrac) (p : Loc) (input : _root_.BtcVerified.TxIn) : IProp GF :=
+  iprop(∃ v : wire.v2.TxIn, p ↦{q} v ∗ v.SignatureScript' ↦*□ ofU8 input.scriptSig.code.val ∗
+    ⌜OutPointRel v.PreviousOutPoint' input.prevout ∧ v.Sequence' = input.sequence.toBitVec⌝)
+
+/-- The Go `MsgTx` at `m` is the Lean body `body` as the witness-free
+serialization reads it, every struct and pointer slice owned at the fraction
+`q`: version and lock time as words, one `txInBodyAt` pointer per input and one
+`txOutAt` pointer per output. -/
+def msgTxBodyAt (q : DFrac) (m : Loc) (body : _root_.BtcVerified.TxBody) : IProp GF :=
+  iprop(∃ (v : wire.v2.MsgTx) (ins outs : List Loc), m ↦{q} v ∗
+    v.TxIn' ↦*{q} ins ∗ v.TxOut' ↦*{q} outs ∗
+    ⌜v.Version' = body.version.toBitVec ∧ v.LockTime' = body.lockTime.toBitVec ∧
+      ins.length = body.inputs.val.length ∧ outs.length = body.outputs.val.length⌝ ∗
+    ([∗list] x ∈ ins.zip body.inputs.val, txInBodyAt q x.1 x.2) ∗
+    [∗list] x ∈ outs.zip body.outputs.val, txOutAt q x.1 x.2)
 
 /-- The Go `TxWitness` slice `sl` holds the witness stack `wit`, read-only:
 one byte slice per stack item, in order. -/
@@ -201,7 +226,7 @@ def prevOutEntry (p : Loc) : Option _root_.BtcVerified.TxOut → IProp GF
 instance prevOutEntry_persistent (p : Loc) (o : Option _root_.BtcVerified.TxOut) :
     Persistent (prevOutEntry (GF := GF) p o) := by
   cases o with
-  | some out => unfold prevOutEntry ownTxOut; infer_instance
+  | some out => unfold prevOutEntry ownTxOut txOutAt; infer_instance
   | none => unfold prevOutEntry; infer_instance
 
 /-- The Go slice `sl` of `*TxOut` holds the previous outputs `outs`, read-only:
@@ -211,9 +236,21 @@ def ownPrevOuts (sl : GoSlice) (outs : List (Option _root_.BtcVerified.TxOut)) :
   iprop(∃ ps : List Loc, sl ↦*□ ps ∗ ⌜ps.length = outs.length⌝ ∗
     [∗list] x ∈ ps.zip outs, prevOutEntry x.1 x.2)
 
+instance txOutAt_persistent (p : Loc) (out : _root_.BtcVerified.TxOut) :
+    Persistent (txOutAt (GF := GF) DFrac.discard p out) := by
+  unfold txOutAt; infer_instance
+
 instance ownTxOut_persistent (p : Loc) (out : _root_.BtcVerified.TxOut) :
     Persistent (ownTxOut (GF := GF) p out) := by
   unfold ownTxOut; infer_instance
+
+instance txInBodyAt_persistent (p : Loc) (input : _root_.BtcVerified.TxIn) :
+    Persistent (txInBodyAt (GF := GF) DFrac.discard p input) := by
+  unfold txInBodyAt; infer_instance
+
+instance msgTxBodyAt_persistent (m : Loc) (body : _root_.BtcVerified.TxBody) :
+    Persistent (msgTxBodyAt (GF := GF) DFrac.discard m body) := by
+  unfold msgTxBodyAt; infer_instance
 
 instance ownWitness_persistent (sl : GoSlice) (wit : _root_.BtcVerified.WitnessStack) :
     Persistent (ownWitness (GF := GF) sl wit) := by
