@@ -1,0 +1,47 @@
+import Txscript.Sighash.Hashcache
+import Txscript.Sighash.WitnessV0
+import Lean
+
+/-!
+  # Axiom audit for the sighash triples
+
+  Checks the transitive axiom dependencies of every sighash triple and helper
+  against the repository's allowlist: `propext`, `Classical.choice`,
+  `Quot.sound`, plus the natively checked `bv_decide` certificates that the
+  repository's own codec proofs record (`AGENTS.md`). The trusted contracts
+  (`SighashContracts`, `ScriptCryptoContracts`) are parameters of each theorem, never axioms.
+-/
+
+open Lean Elab Command in
+run_cmd do
+  let allowed := [``propext, ``Classical.choice, ``Quot.sound]
+  for name in [``Perennial.TxscriptSighash.ownBuffer_new,
+      ``Perennial.TxscriptSighash.buffer_writeSpec,
+      ``Perennial.TxscriptSighash.writeSpec_prefix,
+      ``Perennial.TxscriptSighash.writeSpec_write,
+      ``Perennial.TxscriptSighash.slice_array_dq,
+      ``Perennial.TxscriptSighash.wpPutUint32, ``Perennial.TxscriptSighash.wpPutUint64,
+      ``Perennial.TxscriptSighash.wpHashH,
+      ``Perennial.TxscriptSighash.wpWriteTxOut, ``Perennial.TxscriptSighash.wpWriteOutPoint,
+      ``Perennial.TxscriptSighash.wpWriteVarBytes,
+      ``Perennial.TxscriptSighash.wpCalcHashPrevOuts,
+      ``Perennial.TxscriptSighash.wpCalcHashSequence,
+      ``Perennial.TxscriptSighash.wpCalcHashOutputs,
+      ``Perennial.TxscriptSighash.wpCalcHashInputAmounts,
+      ``Perennial.TxscriptSighash.wpCalcHashInputScripts,
+      ``Perennial.TxscriptSighash.wpCalcWitnessSignatureHashRaw,
+      ``Perennial.TxscriptSighash.ofU8_encode_uint32,
+      ``Perennial.TxscriptSighash.ofU8_encode_uint64,
+      ``Perennial.TxscriptSighash.anyoneCanPay_ofBitVec,
+      ``Perennial.TxscriptSighash.isSingle_ofBitVec,
+      ``Perennial.TxscriptSighash.isNone_ofBitVec,
+      ``Perennial.TxscriptSighash.ofU8_serializeScriptCode_p2wpkh,
+      ``BtcVerified.Tx.length_witnesses] do
+    let axioms ← liftCoreM (collectAxioms name)
+    -- The repository's codec laws (`BtcVerified.CompactSize`) carry
+    -- `bv_decide` certificates; they reach these theorems through the `Codec`
+    -- instances the statements mention and are on the repository allowlist.
+    let extra := axioms.filter fun ax =>
+      !allowed.contains ax && !(ax.toString.splitOn "_native.bv_decide.ax").length > 1
+    unless extra.isEmpty do
+      throwError "{name} uses unexpected axioms {extra}"
