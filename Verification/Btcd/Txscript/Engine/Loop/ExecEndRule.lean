@@ -145,6 +145,7 @@ theorem between_sig (P : SpendParams) (sc : SpendContext)
         progTrue := hrel.progTrue
         witnessEq := hrel.witnessEq
         cleanOff := hrel.cleanOff
+        policy := hrel.policy
         wpNone := fun _ => htap
         facts := ⟨rfl, htap, rfl, rfl, rfl, rfl, runScript_of_run P _ _ _ hfin⟩ }
       verdict := hver.trans (cont_sig_ok P s)
@@ -271,6 +272,7 @@ theorem between_pk_bip16 (P : SpendParams) (sc : SpendContext)
         progTrue := hrel.progTrue
         witnessEq := hrel.witnessEq
         cleanOff := hrel.cleanOff
+        policy := hrel.policy
         wpNone := fun _ => htap
         facts := ⟨rfl, htap, hb, ⟨redeem, rest, rfl, rfl, rfl, rfl⟩, rfl, h0⟩ }
       verdict := hver'

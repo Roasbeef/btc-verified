@@ -87,6 +87,8 @@ structure StageRel [GooseExts] (P : SpendParams) (stage : Stage)
   witnessEq : P.witness = P.sc.tx.inputWitness P.sc.index
   /-- The clean-stack policy bit is clear. -/
   cleanOff : hasFlagBit P.word flagCleanStack = false
+  /-- No policy bit is set. -/
+  policy : PolicyOff P.word
   /-- Without a recorded program there is no taproot context. -/
   wpNone : P.wp = none → F.mode.taprootCtx = null
   /-- The stage's own facts. -/
@@ -119,6 +121,8 @@ structure LoopFacts [GooseExts] (P : SpendParams) (stage : Stage)
   short : F.tok.script.length < 2 ^ 31
   /-- The running script tokenizes. -/
   tokenizes : (_root_.BtcVerified.Script.Token.tokenize ctx.script).isSome = true
+  /-- The extras' signature view names the running script. -/
+  viewScript : toU8 F.extra.sig.scriptBytes = ctx.script
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
