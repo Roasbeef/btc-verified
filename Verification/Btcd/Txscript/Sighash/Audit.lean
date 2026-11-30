@@ -1,5 +1,6 @@
 import Txscript.Sighash.Hashcache
 import Txscript.Sighash.WitnessV0
+import Txscript.Sighash.NewTxSigHashes
 import Lean
 
 /-!
@@ -9,7 +10,8 @@ import Lean
   against the repository's allowlist: `propext`, `Classical.choice`,
   `Quot.sound`, plus the natively checked `bv_decide` certificates that the
   repository's own codec proofs record (`AGENTS.md`). The trusted contracts
-  (`SighashContracts`, `ScriptCryptoContracts`) are parameters of each theorem, never axioms.
+  (`SighashContracts`, `ScriptCryptoContracts`) and the semantic hypothesis
+  `HashEqualsSemantics` are parameters of each theorem, never axioms.
 -/
 
 open Lean Elab Command in
@@ -36,7 +38,12 @@ run_cmd do
       ``Perennial.TxscriptSighash.isSingle_ofBitVec,
       ``Perennial.TxscriptSighash.isNone_ofBitVec,
       ``Perennial.TxscriptSighash.ofU8_serializeScriptCode_p2wpkh,
-      ``BtcVerified.Tx.length_witnesses] do
+      ``BtcVerified.Tx.length_witnesses,
+      ``Perennial.TxscriptSighash.isNullOutPoint_eq,
+      ``Perennial.TxscriptSighash.ownTxSigHashes_sigHashesV0,
+      ``Perennial.TxscriptSighash.ownTxSigHashes_sigHashesV1,
+      ``Perennial.TxscriptSighash.wpIsPayToTaproot,
+      ``Perennial.TxscriptSighash.wpNewTxSigHashes] do
     let axioms ← liftCoreM (collectAxioms name)
     -- The repository's codec laws (`BtcVerified.CompactSize`) carry
     -- `bv_decide` certificates; they reach these theorems through the `Codec`
