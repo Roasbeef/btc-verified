@@ -66,6 +66,8 @@ structure NextOK [GooseExts] (P : SpendParams) (sc : SpendContext) (m : EngineMo
   scriptAt : BL[k]? = some script
   /-- The context runs it. -/
   ctxScript : ctx.script = script
+  /-- It is not empty. -/
+  nonempty : script ≠ []
   /-- The engine's Lean state is the stage's initial state, up to the code
   separator `Step` resets. -/
   stack : s.stack = stInit

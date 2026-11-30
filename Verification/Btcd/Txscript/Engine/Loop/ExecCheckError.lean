@@ -20,8 +20,8 @@ import Txscript.Engine.If
 
   Checked claims:
   * `wpCheckErrorCondition`: `vm.CheckErrorCondition(final)` returns nil
+    exactly when `checkErrorB` holds, leaving the mode, `scripts`,
     `mustSucceed`, and a data stack no longer than before.
-    `mustSucceed` and some data stack.
 -/
 
 set_option linter.unusedSectionVars false

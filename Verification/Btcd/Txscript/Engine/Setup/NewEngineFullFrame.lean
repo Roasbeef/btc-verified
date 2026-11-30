@@ -11,7 +11,9 @@ import Txscript.Engine.Setup.Tokenizer
   flags clear), the fresh tokenizer over the first script, and the extras
   (no annex and no tapleaf hash, the previous-output entries of
   `expectedEntries`, the caller's signature and hash caches, index and
-  amount). `WitnessModeRel` is the witness part: no program means a `nil`
+  amount), and the checks it made (both scripts within 10,000 bytes and
+  parsing, a push-only scriptSig under the P2SH bit, `buildWitnessProgram`
+  succeeding under the witness flag). `WitnessModeRel` is the witness part: no program means a `nil`
   program slice and version 0; a recorded program means its version, its
   bytes, and a non-`nil` slice.
 
@@ -82,6 +84,22 @@ structure NewEngineFrame [GooseExts] (word : w32) (sig : List UInt8) (pkBytes : 
   txIdx : F.extra.sig.txIdx = idx
   /-- The input amount. -/
   inputAmount : F.extra.sig.inputAmount = amount
+  /-- The scriptSig is within 10,000 bytes and parses. -/
+  sigChecked : sig.length ≤ 10000 ∧ (_root_.BtcVerified.Script.Token.tokenize sig).isSome = true
+  /-- The scriptPubKey is within 10,000 bytes and parses. -/
+  pkChecked : (toU8 pkBytes).length ≤ 10000 ∧
+    (_root_.BtcVerified.Script.Token.tokenize (toU8 pkBytes)).isSome = true
+  /-- Under the P2SH bit the scriptSig is push-only. -/
+  pushOnly : F.mode.bip16 = true → _root_.BtcVerified.Script.isPushOnly sig = true
+  /-- Under the witness flag, `buildWitnessProgram` succeeded with the
+  recorded program. -/
+  built : hasFlagBit word flagWitness = true →
+    buildOutcome F.mode.bip16 sig (toU8 pkBytes) hasWitness =
+      .ok (recordedProgram word sig (toU8 pkBytes) hasWitness)
+  /-- The signature view's script bytes are the first script's. -/
+  scriptBytes : F.extra.sig.scriptBytes = ofU8 (firstScript sig (toU8 pkBytes))
+  /-- The first script is not empty. -/
+  nonempty : firstScript sig (toU8 pkBytes) ≠ []
 
 end Setup
 end TxscriptEngine
