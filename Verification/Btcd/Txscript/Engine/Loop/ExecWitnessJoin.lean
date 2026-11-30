@@ -141,6 +141,14 @@ theorem ownCodeSep_W (vm : Loc) (m : EngineMode)
   iexists w
   iexact Hw
 
+/-- The scripts' elements are as many as their byte strings. -/
+theorem ownScripts_len (SL : List GoSlice) (BL : List (List UInt8)) :
+    ownScripts (GF := GF) SL BL ⊢ ⌜SL.length = BL.length⌝ := by
+  unfold ownScripts
+  iintro ⟨%h, -⟩
+  ipureintro
+  exact h
+
 /-- `ownEngineAt` with the relaxed code separator. -/
 def ownEngineAtW (sc : SpendContext) (vm : Loc) (m : EngineMode) (j : w64) (ex : ExtrasState)
     (s : ExecState) : IProp GF :=
