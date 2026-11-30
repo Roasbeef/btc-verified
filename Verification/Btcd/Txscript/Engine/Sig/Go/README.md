@@ -16,6 +16,11 @@ handler refinements.
 | `VerifyBase.lean` | `verifySigCheck` (ECDSA), `checkSignature`, `baseSigVerifier.verifySig`, `baseSigVerifier.Verify`, `sigVerifier.Verify` (kind base). |
 | `CheckSigLegacy.lean` | `opcodeCheckSig` in a legacy script returns `Sig.checkSig`. |
 | `RefinesCheckSig.lean` | `SigHandlerRefines`; `OP_CHECKSIG`, `OP_CHECKSIGVERIFY` in legacy scripts. |
+| `DepsProved.lean` | `SigDeps.removeSignature` and `SigDeps.calcSignatureHash` statements from their proved triples; legacy `Verify` from them. |
+| `VerifySegwitV0.lean` | `baseSigVerifier.verifySegwitV0`, `sigVerifier.Verify` (kind witness v0); `ownHashCache`. |
+| `CheckSigWitnessV0.lean` | `opcodeCheckSig` in a witness v0 script returns `Sig.checkSig`. |
+| `HashCacheRep.lean` | `HashCacheRep`: the extras hold the hash cache `vm.hashCache`. |
+| `RefinesCheckSigWitnessV0.lean` | `OP_CHECKSIG`, `OP_CHECKSIGVERIFY` in witness v0 scripts. |
 | `Audit.lean` | Axiom audit. |
 
 Checked claims:
@@ -37,20 +42,49 @@ Checked claims:
   on `0xac` and `0xad` under `LegacySigCover` (no taproot context, no witness
   program, `PolicyOff`, the running script is the context's, `scriptIdx ≥ 0`),
   given `SigDeps`, `ScriptCryptoContracts` and a `SigRep` of the extras.
+* `wpRemoveSignatureRO`, `wpCalcSignatureHashRO`: the statements of the
+  `SigDeps` fields `removeSignature` and `calcSignatureHash`, proved from
+  `wpRemoveSignature` and `wpCalcSignatureHash`. They assume what those
+  triples assume: `BytesEqualContract` and a signature shorter than
+  `2 ^ 63 - 5` bytes; the `SighashContracts`, the `LittleEndian` specs, the
+  opcode table and the `LittleEndian` variable, and a script code that
+  tokenizes to its end with fewer than `2 ^ 31` bytes.
+* `wpBaseVerifyProved`, `wpVerifyBaseProved`: `Verify` of a legacy verifier
+  with those two triples in place of the fields, assuming the script code after
+  signature removal tokenizes and is shorter than `2 ^ 31` bytes.
+* `wpVerifySegwitV0`, `wpVerifyWitnessV0`: `Verify` of a witness v0 verifier
+  is ECDSA over the BIP143 sighash of `witnessScriptCode` of the script code
+  at the engine's input amount, with match flag `false` (`segwitResult`),
+  whether `vm.hashCache` is set (`ownHashCache`) or built by
+  `newTxSigHashes`; assumes some input counts as version 0.
+* `wpOpcodeCheckSigWitnessV0`: with a version 0 witness program and no
+  taproot context, under `PolicyOff`, `opcodeCheckSig` returns nil exactly
+  when the Go-order model succeeds, with its stack; assumes the script code
+  is not a P2WPKH program.
+* `refines_opcodeCheckSig_witnessV0`, `refines_opcodeCheckSigVerify_witnessV0`:
+  `SigHandlerRefines` on `0xac` and `0xad` under `WitnessV0SigCover` (no
+  taproot context, a version 0 program, `scriptIdx` the witness script's,
+  `PolicyOff`, the running script the context's, some input counting as
+  version 0) and `WitnessV0SigPre` (`CodeSepInScript`, and the script code is
+  not a P2WPKH program), given `SigDeps`, `ScriptCryptoContracts`,
+  `SighashContracts`, `HashEqualsSemantics`, a `SigRep` and a `HashCacheRep`.
 
 `SigDeps` (all hypotheses, no axioms): the values of `errECDSAParse` (non-nil),
 `binary.LittleEndian` and `errSigHashInputIndex` and the package variables'
 read-only points-to facts; `removeSignature` (= Lean `removeSignature`);
 `calcSignatureHash` (= `Sighash.legacy`); `checkSignature` behaves as
 `verifySigCheck` (cache transparency); `errors.As` on a script `Error`
-(true) and on `errECDSAParse` (false).
+(true) and on `errECDSAParse` (false). `DepsProved.lean` proves the
+`removeSignature` and `calcSignatureHash` statements under the preconditions
+of their triples; the legacy handler theorems still take them from `SigDeps`.
+The `errors.As` fields stay hypotheses: Perennial's `errors.As.spec` needs
+the `errors` package initialized and, for the no-match case, the value of
+`errECDSAParse` as a known `errors.New` error.
 
-Not yet covered here: the witness v0 and tapscript modes of `OP_CHECKSIG`
-(the constructors and `newBaseSegwitSigVerifier` are proved; `verifySegwitV0`,
-the taproot parse and `verifyTapscript` are not), `OP_CHECKSIGADD` and
-`OP_CHECKMULTISIG(VERIFY)`.
+Not yet covered here: the tapscript mode of `OP_CHECKSIG` (the taproot parse
+and `verifyTapscript`), `OP_CHECKSIGADD` and `OP_CHECKMULTISIG(VERIFY)`.
 
 Why it matters: these are the first signature handlers whose Go source is
 proved to give the Lean rule's verdict, closing the opcode-handler layer of the
-engine refinement for legacy `OP_CHECKSIG(VERIFY)`, on which the fork-choice
-stack's script validation rests.
+engine refinement for legacy and witness v0 `OP_CHECKSIG(VERIFY)`, on which
+the fork-choice stack's script validation rests.

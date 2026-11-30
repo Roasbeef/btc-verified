@@ -1,4 +1,6 @@
 import Txscript.Engine.Sig.Go.RefinesCheckSig
+import Txscript.Engine.Sig.Go.RefinesCheckSigWitnessV0
+import Txscript.Engine.Sig.Go.DepsProved
 import Lean
 
 /-!
@@ -10,8 +12,9 @@ import Lean
   certificates that the repository's `Codec` laws (`BtcVerified.CompactSize`)
   record, which reach statements mentioning the Lean signature hashes, as in
   the sighash audit. The dependencies (`SigDeps`), the crypto contracts
-  (`ScriptCryptoContracts`) and the signature view (`SigRep`) are parameters,
-  never axioms.
+  (`ScriptCryptoContracts`), the sighash contracts (`SighashContracts`), the
+  `[32]byte` comparison step (`HashEqualsSemantics`) and the signature and
+  hash cache views (`SigRep`, `HashCacheRep`) are parameters, never axioms.
 -/
 
 open Lean Elab Command in
@@ -48,7 +51,18 @@ run_cmd do
       ``Perennial.TxscriptEngine.Sig.checkSig_legacy_len,
       ``Perennial.TxscriptEngine.Sig.ownMsgTx_inputs_lt,
       ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckSig_legacy,
-      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckSigVerify_legacy] do
+      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckSigVerify_legacy,
+      ``Perennial.TxscriptEngine.Sig.wpVerifySegwitV0,
+      ``Perennial.TxscriptEngine.Sig.wpVerifyWitnessV0,
+      ``Perennial.TxscriptEngine.Sig.wpOpcodeCheckSigWitnessV0,
+      ``Perennial.TxscriptEngine.Sig.sigVersion_witnessV0,
+      ``Perennial.TxscriptEngine.Sig.scriptIdx_nonneg,
+      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckSig_witnessV0,
+      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckSigVerify_witnessV0,
+      ``Perennial.TxscriptEngine.Sig.wpRemoveSignatureRO,
+      ``Perennial.TxscriptEngine.Sig.wpCalcSignatureHashRO,
+      ``Perennial.TxscriptEngine.Sig.wpBaseVerifyProved,
+      ``Perennial.TxscriptEngine.Sig.wpVerifyBaseProved] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax =>
       !allowed.contains ax && !(ax.toString.splitOn "_native.bv_decide.ax").length > 1
