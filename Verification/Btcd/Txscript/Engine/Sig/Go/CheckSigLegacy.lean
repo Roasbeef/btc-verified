@@ -14,7 +14,7 @@ import Txscript.Engine.Compare
   ECDSA fields are the Lean functions the Go calls compute (the contracts'
   parses, `Ecdsa.verifyEncoded false`, the legacy sighash of the represented
   transaction at the engine's input index); `env` is read from the mode fields
-  and the running script. The cover is `PolicyOff` of the flag word.
+  and the running script. The cover is `PolicyOffMinimal` of the flag word.
 
   The proof follows the Go: two `PopByteArray`, the empty-signature branch
   (`checkPubKeyEncoding`, `PushBool(false)`), `newBaseSigVerifier` with its
@@ -100,16 +100,17 @@ theorem ownMode_sigFields (vm : Loc) (m : EngineMode) :
   iexact Hwpb
 
 omit [GooseSemantics] [GooseInterp] [GoGlobalContext] [go.Semantics] in
-/-- Under `PolicyOff`, `parseBaseSigAndPubkey` on a non-empty signature fails
+/-- Under `PolicyOffMinimal`, `parseBaseSigAndPubkey` on a non-empty signature fails
 only with a DER error or a parse failure. -/
-theorem parseBase_error_of_policyOff {ops : SigOps} {env : SigEnv} (hpol : PolicyOff env.flags)
+theorem parseBase_error_of_policyOff {ops : SigOps} {env : SigEnv}
+    (hpol : PolicyOffMinimal env.flags)
     {pk init : List UInt8} {last : UInt8} {e : SigError}
     (h : parseBaseSigAndPubkey ops env pk (init ++ [last]) = .error e) :
     e = .sigDer ∨ e = .ecdsaParse := by
   unfold parseBaseSigAndPubkey at h
-  simp only [List.getLast?_concat, checkHashTypeEncoding_of_policyOff hpol,
-    checkSignatureEncoding_of_policyOff hpol (init ++ [last]).dropLast last,
-    checkPubKeyEncoding_of_policyOff hpol, bind, Except.bind] at h
+  simp only [List.getLast?_concat, checkHashTypeEncoding_of_policyOffMinimal hpol,
+    checkSignatureEncoding_of_policyOffMinimal hpol (init ++ [last]).dropLast last,
+    checkPubKeyEncoding_of_policyOffMinimal hpol, bind, Except.bind] at h
   split_ifs at h <;> first | (cases h; done) | (injection h with h; subst h; simp)
 
 /-- The Go outcome of a handler against a Go-order model result: on success
@@ -128,7 +129,7 @@ theorem wpOpcodeCheckSigLegacy
     (vm opp : Loc) (dataSl : GoSlice) (m : EngineMode) (s : ExecState) (v : SigView)
     (tx : _root_.BtcLean.Tx) (lcs : w64)
     (htap : m.taprootCtx = null) (hprog : m.witnessProgram = slice.nil)
-    (hpol : PolicyOff m.flags) (hsi : 0 ≤ sint.Z m.scriptIdx)
+    (hpol : PolicyOffMinimal m.flags) (hsi : 0 ≤ sint.Z m.scriptIdx)
     (hlcs : sint.Z lcs = (SigEnv.lastCodeSep s : Int))
     (hlcs2 : SigEnv.lastCodeSep s ≤ v.scriptBytes.length)
     (hidx : 0 ≤ sint.Z v.txIdx) (hidx2 : (sint.Z v.txIdx).toNat < tx.body.inputs.val.length)
@@ -217,7 +218,7 @@ theorem wpOpcodeCheckSigLegacy
     wp_apply wpCheckPubKeyEncoding vm m.flags m.witnessProgram m.witnessVersion so (ofU8 pk)
       DFrac.discard $$ [$Hf $Hwp $Hwv] as %err ⟨Hf, Hwp, Hwv, -, %Herr⟩
     on_goal 1 => iexact Hpk
-    rw [env_v0, TxscriptCrypto.toU8_ofU8, checkPubKeyEncoding_of_policyOff hpol] at Herr
+    rw [env_v0, TxscriptCrypto.toU8_ofU8, checkPubKeyEncoding_of_policyOffMinimal hpol] at Herr
     change err = interface.nil at Herr
     subst Herr
     wp_auto
@@ -226,7 +227,7 @@ theorem wpOpcodeCheckSigLegacy
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
     simp only [eT, eW, eF, Bool.not_false, Bool.true_and, List.length_nil, Nat.lt_one_iff,
-      decide_true, ↓reduceIte, checkPubKeyEncoding_of_policyOff hpol, ModelPost, pushBool,
+      decide_true, ↓reduceIte, checkPubKeyEncoding_of_policyOffMinimal hpol, ModelPost, pushBool,
       pushByteArray]
     isplitr
     · ipureintro; trivial

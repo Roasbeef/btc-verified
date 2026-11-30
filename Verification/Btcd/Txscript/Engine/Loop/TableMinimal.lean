@@ -3,6 +3,9 @@ import Txscript.Engine.Loop.RefinesMinimal
 import Txscript.Engine.Sig.Go.LegacySigCoverMinimal
 import Txscript.Engine.Sig.Go.WitnessV0SigCoverMinimal
 import Txscript.Engine.Sig.Go.CheckSigAddCoverMinimal
+import Txscript.Engine.Sig.Go.RefinesCheckSigLegacyMinimal
+import Txscript.Engine.Sig.Go.RefinesCheckSigWitnessV0Minimal
+import Txscript.Engine.Sig.Go.TapscriptRefinesMinimal
 
 /-!
   # The handler table without the minimal-data covers
@@ -19,13 +22,16 @@ import Txscript.Engine.Sig.Go.CheckSigAddCoverMinimal
   (`CltvCoverMinimal`, `CsvCoverMinimal`), and `PolicyOffMinimal` in place of
   `PolicyOff` for the multisig and `OP_CHECKSIGADD` handlers
   (`Sig.LegacySigCoverMinimal`, `Sig.WitnessV0SigCoverMinimal`,
-  `Sig.CheckSigAddCoverMinimal`).
+  `Sig.CheckSigAddCoverMinimal`). The `OP_CHECKSIG(VERIFY)` handlers do not
+  read the MINIMALDATA bit; their fields keep the exact shape
+  (`Sig.SigHandlerRefines`) under the same three-mode covers with
+  `PolicyOffMinimal` (`Sig.LegacySigCoverMinimal`,
+  `Sig.WitnessV0SigCoverMinimal`, `Sig.TapSigCoverMinimal`).
 
-  `DispatchCoverMinimal n` is `DispatchCover n` with those covers. From the
-  two tables every byte is accept-only under it: the changed fields directly,
-  the others through `ByteRefines.strict`. The `OP_CHECKSIG(VERIFY)` fields
-  are taken from `HandlerTable` unchanged, so their `PolicyOff` covers, which
-  include the MINIMALDATA bit, remain in `DispatchCoverMinimal`.
+  `DispatchCoverMinimal n` is `DispatchCover n` with those covers; no part of
+  it asks for the MINIMALDATA bit to be clear. From the two tables every byte
+  is accept-only under it: the changed fields directly, the others through
+  `ByteRefines.strict`.
 
   Checked claims:
   * `HandlerTableMinimal.byteRefinesStrict`: from `HandlerTable` and
@@ -140,6 +146,24 @@ structure HandlerTableMinimal : Prop where
   /-- `OP_WITHIN`. -/
   within : HandlerRefinesStrict I X (fun _ _ => True)
     txscript.v2.opcodeWithin (· = W8 165)
+  /-- `OP_CHECKSIG` in legacy scripts (exact). -/
+  checkSigLegacy : Sig.SigHandlerRefines I X (Sig.LegacySigCoverMinimal I S)
+    (Sig.CodeSepInScript I S) txscript.v2.opcodeCheckSig (· = W8 0xac)
+  /-- `OP_CHECKSIG` in witness v0 scripts (exact). -/
+  checkSigWitnessV0 : Sig.SigHandlerRefines I X (Sig.WitnessV0SigCoverMinimal I S)
+    (Sig.WitnessV0SigPre I S) txscript.v2.opcodeCheckSig (· = W8 0xac)
+  /-- `OP_CHECKSIG` in tapscripts (exact). -/
+  checkSigTapscript : Sig.SigHandlerRefines I X (Sig.TapSigCoverMinimal I S)
+    (Sig.TapBudgetFits I) txscript.v2.opcodeCheckSig (· = W8 0xac)
+  /-- `OP_CHECKSIGVERIFY` in legacy scripts (exact). -/
+  checkSigVerifyLegacy : Sig.SigHandlerRefines I X (Sig.LegacySigCoverMinimal I S)
+    (Sig.CodeSepInScript I S) txscript.v2.opcodeCheckSigVerify (· = W8 0xad)
+  /-- `OP_CHECKSIGVERIFY` in witness v0 scripts (exact). -/
+  checkSigVerifyWitnessV0 : Sig.SigHandlerRefines I X (Sig.WitnessV0SigCoverMinimal I S)
+    (Sig.WitnessV0SigPre I S) txscript.v2.opcodeCheckSigVerify (· = W8 0xad)
+  /-- `OP_CHECKSIGVERIFY` in tapscripts (exact). -/
+  checkSigVerifyTapscript : Sig.SigHandlerRefines I X (Sig.TapSigCoverMinimal I S)
+    (Sig.TapBudgetFits I) txscript.v2.opcodeCheckSigVerify (· = W8 0xad)
   /-- `OP_CHECKMULTISIG` in legacy scripts. -/
   checkMultiSigLegacy : Sig.SigHandlerRefinesStrict I X (Sig.LegacySigCoverMinimal I S)
     (Sig.MultiSigPre I S) txscript.v2.opcodeCheckMultiSig (· = W8 0xae)
@@ -236,14 +260,14 @@ def DispatchCoverMinimal (n : Nat) : StepPre I X :=
   else if n = 171 then fun _ _ _ _ => True
   else if n = 172 then
     fun F ctx s _ =>
-      ((Sig.LegacySigCover I S F ctx ∧ Sig.CodeSepInScript I S F ctx s) ∨
-        (Sig.WitnessV0SigCover I S F ctx ∧ Sig.WitnessV0SigPre I S F ctx s)) ∨
-      (Sig.TapSigCover I S F ctx ∧ Sig.TapBudgetFits I F ctx s)
+      ((Sig.LegacySigCoverMinimal I S F ctx ∧ Sig.CodeSepInScript I S F ctx s) ∨
+        (Sig.WitnessV0SigCoverMinimal I S F ctx ∧ Sig.WitnessV0SigPre I S F ctx s)) ∨
+      (Sig.TapSigCoverMinimal I S F ctx ∧ Sig.TapBudgetFits I F ctx s)
   else if n = 173 then
     fun F ctx s _ =>
-      ((Sig.LegacySigCover I S F ctx ∧ Sig.CodeSepInScript I S F ctx s) ∨
-        (Sig.WitnessV0SigCover I S F ctx ∧ Sig.WitnessV0SigPre I S F ctx s)) ∨
-      (Sig.TapSigCover I S F ctx ∧ Sig.TapBudgetFits I F ctx s)
+      ((Sig.LegacySigCoverMinimal I S F ctx ∧ Sig.CodeSepInScript I S F ctx s) ∨
+        (Sig.WitnessV0SigCoverMinimal I S F ctx ∧ Sig.WitnessV0SigPre I S F ctx s)) ∨
+      (Sig.TapSigCoverMinimal I S F ctx ∧ Sig.TapBudgetFits I F ctx s)
   else if n = 174 then
     fun F ctx s _ =>
       ((Sig.LegacySigCoverMinimal I S F ctx ∧ Sig.MultiSigPre I S F ctx s) ∨
@@ -565,17 +589,17 @@ theorem HandlerTableMinimal.byteRefinesStrict (T : HandlerTable I X S)
   · rw [ite_eq_left h, ite_eq_left h]
     subst h
     refine ByteRefines.strict ?_
-    exact ((byteRefines_of_sigHandlerRefines T.checkSigLegacy hv).or
-      (byteRefines_of_sigHandlerRefines T.checkSigWitnessV0 hv)).or
-      (byteRefines_of_sigHandlerRefines T.checkSigTapscript hv)
+    exact ((byteRefines_of_sigHandlerRefines M.checkSigLegacy hv).or
+      (byteRefines_of_sigHandlerRefines M.checkSigWitnessV0 hv)).or
+      (byteRefines_of_sigHandlerRefines M.checkSigTapscript hv)
   rw [ite_eq_right h, ite_eq_right h]
   by_cases h : n = 173
   · rw [ite_eq_left h, ite_eq_left h]
     subst h
     refine ByteRefines.strict ?_
-    exact ((byteRefines_of_sigHandlerRefines T.checkSigVerifyLegacy hv).or
-      (byteRefines_of_sigHandlerRefines T.checkSigVerifyWitnessV0 hv)).or
-      (byteRefines_of_sigHandlerRefines T.checkSigVerifyTapscript hv)
+    exact ((byteRefines_of_sigHandlerRefines M.checkSigVerifyLegacy hv).or
+      (byteRefines_of_sigHandlerRefines M.checkSigVerifyWitnessV0 hv)).or
+      (byteRefines_of_sigHandlerRefines M.checkSigVerifyTapscript hv)
   rw [ite_eq_right h, ite_eq_right h]
   by_cases h : n = 174
   · rw [ite_eq_left h, ite_eq_left h]

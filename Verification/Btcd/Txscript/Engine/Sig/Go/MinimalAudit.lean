@@ -8,6 +8,9 @@ import Txscript.Engine.Sig.Go.MultiSigLegacyMinimal
 import Txscript.Engine.Sig.Go.MultiSigWitnessV0Minimal
 import Txscript.Engine.Sig.Go.MultiSigRefinesMinimal
 import Txscript.Engine.Sig.Go.MultiSigWitnessV0RefinesMinimal
+import Txscript.Engine.Sig.Go.RefinesCheckSigLegacyMinimal
+import Txscript.Engine.Sig.Go.RefinesCheckSigWitnessV0Minimal
+import Txscript.Engine.Sig.Go.TapscriptRefinesMinimal
 import Lean
 
 /-!
@@ -37,7 +40,14 @@ run_cmd do
       ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckMultiSig_legacy_minimal,
       ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckMultiSigVerify_legacy_minimal,
       ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckMultiSig_witnessV0_minimal,
-      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckMultiSigVerify_witnessV0_minimal] do
+      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckMultiSigVerify_witnessV0_minimal,
+      ``Perennial.TxscriptEngine.Sig.TapSigCover.toMinimal,
+      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckSig_legacy_minimal,
+      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckSigVerify_legacy_minimal,
+      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckSig_witnessV0_minimal,
+      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckSigVerify_witnessV0_minimal,
+      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckSig_tapscript_minimal,
+      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckSigVerify_tapscript_minimal] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax =>
       !allowed.contains ax && !(ax.toString.splitOn "_native.bv_decide.ax").length > 1

@@ -19,7 +19,8 @@ import Txscript.Engine.Sig.Go.CheckSigAddRefinesMinimal
   (`TableMinimal.lean`) from the `…_strict` and `…_minimal` handler
   theorems: the numeric handlers and `OP_PICK`/`OP_ROLL` with no cover, the
   lock-time handlers under the discourage-NOPs cover only, and the legacy and
-  witness v0 multisig handlers and `OP_CHECKSIGADD` in tapscript under
+  witness v0 multisig handlers, `OP_CHECKSIGADD` in tapscript and the exact
+  `OP_CHECKSIG(VERIFY)` theorems in the three script modes under
   `PolicyOffMinimal`. The hypotheses are those of the theorems used: the
   `LockTimeRep`, the
   signature dependencies, the cryptographic and sighash contracts, and the
@@ -259,6 +260,12 @@ theorem handlerTableMinimal_of_proved (C : ScriptCryptoContracts GF)
   min := refines_opcodeMin_strict I X
   max := refines_opcodeMax_strict I X
   within := refines_opcodeWithin_strict I X
+  checkSigLegacy := Sig.refines_opcodeCheckSig_legacy_minimal I D C S
+  checkSigWitnessV0 := Sig.refines_opcodeCheckSig_witnessV0_minimal I D C K S H
+  checkSigTapscript := Sig.refines_opcodeCheckSig_tapscript_minimal I D T C K S R
+  checkSigVerifyLegacy := Sig.refines_opcodeCheckSigVerify_legacy_minimal I D C S
+  checkSigVerifyWitnessV0 := Sig.refines_opcodeCheckSigVerify_witnessV0_minimal I D C K S H
+  checkSigVerifyTapscript := Sig.refines_opcodeCheckSigVerify_tapscript_minimal I D T C K S R
   checkMultiSigLegacy := Sig.refines_opcodeCheckMultiSig_legacy_minimal I D C S
   checkMultiSigWitnessV0 := Sig.refines_opcodeCheckMultiSig_witnessV0_minimal I D C K S H
   checkMultiSigVerifyLegacy := Sig.refines_opcodeCheckMultiSigVerify_legacy_minimal I D C S

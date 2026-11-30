@@ -234,7 +234,8 @@ theorem refines_opcodeCheckSig_legacy
   icases Hcs with ⟨⟨%lcs, Hlcs, %Hlcsv⟩, Htcs⟩
   ihave #Hg := D.globals
   wp_apply wpOpcodeCheckSigLegacy D C (SigOps.ofSpend sc annex leaf) vm opp dataSl F.mode s
-    (S.view F.extra) (S.tx F.extra) lcs hcov.taproot hcov.noWitness hcov.policy hcov.scriptIdx
+    (S.view F.extra) (S.tx F.extra) lcs hcov.taproot hcov.noWitness hcov.policy.toMinimal
+    hcov.scriptIdx
     Hlcsv hcs (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
     (by have := hpre.small; omega) (fun _ => rfl) rfl (fun _ _ _ => rfl)
     (fun code ht => by rw [hidxZ, ← hscTx]; rfl) $$ [$Hm $Hd $Hlcs $Hscr]
@@ -243,7 +244,7 @@ theorem refines_opcodeCheckSig_legacy
   ispecialize Hx $$ Hscr
   have hagree := checkSig_agrees (SigOps.ofSpend sc annex leaf)
     ⟨F.mode.flags, F.mode.dstackMinimal, true, false, false, toU8 (S.view F.extra).scriptBytes⟩
-    ctx s false hcov.policy Hrel.flags
+    ctx s false hcov.policy.toMinimal Hrel.flags
     (by rw [Hrel.sigVersion, sigVersion_legacy hcov.taproot hcov.noWitness]
         exact ⟨rfl, rfl, rfl⟩)
     hcov.script (by rw [Hrel.sigVersion]; exact hsl)
@@ -335,7 +336,8 @@ theorem refines_opcodeCheckSigVerify_legacy
   ihave #Hg := D.globals
   wp_auto
   wp_apply wpOpcodeCheckSigLegacy D C (SigOps.ofSpend sc annex leaf) vm opp dataSl F.mode s
-    (S.view F.extra) (S.tx F.extra) lcs hcov.taproot hcov.noWitness hcov.policy hcov.scriptIdx
+    (S.view F.extra) (S.tx F.extra) lcs hcov.taproot hcov.noWitness hcov.policy.toMinimal
+    hcov.scriptIdx
     Hlcsv hcs (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
     (by have := hpre.small; omega) (fun _ => rfl) rfl (fun _ _ _ => rfl)
     (fun code ht => by rw [hidxZ, ← hscTx]; rfl) $$ [$Hm $Hd $Hlcs $Hscr]
@@ -344,7 +346,7 @@ theorem refines_opcodeCheckSigVerify_legacy
   ispecialize Hx $$ Hscr
   have hagree := checkSig_agrees (SigOps.ofSpend sc annex leaf)
     ⟨F.mode.flags, F.mode.dstackMinimal, true, false, false, toU8 (S.view F.extra).scriptBytes⟩
-    ctx s true hcov.policy Hrel.flags
+    ctx s true hcov.policy.toMinimal Hrel.flags
     (by rw [Hrel.sigVersion, sigVersion_legacy hcov.taproot hcov.noWitness]
         exact ⟨rfl, rfl, rfl⟩)
     hcov.script (by rw [Hrel.sigVersion]; exact hsl)

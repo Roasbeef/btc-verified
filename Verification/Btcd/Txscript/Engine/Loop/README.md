@@ -202,9 +202,9 @@ Checked claims:
   `DispatchCoverMinimal`, the cover of `DispatchCover` without the
   minimal-data parts: no cover for the numeric handlers and
   `OP_PICK`/`OP_ROLL`, the discourage-NOPs part only for the lock-time
-  handlers, and `PolicyOffMinimal` in place of `PolicyOff` for the multisig
-  and `OP_CHECKSIGADD` handlers. The `OP_CHECKSIG(VERIFY)` fields keep their
-  `PolicyOff` covers.
+  handlers, and `PolicyOffMinimal` in place of `PolicyOff` for the
+  `OP_CHECKSIG(VERIFY)`, multisig and `OP_CHECKSIGADD` handlers. No part of
+  `DispatchCoverMinimal` asks for the MINIMALDATA bit to be clear.
 * `handlerTableMinimal_of_proved`: `HandlerTableMinimal` follows from the
   `…_strict` and `…_minimal` handler theorems and their hypotheses.
 * `refines_executeOpcode_minimal`: with only CONST_SCRIPTCODE off,
@@ -215,9 +215,7 @@ Checked claims:
   `ExecPre` and `DispatchCoverMinimal` of the opcode's byte.
 
 Not proved: `refines_step`, the loop (`Step`, `execute`, `Execute`) and the
-top-level theorems with MINIMALDATA on. They use `ExecCover` and `PolicyOff`,
-and the `OP_CHECKSIG(VERIFY)` covers of `DispatchCoverMinimal` still ask for
-`PolicyOff`.
+top-level theorems with MINIMALDATA on. They use `ExecCover` and `PolicyOff`.
 
 Why it matters: these theorems are the per-opcode statement of the engine
 with the MINIMALDATA bit set, in the accept-only form the rule can support.

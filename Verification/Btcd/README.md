@@ -157,7 +157,8 @@ no build was run for this documentation change.
   With MINIMALDATA on, the numeric, `OP_PICK`/`OP_ROLL`, lock-time,
   multisig and `OP_CHECKSIGADD` handlers have accept-only theorems
   (`HandlerRefinesStrict`: a nil error comes with the rule's result, and a
-  rule failure with a non-nil error).
+  rule failure with a non-nil error), and `OP_CHECKSIG(VERIFY)`, which does
+  not read the bit, has exact theorems under `PolicyOffMinimal`.
 * Taproot verification ([`Txscript/Taproot/`](Txscript/Taproot/README.md)):
   `tapLeafHash`, `tapBranchHash`, `tapscriptRootHash`,
   `parseControlBlockFields`, `verifyTaprootLeafCommitmentFields` and the
@@ -261,10 +262,9 @@ Not proved:
 * **Termination.** The triples are Iris weakest-precondition statements, which
   give partial correctness: the postcondition holds if the call returns.
 * **MINIMALDATA on at the engine level.** `PolicyOff` clears the bit. The
-  accept-only handler, dispatch and `executeOpcode` statements exist
-  (`refines_executeOpcode_tableMinimal`), and `OP_CHECKSIG(VERIFY)` covers
-  still ask for `PolicyOff`; the loop and the top-level theorems are not
-  lifted to them.
+  accept-only handler, dispatch and `executeOpcode` statements exist for
+  every opcode (`refines_executeOpcode_tableMinimal`); the loop and the
+  top-level theorems are not lifted to them.
 * **The assumptions above.** Each is a hypothesis; the stretch goals that
   would discharge them are in
   [issue #10](https://github.com/Roasbeef/btclean/issues/10): the

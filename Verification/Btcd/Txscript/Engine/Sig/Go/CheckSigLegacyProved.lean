@@ -102,7 +102,7 @@ theorem wpOpcodeCheckSigLegacyProved
     (vm opp : Loc) (dataSl : GoSlice) (m : EngineMode) (s : ExecState) (v : SigView)
     (tx : _root_.BtcLean.Tx) (lcs : w64)
     (htap : m.taprootCtx = null) (hprog : m.witnessProgram = slice.nil)
-    (hpol : PolicyOff m.flags) (hsi : 0 ≤ sint.Z m.scriptIdx)
+    (hpol : PolicyOffMinimal m.flags) (hsi : 0 ≤ sint.Z m.scriptIdx)
     (hlcs : sint.Z lcs = (SigEnv.lastCodeSep s : Int))
     (hlcs2 : SigEnv.lastCodeSep s ≤ v.scriptBytes.length)
     (hidx : 0 ≤ sint.Z v.txIdx) (hidx2 : (sint.Z v.txIdx).toNat < tx.body.inputs.val.length)
@@ -193,7 +193,7 @@ theorem wpOpcodeCheckSigLegacyProved
     wp_apply wpCheckPubKeyEncoding vm m.flags m.witnessProgram m.witnessVersion so (ofU8 pk)
       DFrac.discard $$ [$Hf $Hwp $Hwv] as %err ⟨Hf, Hwp, Hwv, -, %Herr⟩
     on_goal 1 => iexact Hpk
-    rw [env_v0, TxscriptCrypto.toU8_ofU8, checkPubKeyEncoding_of_policyOff hpol] at Herr
+    rw [env_v0, TxscriptCrypto.toU8_ofU8, checkPubKeyEncoding_of_policyOffMinimal hpol] at Herr
     change err = interface.nil at Herr
     subst Herr
     wp_auto
@@ -202,7 +202,7 @@ theorem wpOpcodeCheckSigLegacyProved
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
     simp only [eT, eW, eF, Bool.not_false, Bool.true_and, List.length_nil, Nat.lt_one_iff,
-      decide_true, ↓reduceIte, checkPubKeyEncoding_of_policyOff hpol, ModelPost, pushBool,
+      decide_true, ↓reduceIte, checkPubKeyEncoding_of_policyOffMinimal hpol, ModelPost, pushBool,
       pushByteArray]
     isplitr
     · ipureintro; trivial

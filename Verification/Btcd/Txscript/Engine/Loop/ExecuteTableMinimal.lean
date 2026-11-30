@@ -10,8 +10,8 @@ import Txscript.Engine.Loop.TableMinimal
   `dispatch` of every token, under CONST_SCRIPTCODE off, the state
   preconditions `ExecPre`, and `DispatchCoverMinimal` of the opcode's byte on
   the state after counting. Neither the policy cover nor the handler covers
-  ask for the data stack's minimal flag; the `OP_CHECKSIG(VERIFY)` covers in
-  `DispatchCoverMinimal` still include `PolicyOff` (`TableMinimal.lean`).
+  ask for the data stack's minimal flag or the MINIMALDATA bit
+  (`TableMinimal.lean`).
 
   Checked claims:
   * `refines_executeOpcode_tableMinimal`: the statement above.

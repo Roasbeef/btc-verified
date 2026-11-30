@@ -214,7 +214,8 @@ theorem refines_opcodeCheckSig_tapscript
   ihave #Htg := T.globals
   wp_apply wpOpcodeCheckSigTapscript D T C K (SigOps.ofSpend sc annex leaf) vm opp dataSl F.mode s
     (S.view F.extra) (S.tx F.extra) (S.spentOutputs F.extra) (S.prevOutEntries F.extra)
-    leaf hcov.taproot hcov.prog hcov.version hcov.policy hbud (by have := hpre.small; omega)
+    leaf hcov.taproot hcov.prog hcov.version hcov.policy.toMinimal hbud
+    (by have := hpre.small; omega)
     (by rw [hidxZ]; omega) (by rw [hlenS])
     hcov.prevOut hleaf (fun _ => rfl) rfl
     (by
@@ -227,7 +228,7 @@ theorem refines_opcodeCheckSig_tapscript
     iexact Htg)
   have hagree := checkSig_agrees (SigOps.ofSpend sc annex leaf)
     ⟨F.mode.flags, F.mode.dstackMinimal, false, false, true, toU8 (S.view F.extra).scriptBytes⟩
-    ctx s false hcov.policy Hrel.flags
+    ctx s false hcov.policy.toMinimal Hrel.flags
     (by rw [Hrel.sigVersion, sigVersion_tapscript hcov.taproot]; exact ⟨rfl, rfl, rfl⟩)
     hcov.script (by rw [Hrel.sigVersion]; exact hsl)
   simp only [Bool.false_eq_true, ↓reduceIte] at hagree
@@ -319,7 +320,8 @@ theorem refines_opcodeCheckSigVerify_tapscript
   wp_auto
   wp_apply wpOpcodeCheckSigTapscript D T C K (SigOps.ofSpend sc annex leaf) vm opp dataSl F.mode s
     (S.view F.extra) (S.tx F.extra) (S.spentOutputs F.extra) (S.prevOutEntries F.extra)
-    leaf hcov.taproot hcov.prog hcov.version hcov.policy hbud (by have := hpre.small; omega)
+    leaf hcov.taproot hcov.prog hcov.version hcov.policy.toMinimal hbud
+    (by have := hpre.small; omega)
     (by rw [hidxZ]; omega) (by rw [hlenS])
     hcov.prevOut hleaf (fun _ => rfl) rfl
     (by
@@ -332,7 +334,7 @@ theorem refines_opcodeCheckSigVerify_tapscript
     iexact Htg)
   have hagree := checkSig_agrees (SigOps.ofSpend sc annex leaf)
     ⟨F.mode.flags, F.mode.dstackMinimal, false, false, true, toU8 (S.view F.extra).scriptBytes⟩
-    ctx s true hcov.policy Hrel.flags
+    ctx s true hcov.policy.toMinimal Hrel.flags
     (by rw [Hrel.sigVersion, sigVersion_tapscript hcov.taproot]; exact ⟨rfl, rfl, rfl⟩)
     hcov.script (by rw [Hrel.sigVersion]; exact hsl)
   simp only [↓reduceIte, checkSigVerify, bind, Except.bind] at hagree

@@ -16,7 +16,7 @@ import Txscript.Engine.Sig.Go.CheckSigLegacy
   the engine's input index, with the taproot context's annex and tapleaf
   hash; `env` is read from the mode fields and the running script.
 
-  The triple assumes `PolicyOff` of the flag word, a budget of at least
+  The triple assumes `PolicyOffMinimal` of the flag word, a budget of at least
   `-2 ^ 31 + 50` (`tallysigOp` does not wrap), a hash cache holding the BIP341
   sub-hashes (`sigHashesV1`), and `prevOuts` holding the signed input's spent
   output.
@@ -177,7 +177,7 @@ theorem wpOpcodeCheckSigTapscript
     (tx : _root_.BtcLean.Tx) (spent : List _root_.BtcLean.TxOut)
     (outs : List (Option _root_.BtcLean.TxOut)) (leaf : _root_.BtcLean.Hash256)
     (htap : m.taprootCtx ≠ null) (hprog : m.witnessProgram ≠ slice.nil)
-    (hver : m.witnessVersion ≠ W64 0) (hpol : PolicyOff m.flags)
+    (hver : m.witnessVersion ≠ W64 0) (hpol : PolicyOffMinimal m.flags)
     (hbud : -2 ^ 31 + 50 ≤ s.validationWeight) (hsmall : s.stack.length < 2 ^ 30)
     (hidx : 0 ≤ sint.Z v.txIdx) (hspent : spent.length = tx.body.inputs.val.length)
     (hprev : ∀ o, spent[(sint.Z v.txIdx).toNat]? = some o →

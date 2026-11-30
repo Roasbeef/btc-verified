@@ -36,7 +36,7 @@ Checked claims:
   sighash of the script code with the signature removed, with the removal
   flag (`baseResult`).
 * `wpOpcodeCheckSigLegacy`: with no witness program and no taproot context,
-  under `PolicyOff`, `opcodeCheckSig` returns nil exactly when the Go-order
+  under `PolicyOffMinimal`, `opcodeCheckSig` returns nil exactly when the Go-order
   model succeeds, with its stack.
 * `refines_opcodeCheckSig_legacy`, `refines_opcodeCheckSigVerify_legacy`:
   `SigHandlerRefines` (the template plus the precondition `CodeSepInScript`)
@@ -68,7 +68,7 @@ Checked claims:
   whether `vm.hashCache` is set (`ownHashCache`) or built by
   `newTxSigHashes`; assumes some input counts as version 0.
 * `wpOpcodeCheckSigWitnessV0`: with a version 0 witness program and no
-  taproot context, under `PolicyOff`, `opcodeCheckSig` returns nil exactly
+  taproot context, under `PolicyOffMinimal`, `opcodeCheckSig` returns nil exactly
   when the Go-order model succeeds, with its stack; assumes the script code
   is not a P2WPKH program.
 * `refines_opcodeCheckSig_witnessV0`, `refines_opcodeCheckSigVerify_witnessV0`:
@@ -241,6 +241,7 @@ the package-state and cache facts do.
 | `LegacySigCoverMinimal.lean`, `WitnessV0SigCoverMinimal.lean`, `CheckSigAddCoverMinimal.lean` | The covers with `PolicyOffMinimal` in place of `PolicyOff`. |
 | `MultiSigLegacyMinimal.lean`, `MultiSigWitnessV0Minimal.lean`, `CheckSigAddTapscriptMinimal.lean` | The handler triples with MINIMALDATA free. |
 | `MultiSigRefinesMinimal.lean`, `MultiSigWitnessV0RefinesMinimal.lean`, `CheckSigAddRefinesMinimal.lean` | The accept-only refinements. |
+| `RefinesCheckSigLegacyMinimal.lean`, `RefinesCheckSigWitnessV0Minimal.lean`, `TapscriptRefinesMinimal.lean` | `OP_CHECKSIG(VERIFY)` under the covers with `PolicyOffMinimal` (exact); `TapSigCoverMinimal`. |
 | `MinimalAudit.lean` | Axiom audit. |
 
 Checked claims:
@@ -266,6 +267,21 @@ Checked claims:
   `CheckSigAddCoverMinimal` and `TapBudgetFits`, and
   `refines_opcodeCheckSigAdd_strict` under `CheckSigAddCover`.
 
-Not proved here: accept-only theorems for `OP_CHECKSIG(VERIFY)`; their covers
-keep `PolicyOff`. The model-level comparison with the rule is in
+* `TapSigCover.toMinimal`: the tapscript cover implies `TapSigCoverMinimal`.
+* `refines_opcodeCheckSig_legacy_minimal`,
+  `refines_opcodeCheckSigVerify_legacy_minimal`,
+  `refines_opcodeCheckSig_witnessV0_minimal`,
+  `refines_opcodeCheckSigVerify_witnessV0_minimal`,
+  `refines_opcodeCheckSig_tapscript_minimal`,
+  `refines_opcodeCheckSigVerify_tapscript_minimal`: `SigHandlerRefines` (the
+  exact template) on `0xac` and `0xad` under `LegacySigCoverMinimal`,
+  `WitnessV0SigCoverMinimal` and `TapSigCoverMinimal`, with the preconditions
+  and hypotheses of the `PolicyOff` theorems. These handlers pop byte arrays
+  and never read the MINIMALDATA bit; `wpOpcodeCheckSigLegacy`,
+  `wpOpcodeCheckSigLegacyProved`, `wpOpcodeCheckSigWitnessV0`,
+  `wpOpcodeCheckSigTapscript` and the model theorem `checkSig_agrees` now
+  assume `PolicyOffMinimal`, which `PolicyOff` implies.
+
+With these, every byte of the dispatch switch has a theorem with the
+MINIMALDATA bit free. The model-level comparison with the rule is in
 [`../README.md`](../README.md).

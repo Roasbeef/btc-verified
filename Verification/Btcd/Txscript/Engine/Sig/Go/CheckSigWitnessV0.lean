@@ -13,7 +13,7 @@ import Txscript.Engine.Sig.Go.VerifySegwitV0
   (the contracts' parses, `Ecdsa.verifyEncoded false`, and the BIP143 sighash
   of the represented transaction at the engine's input index and input
   amount); `env` is read from the mode fields and the running script. The
-  cover is `PolicyOff` of the flag word.
+  cover is `PolicyOffMinimal` of the flag word.
 
   The proof follows the Go as `wpOpcodeCheckSigLegacy` does, with the second
   case of the verifier switch (`vm.isWitnessVersionActive(0)`):
@@ -108,7 +108,7 @@ theorem wpOpcodeCheckSigWitnessV0
     (tx : _root_.BtcLean.Tx) (spent : List _root_.BtcLean.TxOut) (lcs : w64)
     (htap : m.taprootCtx = null) (hprog : m.witnessProgram ≠ slice.nil)
     (hwv : m.witnessVersion = W64 0)
-    (hpol : PolicyOff m.flags) (hsi : 0 ≤ sint.Z m.scriptIdx)
+    (hpol : PolicyOffMinimal m.flags) (hsi : 0 ≤ sint.Z m.scriptIdx)
     (hlcs : sint.Z lcs = (SigEnv.lastCodeSep s : Int))
     (hlcs2 : SigEnv.lastCodeSep s ≤ v.scriptBytes.length)
     (hp2wpkh : isP2WPKHProgram (v.scriptBytes.drop (SigEnv.lastCodeSep s)) = false)
@@ -204,7 +204,7 @@ theorem wpOpcodeCheckSigWitnessV0
     wp_apply wpCheckPubKeyEncoding vm m.flags m.witnessProgram m.witnessVersion so (ofU8 pk)
       DFrac.discard $$ [$Hf $Hwp $Hwv] as %err ⟨Hf, Hwp, Hwv, -, %Herr⟩
     on_goal 1 => iexact Hpk
-    rw [env_v0, TxscriptCrypto.toU8_ofU8, checkPubKeyEncoding_of_policyOff hpol] at Herr
+    rw [env_v0, TxscriptCrypto.toU8_ofU8, checkPubKeyEncoding_of_policyOffMinimal hpol] at Herr
     change err = interface.nil at Herr
     subst Herr
     wp_auto
@@ -213,7 +213,7 @@ theorem wpOpcodeCheckSigWitnessV0
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
     simp only [eT, eW, eF, Bool.not_false, Bool.true_and, List.length_nil, Nat.lt_one_iff,
-      decide_true, ↓reduceIte, checkPubKeyEncoding_of_policyOff hpol, ModelPost, pushBool,
+      decide_true, ↓reduceIte, checkPubKeyEncoding_of_policyOffMinimal hpol, ModelPost, pushBool,
       pushByteArray]
     isplitr
     · ipureintro; trivial
