@@ -121,3 +121,24 @@ Checked claims:
 `TapSigDeps` (hypotheses): the values of `errInvalidTaprootSigHashType`, `errSigHashSingleNoOutput` and `chainhash.TagTapSighash` (and the tag's bytes) with their read-only points-to facts, and these two errors and `errSigHashInputIndex` non-nil. `TapSigRep` (hypotheses, with a taproot context): the extras hold the cache `newTxSigHashes` builds for the represented transaction and spent outputs (`ownTxSigHashes`), and some input spends a version 1 output (`hasV1Inputs`). `OP_CHECKSIGADD` is proved with MINIMALDATA off.
 
 Why it matters: these close the opcode-handler layer of the engine refinement for the tapscript signature opcodes, on which Taproot script-path validation rests.
+
+## Multisig opcodes in legacy scripts
+
+| Module | Content |
+| --- | --- |
+| `MultiSigStruct.lean` | proofgen-style struct instances for `parsedSigInfo`. |
+| `MultiSigOwn.lean` | `ownKeys`, `ownInfos`: the key slots and signature infos of `opcodeCheckMultiSig`. |
+| `MultiSigLegacy.lean` | `opcodeCheckMultiSig` in a legacy script returns `Sig.checkMultiSig` (`MultiSigPost`). |
+| `MultiSigShape.lean` | A successful `checkMultiSig` run pushes a Boolean and changes only the stack and operation count. |
+| `MultiSigRefines.lean` | `MultiSigPre`; `OP_CHECKMULTISIG`, `OP_CHECKMULTISIGVERIFY` in legacy scripts. |
+| `MultiSigAudit.lean` | Axiom audit of the `MultiSig*` modules. |
+
+Checked claims:
+
+* `wpOpcodeCheckMultiSigLegacy`: with no witness program and no taproot context, under `PolicyOff`, `opcodeCheckMultiSig` returns nil exactly when the Go-order model succeeds, with its data stack and operation count. The proof has one loop invariant per Go loop; the key walk's invariant is that running `multiSigLoop` from the current state gives the walk's result.
+* `checkMultiSig_ok_shape`: a successful model run outside tapscript pushes a Boolean onto a stack at least three items shorter and adds to the operation count.
+* `refines_opcodeCheckMultiSig_legacy`, `refines_opcodeCheckMultiSigVerify_legacy`: `SigHandlerRefines` on `0xae` and `0xaf` under `LegacySigCover`, with the precondition `MultiSigPre` (`CodeSepInScript` and an operation count below `2 ^ 62`), given `SigDeps`, `ScriptCryptoContracts` and a `SigRep`.
+
+The witness v0 mode of the multisig handler is not yet proved.
+
+Why it matters: with these, `OP_CHECKSIG(VERIFY)` and `OP_CHECKMULTISIG(VERIFY)` are proved from Go source to the Lean rule for legacy scripts.
