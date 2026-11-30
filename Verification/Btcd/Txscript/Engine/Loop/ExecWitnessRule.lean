@@ -15,6 +15,11 @@ import Txscript.Engine.Setup.WitnessProgramModel
   * `runScript_witnessProgram_bottom`: a witness program script leaves its
     program on top of the version push, which has at most one byte and is
     true exactly for a version other than 0.
+  * `run_payToWitnessKeyHashScript_error`: the P2WPKH script fails on a key
+    whose HASH160 is not the program.
+  * `okB_verifyWitnessProgram_v0`: a version 0 program reading as false is
+    rejected when the SHA-256 and HASH160 of the witness's last element read
+    as true.
 -/
 
 set_option linter.unusedSectionVars false
@@ -44,6 +49,97 @@ theorem encode_small {k : Nat} (h1 : 1 ≤ k) (h16 : k ≤ 16) :
   simp only [List.reverse_cons, List.reverse_nil, List.nil_append, hk, ↓reduceIte,
     show ¬ ((k : Int) < 0) by omega]
   simp [show k % 256 = k by omega]
+
+open _root_.BtcLean _root_.BtcLean.Script _root_.BtcLean.Script.Interpreter in
+/-- The P2WPKH script `OP_DUP OP_HASH160 <p> OP_EQUALVERIFY OP_CHECKSIG` of a
+20-byte `p`, run before tapscript on the stack `[key, sig]` (top first) with
+no alt stack, conditions or counted opcodes, fails when the HASH160 of `key`
+is not `p`. -/
+theorem run_payToWitnessKeyHashScript_error (ctx : Context) (p key sig : List UInt8)
+    (hp : p.length = 20) (hne : Hash160.hash160 key ≠ p) (s : ExecState)
+    (hs : s.stack = [key, sig]) (hc : s.conditions = []) (hop : s.opCount = 0)
+    (ha : s.altStack = []) (hpre : ctx.sigVersion.isPreTapscript = true) :
+    ∃ e, run ctx (payToWitnessKeyHashScript p) s = .error e := by
+  obtain ⟨st, alt, cs, oc, pos, sep, w⟩ := s
+  simp only at hs hc hop ha
+  subst hs hc hop ha
+  have hpe : pushEncoding p = 0x14 :: p := by
+    simp [pushEncoding, hp]
+  have h76 : Opcode.ofByte 0x76 = .dup := by decide
+  have ha9 : Opcode.ofByte 0xa9 = .hash160 := by decide
+  have h14 : Opcode.ofByte 0x14 = .pushData := by decide
+  have h88 : Opcode.ofByte 0x88 = .equal true := by decide
+  have hr14 : Token.read 0x14 (p ++ [0x88, 0xac]) = some (⟨0x14, p⟩, [0x88, 0xac]) := by
+    simp [Token.read, Token.lengthFieldSize, Token.directPushLength, Serialize.decodeBitVecLE, hp]
+  unfold payToWitnessKeyHashScript
+  rw [hpe]
+  simp only [List.cons_append, List.nil_append]
+  rw [run_cons_of_read _ (by rfl : Token.read 0x76 (0xa9 :: 0x14 :: (p ++ [0x88, 0xac])) =
+    some (⟨0x76, []⟩, 0xa9 :: 0x14 :: (p ++ [0x88, 0xac])))]
+  simp only [step, bind, Except.bind, dispatch, List.length_nil, not_lt_zero, ↓reduceIte,
+    countOpcode, hpre, UInt8.reduceToNat, Nat.reduceLT, decide_true, Bool.and_self, zero_add,
+    Nat.not_ofNat_lt_one, Opcode.isDisabled, h76, Bool.false_eq_true, List.all_nil, execute,
+    applyShuffle, shuffle, checkStackSize, List.length_cons, Nat.reduceAdd, add_zero]
+  rw [run_cons_of_read _ (by rfl : Token.read 0xa9 (0x14 :: (p ++ [0x88, 0xac])) =
+    some (⟨0xa9, []⟩, 0x14 :: (p ++ [0x88, 0xac])))]
+  simp only [step, bind, Except.bind, dispatch, List.length_nil, not_lt_zero, ↓reduceIte,
+    countOpcode, hpre, UInt8.reduceToNat, Nat.reduceLT, decide_true, Bool.and_self, Nat.reduceAdd,
+    Order.lt_two_iff, Nat.not_ofNat_le_one, Opcode.isDisabled, ha9, Bool.false_eq_true,
+    List.all_nil, execute, hashTop, checkStackSize, List.length_cons, zero_add, add_zero]
+  rw [run_cons_of_read _ hr14]
+  simp only [step, bind, Except.bind, dispatch, hp, Nat.reduceLT, ↓reduceIte, countOpcode, hpre,
+    UInt8.reduceToNat, decide_false, Bool.and_false, Bool.false_eq_true, Opcode.isDisabled, h14,
+    List.all_nil, execute, push, checkStackSize, List.length_cons, List.length_nil, zero_add,
+    Nat.reduceAdd, add_zero]
+  rw [run_cons_of_read _ (by rfl : Token.read 0x88 [0xac] = some (⟨0x88, []⟩, [0xac]))]
+  simp [step, dispatch, countOpcode, hpre, h88, execute, equal, bind, Except.bind,
+    Opcode.isDisabled, hne]
+
+open _root_.BtcLean _root_.BtcLean.Script _root_.BtcLean.Script.Interpreter in
+/-- **A version 0 program reading as false is rejected by the rule** when
+the SHA-256 and the HASH160 of the witness's last element both read as true:
+`verifyWitnessProgram` at version 0 does not succeed. -/
+theorem okB_verifyWitnessProgram_v0 (flags : Flags) (ctx : SpendContext)
+    (witness : List (List UInt8)) (p : List UInt8) (b16 : Bool) (hp : castToBool p = false)
+    (hw : ∀ e, witness.getLast? = some e →
+      castToBool (Sha256.sha256 e) = true ∧ castToBool (Hash160.hash160 e) = true) :
+    okB (verifyWitnessProgram flags ctx witness 0 p b16) = false := by
+  unfold verifyWitnessProgram
+  simp only [↓reduceIte]
+  split_ifs with h32 h20 h2
+  · cases hl : witness.getLast? with
+    | none => rfl
+    | some s =>
+      have hne : Sha256.sha256 s ≠ p := fun he => by
+        have := (hw s hl).1
+        rw [he, hp] at this
+        cases this
+      simp [hne, okB]
+  · match witness, h2, hw with
+    | [sig, key], _, hw =>
+      have hne : Hash160.hash160 key ≠ p := by
+        intro he
+        have := (hw key rfl).2
+        rw [he, hp] at this
+        cases this
+      unfold executeWitnessScript
+      simp only [List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append,
+        reduceCtorEq, false_and, ↓reduceIte]
+      split
+      · rfl
+      · unfold eval evalState
+        have hlen : (payToWitnessKeyHashScript p).length = 25 := by
+          simp [payToWitnessKeyHashScript, pushEncoding, h20]
+        rw [hlen]
+        simp only [show ¬ (10000 < 25) by omega, decide_false, Bool.and_false,
+          Bool.false_eq_true, ↓reduceIte]
+        obtain ⟨e, he⟩ := run_payToWitnessKeyHashScript_error ⟨flags, .witnessV0,
+          ctx.signatureChecker none none, payToWitnessKeyHashScript p⟩ p key sig h20 hne
+          (ExecState.initial [key, sig] 0) rfl rfl rfl rfl rfl
+        rw [he]
+        rfl
+  · rfl
+  · rfl
 
 /-- A witness program script, run on fewer than 999 elements, leaves its
 program on top of the version push and the input stack; the version push has

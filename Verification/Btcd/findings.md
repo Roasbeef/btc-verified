@@ -47,7 +47,7 @@ The fork's port of Core's signature parser (findings 3 to 5) is checked against 
 | 27 | `inputAmount` equals the spent amount | Precondition | Assumed by `wpNewEngine` and `newEngine_execute_any` (`hamount`) |
 | 28 | Size bounds on the scriptSig, the input index and the witness | Precondition | Assumed by `newEngine_execute_any` (`hsiglen`, `SpendKinds`) |
 | 29 | Flag conditions: policy flags off; witness bit only with the P2SH bit | Precondition | Assumed by `wpNewEngine` and `newEngine_execute_any` (`PolicyOff`, `hwb`) |
-| 30 | A recorded witness program reads as true | Precondition | Assumed by `newEngine_execute_any` (`hprog`) |
+| 30 | A recorded witness program that reads as false | Precondition | Assumed by `newEngine_execute_any` (`hprog`, `hcommit`) |
 
 ## 1 · Range check on Schnorr `s`, per BIP340
 
@@ -167,6 +167,6 @@ The theorem `newEngine_execute_any` assumes, for a spend whose engine records a 
 
 The Lean rule models every policy flag as off. `wpNewEngine` and `newEngine_execute_any` assume `PolicyOff flags`: the fourteen policy bits of the flag word are clear (`Engine/Flags.lean`), MINIMALDATA, CONST_SCRIPTCODE, MINIMALIF, the discourage bits and CLEANSTACK among them. They also assume `hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true`: the witness bit is set only together with the P2SH bit. The handler, dispatch and `executeOpcode` layers have accept-only forms with MINIMALDATA on (`Engine/README.md`); the loop and the top-level theorems are not stated for them. [Flags](Txscript/Engine/Flags.lean) · [Theorem](Txscript/Engine/Loop/ExecWitnessTop.lean)
 
-## 30 · A recorded witness program reads as true
+## 30 · A recorded witness program that reads as false
 
-The engine records a witness program `(v, p)` when the flags, the scriptSig, the scriptPubKey and the presence of a witness select one (`Setup.recordedProgram`). `newEngine_execute_any` assumes, as stated: for every `v` and `p`, if `recordedProgram flags scriptSig scriptPubKey (witness is non-empty) = some (v, p)` then `castToBool p = true`. The loop proof uses it to relate the engine's order of the scripts to the rule's (`goVerify_eq`). [Theorem](Txscript/Engine/Loop/ExecWitnessTop.lean) · [Engine order](Txscript/Engine/Loop/ExecModel.lean)
+The engine records a witness program `(v, p)` when the flags, the scriptSig, the scriptPubKey and the presence of a witness select one (`Setup.recordedProgram`). The rule checks a true top after the script that leaves the program; the engine calls `verifyWitnessProgram` instead. `newEngine_execute_any` assumes, as stated: if the recorded program is an unwrapped 32-byte version 1 program and the TAPROOT flag is set, then `castToBool p = true` (`hprog`); if it is a version 0 program with `castToBool p = false`, then the SHA-256 and the HASH160 of the witness's last element read as true (`hcommit`). From `hcommit` the rule rejects the program (`okB_verifyWitnessProgram_v0`): a P2WSH witness script would have to hash to `p`, and a P2WPKH key's HASH160 would have to equal `p` for `OP_EQUALVERIFY`, so the engine rejects it too. With the TAPROOT flag off, `verifyWitnessProgram` returns early and the final `CheckErrorCondition` reads the program, as the rule's true-top check does (`done_accept_top`); other programs are checked by the engine itself. [Theorem](Txscript/Engine/Loop/ExecWitnessTop.lean) · [Engine order](Txscript/Engine/Loop/ExecModel.lean)

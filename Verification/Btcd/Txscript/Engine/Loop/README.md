@@ -245,8 +245,7 @@ Checked claims:
   `runScript_p2sh_nil`: the engine's order of the scripts (scriptSig, then
   scriptPubKey, then under BIP16 the redeem script, then the final checks)
   gives the rule's `verifyScript` verdict on every spend that passes
-  `NewEngine`'s checks, assuming the recorded witness program reads as true
-  (`castToBool`).
+  `NewEngine`'s checks.
 * `verdict_eq_sig`, `verdict_eq_pk`, `cont_sig_ok`, `cont_pk_bip16`,
   `cont_redeem_ok`, `finishClean_initial`: the spend's engine-order verdict
   is the continuation of the first stage applied to the run of the first
@@ -310,6 +309,12 @@ Checked claims:
 * `between_witness_run`, `between_witness_end`, `between_sig_w`,
   `between_pk_bip16_w`, `verdict_of_outcome`, `verdict_call`: the pure
   transitions against `goVerify`.
+* `done_accept_top`: with the TAPROOT flag off, `verifyWitnessProgram`
+  returns for an unwrapped 32-byte version 1 program and the final check
+  reads the program, as the rule's true-top check does.
+* `run_payToWitnessKeyHashScript_error`, `okB_verifyWitnessProgram_v0`: a
+  version 0 program reading as false is rejected by the rule when the
+  SHA-256 and HASH160 of the witness's last element read as true.
 
 It assumes, besides the assumptions of `refines_step_end`, the callee
 contracts of `verifyWitnessProgram`, `PolicyOff`, a witness of at most 1,000
@@ -366,10 +371,12 @@ witness bounds.
 `newEngine_execute_any` assumes, besides the assumptions of
 `newEngine_execute` without the restriction to no recorded program: the
 globals `verifyWitnessProgram` reads (`Setup.ownWitnessGlobals`), a recorded
-program of version 0, or of version 1 with 32 bytes outside P2SH, whose bytes
-read as true (the engine-order verdict, `goVerify`, checks a true top of the
-script that leaves the program, as the fork does for every other program),
-with a recorded program a passed hash
+program of version 1 with 32 bytes outside P2SH under the TAPROOT flag whose
+bytes read as true (`hprog`), for a recorded version 0 program reading as
+false the SHA-256 and HASH160 of the witness's last element reading as true
+(`hcommit`; the rule then rejects the program, `okB_verifyWitnessProgram_v0`,
+and so does the engine's hash or `OP_EQUALVERIFY` check), with a recorded
+program a passed hash
 cache or every previous output resolving through the fetcher, and the
 signed input's resolving, and `SpendKinds` (an input index below `2 ^ 63`,
 some input counting as version 0 for a version 0 program and as version 1

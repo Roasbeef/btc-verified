@@ -19,6 +19,8 @@ import Txscript.Engine.Loop.ExecWitnessRule
     `between_witness_end`: the transitions above.
   * `done_accept`, `done_keepBottom`, `done_succeed`: the final check after
     an outcome that runs no script is `true`.
+  * `done_accept_top`: after an `accept`, the final check is whether the
+    program reads as true.
 -/
 
 set_option linter.unusedSectionVars false
@@ -88,7 +90,7 @@ theorem between_sig_w (P : SpendParams) (sc : SpendContext)
       amin := hrel.amin
       witness := hrel.witness
       checks := hrel.checks
-      progTrue := hrel.progTrue
+      falseProg := hrel.falseProg
       witnessEq := hrel.witnessEq
       cleanOff := hrel.cleanOff
       policy := hrel.policy
@@ -180,7 +182,7 @@ theorem between_pk_bip16_w (P : SpendParams) (sc : SpendContext)
       amin := hrel.amin
       witness := hrel.witness
       checks := hrel.checks
-      progTrue := hrel.progTrue
+      falseProg := hrel.falseProg
       witnessEq := hrel.witnessEq
       cleanOff := hrel.cleanOff
       policy := hrel.policy
@@ -306,7 +308,7 @@ theorem between_witness_run (P : SpendParams) (sc : SpendContext)
         amin := hrel.amin
         witness := hrel.witness
         checks := hrel.checks
-        progTrue := hrel.progTrue
+        falseProg := hrel.falseProg
         witnessEq := hrel.witnessEq
         cleanOff := hrel.cleanOff
         policy := hrel.policy
@@ -377,6 +379,16 @@ theorem between_witness_end (P : SpendParams) (sc : SpendContext)
     hone (by rw [← hlen, sint_W64_small _ (by omega)]; omega)]
   simp only [finishClean]
   rcases s.stack with _ | ⟨_, _ | ⟨_, _⟩⟩ <;> rfl
+
+/-- After an `accept` (no taproot context, version 1), the final check on the
+stack the program script left is whether the program reads as true. -/
+theorem done_accept_top (m : EngineMode) (n : w64) (must : Bool) (p x : List UInt8)
+    (htap : m.taprootCtx = null) (hv : m.witnessVersion = W64 1)
+    (hcl : hasFlagBit m.flags flagCleanStack = false) (hidx : ¬ sint.Z m.scriptIdx < sint.Z n) :
+    checkErrorB m n must true [p, x] = castToBool p := by
+  rw [checkErrorB_top m n must [p, x] htap
+    (fun h => absurd (hv.symm.trans h.2) (by decide)) hcl hidx]
+  simp [topTrue]
 
 /-- After an `accept` (no taproot context, version 1), the final check on the
 stack the program script left is `true`. -/

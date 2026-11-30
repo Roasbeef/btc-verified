@@ -815,3 +815,14 @@ every caller has. `lake build GoProof` passes (3,097 jobs).
 `ScriptBuilderContract` structure, the `builder` and `builderSpec` fields of
 `ExecHyps` and the matching parameters of `wpBuildWitnessProgram` and
 `wpNewEngine` are removed. `lake build GoProof` passes (3,097 jobs).
+
+**Recorded programs that read as false.** `hprog` no longer covers version 0
+programs or the TAPROOT flag off. With the flag off, `verifyWitnessProgram`
+returns early for an unwrapped 32-byte version 1 program and the final
+`CheckErrorCondition` reads the program, as the rule's true-top check does
+(`done_accept_top`, used in `witness_join`). For a version 0 program reading
+as false the theorem now assumes `hcommit`: the SHA-256 and the HASH160 of
+the witness's last element read as true. From it the rule rejects the program
+(`okB_verifyWitnessProgram_v0`, through `run_payToWitnessKeyHashScript_error`
+for P2WPKH), and the loop state carries `StageRel.falseProg` in place of
+`progTrue`. `lake build GoProof` passes (3,097 jobs).

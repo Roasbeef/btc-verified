@@ -22,9 +22,14 @@ import Txscript.Engine.Loop.ExecWitnessLoop
     verification contracts, the key path's parse checks);
   * the globals `verifyWitnessProgram` reads (`Setup.ownWitnessGlobals`);
   * the caller facts of `wpNewEngine`;
-  * a recorded program of version 0, or of version 1 with 32 bytes outside
-    P2SH, reads as true (`castToBool`); every other recorded program is
-    checked by the engine itself;
+  * a recorded program of version 1 with 32 bytes outside P2SH under the
+    TAPROOT flag reads as true (`castToBool`);
+  * for a recorded version 0 program reading as false, the SHA-256 and the
+    HASH160 of the witness's last element read as true. The rule then
+    rejects the program (`okB_verifyWitnessProgram_v0`): a P2WSH script
+    must hash to the program and a P2WPKH key's HASH160 must equal it. Every
+    other recorded program is checked by the engine itself (with the TAPROOT
+    flag off, the final check reads the 32-byte program);
   * with a recorded program, the hash cache is passed or every previous
     output resolves through the fetcher, and the signed input's resolves;
   * `SpendKinds` of the spend (`ExecWitnessLoop.lean`). In the `scriptCheck`
@@ -532,8 +537,10 @@ variable [FuncUnfold txscript.v2.extractAnnex [] txscript.v2.extractAnnex.impl]
 variable [FuncUnfold txscript.v2.payToPubKeyHashScript [] txscript.v2.payToPubKeyHashScript.impl]
 
 /-- **`NewEngine` then `Execute`, for every spend** (module header). Under the
-hypotheses `H`, the caller facts of `wpNewEngine`, a recorded program reading
-as true, with a recorded program the cache passed or every previous output
+hypotheses `H`, the caller facts of `wpNewEngine`, an unwrapped 32-byte
+version 1 program under the TAPROOT flag reading as true, for a version 0
+program reading as false the SHA-256 and HASH160 of the witness's last
+element reading as true, with a recorded program the cache passed or every previous output
 resolving (and the signed input's resolving), and `SpendKinds`: `NewEngine`
 either returns a non-`nil` error, and then `verifyScript` fails the spend; or
 returns `nil` and an engine `vm` on which `vm.Execute()` returns an error
@@ -553,9 +560,15 @@ theorem newEngine_execute_any (H : ExecHyps GF)
     (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
     (hprog : ∀ v p, Setup.recordedProgram flags inp.scriptSig.code.val (toU8 pkBytes)
       (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) = some (v, p) →
-      (v = 0 ∨ (v = 1 ∧ p.length = 32 ∧ (hasFlagBit flags flagBip16 &&
-        _root_.BtcLean.Script.isPayToScriptHash (toU8 pkBytes)) = false)) →
-        _root_.BtcLean.Script.castToBool p = true)
+      v = 1 → p.length = 32 → (hasFlagBit flags flagBip16 &&
+        _root_.BtcLean.Script.isPayToScriptHash (toU8 pkBytes)) = false →
+      hasFlagBit flags flagTaproot = true → _root_.BtcLean.Script.castToBool p = true)
+    (hcommit : ∀ p, Setup.recordedProgram flags inp.scriptSig.code.val (toU8 pkBytes)
+      (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) = some (0, p) →
+      _root_.BtcLean.Script.castToBool p = false →
+      ∀ e, (tx.inputWitness (sint.Z idx).toNat).getLast? = some e →
+        _root_.BtcLean.Script.castToBool (_root_.BtcLean.Sha256.sha256 e) = true ∧
+        _root_.BtcLean.Script.castToBool (_root_.BtcLean.Hash160.hash160 e) = true)
     (hres : Setup.recordedProgram flags inp.scriptSig.code.val (toU8 pkBytes)
         (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) ≠ none →
       (hashCache ≠ null ∨ Setup.AllResolve lookup tx) ∧ (lookup inp.prevout).isSome)
@@ -602,7 +615,24 @@ theorem newEngine_execute_any (H : ExecHyps GF)
     hEqual H.crypto (Setup.lockTimeRep _) H.deps H.tapDeps H.sighash
     (Setup.sigRep _) (Setup.hashCacheRep _) (Setup.tapSigRep _)
   have hready := ready_of_frame (sc := ⟨spent, (sint.Z idx).toNat, tx⟩) Hfr rfl hagree hinp hres
-  have hf := loopFacts_initial_any (sc := ⟨spent, (sint.Z idx).toNat, tx⟩) Hfr hpol hprog hready
+  have hfalse : ∀ v p, Setup.recordedProgram flags inp.scriptSig.code.val (toU8 pkBytes)
+      (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) = some (v, p) →
+      _root_.BtcLean.Script.castToBool p = false →
+      (v = 0 → okB (_root_.BtcLean.Script.verifyWitnessProgram (flagsOf flags)
+        ⟨spent, (sint.Z idx).toNat, tx⟩ (tx.inputWitness (sint.Z idx).toNat) 0 p
+        (hasFlagBit flags flagBip16 &&
+          _root_.BtcLean.Script.isPayToScriptHash (toU8 pkBytes))) = false) ∧
+      ¬ (v = 1 ∧ p.length = 32 ∧ (hasFlagBit flags flagBip16 &&
+          _root_.BtcLean.Script.isPayToScriptHash (toU8 pkBytes)) = false ∧
+        hasFlagBit flags flagTaproot = true) := by
+    intro v p h hf
+    refine ⟨fun h0 => ?_, fun ⟨h1, h2, h3, h4⟩ => ?_⟩
+    · subst h0
+      exact okB_verifyWitnessProgram_v0 _ _ _ _ _ hf (hcommit p h hf)
+    · rw [hprog v p h h1 h2 h3 h4] at hf
+      cases hf
+  have hf := loopFacts_initial_any (sc := ⟨spent, (sint.Z idx).toNat, tx⟩) Hfr hpol hfalse
+    hready
   ihave HR := ownReady_of_started_any (sc := ⟨spent, (sint.Z idx).toNat, tx⟩) vm tbl Hfr hf
     $$ [Hst Htbl]
   · isplitl [Hst]
@@ -647,9 +677,16 @@ theorem newEngine_execute_any_scriptCheck (H : ExecHyps GF)
     (hprog : ∀ v p, Setup.recordedProgram flags inp.scriptSig.code.val
       coin.output.scriptPubKey.code.val (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) =
         some (v, p) →
-      (v = 0 ∨ (v = 1 ∧ p.length = 32 ∧ (hasFlagBit flags flagBip16 &&
-        _root_.BtcLean.Script.isPayToScriptHash coin.output.scriptPubKey.code.val) = false)) →
-        _root_.BtcLean.Script.castToBool p = true)
+      v = 1 → p.length = 32 → (hasFlagBit flags flagBip16 &&
+        _root_.BtcLean.Script.isPayToScriptHash coin.output.scriptPubKey.code.val) = false →
+      hasFlagBit flags flagTaproot = true → _root_.BtcLean.Script.castToBool p = true)
+    (hcommit : ∀ p, Setup.recordedProgram flags inp.scriptSig.code.val
+      coin.output.scriptPubKey.code.val (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) =
+        some (0, p) →
+      _root_.BtcLean.Script.castToBool p = false →
+      ∀ e, (tx.inputWitness (sint.Z idx).toNat).getLast? = some e →
+        _root_.BtcLean.Script.castToBool (_root_.BtcLean.Sha256.sha256 e) = true ∧
+        _root_.BtcLean.Script.castToBool (_root_.BtcLean.Hash160.hash160 e) = true)
     (hres : Setup.recordedProgram flags inp.scriptSig.code.val
         coin.output.scriptPubKey.code.val (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) ≠ none →
       (hashCache ≠ null ∨ Setup.AllResolve lookup tx) ∧ (lookup inp.prevout).isSome)
@@ -691,7 +728,7 @@ theorem newEngine_execute_any_scriptCheck (H : ExecHyps GF)
   iintro %Φ Hpre HΦ
   iapply (newEngine_execute_any H pk (ofU8 coin.output.scriptPubKey.code.val) m tbl stagL stagB
     tx idx flags sigCache hashCache amount ii lookup inp _ hspent hagree hpos hinp hsiglen hamount
-    hpol hwb (by rw [hpkU]; exact hprog) (by rw [hpkU]; exact hres)
+    hpol hwb (by rw [hpkU]; exact hprog) (by rw [hpkU]; exact hcommit) (by rw [hpkU]; exact hres)
     (by rw [hpkU]; exact hk)) $$ [$Hpre]
   inext
   iintro %vm %err Hpost

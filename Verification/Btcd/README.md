@@ -240,9 +240,16 @@ a field of the structure `ExecHyps`
 * **Size bounds.** A scriptSig shorter than `2 ^ 31` bytes; an input index
   below `2 ^ 63`; a witness of at most 1,000 items whose Go size plus 50 is
   below `2 ^ 31`.
-* **A recorded witness program reads as true.** For every `(v, p)` that
+* **Recorded witness programs that read as false.** For every `(v, p)` that
   `recordedProgram` gives for the flags, scriptSig, scriptPubKey and witness
-  presence, the theorem assumes `castToBool p = true`.
+  presence: for an unwrapped 32-byte version 1 program under the TAPROOT
+  flag, the theorem assumes `castToBool p = true` (`hprog`); for a version 0
+  program with `castToBool p = false`, it assumes that the SHA-256 and the
+  HASH160 of the witness's last element read as true (`hcommit`), which
+  excludes a hash preimage of an all-zero (or negative-zero) program. The
+  rule then rejects the program (`okB_verifyWitnessProgram_v0`). Every other
+  recorded program needs no assumption; with the TAPROOT flag off, the final
+  check reads the 32-byte program (`done_accept_top`).
 * **The Go semantics.** Perennial's Go instruction semantics and the type and
   `FuncUnfold` assumptions are typeclass parameters, and Goose's translation is
   trusted, as for the finality proof.
