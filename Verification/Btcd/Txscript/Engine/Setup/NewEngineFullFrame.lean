@@ -71,7 +71,7 @@ theorem expectedEntries_signed (program : Option (Nat × List UInt8)) (cp : Bool
   unfold expectedEntries
   cases cp
   · simp [inputLookups, hinp]
-  · simp [onlyLookup, List.getElem?_set, hk]
+  · simp [onlyLookup, hk]
 
 /-- The Go-side values of the engine `NewEngine` returns for the scriptSig
 `sig`, the scriptPubKey bytes `pkBytes`, the flag word `word`, whether the input has
