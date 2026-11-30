@@ -73,6 +73,7 @@ theorem between_sig_w (P : SpendParams) (sc : SpendContext)
   exact {
     scriptAt := rfl
     ctxScript := rfl
+    nonempty := by assumption
     stack := rfl
     alt := rfl
     cond := hcond
@@ -90,6 +91,7 @@ theorem between_sig_w (P : SpendParams) (sc : SpendContext)
       progTrue := hrel.progTrue
       witnessEq := hrel.witnessEq
       cleanOff := hrel.cleanOff
+      policy := hrel.policy
       wpNone := fun _ => htap
       facts := ⟨rfl, htap, rfl, rfl, rfl, rfl, runScript_of_run P _ _ _ hfin⟩ }
     verdict := hver.trans (cont_sig_ok P s)
@@ -155,6 +157,7 @@ theorem between_pk_bip16_w (P : SpendParams) (sc : SpendContext)
   exact {
     scriptAt := rfl
     ctxScript := rfl
+    nonempty := by assumption
     stack := hs'.1
     alt := hs'.2.1
     cond := hs'.2.2.1
@@ -172,6 +175,7 @@ theorem between_pk_bip16_w (P : SpendParams) (sc : SpendContext)
       progTrue := hrel.progTrue
       witnessEq := hrel.witnessEq
       cleanOff := hrel.cleanOff
+      policy := hrel.policy
       wpNone := fun _ => htap
       facts := ⟨rfl, htap, hb, ⟨redeem, [], rfl, rfl, rfl, rfl⟩, rfl, h0⟩ }
     verdict := hver'
@@ -271,6 +275,7 @@ theorem between_witness_run (P : SpendParams) (sc : SpendContext)
     exact {
       scriptAt := hk
       ctxScript := rfl
+      nonempty := he
       stack := hs.1
       alt := hs.2.1
       cond := hs.2.2.1
@@ -288,6 +293,7 @@ theorem between_witness_run (P : SpendParams) (sc : SpendContext)
         progTrue := hrel.progTrue
         witnessEq := hrel.witnessEq
         cleanOff := hrel.cleanOff
+        policy := hrel.policy
         wpNone := fun h => by rw [hw] at h; cases h
         facts := by
           refine ⟨by simp only [nextFrame]; rw [hkz]; omega, by simp only [nextFrame]; omega,

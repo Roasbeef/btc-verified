@@ -1279,7 +1279,15 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
           posLe := by simp [TokenizerState.init]
           notFailed := by simp [TokenizerState.init]
           short := by simpa [nextFrame, TokenizerState.init] using hsl31
-          tokenizes := by rw [hcs]; exact hN.tokenizes }
+          tokenizes := by rw [hcs]; exact hN.tokenizes
+          viewScript := by rw [hcs]; exact TxscriptCrypto.toU8_ofU8 script
+          pending := by
+            simp only [TokenizerState.init, TokenizerState.remaining, List.drop_zero]
+            intro h; apply hN.nonempty; simpa [TxscriptCrypto.ofU8] using h
+          remTok := by
+            simp only [TokenizerState.init, TokenizerState.remaining, List.drop_zero,
+              TxscriptCrypto.toU8_ofU8]
+            exact hN.tokenizes }
     · -- past the last script
       unfold ownDoneAt
       icases Hfin with ⟨%m, %scr, %must, %st, %lw, Hm, Hscripts, Hmust, Hds, Hlcs, %Hdf⟩
