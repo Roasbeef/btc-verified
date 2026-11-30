@@ -20,10 +20,15 @@ are those of the [findings register](../../findings.md).
 | `LegacyBody.lean` | The legacy copy as a Lean `TxBody`, and the proof that its encoding is the rule's legacy preimage. |
 | `LegacySighash.lean` | `calcSignatureHash` for `SIGHASH_SINGLE` with no output at the index. |
 | `LegacyHash.lean` | `calcSignatureHash` for every hash type. |
+| `ContractsProved.lean` | `SighashContracts.ofSnapshot`: the structure with its three `standard.go` template tests proved from the translated bodies. |
 | `Audit.lean` | Axiom audit. |
 
 Checked claims:
 
+* `SighashContracts.ofSnapshot` (`ContractsProved.lean`): the three
+  `standard.go` fields of `SighashContracts` (`isWitnessPubKeyHashScript`,
+  `extractWitnessPubKeyHash`, `isWitnessTaprootScript`) are proved from the
+  translated bodies (`Engine/Setup/WitnessContractsProved.lean`).
 * `wpCalcHashPrevOuts`, `wpCalcHashSequence`, `wpCalcHashOutputs`,
   `wpCalcHashInputAmounts`, `wpCalcHashInputScripts` (`Hashcache.lean`): each
   helper returns the BIP341 sub-hash of the Lean rule (`Taproot.shaPrevouts`,

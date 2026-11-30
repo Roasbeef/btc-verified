@@ -85,9 +85,11 @@ dependency package, `Base` (names, type descriptors, constants), one module of
 function bodies per Go file, and `Types` (structures and per-type
 assumptions); `TxscriptGoose.lean` is the umbrella. [Snapshot](TxscriptGoose.lean) · [Left out](TxscriptGoose/Dropped.txt)
 
-The snapshot is of the fork at `520cb47`: about 26.3K lines, 239 txscript
-function bodies and 19 modules, with 38 declarations dropped by the generator
-and listed in `Dropped.txt`. Goose rejected nothing. Exactly eight boundary
+The snapshot is of the fork at `c4632ee`: about 26.8K lines, 251 txscript
+function bodies and 20 modules, with 38 declarations dropped by the generator
+and listed in `Dropped.txt`. Besides the spend-path files, the generator
+translates the `standard.go`, `pkscript.go` and `taproot.go` declarations the
+spend path calls or names (`SPEND_PATH_DECLS`). Goose rejected nothing. Exactly eight boundary
 function bodies are absent because they call btcec, secp256k1 or ripemd160:
 `Ripemd160`, `ECDSAPubKeyParses`, `ECDSAVerifyRS`, `SchnorrPubKeyParse`,
 `SchnorrSignatureParse`, `SchnorrVerify`, `TaprootOutputKey` and

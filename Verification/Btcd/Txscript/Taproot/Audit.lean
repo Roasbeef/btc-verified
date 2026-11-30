@@ -1,5 +1,6 @@
 import Txscript.Taproot.Commitment
 import Txscript.Taproot.KeySpend
+import Txscript.Taproot.ContractsProved
 import Lean
 
 /-!
@@ -10,9 +11,10 @@ import Lean
   `Quot.sound`, plus the natively checked `bv_decide` certificates that the
   repository's own codec proofs record (`AGENTS.md`). The trusted contracts
   (`TaprootVerifyContracts`, `ScriptCryptoContracts`, `SighashContracts`,
-  `BytesEqualContract`, and for the key path `SigDeps` and `TapSigDeps`) and
-  the instance arguments for the opaque `TapscriptLeafVersion` are parameters
-  of the theorems that use them, never axioms.
+  `BytesEqualContract`, and for the key path `SigDeps` and `TapSigDeps`) are
+  parameters of the theorems that use them, never axioms;
+  `TaprootVerifyContracts.ofSnapshot` supplies its constant and leaf-version
+  fields by proof.
 -/
 
 open Lean Elab Command in
@@ -21,6 +23,7 @@ run_cmd do
   for name in [``Perennial.TxscriptTaproot.tapLeafHash_eq_taggedHashBytes,
       ``Perennial.TxscriptTaproot.tapBranchHash_eq_taggedHashBytes,
       ``Perennial.TxscriptTaproot.TaprootVerifyContracts.val_leafOfByte,
+      ``Perennial.TxscriptTaproot.TaprootVerifyContracts.leafByte_eq,
       ``Perennial.TxscriptTaproot.bytesLe_toU8_iff,
       ``Perennial.TxscriptTaproot.compareResult_pos_iff,
       ``Perennial.TxscriptTaproot.wpTapLeafHash,
@@ -39,7 +42,13 @@ run_cmd do
       ``Perennial.TxscriptTaproot.tweakPubKey_eq_none_of_outcome,
       ``Perennial.TxscriptTaproot.goScriptPath_iff,
       ``Perennial.TxscriptTaproot.wpVerifyTaprootLeafCommitmentFields,
-      ``Perennial.TxscriptTaproot.wpTaprootSigVerifierVerify] do
+      ``Perennial.TxscriptTaproot.wpTaprootSigVerifierVerify,
+      ``Perennial.TxscriptTaproot.controlBlockBaseSize_eq,
+      ``Perennial.TxscriptTaproot.controlBlockNodeSize_eq,
+      ``Perennial.TxscriptTaproot.controlBlockMaxSize_eq,
+      ``Perennial.TxscriptTaproot.val_tapscriptLeafVersion,
+      ``Perennial.TxscriptTaproot.TaprootVerifyContracts.ofSnapshot,
+      ``Perennial.TxscriptTaproot.ofSnapshot_leafByte] do
     let axioms ← liftCoreM (collectAxioms name)
     -- The repository's codec laws (`BtcVerified.CompactSize`) carry
     -- `bv_decide` certificates; they reach these theorems through the `Codec`

@@ -4,7 +4,7 @@ The opcode-handler theorems of `Engine/` are stated over abstract
 interfaces: a tokenizer `TokenizerRep`, engine extras `ExtrasRep`, and the
 views `LockTimeRep`, `SigRep`, `HashCacheRep` and `TapSigRep` over them. This
 directory gives each one a concrete instance over the fork's real `Engine`
-struct (snapshot of fork commit `520cb47`), proves the previous-output
+struct (snapshot of fork commit `c4632ee`), proves the previous-output
 helpers `NewEngine` calls, and proves the first three rejections of
 `NewEngine` itself.
 
@@ -108,7 +108,9 @@ script judgment the fork-choice stack's block validity uses.
 | --- | --- |
 | `WitnessParse.lean` | Lean transcriptions of the `standard.go` template tests and their equality with the rule's tests. |
 | `NewEngineRule.lean` | The rule fails every spend `NewEngine`'s size, parse, P2SH push-only and native-malleation checks reject. |
-| `WitnessContracts.lean` | Contracts for the `standard.go`/`scriptbuilder.go` helpers the snapshot lacks. |
+| `WitnessContracts.lean` | Contracts for the `standard.go`/`scriptbuilder.go` helpers, stated against the transcriptions. |
+| `WitnessContractsProved.lean` | The `standard.go` contracts (and the sighash code's three template tests) proved from the translated bodies. |
+| `CanonicalPush.lean` | `canonicalDataPushScript`, the canonical push `NewEngine` compares a nested scriptSig with. |
 | `WitnessDetect.lean` | `IsWitnessProgram`, `ExtractWitnessProgramInfo`. |
 | `WitnessBuild.lean` | `buildOutcome` and `wpBuildWitnessProgram`. |
 | `WitnessRule.lean` | `buildWitnessProgram` rejections are rule failures; nested detection from the final push agrees with the stack top. |
@@ -117,11 +119,15 @@ script judgment the fork-choice stack's block validity uses.
 | `WitnessKeySpend.lean` | `verifyTaprootKeySpend` and its agreement with `checkSchnorrSignature`. |
 | `WitnessAudit.lean` | Axiom audit (`lake build Txscript.Engine.Setup.WitnessAudit`). |
 
-The snapshot does not translate `standard.go` or `scriptbuilder.go`; their
-helpers are assumed as triples against Lean transcriptions of the Go source
-(`WitnessContracts.lean`), and the transcriptions are proved equal to the
-rule's `witnessProgram?`, `isPayToScriptHash`, `Taproot.annex?`,
-`payToWitnessKeyHashScript` and `pushEncoding` (`WitnessParse.lean`).
+The helpers of `standard.go` are stated as triples against Lean
+transcriptions of the Go source (`WitnessContracts.lean`), and the
+transcriptions are proved equal to the rule's `witnessProgram?`,
+`isPayToScriptHash`, `Taproot.annex?`, `payToWitnessKeyHashScript` and
+`pushEncoding` (`WitnessParse.lean`). The snapshot translates those helpers
+(fork commit `c4632ee`), and `WitnessContractsProved.lean` proves each
+contract from the bodies, except `ScriptBuilderContract`: the script builder
+is not translated, and `NewEngine` builds its canonical push with
+`canonicalDataPushScript` (`CanonicalPush.lean`).
 
 Checked claims:
 
@@ -131,6 +137,16 @@ Checked claims:
   `verifyScript_scriptSig_unparsed`, `verifyScript_scriptPubKey_unparsed`,
   `verifyScript_p2sh_notPushOnly`, `verifyScript_witnessMalleated`.
 * `wpIsWitnessProgram`, `wpExtractWitnessProgramInfo`.
+* `isScriptHashScriptContract_holds`, `isWitnessProgramScriptContract_holds`,
+  `extractWitnessProgramInfoContract_holds`, `isAnnexedWitnessContract_holds`,
+  `extractAnnexContract_holds`, `payToPubKeyHashScriptContract_holds`: the
+  contracts hold of the translated bodies; `wpExtractWitnessProgramInfoBody`:
+  `extractWitnessProgramInfo` computes the rule's `witnessProgram?`;
+  `isWitnessPubKeyHashScriptContract_holds`,
+  `extractWitnessPubKeyHashContract_holds`,
+  `isWitnessTaprootScriptContract_holds`: the sighash code's template tests.
+* `wpCanonicalDataPushScript`: for data of 2 to 75 bytes, the canonical push
+  is the length byte followed by the data.
 * `wpBuildWitnessProgram`: the method computes `buildOutcome`;
   `verifyScript_error_of_buildOutcome`: under WITNESS each of its rejections
   fails the rule; `top_witnessProgram?_eq_finalData`: for a push-only

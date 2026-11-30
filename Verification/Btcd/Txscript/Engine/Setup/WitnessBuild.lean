@@ -1,4 +1,5 @@
 import Txscript.Engine.Setup.WitnessDetect
+import Txscript.Engine.Setup.CanonicalPush
 import Txscript.Tokenizer.FinalData
 import TxscriptScriptNum
 
@@ -23,9 +24,13 @@ import TxscriptScriptNum
 
   Snapshot bodies unfolded: `Engine.buildWitnessProgram` (`Engine.lean`),
   `IsWitnessProgram`, `ExtractWitnessProgramInfo`, `IsPushOnlyScript`,
-  `finalOpcodeData`, `MakeScriptTokenizer`, `scriptError`; assumed: the
-  contracts of `WitnessContracts.lean`, `bytes.Equal` (`BytesEqualContract`),
-  and the tokenizer's two `binary.LittleEndian` contracts.
+  `finalOpcodeData`, `MakeScriptTokenizer`, `scriptError`,
+  `canonicalDataPushScript` (`CanonicalPush.lean`); taken as hypotheses: the
+  contracts `IsWitnessProgramScriptContract` and
+  `ExtractWitnessProgramInfoContract` (proved from the snapshot in
+  `WitnessContractsProved.lean`), `bytes.Equal` (`BytesEqualContract`), and
+  the tokenizer's two `binary.LittleEndian` contracts. The
+  `ScriptBuilderContract` parameter is no longer used by the proof.
 
   Checked claims:
   * `wpBuildWitnessProgram`: the method returns a `nil` error exactly when
@@ -93,6 +98,8 @@ variable [FuncUnfold txscript.v2.finalOpcodeData [] txscript.v2.finalOpcodeData.
 variable [FuncUnfold txscript.v2.IsWitnessProgram [] txscript.v2.IsWitnessProgram.impl]
 variable [FuncUnfold txscript.v2.ExtractWitnessProgramInfo []
   txscript.v2.ExtractWitnessProgramInfo.impl]
+variable [FuncUnfold txscript.v2.canonicalDataPushScript []
+  txscript.v2.canonicalDataPushScript.impl]
 
 local notation "engineField" => structFieldRef txscript.v2.Engine
 
@@ -115,6 +122,9 @@ local macro "finish_noProgram" : tactic => `(tactic| (
     iframe
     ipureintro; simp [interface.mkOk]))
 
+-- `hBuilder` is kept so the statement is unchanged; the body now builds the
+-- canonical push with `canonicalDataPushScript` and does not reach the builder.
+set_option linter.unusedVariables false in
 /-- For the fork's opcode table, a read-only scriptSig shorter than `2 ^ 31`
 bytes and a read-only scriptPubKey, `vm.buildWitnessProgram(scriptSig,
 scriptPubKey, hasWitness)` leaves `vm.bip16` unchanged and: when
@@ -228,15 +238,13 @@ theorem wpBuildWitnessProgram (le16 : LittleEndianUint16Spec (GF := GF))
                 wp_auto
                 have hrl := length_of_witnessProgram? hwr
                 simp only [TxscriptCrypto.toU8, List.length_map] at hrl
-                wp_apply hBuilder.newBuilder as %b Hbld
-                wp_apply hBuilder.addData b [] d out DFrac.discard (by omega) (by omega)
-                  (by simp; omega) $$ [$Hbld $Hd2] as ⟨Hbld, -⟩
-                wp_apply hBuilder.script b _ $$ [$Hbld] as %r Hr
+                wp_apply wpCanonicalDataPushScript d out DFrac.discard (by omega) (by omega)
+                  $$ [$Hd2] as %r ⟨Hr, -⟩
                 wp_apply hEqual sig r DFrac.discard (DFrac.own 1) sigBytes _ $$ [$Hsig $Hr]
                   as ⟨-, Hr⟩
-                have hcan : decide (sigBytes = ofU8 ([] ++ goCanonicalPush (toU8 out))) =
+                have hcan : decide (sigBytes = ofU8 (goCanonicalPush (toU8 out))) =
                     decide (toU8 sigBytes = pushEncoding (toU8 out)) := by
-                  rw [List.nil_append, goCanonicalPush_eq (by simp; omega)]
+                  rw [goCanonicalPush_eq (by simp; omega)]
                   apply decide_eq_decide.mpr
                   constructor
                   · rintro rfl; exact TxscriptCrypto.toU8_ofU8 _

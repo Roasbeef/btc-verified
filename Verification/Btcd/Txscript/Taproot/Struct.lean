@@ -10,10 +10,9 @@ import Txscript.Taproot.Contracts
   form Goose's `proofgen` emits, proved by the tactics it emits (as
   `Txscript/Sighash/Struct.lean` does for the wire structs).
 
-  The `leafVersion` field has the opaque type `TapscriptLeafVersion`, so the
-  instances take that type's points-to and its `IntoValTypedUnderlying` as
-  instance arguments: these are what the snapshot would provide had it
-  translated `taproot.go`, and the theorems of this directory assume them.
+  The `leafVersion` field has the type `TapscriptLeafVersion`, which the
+  snapshot translates as `w8`, so its points-to and typed-value instances are
+  the byte ones.
 -/
 
 set_option linter.unusedSectionVars false
@@ -30,9 +29,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [txscript.v2.TapscriptLeafVersion.TypeAssumptions]
-variable [TypedPointsto (GF := GF) txscript.v2.TapscriptLeafVersion]
-variable [IntoValTypedUnderlying (GF := GF) txscript.v2.TapscriptLeafVersion
-  txscript.v2.TapscriptLeafVersion.underlying]
 variable [txscript.v2.controlBlockFields.TypeAssumptions]
 
 /-- Points-to of a `controlBlockFields`: one points-to per field (Goose
