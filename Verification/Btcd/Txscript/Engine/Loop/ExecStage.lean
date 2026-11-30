@@ -66,12 +66,13 @@ def legacyCtx (P : SpendParams) (script : List UInt8) : Context :=
   ⟨P.flags, .base, P.chk, script⟩
 
 /-- What follows the scriptPubKey (module header): under BIP16 a true top and
-the redeem stage, otherwise the recorded witness program or a true top. -/
+the redeem stage, otherwise a true top and then the recorded witness program,
+if any. -/
 def afterPk (P : SpendParams) (st0 st1 : List (List UInt8)) : Bool :=
   if P.bip16 then topTrue st1 && goRedeem P.flags P.sc P.witness P.wp st0
   else
     match P.wp with
-    | some (v, p) => okB (verifyWitnessProgram P.flags P.sc P.witness v p false)
+    | some (v, p) => topTrue st1 && okB (verifyWitnessProgram P.flags P.sc P.witness v p false)
     | none => topTrue st1
 
 end SpendParams
@@ -115,7 +116,8 @@ def Stage.cont (P : SpendParams) : Stage → Except ScriptError ExecState → Bo
     | .error _ => false
     | .ok s =>
       match P.wp with
-      | some (v, p) => okB (verifyWitnessProgram P.flags P.sc P.witness v p true)
+      | some (v, p) =>
+        topTrue s.stack && okB (verifyWitnessProgram P.flags P.sc P.witness v p true)
       | none => topTrue s.stack
   | .witness, r => finishClean r
 
@@ -173,7 +175,8 @@ theorem cont_pk_bip16 (P : SpendParams) (hb : P.bip16 = true) (redeem : List UIn
 stack and the recorded program. -/
 theorem cont_redeem_ok (P : SpendParams) (st0 : List (List UInt8)) (s : ExecState) :
     (Stage.redeem st0).cont P (.ok s) = match P.wp with
-      | some (v, p) => okB (verifyWitnessProgram P.flags P.sc P.witness v p true)
+      | some (v, p) =>
+        topTrue s.stack && okB (verifyWitnessProgram P.flags P.sc P.witness v p true)
       | none => topTrue s.stack := rfl
 
 /-- An empty witness script leaves the clean-stack check on its initial

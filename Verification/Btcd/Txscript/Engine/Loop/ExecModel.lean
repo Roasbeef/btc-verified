@@ -18,9 +18,9 @@ import Txscript.Engine.Setup.NewEngineFullRule
   first, then the native witness program, then P2SH, then the unexpected
   witness check. `goVerify` is the engine's order as a Lean function, with
   `verifyWitnessProgram` taken as the rule's (the witness layer is related to
-  the rule separately), and `goVerify_eq` shows it gives the rule's verdict on
-  every spend that passes `NewEngine`'s checks (`NewEngineChecks`), assuming
-  the recorded witness program reads as true (`castToBool`).
+  the rule separately) after a true top of the script that leaves the
+  program, and `goVerify_eq` shows it gives the rule's verdict on every spend
+  that passes `NewEngine`'s checks (`NewEngineChecks`).
 
   `runScript` is one script run from its start the way the engine's loop
   runs it: `Interpreter.run` over the whole script, without the rule's
@@ -73,13 +73,13 @@ def goRedeem (flags : Flags) (sc : SpendContext) (witness : List (List UInt8))
       | .error _ => false
       | .ok st2 =>
         match wp with
-        | some (v, p) => okB (verifyWitnessProgram flags sc witness v p true)
+        | some (v, p) => topTrue st2 && okB (verifyWitnessProgram flags sc witness v p true)
         | none => topTrue st2
 
 /-- **The script sequence in the engine's order** (module header): the
 scriptSig, the scriptPubKey on its stack, then under BIP16 a true top and the
-redeem stage on the saved stack, otherwise the witness program the engine
-recorded or a true top. -/
+redeem stage on the saved stack, otherwise a true top and then the witness
+program the engine recorded, if any. -/
 def goVerify (flags : Flags) (sc : SpendContext) (sig pk : List UInt8)
     (witness : List (List UInt8)) (bip16 : Bool) (wp : Option (Nat × List UInt8)) : Bool :=
   match runScript flags (sc.signatureChecker none none) sig [] with
@@ -91,7 +91,7 @@ def goVerify (flags : Flags) (sc : SpendContext) (sig pk : List UInt8)
       if bip16 then topTrue st1 && goRedeem flags sc witness wp st0
       else
         match wp with
-        | some (v, p) => okB (verifyWitnessProgram flags sc witness v p false)
+        | some (v, p) => topTrue st1 && okB (verifyWitnessProgram flags sc witness v p false)
         | none => topTrue st1
 
 /-- What `NewEngine` has checked when it returns an engine (module header):
@@ -311,12 +311,11 @@ theorem buildOutcome_none {b : Bool} {sig pk : List UInt8} {hasWitness : Bool}
       · simp at h
 
 /-- **The engine-order verdict is the rule's.** For a spend passing
-`NewEngine`'s checks, whose recorded witness program (if any) reads as true,
-`goVerify` is `true` exactly when `verifyScript` succeeds. -/
+`NewEngine`'s checks, `goVerify` is `true` exactly when `verifyScript`
+succeeds. -/
 theorem goVerify_eq (flags : Flags) (sc : SpendContext) (sig pk : List UInt8)
     (witness : List (List UInt8)) (bip16 : Bool) (wp : Option (Nat × List UInt8))
-    (hc : NewEngineChecks flags sig pk witness bip16 wp)
-    (htrue : ∀ v p, wp = some (v, p) → castToBool p = true) :
+    (hc : NewEngineChecks flags sig pk witness bip16 wp) :
     goVerify flags sc sig pk witness bip16 wp = okB (verifyScript flags sc sig pk witness) := by
   have hleg0 := fun e (h : runScript flags (sc.signatureChecker none none) sig [] = .error e) =>
     Setup.verifyScript_error_of_legacy (ctx := sc) (scriptPubKey := pk) witness
@@ -419,9 +418,9 @@ theorem goVerify_eq (flags : Flags) (sc : SpendContext) (sig pk : List UInt8)
         rw [h2] at hx
         simp only [Except.ok.injEq] at hx
         subst hx
-        have hp := htrue v prog rfl
-        cases hv : verifyWitnessProgram flags sc witness v prog true <;>
-          simp [okB, hp, hwr, ← hsig, hv, Except.map]
+        cases hp : castToBool prog <;>
+          cases hv : verifyWitnessProgram flags sc witness v prog true <;>
+          simp [okB, hp, hwr, ← hsig, hv, Except.map, topTrue]
   · have hb0 : bip16 = false := by simpa using hb
     have hnb : (flags.p2sh && isPayToScriptHash pk) = false := hc.bip16Eq ▸ hb0
     rw [ite_eq_right hb]
@@ -458,11 +457,12 @@ theorem goVerify_eq (flags : Flags) (sc : SpendContext) (sig pk : List UInt8)
           rw [h1] at hx
           simp only [Except.ok.injEq] at hx
           subst hx
-          have hp := htrue v prog rfl
-          have ht : topTrue (prog :: x :: []) = true := by simp [topTrue, hp]
-          rw [ite_eq_left ht] at hleg
-          cases hv : verifyWitnessProgram flags sc witness v prog false <;>
-            simp [verifyScript, hleg, hw, hpk, hnb, okB, hv, bind, Except.bind, Except.map]
+          by_cases ht : topTrue (prog :: x :: []) = true
+          · rw [ite_eq_left ht] at hleg
+            cases hv : verifyWitnessProgram flags sc witness v prog false <;>
+              simp [verifyScript, hleg, hw, hpk, hnb, okB, hv, bind, Except.bind, Except.map, ht]
+          · rw [ite_eq_right ht] at hleg
+            simp [ht, Setup.verifyScript_error_of_legacy witness hleg, okB]
         · rw [ite_eq_right hs] at hbo'
           cases hbo'
       | none =>

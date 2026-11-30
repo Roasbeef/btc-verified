@@ -82,7 +82,15 @@ run_cmd do
       ``Perennial.TxscriptEngine.Exec.newEngine_execute_any,
       ``Perennial.TxscriptEngine.Exec.newEngine_execute_any_scriptCheck,
       ``Perennial.TxscriptEngine.Setup.expectedEntries_signed,
-      ``Perennial.TxscriptEngine.Setup.inputLookups_allResolve] do
+      ``Perennial.TxscriptEngine.Setup.inputLookups_allResolve,
+      ``Perennial.TxscriptEngine.Exec.length_le_goWitnessSize,
+      ``Perennial.TxscriptEngine.Exec.outcome_rejectStack_of_false,
+      ``Perennial.TxscriptEngine.Exec.any_zip_of_getElem,
+      ``Perennial.TxscriptEngine.Exec.spendsTaproot_false,
+      ``Perennial.TxscriptEngine.Exec.spendsTaproot_v1,
+      ``Perennial.TxscriptEngine.Exec.recordedProgram_cases,
+      ``Perennial.TxscriptEngine.Exec.recordedProgram_wp,
+      ``Perennial.TxscriptEngine.Exec.kinds_of_coin] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax =>
       !allowed.contains ax && !(ax.toString.splitOn "_native.bv_decide.ax").length > 1
