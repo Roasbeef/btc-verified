@@ -109,16 +109,19 @@ instantiation must provide:
   `checkLockTime` and `checkSequence` are `SpendContext.checkLockTime` and
   `SpendContext.checkSequence` of the represented spend on every operand in
   `[0, 2 ^ 39)`, which is all the two opcodes ask about.
-* `SigRep X` (`Sig/SigRep.lean`), for the five signature opcodes: a view of
-  the input index, spent amount, previous outputs, the signature and hash
-  caches, the running script and, in Tapscript, the annex and tapleaf hash;
-  the represented transaction and spent outputs (`ownMsgTx`, `ownPrevOuts`
-  of `Sighash/Repr.lean`); and the statement that `X.checker` is the Lean
-  transaction checker of one spend (`SigLink`). It states no triple.
+* `SigRep X` (`Sig/SigRep.lean`), for the five signature opcodes: a
+  read-only view of the input index, spent amount, previous outputs, the
+  signature and hash caches, the running script and, in Tapscript, the
+  annex and tapleaf hash; the `scripts` field lent out in full with a wand
+  that closes the extras (the engine assigns it between scripts); the
+  represented transaction, spent outputs and previous-output entries
+  (`ownMsgTx`, `ownPrevOuts` of `Sighash/Repr.lean`); and the statement,
+  read off the ownership, that `X.checker` is answered under the mode's
+  signature version by the Lean transaction checker of one spend
+  (`SigLink`). It states no triple.
 
-No instance of `ExtrasRep`, `LockTimeRep` or `SigRep` is defined in the tree
-(checked by search). The `NewEngine` proof has to supply an `ExtrasRep` that
-also gives the other two.
+`Setup/` instantiates `ExtrasRep`, `LockTimeRep`, `SigRep` and the two
+hash-cache views over the real `Engine` struct (`Setup/README.md`).
 
 ## The template: `HandlerRefines I X cover h handles`
 

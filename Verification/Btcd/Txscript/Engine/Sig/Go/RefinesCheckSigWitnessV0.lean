@@ -18,8 +18,10 @@ import Txscript.Engine.Sig.Go.HashCacheRep
   * the cover `WitnessV0SigCover`: no taproot context, a version 0 witness
     program, `scriptIdx` the witness script's (so the mode's signature
     version is `witnessV0`), no policy bit, the running script the context's,
-    and some input of the represented transaction counting as version 0
-    (`hasV0Inputs`, which the hash cache needs for its BIP143 midstate);
+    some input of the represented transaction counting as version 0
+    (`hasV0Inputs`, which the hash cache needs for its BIP143 midstate), and,
+    when `vm.hashCache` is `nil`, every previous-output entry resolved (the
+    verifier then builds a cache from all of them);
   * the state precondition `WitnessV0SigPre`: `CodeSepInScript`, and the
     script code from `lastCodeSep` on is not a P2WPKH program
     (`isP2WPKHProgram`), so the BIP143 sighash commits to it unchanged.
@@ -74,6 +76,10 @@ structure WitnessV0SigCover (S : SigRep X) (F : EngineFrame I.State X.State) (ct
   script : toU8 (S.view F.extra).scriptBytes = ctx.script
   /-- Some input counts as version 0 for the hash cache. -/
   v0Inputs : hasV0Inputs (S.tx F.extra).body (S.spentOutputs F.extra) = true
+  /-- Without a hash cache, every previous output is resolved (the verifier
+  builds a cache from all of them). -/
+  prevOuts : (S.view F.extra).hashCache = null →
+    S.prevOutEntries F.extra = TxscriptSighash.allPrevOuts (S.spentOutputs F.extra)
 
 /-- The state precondition of the witness v0 signature handlers: the last code
 separator lies inside the running script, and the script code from it on is
@@ -174,7 +180,8 @@ theorem refines_opcodeCheckSig_witnessV0
   icases S.view_own vm F.mode F.extra $$ Hx with ⟨Hx, #Hview⟩
   icases S.view_tx vm F.mode F.extra $$ Hx with ⟨Hx, #Htx, #Hpo⟩
   icases H.view_hashCache vm F.mode F.extra $$ Hx with ⟨Hx, #Hhc⟩
-  have hlink := S.view_link F.mode F.extra ctx.checker Hrel.checker
+  icases S.view_link vm F.mode F.extra ctx.checker Hrel.checker $$ Hx with ⟨Hx, %hlink⟩
+  icases S.scripts_open vm F.mode F.extra $$ Hx with ⟨Hscr, Hx⟩
   obtain ⟨sc, annex, leaf, hsl, hscTx, -, hspent, hidxv, hidxlt, hamt, -⟩ := hlink
   ihave %Hlt := ownMsgTx_inputs_lt _ (S.tx F.extra) $$ Htx
   have hidxZ : sint.Z (S.view F.extra).txIdx = (sc.index : Int) := by
@@ -190,15 +197,17 @@ theorem refines_opcodeCheckSig_witnessV0
   wp_apply wpOpcodeCheckSigWitnessV0 heq D C K (SigOps.ofSpend sc annex leaf) vm opp dataSl
     F.mode s (S.view F.extra) (S.tx F.extra) (S.spentOutputs F.extra) lcs hcov.taproot
     hcov.program hcov.version hcov.policy (scriptIdx_nonneg hcov.scriptIdxWitness)
-    Hlcsv hcs hp2 (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt) hspent
+    Hlcsv hcs hp2 (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
+    (S.prevOutEntries F.extra) hcov.prevOuts hspent
     hcov.v0Inputs (by have := hpre.small; omega) (fun _ => rfl) rfl (fun _ _ _ => rfl)
-    (fun code ht => by rw [hidxZ, ← hscTx, hamt]; rfl) $$ [$Hm $Hd $Hlcs]
-    as %err ⟨Hm, Hlcs, Hpost⟩
+    (fun code ht => by rw [hidxZ, ← hscTx, hamt]; rfl) $$ [$Hm $Hd $Hlcs $Hscr]
+    as %err ⟨Hm, Hlcs, Hscr, Hpost⟩
   on_goal 1 => (
     isplitr; iexact Hview; isplitr; iexact Htx; isplitr
-    · unfold TxscriptSighash.allPrevOuts; iexact Hpo
+    · iexact Hpo
     isplitr; iexact Hhc
     iexact Hg)
+  ispecialize Hx $$ Hscr
   have hagree := checkSig_agrees (SigOps.ofSpend sc annex leaf)
     ⟨F.mode.flags, F.mode.dstackMinimal, false, true, false,
       toU8 (S.view F.extra).scriptBytes⟩
@@ -206,7 +215,7 @@ theorem refines_opcodeCheckSig_witnessV0
     (by rw [Hrel.sigVersion, sigVersion_witnessV0 hcov.taproot hcov.program hcov.version
           hcov.scriptIdxWitness]
         exact ⟨rfl, rfl, rfl⟩)
-    hcov.script hsl
+    hcov.script (by rw [Hrel.sigVersion]; exact hsl)
   simp only [Bool.false_eq_true, ↓reduceIte] at hagree
   iapply HΦ
   unfold ModelPost
@@ -283,7 +292,8 @@ theorem refines_opcodeCheckSigVerify_witnessV0
   icases S.view_own vm F.mode F.extra $$ Hx with ⟨Hx, #Hview⟩
   icases S.view_tx vm F.mode F.extra $$ Hx with ⟨Hx, #Htx, #Hpo⟩
   icases H.view_hashCache vm F.mode F.extra $$ Hx with ⟨Hx, #Hhc⟩
-  have hlink := S.view_link F.mode F.extra ctx.checker Hrel.checker
+  icases S.view_link vm F.mode F.extra ctx.checker Hrel.checker $$ Hx with ⟨Hx, %hlink⟩
+  icases S.scripts_open vm F.mode F.extra $$ Hx with ⟨Hscr, Hx⟩
   obtain ⟨sc, annex, leaf, hsl, hscTx, -, hspent, hidxv, hidxlt, hamt, -⟩ := hlink
   ihave %Hlt := ownMsgTx_inputs_lt _ (S.tx F.extra) $$ Htx
   have hidxZ : sint.Z (S.view F.extra).txIdx = (sc.index : Int) := by
@@ -300,15 +310,17 @@ theorem refines_opcodeCheckSigVerify_witnessV0
   wp_apply wpOpcodeCheckSigWitnessV0 heq D C K (SigOps.ofSpend sc annex leaf) vm opp dataSl
     F.mode s (S.view F.extra) (S.tx F.extra) (S.spentOutputs F.extra) lcs hcov.taproot
     hcov.program hcov.version hcov.policy (scriptIdx_nonneg hcov.scriptIdxWitness)
-    Hlcsv hcs hp2 (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt) hspent
+    Hlcsv hcs hp2 (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
+    (S.prevOutEntries F.extra) hcov.prevOuts hspent
     hcov.v0Inputs (by have := hpre.small; omega) (fun _ => rfl) rfl (fun _ _ _ => rfl)
-    (fun code ht => by rw [hidxZ, ← hscTx, hamt]; rfl) $$ [$Hm $Hd $Hlcs]
-    as %err ⟨Hm, Hlcs, Hpost⟩
+    (fun code ht => by rw [hidxZ, ← hscTx, hamt]; rfl) $$ [$Hm $Hd $Hlcs $Hscr]
+    as %err ⟨Hm, Hlcs, Hscr, Hpost⟩
   on_goal 1 => (
     isplitr; iexact Hview; isplitr; iexact Htx; isplitr
-    · unfold TxscriptSighash.allPrevOuts; iexact Hpo
+    · iexact Hpo
     isplitr; iexact Hhc
     iexact Hg)
+  ispecialize Hx $$ Hscr
   have hagree := checkSig_agrees (SigOps.ofSpend sc annex leaf)
     ⟨F.mode.flags, F.mode.dstackMinimal, false, true, false,
       toU8 (S.view F.extra).scriptBytes⟩
@@ -316,7 +328,7 @@ theorem refines_opcodeCheckSigVerify_witnessV0
     (by rw [Hrel.sigVersion, sigVersion_witnessV0 hcov.taproot hcov.program hcov.version
           hcov.scriptIdxWitness]
         exact ⟨rfl, rfl, rfl⟩)
-    hcov.script hsl
+    hcov.script (by rw [Hrel.sigVersion]; exact hsl)
   simp only [↓reduceIte, checkSigVerify, bind, Except.bind] at hagree
   unfold ModelPost
   revert hagree

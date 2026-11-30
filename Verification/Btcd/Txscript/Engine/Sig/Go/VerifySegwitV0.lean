@@ -100,14 +100,16 @@ instance ownHashCache_persistent (hc : Loc) (tx : _root_.BtcVerified.Tx)
 
 /-- `b.verifySegwitV0()` on a represented base verifier, with a hash cache
 that is `nil` or built for the represented transaction and spent outputs (one
-per input, some input counting as version 0), and an input index naming an
-input, returns `segwitResult` of the engine's input amount. -/
+per input, some input counting as version 0), previous-output entries that
+are all resolved when the cache is `nil`, and an input index naming an input,
+returns `segwitResult` of the engine's input amount. -/
 theorem wpVerifySegwitV0
     (heq : HashEqualsSemantics) (D : SigDeps GF) (C : ScriptCryptoContracts GF)
     (K : SighashContracts GF) (bp : Loc) (b : txscript.v2.baseSigVerifier)
     (vm : Loc) (pkSl sigSl : GoSlice) (ht : UInt32) (pk sig sub : List w8)
     (tx : _root_.BtcVerified.Tx) (spent : List _root_.BtcVerified.TxOut) (idx amt : w64)
-    (sc hc : Loc) (po : GoSlice)
+    (sc hc : Loc) (po : GoSlice) (outs : List (Option _root_.BtcVerified.TxOut))
+    (houts : hc = null → outs = allPrevOuts spent)
     (hspent : spent.length = tx.body.inputs.val.length)
     (hv0 : hasV0Inputs tx.body spent = true)
     (hidx : 0 ≤ sint.Z idx) (hidx2 : (sint.Z idx).toNat < tx.body.inputs.val.length) :
@@ -115,7 +117,7 @@ theorem wpVerifySegwitV0
         ownMsgTx (engineField go!"tx" vm) tx ∗
         engineField go!"txIdx" vm ↦□ idx ∗ engineField go!"inputAmount" vm ↦□ amt ∗
         engineField go!"sigCache" vm ↦□ sc ∗ engineField go!"hashCache" vm ↦□ hc ∗
-        engineField go!"prevOuts" vm ↦□ po ∗ ownPrevOuts po (allPrevOuts spent) ∗
+        engineField go!"prevOuts" vm ↦□ po ∗ ownPrevOuts po outs ∗
         ownHashCache hc tx spent ∗ ownSigGlobals GF D.ecdsaErr D.le D.errIdx : IProp GF) }}
       (App (Val (bp @!! go.GoType.PointerType txscript.v2.baseSigVerifier.ty @!!
           go!"verifySegwitV0")) (Val #()))
@@ -135,7 +137,8 @@ theorem wpVerifySegwitV0
     with [sigHashes s Hb] as ⟨%sh, sigHashes, s, Hb, #Hsh⟩
   · wp_apply (TxscriptSighash.wpNewTxSigHashes heq C K _ tx D.le po spent hspent) $$ []
       as %sh #Hsh
-    · isplitr; iexact Htx; isplitr; iexact Hprev; iexact Hle
+    · rw [← houts (by simpa using Hif)]
+      isplitr; iexact Htx; isplitr; iexact Hprev; iexact Hle
     wp_join_done
     iexists sh
     iframe
@@ -181,7 +184,8 @@ theorem wpVerifyWitnessV0 [txscript.v2.sigVerifier.TypeAssumptions]
     (K : SighashContracts GF) (l : Loc) (v : txscript.v2.sigVerifier) (hk : v.kind' = W8 2)
     (vm : Loc) (pkSl sigSl : GoSlice) (ht : UInt32) (pk sig sub : List w8)
     (tx : _root_.BtcVerified.Tx) (spent : List _root_.BtcVerified.TxOut) (idx amt : w64)
-    (sc hc : Loc) (po : GoSlice)
+    (sc hc : Loc) (po : GoSlice) (outs : List (Option _root_.BtcVerified.TxOut))
+    (houts : hc = null → outs = allPrevOuts spent)
     (hspent : spent.length = tx.body.inputs.val.length)
     (hv0 : hasV0Inputs tx.body spent = true)
     (hidx : 0 ≤ sint.Z idx) (hidx2 : (sint.Z idx).toNat < tx.body.inputs.val.length) :
@@ -189,7 +193,7 @@ theorem wpVerifyWitnessV0 [txscript.v2.sigVerifier.TypeAssumptions]
         ownMsgTx (engineField go!"tx" vm) tx ∗
         engineField go!"txIdx" vm ↦□ idx ∗ engineField go!"inputAmount" vm ↦□ amt ∗
         engineField go!"sigCache" vm ↦□ sc ∗ engineField go!"hashCache" vm ↦□ hc ∗
-        engineField go!"prevOuts" vm ↦□ po ∗ ownPrevOuts po (allPrevOuts spent) ∗
+        engineField go!"prevOuts" vm ↦□ po ∗ ownPrevOuts po outs ∗
         ownHashCache hc tx spent ∗ ownSigGlobals GF D.ecdsaErr D.le D.errIdx : IProp GF) }}
       (App (Val (l @!! go.GoType.PointerType txscript.v2.sigVerifier.ty @!! go!"Verify"))
         (Val #()))
@@ -201,7 +205,7 @@ theorem wpVerifyWitnessV0 [txscript.v2.sigVerifier.TypeAssumptions]
   wp_auto
   icases sigVerifier_base_acc l v $$ Hl with ⟨Hb, Hclose⟩
   wp_apply wpVerifySegwitV0 heq D C K _ v.base' vm pkSl sigSl ht pk sig sub tx spent idx amt sc hc
-    po hspent hv0 hidx hidx2 $$ [$Hb] as Hb
+    po outs houts hspent hv0 hidx hidx2 $$ [$Hb] as Hb
   on_goal 1 => (
     isplitr; iexact Hrep; isplitr; iexact Hpk; isplitr; iexact Htx; isplitr; iexact Hidx
     isplitr; iexact Hamt; isplitr; iexact Hsc; isplitr; iexact Hhc; isplitr; iexact Hpo

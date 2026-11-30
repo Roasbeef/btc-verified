@@ -21,8 +21,9 @@ import Txscript.Engine.Sig.Go.RefinesCheckSig
   `SigDeps` and `TapSigDeps`.
 
   The cover (`TapSigCover`): a taproot context, a witness program whose
-  version is not 0, a policy-free flag word, and the running script is the
-  context's.
+  version is not 0, a policy-free flag word, the running script is the
+  context's, and the signed input's previous-output entry is resolved to its
+  spent output (the sighash reads it under `SIGHASH_ANYONECANPAY`).
 
   Checked claims:
   * `checkSig_tap_frame`: in a tapscript the model changes only the data
@@ -89,6 +90,10 @@ structure TapSigCover (S : SigRep X) (F : EngineFrame I.State X.State) (ctx : Co
   policy : PolicyOff F.mode.flags
   /-- The running script is the context's. -/
   script : toU8 (S.view F.extra).scriptBytes = ctx.script
+  /-- The signed input's previous-output entry is resolved to its spent
+  output. -/
+  prevOut : ∀ o, (S.spentOutputs F.extra)[(sint.Z (S.view F.extra).txIdx).toNat]? = some o →
+    (S.prevOutEntries F.extra)[(sint.Z (S.view F.extra).txIdx).toNat]? = some (some o)
 
 /-- The state precondition of the tapscript signature handlers: the
 validation-weight budget is at least `-2 ^ 31 + 50`. -/
@@ -190,9 +195,9 @@ theorem refines_opcodeCheckSig_tapscript
   icases S.view_own vm F.mode F.extra $$ Hx with ⟨Hx, #Hview⟩
   icases S.view_tx vm F.mode F.extra $$ Hx with ⟨Hx, #Htx, #Hpo⟩
   icases R.hashCache_own vm F.mode F.extra hcov.taproot $$ Hx with ⟨Hx, #Hhc⟩
-  ihave Hsh := TxscriptSighash.ownTxSigHashes_sigHashesV1 _ _ _
-    (R.hasV1 F.mode F.extra hcov.taproot) $$ Hhc
-  have hlink := S.view_link F.mode F.extra ctx.checker Hrel.checker
+  icases R.hasV1 vm F.mode F.extra hcov.taproot $$ Hx with ⟨Hx, %hv1⟩
+  ihave Hsh := TxscriptSighash.ownTxSigHashes_sigHashesV1 _ _ _ hv1 $$ Hhc
+  icases S.view_link vm F.mode F.extra ctx.checker Hrel.checker $$ Hx with ⟨Hx, %hlink⟩
   obtain ⟨sc, annex, leaf, hsl, hscTx, hspS, hlenS, hidxv, hidxlt, -, htapl⟩ := hlink
   obtain ⟨hann, hleaf⟩ := htapl hcov.taproot
   ihave %Hlt := ownMsgTx_inputs_lt _ (S.tx F.extra) $$ Htx
@@ -208,10 +213,10 @@ theorem refines_opcodeCheckSig_tapscript
   ihave #Hg := D.globals
   ihave #Htg := T.globals
   wp_apply wpOpcodeCheckSigTapscript D T C K (SigOps.ofSpend sc annex leaf) vm opp dataSl F.mode s
-    (S.view F.extra) (S.tx F.extra) (S.spentOutputs F.extra) ((S.spentOutputs F.extra).map some)
+    (S.view F.extra) (S.tx F.extra) (S.spentOutputs F.extra) (S.prevOutEntries F.extra)
     leaf hcov.taproot hcov.prog hcov.version hcov.policy hbud (by have := hpre.small; omega)
     (by rw [hidxZ]; omega) (by rw [hlenS])
-    (by intro o ho; rw [List.getElem?_map, ho]; rfl) hleaf (fun _ => rfl) rfl
+    hcov.prevOut hleaf (fun _ => rfl) rfl
     (by
       intro h pos
       simp only [SigOps.ofSpend]
@@ -224,7 +229,7 @@ theorem refines_opcodeCheckSig_tapscript
     ⟨F.mode.flags, F.mode.dstackMinimal, false, false, true, toU8 (S.view F.extra).scriptBytes⟩
     ctx s false hcov.policy Hrel.flags
     (by rw [Hrel.sigVersion, sigVersion_tapscript hcov.taproot]; exact ⟨rfl, rfl, rfl⟩)
-    hcov.script hsl
+    hcov.script (by rw [Hrel.sigVersion]; exact hsl)
   simp only [Bool.false_eq_true, ↓reduceIte] at hagree
   iapply HΦ
   unfold TapModelPost
@@ -294,9 +299,9 @@ theorem refines_opcodeCheckSigVerify_tapscript
   icases S.view_own vm F.mode F.extra $$ Hx with ⟨Hx, #Hview⟩
   icases S.view_tx vm F.mode F.extra $$ Hx with ⟨Hx, #Htx, #Hpo⟩
   icases R.hashCache_own vm F.mode F.extra hcov.taproot $$ Hx with ⟨Hx, #Hhc⟩
-  ihave Hsh := TxscriptSighash.ownTxSigHashes_sigHashesV1 _ _ _
-    (R.hasV1 F.mode F.extra hcov.taproot) $$ Hhc
-  have hlink := S.view_link F.mode F.extra ctx.checker Hrel.checker
+  icases R.hasV1 vm F.mode F.extra hcov.taproot $$ Hx with ⟨Hx, %hv1⟩
+  ihave Hsh := TxscriptSighash.ownTxSigHashes_sigHashesV1 _ _ _ hv1 $$ Hhc
+  icases S.view_link vm F.mode F.extra ctx.checker Hrel.checker $$ Hx with ⟨Hx, %hlink⟩
   obtain ⟨sc, annex, leaf, hsl, hscTx, hspS, hlenS, hidxv, hidxlt, -, htapl⟩ := hlink
   obtain ⟨hann, hleaf⟩ := htapl hcov.taproot
   ihave %Hlt := ownMsgTx_inputs_lt _ (S.tx F.extra) $$ Htx
@@ -313,10 +318,10 @@ theorem refines_opcodeCheckSigVerify_tapscript
   ihave #Htg := T.globals
   wp_auto
   wp_apply wpOpcodeCheckSigTapscript D T C K (SigOps.ofSpend sc annex leaf) vm opp dataSl F.mode s
-    (S.view F.extra) (S.tx F.extra) (S.spentOutputs F.extra) ((S.spentOutputs F.extra).map some)
+    (S.view F.extra) (S.tx F.extra) (S.spentOutputs F.extra) (S.prevOutEntries F.extra)
     leaf hcov.taproot hcov.prog hcov.version hcov.policy hbud (by have := hpre.small; omega)
     (by rw [hidxZ]; omega) (by rw [hlenS])
-    (by intro o ho; rw [List.getElem?_map, ho]; rfl) hleaf (fun _ => rfl) rfl
+    hcov.prevOut hleaf (fun _ => rfl) rfl
     (by
       intro h pos
       simp only [SigOps.ofSpend]
@@ -329,7 +334,7 @@ theorem refines_opcodeCheckSigVerify_tapscript
     ⟨F.mode.flags, F.mode.dstackMinimal, false, false, true, toU8 (S.view F.extra).scriptBytes⟩
     ctx s true hcov.policy Hrel.flags
     (by rw [Hrel.sigVersion, sigVersion_tapscript hcov.taproot]; exact ⟨rfl, rfl, rfl⟩)
-    hcov.script hsl
+    hcov.script (by rw [Hrel.sigVersion]; exact hsl)
   simp only [↓reduceIte, checkSigVerify, bind, Except.bind] at hagree
   unfold TapModelPost
   revert hagree

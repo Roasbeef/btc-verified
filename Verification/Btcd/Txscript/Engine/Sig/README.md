@@ -30,12 +30,17 @@ Checked claims:
   true), `checkSigAdd_agrees`: the model and the rule both fail, or both
   succeed with the same state, for every consensus flag word, under
   `PolicyOff`, `ctx.flags = flagsOf env.flags`, `env.script = ctx.script`,
-  `env.ModeAgrees ctx.sigVersion`, `SigLink ops ctx.checker`, and for the
+  `env.ModeAgrees ctx.sigVersion`, `SigLink ops ctx.checker ctx.sigVersion`
+  (whose Schnorr clause is asked only of tapscript), and for the
   `PopInt` users `env.dstackMinimal = false`.
 * `multiSigLoop_agrees`: the key walk with its parse cache agrees with
   `matchSignatures`.
 * `sigLink_ofSpend`: `SigLink` holds for the Lean instantiation and the Lean
-  transaction checker of the same spend.
+  transaction checker of the same spend, under every signature version;
+  `sigLink_ofSpend_of_ne_tapscript`: outside tapscript it holds for the
+  spend's checker with any annex and tapleaf hash, in particular the
+  `signatureChecker none none` the Lean rule runs base and witness v0
+  scripts with.
 * `checkSignatureEncoding_eq`, `derShape_iff`: the Go DER check on the
   signature without its hash-type byte is BIP66 on the full signature.
 

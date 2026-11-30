@@ -75,7 +75,8 @@ Checked claims:
   `SigHandlerRefines` on `0xac` and `0xad` under `WitnessV0SigCover` (no
   taproot context, a version 0 program, `scriptIdx` the witness script's,
   `PolicyOff`, the running script the context's, some input counting as
-  version 0) and `WitnessV0SigPre` (`CodeSepInScript`, and the script code is
+  version 0, and every previous-output entry resolved when `vm.hashCache` is
+  `nil`) and `WitnessV0SigPre` (`CodeSepInScript`, and the script code is
   not a P2WPKH program), given `SigDeps`, `ScriptCryptoContracts`,
   `SighashContracts`, `HashEqualsSemantics`, a `SigRep` and a `HashCacheRep`.
 
@@ -116,9 +117,9 @@ Checked claims:
 * `wpParseTaprootSigAndPubKey`, `wpNewTaprootSigVerifier`, `wpNewBaseTapscriptSigVerifier`: the constructors return their transcriptions' outcomes for any `SigOps` whose Schnorr parse fields are the contracts'.
 * `wpVerifyTapscript`, `wpVerifyTapscriptKind`: `Verify` of a tapscript verifier is BIP340 verification over the Lean `Sighash.taproot` with the annex and the BIP342 extension (`tapscriptResult`), assuming the cache holds the BIP341 sub-hashes (`sigHashesV1`) and `prevOuts` holds the signed input's spent output; `wpVerifyUnknownKey`.
 * `wpOpcodeCheckSigTapscript`, `wpOpcodeCheckSigAdd`: with a taproot context the handlers return the Go-order models, data stack and budget included (`TapModelPost`), assuming a budget of at least `-2 ^ 31 + 50`.
-* `refines_opcodeCheckSig_tapscript`, `refines_opcodeCheckSigVerify_tapscript`, `refines_opcodeCheckSigAdd`: `SigHandlerRefines` on `0xac`, `0xad`, `0xba` under `TapSigCover` / `CheckSigAddCover` and `TapBudgetFits`, given `SigDeps`, `TapSigDeps`, the contracts, a `SigRep` and a `TapSigRep`; `refines_opcodeCheckSigAdd_noTaproot`: `HandlerRefines` on `0xba` with no taproot context.
+* `refines_opcodeCheckSig_tapscript`, `refines_opcodeCheckSigVerify_tapscript`, `refines_opcodeCheckSigAdd`: `SigHandlerRefines` on `0xac`, `0xad`, `0xba` under `TapSigCover` / `CheckSigAddCover` (each including the signed input's previous-output entry resolved to its spent output) and `TapBudgetFits`, given `SigDeps`, `TapSigDeps`, the contracts, a `SigRep` and a `TapSigRep`; `refines_opcodeCheckSigAdd_noTaproot`: `HandlerRefines` on `0xba` with no taproot context.
 
-`TapSigDeps` (hypotheses): the values of `errInvalidTaprootSigHashType`, `errSigHashSingleNoOutput` and `chainhash.TagTapSighash` (and the tag's bytes) with their read-only points-to facts, and these two errors and `errSigHashInputIndex` non-nil. `TapSigRep` (hypotheses, with a taproot context): the extras hold the cache `newTxSigHashes` builds for the represented transaction and spent outputs (`ownTxSigHashes`), and some input spends a version 1 output (`hasV1Inputs`). `OP_CHECKSIGADD` is proved with MINIMALDATA off.
+`TapSigDeps` (hypotheses): the values of `errInvalidTaprootSigHashType`, `errSigHashSingleNoOutput` and `chainhash.TagTapSighash` (and the tag's bytes) with their read-only points-to facts, and these two errors and `errSigHashInputIndex` non-nil. `TapSigRep` (hypotheses, with a taproot context): the extras hold the cache `newTxSigHashes` builds for the represented transaction and spent outputs (`ownTxSigHashes`), and they record that some input of the represented spend spends a version 1 output (`hasV1Inputs`). `OP_CHECKSIGADD` is proved with MINIMALDATA off.
 
 Why it matters: these close the opcode-handler layer of the engine refinement for the tapscript signature opcodes, on which Taproot script-path validation rests.
 

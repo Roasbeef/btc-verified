@@ -12,9 +12,11 @@ import Txscript.Sighash.NewTxSigHashes
   * `hashCache_own`: the extras hold, read-only, the cache that
     `newTxSigHashes` builds for the represented transaction and spent
     outputs (`ownTxSigHashes`);
-  * `hasV1`: some input of the represented transaction spends a version 1
-    output (`hasV1Inputs`), so that the cache holds the BIP341 spent-output
-    sub-hashes (`ownTxSigHashes_sigHashesV1`).
+  * `hasV1`: the extras record, without being consumed, that some input of
+    the represented transaction spends a version 1 output (`hasV1Inputs`),
+    so that the cache holds the BIP341 spent-output sub-hashes
+    (`ownTxSigHashes_sigHashesV1`). It is a fact about the represented spend,
+    read off the ownership of a state with a taproot context.
 
   It states no triple; the `NewEngine` proof has to provide it.
 -/
@@ -46,9 +48,11 @@ structure TapSigRep {X : ExtrasRep GF} (S : SigRep X) : Prop where
   hashCache_own : ∀ (vm : Loc) (m : EngineMode) (st : X.State), m.taprootCtx ≠ null →
     X.own vm m st ⊢ X.own vm m st ∗
       TxscriptSighash.ownTxSigHashes (S.view st).hashCache (S.tx st) (S.spentOutputs st)
-  /-- With a taproot context, some input spends a version 1 output. -/
-  hasV1 : ∀ (m : EngineMode) (st : X.State), m.taprootCtx ≠ null →
-    TxscriptSighash.hasV1Inputs (S.tx st).body (S.spentOutputs st) = true
+  /-- With a taproot context, the extras record that some input of the
+  represented spend spends a version 1 output. -/
+  hasV1 : ∀ (vm : Loc) (m : EngineMode) (st : X.State), m.taprootCtx ≠ null →
+    X.own vm m st ⊢ X.own vm m st ∗
+      ⌜TxscriptSighash.hasV1Inputs (S.tx st).body (S.spentOutputs st) = true⌝
 
 end
 

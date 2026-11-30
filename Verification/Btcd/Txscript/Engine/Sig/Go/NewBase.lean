@@ -52,7 +52,7 @@ noncomputable def ownBaseFields (vm : Loc) (w : w32) (prog : GoSlice) (wv : w64)
     (scriptList : List GoSlice) (idx : w64) (script : GoSlice) (bytes : List w8) (lcs : w64) :
     IProp GF :=
   iprop(engineField go!"flags" vm ↦ w ∗ engineField go!"witnessProgram" vm ↦ prog ∗
-    engineField go!"witnessVersion" vm ↦ wv ∗ engineField go!"scripts" vm ↦□ scripts ∗
+    engineField go!"witnessVersion" vm ↦ wv ∗ engineField go!"scripts" vm ↦ scripts ∗
     scripts ↦*□ scriptList ∗ script ↦*□ bytes ∗ engineField go!"scriptIdx" vm ↦ idx ∗
     engineField go!"lastCodeSep" vm ↦ lcs)
 
@@ -105,7 +105,7 @@ theorem wpParseBaseSigVerifier
           err }} := by
   wp_start as ⟨Hfs, #Hpk, #Hsig, #Hg⟩
   unfold ownBaseFields
-  icases Hfs with ⟨Hf, Hp, Hv, #Hs, #Hsl, #Hscr, Hidx, Hlcs⟩
+  icases Hfs with ⟨Hf, Hp, Hv, Hs, #Hsl, #Hscr, Hidx, Hlcs⟩
   wp_auto
   wp_apply wpParseBaseSigAndPubkey C ops env hP hS vm w prog wv hw hwa pkSl sigSl pk fullSig hne
     ecdsaErr $$ [$Hf $Hp $Hv] as %ht %err ⟨Hf, Hp, Hv, %Hrel⟩
@@ -124,14 +124,15 @@ theorem wpParseBaseSigVerifier
       iframe
       dsimp only
       isplitr
-      · isplitr; iexact Hs; isplitr; iexact Hsl; iexact Hscr
+      · isplitr; iexact Hsl; iexact Hscr
       · ipureintro; exact Hrel
   · rw [hr] at Hrel
     obtain ⟨rfl, rfl⟩ := Hrel
     wp_auto
-    wp_apply wpSubScript vm scripts scriptList idx script bytes lcs hidx hget hlcs $$ [$Hidx $Hlcs]
-      as %sub ⟨#Hsub, Hidx, Hlcs⟩
-    on_goal 1 => (isplitr; iexact Hs; isplitr; iexact Hsl; iexact Hscr)
+    wp_apply wpSubScript vm scripts scriptList idx script bytes lcs hidx hget hlcs
+      $$ [$Hs $Hidx $Hlcs]
+      as %sub ⟨#Hsub, Hs, Hidx, Hlcs⟩
+    on_goal 1 => (isplitr; iexact Hsl; iexact Hscr)
     obtain ⟨init, last, rfl⟩ := List.eq_nil_or_concat fullSig |>.resolve_left hne
     simp only [List.concat_eq_append, List.dropLast_concat]
     ihave ⟨%Hb, #Hinit⟩ := dropLast_slice sigSl init last $$ Hsig
@@ -140,7 +141,7 @@ theorem wpParseBaseSigVerifier
     iapply HΦ
     iframe
     isplitr
-    · isplitr; iexact Hs; isplitr; iexact Hsl; iexact Hscr
+    · isplitr; iexact Hsl; iexact Hscr
     isplitr
     · ipureintro; rfl
     unfold BaseRep

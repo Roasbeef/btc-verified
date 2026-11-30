@@ -45,7 +45,7 @@ import Txscript.Engine.Sig.Link
   * `ctx.flags = flagsOf env.flags` and `env.script = ctx.script`
     (`FrameRel`);
   * `env.ModeAgrees ctx.sigVersion` (`Env.lean`);
-  * `SigLink ops ctx.checker` (`Link.lean`; `sigLink_ofSpend` discharges it
+  * `SigLink ops ctx.checker ctx.sigVersion` (`Link.lean`; `sigLink_ofSpend` discharges it
     for the Lean instantiation).
 
   The orders differ only in when a check fails, never in whether: the
@@ -124,7 +124,7 @@ theorem checkSig_core (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecSta
     {pk sig : List UInt8} {rest : List (List UInt8)} (hstack : s.stack = pk :: sig :: rest)
     (hpol : PolicyOff env.flags) (hflags : ctx.flags = flagsOf env.flags)
     (hmode : env.ModeAgrees ctx.sigVersion) (hscript : env.script = ctx.script)
-    (hlink : SigLink ops ctx.checker) :
+    (hlink : SigLink ops ctx.checker ctx.sigVersion) :
     Agrees (checkSig ops env s)
       ((checkSignature ctx s sig pk).map fun r =>
         { r.2 with stack := encodeBool r.1 :: rest }) := by
@@ -149,10 +149,10 @@ theorem checkSig_core (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecSta
   unfold checkSig
   simp only [popByteArray, bind, Except.bind]
   unfold checkSignature
-  revert hmode
+  revert hmode hlink
   cases ctx.sigVersion with
   | base =>
-    rintro ⟨h1, h2, h3⟩
+    rintro ⟨h1, h2, h3⟩ hlink
     by_cases hs : sig = []
     · subst hs
       simp [h3, hpk, hder, hlink.ecdsa_nil, Agrees, pushBool, pushByteArray, Except.map, bind,
@@ -182,7 +182,7 @@ theorem checkSig_core (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecSta
             hnf', h3, Agrees, Except.map, pushBool, pushByteArray, bind, Except.bind]
       · simp [Agrees, Except.map, SigError.isScriptError]
   | witnessV0 =>
-    rintro ⟨h1, h2, h3⟩
+    rintro ⟨h1, h2, h3⟩ hlink
     by_cases hs : sig = []
     · subst hs
       simp [h3, hpk, hder, hlink.ecdsa_nil, Agrees, pushBool, pushByteArray, Except.map, bind,
@@ -212,7 +212,7 @@ theorem checkSig_core (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecSta
             Agrees, Except.map, pushBool, pushByteArray, bind, Except.bind]
       · simp [Agrees, Except.map, SigError.isScriptError]
   | tapscript =>
-    rintro ⟨h1, h2, h3⟩
+    rintro ⟨h1, h2, h3⟩ hlink
     simp only [h3, Bool.not_true, Bool.false_and, Bool.false_eq_true, ite_false, selectVerifier,
       h1, h2, ite_true, bind, Except.bind]
     by_cases hs : sig = []
@@ -236,7 +236,7 @@ theorem checkSig_core (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecSta
           have hpe : pk.isEmpty = false := by simpa using hp
           simp only [hpl, hsl, hpe, ↓reduceIte, Bool.false_eq_true, newBaseTapscriptSigVerifier]
           by_cases h32 : pk.length = 32
-          · have hsch := hlink.schnorr sig pk
+          · have hsch := hlink.schnorr rfl sig pk
               (_root_.BtcVerified.Script.Interpreter.codeSeparatorPosition
                 ⟨pk :: sig :: rest, a, c, o, p, cs, w - 50⟩) hs h32
             simp only [h32, ↓reduceIte, decide_true, Bool.true_and, hsch, SigOps.schnorrOutcome]
@@ -267,7 +267,7 @@ mode correspondence and the checker link. -/
 theorem checkSig_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecState)
     (verify : Bool) (hpol : PolicyOff env.flags) (hflags : ctx.flags = flagsOf env.flags)
     (hmode : env.ModeAgrees ctx.sigVersion) (hscript : env.script = ctx.script)
-    (hlink : SigLink ops ctx.checker) :
+    (hlink : SigLink ops ctx.checker ctx.sigVersion) :
     Agrees (if verify then checkSigVerify ops env s else checkSig ops env s)
       (_root_.BtcVerified.Script.Interpreter.checkSig ctx verify s) := by
   match hstack : s.stack with

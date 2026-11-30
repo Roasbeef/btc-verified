@@ -45,7 +45,7 @@ import Txscript.Engine.Sig.ParsedSigInfo
   consensus flag word under `PolicyOff`, `ctx.flags = flagsOf env.flags`,
   `env.script = ctx.script`, `env.dstackMinimal = false` (MINIMALDATA off,
   as for every `PopInt` user), `env.ModeAgrees ctx.sigVersion` and
-  `SigLink ops ctx.checker`:
+  `SigLink ops ctx.checker ctx.sigVersion`:
 
   * the dummy check comes first in Go and last in the rule, but if it fails
     the rule fails too, whether or not the walk fails before it;
@@ -215,7 +215,7 @@ theorem multiSigLoop_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (code 
     (hpol : PolicyOff env.flags) (hflags : ctx.flags = flagsOf env.flags)
     (hvt : ctx.sigVersion ≠ .tapscript)
     (hv0 : env.witnessV0Active = decide (ctx.sigVersion = .witnessV0))
-    (hlink : SigLink ops ctx.checker) :
+    (hlink : SigLink ops ctx.checker ctx.sigVersion) :
     ∀ (keys : List (List UInt8)) (pre cur : List ParsedSigInfo),
       (∀ i ∈ cur, CacheGood ops env i) → cur.length ≤ keys.length →
       Agrees (multiSigLoop ops env code keys (pre ++ cur) pre.length cur.length (keys.length + 1))
@@ -374,7 +374,7 @@ checker link. -/
 theorem checkMultiSig_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecState)
     (verify : Bool) (hpol : PolicyOff env.flags) (hflags : ctx.flags = flagsOf env.flags)
     (hmin : env.dstackMinimal = false) (hmode : env.ModeAgrees ctx.sigVersion)
-    (hscript : env.script = ctx.script) (hlink : SigLink ops ctx.checker) :
+    (hscript : env.script = ctx.script) (hlink : SigLink ops ctx.checker ctx.sigVersion) :
     Agrees (if verify then checkMultiSigVerify ops env s else checkMultiSig ops env s)
       (_root_.BtcVerified.Script.Interpreter.checkMultiSig ctx verify s) := by
   have hconst : env.hasFlag flagConstScriptCode = false := hpol _ (by decide)

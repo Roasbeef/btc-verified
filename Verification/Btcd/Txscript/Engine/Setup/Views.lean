@@ -7,20 +7,28 @@ import Txscript.Engine.Setup.Extras
   `ExtrasRep`: `LockTimeRep` (`Push/LockTime.lean`), `SigRep`
   (`Sig/SigRep.lean`), `HashCacheRep` (`Sig/Go/HashCacheRep.lean`) and
   `TapSigRep` (`Sig/Go/TapscriptRep.lean`). This module instantiates each of
-  them for the concrete extras `extrasRep sc full` (`Setup/Extras.lean`).
+  them for the concrete extras `extrasRep sc` (`Setup/Extras.lean`), for
+  every spend and every way `NewEngine` leaves the previous outputs and the
+  hash cache.
 
-  * `lockTimeRep sc full`: for every spend and either resolution mode.
-  * `sigRep sc`: for the fully resolved mode (`full = true`), because
-    `SigRep.view_tx` asks for every previous output to be represented.
+  * `lockTimeRep sc`.
+  * `sigRep sc`: the previous-output entries are the state's
+    (`ExtrasState.prevOutEntries`), whatever their resolution; the link to
+    the represented checker reads the mode facts the extras record.
   * `hashCacheRep sc`: over `sigRep sc`.
-  * `tapSigRep sc hv1`: over `sigRep sc`, assuming some input of the spend
-    counts as spending a version 1 output (`hasV1Inputs`), because
-    `TapSigRep.hasV1` is stated for every extras state.
+  * `tapSigRep sc`: over `sigRep sc`; with a taproot context the extras
+    record that some input counts as spending a version 1 output.
+
+  The previous-output entries a handler path reads are preconditions of the
+  handler theorems; `prevOutEntries_eq_allPrevOuts` and
+  `prevOutEntry_of_resolved` (`Setup/Extras.lean`) derive them from the
+  agreement fact the extras record.
 
   Checked claims:
   * `lockTimeRep`, `sigRep`, `hashCacheRep`, `tapSigRep`: the four
     interfaces hold of the concrete extras (each is a definition whose
     fields are proofs).
+  * `lockLink_of_checker`, `sigViewLink_of_checker`: the link fields.
 -/
 
 namespace Perennial
@@ -44,86 +52,112 @@ variable [txscript.v2.SegwitSigHashMidstate.TypeAssumptions]
 variable [txscript.v2.TaprootSigHashMidState.TypeAssumptions]
 variable [txscript.v2.TxSigHashes.TypeAssumptions]
 
+local notation "engineField" => structFieldRef txscript.v2.Engine
+
 /-- The lock-time view of an extras state is its lock-time component, and the
 represented checker runs Core's lock-time rules on it. -/
 theorem lockLink_of_checker (sc : SpendContext) (st : ExtrasState) (c : SignatureChecker)
     (h : extrasChecker sc st c) : LockTimeLink st.lock c := by
-  obtain ⟨rfl, -, -, -, -, -, hlt, hver, ⟨inp, hinp, hseq⟩, -, -⟩ := h
+  obtain ⟨rfl, -, -, -, -, -, hlt, hver, ⟨inp, hinp, hseq⟩, -⟩ := h
   exact ⟨sc, inp, hinp, hseq, hlt.symm, hver.symm, fun _ _ _ => rfl, fun _ _ _ => rfl⟩
 
-/-- **`LockTimeRep` of the concrete extras**, for every spend and resolution
-mode. -/
-noncomputable def lockTimeRep (sc : SpendContext) (full : Bool) :
-    LockTimeRep (extrasRep GF sc full) where
+/-- **`LockTimeRep` of the concrete extras**, for every spend. -/
+noncomputable def lockTimeRep (sc : SpendContext) : LockTimeRep (extrasRep GF sc) where
   view st := st.lock
   view_own vm m st := by
-    change ownExtras GF sc full vm m st ⊢ ownExtras GF sc full vm m st ∗ _
+    change ownExtras GF sc vm m st ⊢ ownExtras GF sc vm m st ∗ _
     iintro H
-    icases ownExtras_persistentPart sc full vm m st $$ H with ⟨H, #Hs, #Hl, -⟩
+    icases ownExtras_persistentPart sc vm m st $$ H with ⟨H, #Hs, #Hl, -⟩
     iframe H Hl
   view_checker st c h := lockLink_of_checker sc st c h
 
 /-- The signature view of an extras state links its represented checker to
-the spend. -/
+the spend, given that with a taproot context the state carries a tapleaf
+hash. -/
 theorem sigViewLink_of_checker (sc : SpendContext) (m : EngineMode) (st : ExtrasState)
-    (c : SignatureChecker) (h : extrasChecker sc st c) :
+    (c : SignatureChecker) (h : extrasChecker sc st c)
+    (hm : m.taprootCtx ≠ null → st.leaf.isSome) :
     SigViewLink st.sig m sc.tx sc.spentOutputs c := by
-  obtain ⟨rfl, hidx, hlen, htxIdx, -, hamt, -, -, -, hannex, hleaf⟩ := h
-  exact ⟨sc, st.annex, st.leaf, Sig.sigLink_ofSpend sc st.annex st.leaf, rfl, rfl, hlen,
-    htxIdx, hidx, hamt, fun _ => ⟨hannex, hleaf⟩⟩
+  obtain ⟨rfl, hidx, hlen, htxIdx, -, hamt, -, -, -, hleaf⟩ := h
+  by_cases ht : m.taprootCtx = null
+  · refine ⟨sc, st.annex, 0, Sig.sigLink_ofSpend_of_ne_tapscript sc st.annex st.annex 0 st.leaf
+      m.sigVersion (fun h => (EngineMode.sigVersion_eq_tapscript_iff m).mp h ht), rfl, rfl, hlen,
+      htxIdx, hidx, hamt, fun h => absurd ht h⟩
+  · obtain ⟨leaf, hl⟩ := Option.isSome_iff_exists.mp (hm ht)
+    rw [hl]
+    exact ⟨sc, st.annex, leaf, Sig.sigLink_ofSpend sc st.annex leaf m.sigVersion, rfl, rfl, hlen,
+      htxIdx, hidx, hamt, fun _ => hleaf leaf hl⟩
 
-/-- **`SigRep` of the concrete extras** in the fully resolved mode: the
-represented transaction and spent outputs are the spend's. -/
-noncomputable def sigRep (sc : SpendContext) : SigRep (extrasRep GF sc true) where
+/-- **`SigRep` of the concrete extras**: the represented transaction and
+spent outputs are the spend's, the previous-output entries the state's. -/
+noncomputable def sigRep (sc : SpendContext) : SigRep (extrasRep GF sc) where
   view st := st.sig
   view_own vm m st := by
-    change ownExtras GF sc true vm m st ⊢ ownExtras GF sc true vm m st ∗ _
+    change ownExtras GF sc vm m st ⊢ ownExtras GF sc vm m st ∗ _
     iintro H
-    icases ownExtras_persistentPart sc true vm m st $$ H with ⟨H, #Hs, -⟩
+    icases ownExtras_persistentPart sc vm m st $$ H with ⟨H, #Hs, -⟩
     iframe H Hs
+  scripts_open vm m st := by
+    change ownExtras GF sc vm m st ⊢ engineField go!"scripts" vm ↦ st.sig.scripts ∗
+      (engineField go!"scripts" vm ↦ st.sig.scripts -∗ ownExtras GF sc vm m st)
+    unfold ownExtras
+    iintro ⟨Hs, Hscr, Hl, Htx, Hpo, Hhc, Htap, Hrest, %Hf⟩
+    iframe Hscr
+    iintro Hscr
+    iframe
+    ipureintro; exact Hf
   tx _ := sc.tx
   spentOutputs _ := sc.spentOutputs
+  prevOutEntries st := st.prevOutEntries
   view_tx vm m st := by
-    change ownExtras GF sc true vm m st ⊢ ownExtras GF sc true vm m st ∗
+    change ownExtras GF sc vm m st ⊢ ownExtras GF sc vm m st ∗
       TxscriptSighash.ownMsgTx _ sc.tx ∗
-      TxscriptSighash.ownPrevOuts st.sig.prevOuts (sc.spentOutputs.map some)
+      TxscriptSighash.ownPrevOuts st.sig.prevOuts st.prevOutEntries
     iintro H
-    icases ownExtras_persistentPart sc true vm m st $$ H with
-      ⟨H, -, -, #Htx, #Hpo, -, -, %Hf⟩
-    have he := Hf rfl
-    simp only [TxscriptSighash.allPrevOuts] at he
-    rw [← he]
+    icases ownExtras_persistentPart sc vm m st $$ H with ⟨H, -, -, #Htx, #Hpo, -⟩
     iframe H Htx Hpo
-  view_link m st c h := sigViewLink_of_checker sc m st c h
+  view_link vm m st c h := by
+    change ownExtras GF sc vm m st ⊢ ownExtras GF sc vm m st ∗
+      ⌜SigViewLink st.sig m sc.tx sc.spentOutputs c⌝
+    iintro H
+    icases ownExtras_persistentPart sc vm m st $$ H with ⟨H, -, -, -, -, -, -, %Hf⟩
+    iframe H
+    ipureintro
+    exact sigViewLink_of_checker sc m st c h fun ht => (Hf.2 ht).1
 
 /-- **`HashCacheRep` of the concrete extras**: the hash cache is `nil` or the
 one `newTxSigHashes` builds for the spend. -/
 theorem hashCacheRep (sc : SpendContext) : Sig.HashCacheRep (sigRep (GF := GF) sc) where
   view_hashCache vm m st := by
-    change ownExtras GF sc true vm m st ⊢ ownExtras GF sc true vm m st ∗
+    change ownExtras GF sc vm m st ⊢ ownExtras GF sc vm m st ∗
       Sig.ownHashCache st.sig.hashCache sc.tx sc.spentOutputs
     iintro H
-    icases ownExtras_persistentPart sc true vm m st $$ H with ⟨H, -, -, -, -, #Hhc, -⟩
+    icases ownExtras_persistentPart sc vm m st $$ H with ⟨H, -, -, -, -, #Hhc, -⟩
     iframe H Hhc
 
 variable [bytes.Buffer.TypeAssumptions] [bytes.readOp.TypeAssumptions]
 variable [encoding.binary.littleEndian.TypeAssumptions] [io.Writer.TypeAssumptions]
 
-/-- **`TapSigRep` of the concrete extras**, assuming some input of the spend
-counts as spending a version 1 output: with a taproot context, the cache is
-the one `newTxSigHashes` builds for the spend. -/
-theorem tapSigRep (sc : SpendContext)
-    (hv1 : TxscriptSighash.hasV1Inputs sc.tx.body sc.spentOutputs = true) :
-    TapSigRep (sigRep (GF := GF) sc) where
+/-- **`TapSigRep` of the concrete extras**: with a taproot context, the cache
+is the one `newTxSigHashes` builds for the spend, and some input of the spend
+counts as spending a version 1 output. -/
+theorem tapSigRep (sc : SpendContext) : TapSigRep (sigRep (GF := GF) sc) where
   hashCache_own vm m st htap := by
-    change ownExtras GF sc true vm m st ⊢ ownExtras GF sc true vm m st ∗
+    change ownExtras GF sc vm m st ⊢ ownExtras GF sc vm m st ∗
       TxscriptSighash.ownTxSigHashes st.sig.hashCache sc.tx sc.spentOutputs
     iintro H
-    icases ownExtras_persistentPart sc true vm m st $$ H with ⟨H, -, -, -, -, -, #Htap, -⟩
+    icases ownExtras_persistentPart sc vm m st $$ H with ⟨H, -, -, -, -, -, #Htap, -⟩
     unfold ownTapHashCache
     simp only [htap, ↓reduceIte]
     iframe H Htap
-  hasV1 _ _ _ := hv1
+  hasV1 vm m st htap := by
+    change ownExtras GF sc vm m st ⊢ ownExtras GF sc vm m st ∗
+      ⌜TxscriptSighash.hasV1Inputs sc.tx.body sc.spentOutputs = true⌝
+    iintro H
+    icases ownExtras_persistentPart sc vm m st $$ H with ⟨H, -, -, -, -, -, -, %Hf⟩
+    iframe H
+    ipureintro
+    exact (Hf.2 htap).2
 
 end
 

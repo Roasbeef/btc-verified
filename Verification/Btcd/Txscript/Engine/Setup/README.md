@@ -11,7 +11,7 @@ helpers `NewEngine` calls, and proves the first three rejections of
 | Module | Content |
 | --- | --- |
 | `ExtrasState.lean` | `ExtrasState`: the Go values and Lean checker inputs the concrete extras track. |
-| `Extras.lean` | `ExtrasConsistent`, `extrasChecker`, `ownExtras` and the concrete `extrasRep sc full`. |
+| `Extras.lean` | `ExtrasConsistent`, `extrasChecker`, `PrevOutsAgree`, `ExtrasFacts`, `ownExtras` and the concrete `extrasRep sc`. |
 | `Views.lean` | `lockTimeRep`, `sigRep`, `hashCacheRep`, `tapSigRep` over `extrasRep`. |
 | `Tokenizer.lean` | `tokenizerRep`: `ownTokenizer` as a `TokenizerRep`. |
 | `PrevOuts.lean` | `wpPrevOutsResolved` and its pure reading. |
@@ -24,23 +24,32 @@ Build with `lake build Txscript.Engine.Setup.Audit`.
 
 ## The concrete extras
 
-`extrasRep sc full` is the extras of the engine verifying input `sc.index` of
-`sc.tx` spending `sc.spentOutputs` (a Lean `SpendContext`). Its ownership
-`ownExtras` holds, read-only, the two existing views (`ownSigView`,
-`ownLockTimeView`), the embedded transaction (`ownMsgTx` at `vm.tx`), the
-previous outputs (`ownPrevOuts` of the entries the state records), the hash
-cache (`nil` or built for the spend, and built for it under a taproot
-context), and in full the fields no handler reads (`opcodeIdx`,
-`savedFirstStack`, `stepCallback`, the taproot context's `mustSucceed`).
-With `full` it also records that every previous output is resolved. Its
-checker relation says the Lean checker is `sc.signatureChecker annex (some
-leaf)` for the state's annex and tapleaf hash, and that the Go values agree
-with the spend (`ExtrasConsistent`).
+`extrasRep sc` is the extras of the engine verifying input `sc.index` of
+`sc.tx` spending `sc.spentOutputs` (a Lean `SpendContext`), in every way
+`NewEngine` leaves the previous outputs and the hash cache: no witness
+program (`prevOuts` nil), a witness program with a cache the caller passed
+(only the signed input's entry fetched), and one without (every entry
+fetched, a cache built when all resolve). Its ownership `ownExtras` holds,
+read-only, the two existing views (`ownSigView`, `ownLockTimeView`), the
+embedded transaction (`ownMsgTx` at `vm.tx`), the previous outputs
+(`ownPrevOuts` of the entries the state records, whatever their
+resolution), the hash cache (`nil` or built for the spend, and built for it
+under a taproot context); in full the `scripts` field (the engine assigns it
+between scripts) and the fields no handler reads (`opcodeIdx`,
+`savedFirstStack`, `stepCallback`, the taproot context's `mustSucceed`); and
+the pure facts `ExtrasFacts`: every resolved entry is its input's spent
+output (`PrevOutsAgree`), and with a taproot context the state carries a
+tapleaf hash and some input of the spend counts as spending a version 1
+output. Its checker relation says the Lean checker is
+`sc.signatureChecker annex leaf` for the state's annex and tapleaf hash
+(`none` outside tapscript, which is the rule's base and witness v0 checker),
+and that the Go values agree with the spend (`ExtrasConsistent`).
 
-The views assume what their statements require of every extras state:
-`sigRep` (and so `hashCacheRep` and `tapSigRep`) is over the fully resolved
-mode, and `tapSigRep` assumes that some input of the spend counts as spending
-a version 1 output.
+Which previous-output entries a signature handler reads is a precondition
+of its theorem (witness v0: all of them when the cache is `nil`; tapscript:
+the signed input's). `prevOutEntries_eq_allPrevOuts` and
+`prevOutEntry_of_resolved` derive those preconditions from `PrevOutsAgree`
+and the resolution of the entries.
 
 The fetcher a caller passes to `NewEngine` is caller code: `FetcherSpec ii
 lookup` assumes `FetchPrevOutput`, on a Go outpoint representing `op`,
@@ -49,13 +58,18 @@ represented output `out` with `lookup op = some out`.
 
 Checked claims:
 
-* `lockTimeRep sc full`, `sigRep sc`, `hashCacheRep sc`, `tapSigRep sc hv1`:
-  the four engine-extras interfaces hold of the concrete extras;
-  `lockLink_of_checker` and `sigViewLink_of_checker` are the link fields.
+* `lockTimeRep sc`, `sigRep sc`, `hashCacheRep sc`, `tapSigRep sc`: the four
+  engine-extras interfaces hold of the concrete extras, for every spend and
+  resolution of the previous outputs; `lockLink_of_checker` and
+  `sigViewLink_of_checker` are the link fields.
+* `prevOutEntries_eq_allPrevOuts`: agreeing entries, one per spent output
+  and all resolved, are `allPrevOuts` of the spent outputs;
+  `prevOutEntry_of_resolved`: a resolved agreeing entry holds its input's
+  spent output.
 * `tokenizerRep`, `ownTokenizerRep_of`: `ownTokenizer` is a `TokenizerRep`
   on every state, the freshly made tokenizer (ordinal `-1`) included.
 * `ownExtras_persistentPart`: the concrete extras yield their read-only
-  pieces without being consumed.
+  pieces and pure facts without being consumed.
 * `wpPrevOutsResolved`: `prevOutsResolved` returns whether the slice has one
   entry per input and none is `nil`; `resolved_iff_allPrevOuts`: for entries
   `nil` exactly where unresolved, that holds exactly when every entry is

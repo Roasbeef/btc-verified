@@ -116,16 +116,18 @@ theorem wpOpcodeCheckSigLegacyProved
     (hL : ∀ code ht, ops.legacySighash code ht =
       (_root_.BtcVerified.Script.Sighash.legacy code tx (sint.Z v.txIdx).toNat ht).bytes) :
     {{ (ownMode vm m ∗ ownDStack vm m s.stack ∗ engineField go!"lastCodeSep" vm ↦ lcs ∗
-        ownSigView vm m v ∗ TxscriptSighash.ownMsgTx (engineField go!"tx" vm) tx ∗
+        ownSigView vm m v ∗ engineField go!"scripts" vm ↦ v.scripts ∗
+        TxscriptSighash.ownMsgTx (engineField go!"tx" vm) tx ∗
         isOpcodeTable tbl ∗ ownSigGlobals GF D.ecdsaErr D.le D.errIdx : IProp GF) }}
       (App (App (App (Val #(functions txscript.v2.opcodeCheckSig [])) (Val #opp)) (Val #dataSl))
         (Val #vm))
     {{ (err : GoInterface), RET #err; ownMode vm m ∗ engineField go!"lastCodeSep" vm ↦ lcs ∗
+        engineField go!"scripts" vm ↦ v.scripts ∗
         ModelPost vm m (checkSig ops
           { flags := m.flags, dstackMinimal := m.dstackMinimal, witnessProgramNil := true,
             witnessV0Active := false, taprootActive := false, script := toU8 v.scriptBytes } s)
           err }} := by
-  wp_start as ⟨Hm, Hd, Hlcs, #Hview, #Htx, #Htbl, #Hg⟩
+  wp_start as ⟨Hm, Hd, Hlcs, #Hview, Hscripts, #Htx, #Htbl, #Hg⟩
   set env : SigEnv := ⟨m.flags, m.dstackMinimal, true, false, false, toU8 v.scriptBytes⟩
     with henv
   have eT : env.taprootActive = false := rfl
@@ -217,22 +219,22 @@ theorem wpOpcodeCheckSigLegacyProved
       Nat.add_one_ne_zero, decide_false, Bool.false_eq_true, ↓reduceIte, selectVerifier,
       newBaseSigVerifier, bind, Except.bind]
     unfold ownSigView
-    icases Hview with ⟨#HtxIdx, #Hamt, #Hpo, #Hsc, #Hhc, #Hscripts, #HsList, #Hscript, %Hget, -⟩
+    icases Hview with ⟨#HtxIdx, #Hamt, #Hpo, #Hsc, #Hhc, #HsList, #Hscript, %Hget, -⟩
     have hne : ofU8 (b0 :: sigt) ≠ [] := by simp
     have hlcs' : 0 ≤ sint.Z lcs ∧ sint.Z lcs ≤ (v.scriptBytes.length : Int) := by omega
     wp_apply wpNewBaseSigVerifier C ops env hP hS vm m.flags m.witnessProgram m.witnessVersion rfl
       env_v0.symm v.scripts v.scriptList
       m.scriptIdx v.script v.scriptBytes lcs hsi Hget hlcs' so so2 (ofU8 pk) (ofU8 (b0 :: sigt)) hne
-      D.ecdsaErr D.ecdsaErr_ne_nil $$ [Hf Hwp Hwv Hsi Hlcs] as %vr %err ⟨Hfs, Hpost⟩
+      D.ecdsaErr D.ecdsaErr_ne_nil $$ [Hf Hwp Hwv Hscripts Hsi Hlcs] as %vr %err ⟨Hfs, Hpost⟩
     on_goal 1 => (
       unfold ownBaseFields
-      isplitl [Hf Hwp Hwv Hsi Hlcs]
-      · iframe; isplitr; iexact Hscripts; isplitr; iexact HsList; iexact Hscript
+      isplitl [Hf Hwp Hwv Hscripts Hsi Hlcs]
+      · iframe; isplitr; iexact HsList; iexact Hscript
       isplitr; iexact Hpk; isplitr; iexact Hsig
       unfold ownSigGlobals; icases Hg with ⟨Hpg, -⟩; iexact Hpg)
     rw [TxscriptCrypto.toU8_ofU8, TxscriptCrypto.toU8_ofU8]
     unfold ownBaseFields
-    icases Hfs with ⟨Hf, Hwp, Hwv, -, -, -, Hsi, Hlcs⟩
+    icases Hfs with ⟨Hf, Hwp, Hwv, Hscripts, -, -, Hsi, Hlcs⟩
     unfold BaseOutcome
     obtain ⟨init, last, hil⟩ := List.eq_nil_or_concat (b0 :: sigt) |>.resolve_left (by simp)
     simp only [List.concat_eq_append] at hil

@@ -10,7 +10,8 @@ import Txscript.Engine.Push.LockTime
   (`SigView`, `LockTimeView`), the previous-output entries the `prevOuts`
   slice holds (`some` where resolved), and the two Lean inputs of the
   represented checker that only a Taproot spend fixes: the annex and the
-  tapleaf hash.
+  tapleaf hash. The tapleaf hash is `none` outside tapscript, where the
+  represented checker is the Lean rule's `signatureChecker none none`.
 
   The represented transaction, spent outputs and input index are not part of
   the state: they are parameters of the extras (a `SpendContext`), fixed once
@@ -36,8 +37,9 @@ structure ExtrasState where
   prevOutEntries : List (Option _root_.BtcVerified.TxOut)
   /-- The annex the represented checker signs (`none` outside Taproot). -/
   annex : Option (List UInt8)
-  /-- The tapleaf hash the represented checker signs. -/
-  leaf : _root_.BtcVerified.Hash256
+  /-- The tapleaf hash the represented checker signs (`none` outside
+  tapscript). -/
+  leaf : Option _root_.BtcVerified.Hash256
 
 end Setup
 end TxscriptEngine

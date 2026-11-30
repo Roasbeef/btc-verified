@@ -372,7 +372,7 @@ theorem wpOpcodeCheckSigTapscript
   simp only [List.length_cons, Nat.add_one_ne_zero, ↓reduceIte]
   unfold ownSigView
   rw [if_neg htap]
-  icases Hview with ⟨#HtxIdx, #Hamt, #HpoS, #Hsc, #Hhc, #Hscripts, #HsList, #Hscript, %Hget,
+  icases Hview with ⟨#HtxIdx, #Hamt, #HpoS, #Hsc, #Hhc, #HsList, #Hscript, %Hget,
     #Han, #Hanb, #Hlf⟩
   wp_apply wpNewBaseTapscriptSigVerifier C ops
     ⟨m.flags, m.dstackMinimal, false, false, true, toU8 v.scriptBytes⟩ hP hS vm m.flags rfl

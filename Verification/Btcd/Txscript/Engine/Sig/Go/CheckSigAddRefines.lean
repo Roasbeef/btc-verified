@@ -6,8 +6,9 @@ import Txscript.Engine.Sig.Go.TapscriptRefines
 
   `refines_opcodeCheckSigAdd`: the fork's `opcodeCheckSigAdd` refines the
   Lean `runOpcode` on `OP_CHECKSIGADD` (`0xba`) in the handler template's
-  sense, for engines with a taproot context, under `PolicyOff` and with
-  MINIMALDATA off on the data stack (`CheckSigAddCover`). It composes
+  sense, for engines with a taproot context, under `PolicyOff`, with
+  MINIMALDATA off on the data stack and the signed input's previous-output
+  entry resolved (`CheckSigAddCover`). It composes
   `wpOpcodeCheckSigAdd` (the Go handler returns the Go-order model) with
   `checkSigAdd_agrees` (the model gives the rule's verdict and state).
 
@@ -75,13 +76,18 @@ variable [go.Semantics]
 variable (I : TokenizerRep GF) {X : ExtrasRep GF}
 
 /-- The cover of `OP_CHECKSIGADD` (module header). -/
-structure CheckSigAddCover (F : EngineFrame I.State X.State) (_ctx : Context) : Prop where
+structure CheckSigAddCover (S : SigRep X) (F : EngineFrame I.State X.State) (_ctx : Context) :
+    Prop where
   /-- A taproot context. -/
   taproot : F.mode.taprootCtx ≠ null
   /-- No policy bit is set. -/
   policy : PolicyOff F.mode.flags
   /-- MINIMALDATA is off on the data stack. -/
   minimal : F.mode.dstackMinimal = false
+  /-- The signed input's previous-output entry is resolved to its spent
+  output. -/
+  prevOut : ∀ o, (S.spentOutputs F.extra)[(sint.Z (S.view F.extra).txIdx).toNat]? = some o →
+    (S.prevOutEntries F.extra)[(sint.Z (S.view F.extra).txIdx).toNat]? = some (some o)
 
 variable [wire.v2.MsgTx.TypeAssumptions] [wire.v2.TxIn.TypeAssumptions]
 variable [wire.v2.TxOut.TypeAssumptions] [wire.v2.OutPoint.TypeAssumptions]
@@ -139,7 +145,7 @@ theorem refines_opcodeCheckSigAdd
     [FuncUnfold txscript.v2.MakeScriptNum [] txscript.v2.MakeScriptNum.impl]
     (D : SigDeps GF) (T : TapSigDeps GF D) (C : ScriptCryptoContracts GF)
     (K : TxscriptSighash.SighashContracts GF) (S : SigRep X) (R : TapSigRep S) :
-    SigHandlerRefines I X (CheckSigAddCover I) (TapBudgetFits I) txscript.v2.opcodeCheckSigAdd
+    SigHandlerRefines I X (CheckSigAddCover I S) (TapBudgetFits I) txscript.v2.opcodeCheckSigAdd
       (· = W8 0xba) := by
   intro vm opp dataSl F ctx s value name data hcov hbud hv hpre
   subst hv
@@ -153,9 +159,9 @@ theorem refines_opcodeCheckSigAdd
   icases S.view_own vm F.mode F.extra $$ Hx with ⟨Hx, #Hview⟩
   icases S.view_tx vm F.mode F.extra $$ Hx with ⟨Hx, #Htx, #Hpo⟩
   icases R.hashCache_own vm F.mode F.extra hcov.taproot $$ Hx with ⟨Hx, #Hhc⟩
-  ihave Hsh := TxscriptSighash.ownTxSigHashes_sigHashesV1 _ _ _
-    (R.hasV1 F.mode F.extra hcov.taproot) $$ Hhc
-  have hlink := S.view_link F.mode F.extra ctx.checker Hrel.checker
+  icases R.hasV1 vm F.mode F.extra hcov.taproot $$ Hx with ⟨Hx, %hv1⟩
+  ihave Hsh := TxscriptSighash.ownTxSigHashes_sigHashesV1 _ _ _ hv1 $$ Hhc
+  icases S.view_link vm F.mode F.extra ctx.checker Hrel.checker $$ Hx with ⟨Hx, %hlink⟩
   obtain ⟨sc, annex, leaf, hsl, hscTx, hspS, hlenS, hidxv, hidxlt, -, htapl⟩ := hlink
   obtain ⟨hann, hleaf⟩ := htapl hcov.taproot
   ihave %Hlt := ownMsgTx_inputs_lt _ (S.tx F.extra) $$ Htx
@@ -171,10 +177,10 @@ theorem refines_opcodeCheckSigAdd
   ihave #Hg := D.globals
   ihave #Htg := T.globals
   wp_apply wpOpcodeCheckSigAdd D T C K (SigOps.ofSpend sc annex leaf) vm opp dataSl F.mode s
-    (S.view F.extra) (S.tx F.extra) (S.spentOutputs F.extra) ((S.spentOutputs F.extra).map some)
+    (S.view F.extra) (S.tx F.extra) (S.spentOutputs F.extra) (S.prevOutEntries F.extra)
     leaf hcov.taproot hcov.minimal hbud (by have := hpre.small; omega)
     (by rw [hidxZ]; omega) (by rw [hlenS])
-    (by intro o ho; rw [List.getElem?_map, ho]; rfl) hleaf (fun _ => rfl) rfl
+    hcov.prevOut hleaf (fun _ => rfl) rfl
     (by
       intro h pos
       simp only [SigOps.ofSpend]
@@ -186,7 +192,8 @@ theorem refines_opcodeCheckSigAdd
   have hagree := checkSigAdd_agrees (SigOps.ofSpend sc annex leaf)
     ⟨F.mode.flags, F.mode.dstackMinimal, false, false, true, toU8 (S.view F.extra).scriptBytes⟩
     ctx s hcov.policy hcov.minimal
-    (by rw [Hrel.sigVersion, sigVersion_tapscript hcov.taproot]; exact ⟨rfl, rfl, rfl⟩) hsl
+    (by rw [Hrel.sigVersion, sigVersion_tapscript hcov.taproot]; exact ⟨rfl, rfl, rfl⟩)
+    (by rw [Hrel.sigVersion]; exact hsl)
   iapply HΦ
   unfold TapModelPost
   revert hagree

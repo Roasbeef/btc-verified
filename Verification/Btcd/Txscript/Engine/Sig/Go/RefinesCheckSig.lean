@@ -219,7 +219,8 @@ theorem refines_opcodeCheckSig_legacy
   icases Heng with ⟨Hm, Hd, Ha, Hc, Hn, Hcs, Hb, Ht, Hx, %Hrel⟩
   icases S.view_own vm F.mode F.extra $$ Hx with ⟨Hx, #Hview⟩
   icases S.view_tx vm F.mode F.extra $$ Hx with ⟨Hx, #Htx, #Hpo⟩
-  have hlink := S.view_link F.mode F.extra ctx.checker Hrel.checker
+  icases S.view_link vm F.mode F.extra ctx.checker Hrel.checker $$ Hx with ⟨Hx, %hlink⟩
+  icases S.scripts_open vm F.mode F.extra $$ Hx with ⟨Hscr, Hx⟩
   obtain ⟨sc, annex, leaf, hsl, hscTx, -, -, hidxv, hidxlt, -, -⟩ := hlink
   ihave %Hlt := ownMsgTx_inputs_lt _ (S.tx F.extra) $$ Htx
   have hidxZ : sint.Z (S.view F.extra).txIdx = (sc.index : Int) := by
@@ -236,15 +237,16 @@ theorem refines_opcodeCheckSig_legacy
     (S.view F.extra) (S.tx F.extra) lcs hcov.taproot hcov.noWitness hcov.policy hcov.scriptIdx
     Hlcsv hcs (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
     (by have := hpre.small; omega) (fun _ => rfl) rfl (fun _ _ _ => rfl)
-    (fun code ht => by rw [hidxZ, ← hscTx]; rfl) $$ [$Hm $Hd $Hlcs]
-    as %err ⟨Hm, Hlcs, Hpost⟩
+    (fun code ht => by rw [hidxZ, ← hscTx]; rfl) $$ [$Hm $Hd $Hlcs $Hscr]
+    as %err ⟨Hm, Hlcs, Hscr, Hpost⟩
   on_goal 1 => (isplitr; iexact Hview; isplitr; iexact Htx; iexact Hg)
+  ispecialize Hx $$ Hscr
   have hagree := checkSig_agrees (SigOps.ofSpend sc annex leaf)
     ⟨F.mode.flags, F.mode.dstackMinimal, true, false, false, toU8 (S.view F.extra).scriptBytes⟩
     ctx s false hcov.policy Hrel.flags
     (by rw [Hrel.sigVersion, sigVersion_legacy hcov.taproot hcov.noWitness]
         exact ⟨rfl, rfl, rfl⟩)
-    hcov.script hsl
+    hcov.script (by rw [Hrel.sigVersion]; exact hsl)
   simp only [Bool.false_eq_true, ↓reduceIte] at hagree
   iapply HΦ
   unfold ModelPost
@@ -317,7 +319,8 @@ theorem refines_opcodeCheckSigVerify_legacy
   icases Heng with ⟨Hm, Hd, Ha, Hc, Hn, Hcs, Hb, Ht, Hx, %Hrel⟩
   icases S.view_own vm F.mode F.extra $$ Hx with ⟨Hx, #Hview⟩
   icases S.view_tx vm F.mode F.extra $$ Hx with ⟨Hx, #Htx, #Hpo⟩
-  have hlink := S.view_link F.mode F.extra ctx.checker Hrel.checker
+  icases S.view_link vm F.mode F.extra ctx.checker Hrel.checker $$ Hx with ⟨Hx, %hlink⟩
+  icases S.scripts_open vm F.mode F.extra $$ Hx with ⟨Hscr, Hx⟩
   obtain ⟨sc, annex, leaf, hsl, hscTx, -, -, hidxv, hidxlt, -, -⟩ := hlink
   ihave %Hlt := ownMsgTx_inputs_lt _ (S.tx F.extra) $$ Htx
   have hidxZ : sint.Z (S.view F.extra).txIdx = (sc.index : Int) := by
@@ -335,15 +338,16 @@ theorem refines_opcodeCheckSigVerify_legacy
     (S.view F.extra) (S.tx F.extra) lcs hcov.taproot hcov.noWitness hcov.policy hcov.scriptIdx
     Hlcsv hcs (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
     (by have := hpre.small; omega) (fun _ => rfl) rfl (fun _ _ _ => rfl)
-    (fun code ht => by rw [hidxZ, ← hscTx]; rfl) $$ [$Hm $Hd $Hlcs]
-    as %err ⟨Hm, Hlcs, Hpost⟩
+    (fun code ht => by rw [hidxZ, ← hscTx]; rfl) $$ [$Hm $Hd $Hlcs $Hscr]
+    as %err ⟨Hm, Hlcs, Hscr, Hpost⟩
   on_goal 1 => (isplitr; iexact Hview; isplitr; iexact Htx; iexact Hg)
+  ispecialize Hx $$ Hscr
   have hagree := checkSig_agrees (SigOps.ofSpend sc annex leaf)
     ⟨F.mode.flags, F.mode.dstackMinimal, true, false, false, toU8 (S.view F.extra).scriptBytes⟩
     ctx s true hcov.policy Hrel.flags
     (by rw [Hrel.sigVersion, sigVersion_legacy hcov.taproot hcov.noWitness]
         exact ⟨rfl, rfl, rfl⟩)
-    hcov.script hsl
+    hcov.script (by rw [Hrel.sigVersion]; exact hsl)
   simp only [↓reduceIte, checkSigVerify, bind, Except.bind] at hagree
   unfold ModelPost
   revert hagree

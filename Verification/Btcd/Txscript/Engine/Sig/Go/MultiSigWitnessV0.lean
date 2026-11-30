@@ -146,6 +146,8 @@ theorem wpOpcodeCheckMultiSigWitnessV0
     (hp2wpkh : isP2WPKHProgram (v.scriptBytes.drop (SigEnv.lastCodeSep s)) = false)
     (hnops : sint.Z nops = (s.opCount : Int)) (hopc : s.opCount < 2 ^ 62)
     (hidx : 0 ≤ sint.Z v.txIdx) (hidx2 : (sint.Z v.txIdx).toNat < tx.body.inputs.val.length)
+    (outs : List (Option _root_.BtcVerified.TxOut))
+    (houts : v.hashCache = null → outs = allPrevOuts spent)
     (hspent : spent.length = tx.body.inputs.val.length)
     (hv0in : hasV0Inputs tx.body spent = true)
     (hsmall : s.stack.length < 2 ^ 30)
@@ -158,17 +160,19 @@ theorem wpOpcodeCheckMultiSigWitnessV0
         (sint.Z v.txIdx).toNat ht).bytes) :
     {{ (ownMode vm m ∗ ownDStack vm m s.stack ∗ engineField go!"lastCodeSep" vm ↦ lcs ∗
         engineField go!"numOps" vm ↦ nops ∗
-        ownSigView vm m v ∗ TxscriptSighash.ownMsgTx (engineField go!"tx" vm) tx ∗
-        ownPrevOuts v.prevOuts (allPrevOuts spent) ∗ ownHashCache v.hashCache tx spent ∗
+        ownSigView vm m v ∗ engineField go!"scripts" vm ↦ v.scripts ∗
+        TxscriptSighash.ownMsgTx (engineField go!"tx" vm) tx ∗
+        ownPrevOuts v.prevOuts outs ∗ ownHashCache v.hashCache tx spent ∗
         ownSigGlobals GF D.ecdsaErr D.le D.errIdx : IProp GF) }}
       (App (App (App (Val #(functions txscript.v2.opcodeCheckMultiSig [])) (Val #opp))
         (Val #dataSl)) (Val #vm))
     {{ (err : GoInterface), RET #err; ownMode vm m ∗ engineField go!"lastCodeSep" vm ↦ lcs ∗
+        engineField go!"scripts" vm ↦ v.scripts ∗
         MultiSigPost vm m (checkMultiSig ops (witnessV0Env m v) s) err }} := by
-  wp_start as ⟨Hm, Hd, Hlcs, Hn, #Hview, #Htx, #Hprev, #Hcache, #Hg⟩
+  wp_start as ⟨Hm, Hd, Hlcs, Hn, #Hview, Hscripts, #Htx, #Hprev, #Hcache, #Hg⟩
   icases ownMode_sigFields vm m $$ Hm with ⟨⟨Hf, Hwp, Hwv, Htap, Hsi⟩, Hmc⟩
   unfold ownSigView
-  icases Hview with ⟨#HtxIdx, #Hamt, #Hpo, #Hsc, #Hhc, #Hscripts, #HsList, #Hscript, %Hget, -⟩
+  icases Hview with ⟨#HtxIdx, #Hamt, #Hpo, #Hsc, #Hhc, #HsList, #Hscript, %Hget, -⟩
   obtain ⟨st, alt, conds, opc, opos, csep, wt⟩ := s
   simp only at hsmall hlcs hlcs2 hnops hopc hp2wpkh ⊢
   wp_auto
@@ -568,8 +572,8 @@ theorem wpOpcodeCheckMultiSigWitnessV0
   merge_two_goals
   have hlcs' : 0 ≤ sint.Z lcs ∧ sint.Z lcs ≤ (v.scriptBytes.length : Int) := by omega
   wp_apply wpSubScript vm v.scripts v.scriptList m.scriptIdx v.script v.scriptBytes lcs hsi Hget
-    hlcs' $$ [Hsi Hlcs] as %sub ⟨#Hsub, Hsi, Hlcs⟩
-  on_goal 1 => (isplitr; iexact Hscripts; isplitr; iexact HsList; isplitr; iexact Hscript; iframe)
+    hlcs' $$ [Hscripts Hsi Hlcs] as %sub ⟨#Hsub, Hscripts, Hsi, Hlcs⟩
+  on_goal 1 => (iframe; isplitr; iexact HsList; iexact Hscript)
   wp_apply wpIsWitnessVersionActive vm m.witnessProgram m.witnessVersion (W64 0) $$ [$Hwp $Hwv]
     as ⟨Hwp, Hwv⟩
   have env_v0 : decide (m.witnessProgram ≠ slice.nil ∧ m.witnessVersion = W64 0) = true := by
@@ -869,7 +873,8 @@ theorem wpOpcodeCheckMultiSigWitnessV0
       with [sigHashes vm] as ⟨%sh, sigHashes, vm, #Hsh⟩
     · wp_apply (TxscriptSighash.wpNewTxSigHashes heq C K _ tx D.le v.prevOuts spent hspent) $$ []
         as %sh #Hsh
-      · isplitr; iexact Htx; isplitr; iexact Hprev; iexact Hle
+      · rw [← houts (by simpa using Hif)]
+        isplitr; iexact Htx; isplitr; iexact Hprev; iexact Hle
       wp_join_done
       iexists sh
       iframe

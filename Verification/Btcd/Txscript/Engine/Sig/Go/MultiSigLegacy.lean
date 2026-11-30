@@ -195,16 +195,18 @@ theorem wpOpcodeCheckMultiSigLegacy
       (_root_.BtcVerified.Script.Sighash.legacy code tx (sint.Z v.txIdx).toNat ht).bytes) :
     {{ (ownMode vm m ∗ ownDStack vm m s.stack ∗ engineField go!"lastCodeSep" vm ↦ lcs ∗
         engineField go!"numOps" vm ↦ nops ∗
-        ownSigView vm m v ∗ TxscriptSighash.ownMsgTx (engineField go!"tx" vm) tx ∗
+        ownSigView vm m v ∗ engineField go!"scripts" vm ↦ v.scripts ∗
+        TxscriptSighash.ownMsgTx (engineField go!"tx" vm) tx ∗
         ownSigGlobals GF D.ecdsaErr D.le D.errIdx : IProp GF) }}
       (App (App (App (Val #(functions txscript.v2.opcodeCheckMultiSig [])) (Val #opp))
         (Val #dataSl)) (Val #vm))
     {{ (err : GoInterface), RET #err; ownMode vm m ∗ engineField go!"lastCodeSep" vm ↦ lcs ∗
+        engineField go!"scripts" vm ↦ v.scripts ∗
         MultiSigPost vm m (checkMultiSig ops (legacyEnv m v) s) err }} := by
-  wp_start as ⟨Hm, Hd, Hlcs, Hn, #Hview, #Htx, #Hg⟩
+  wp_start as ⟨Hm, Hd, Hlcs, Hn, #Hview, Hscripts, #Htx, #Hg⟩
   icases ownMode_sigFields vm m $$ Hm with ⟨⟨Hf, Hwp, Hwv, Htap, Hsi⟩, Hmc⟩
   unfold ownSigView
-  icases Hview with ⟨#HtxIdx, #Hamt, #Hpo, #Hsc, #Hhc, #Hscripts, #HsList, #Hscript, %Hget, -⟩
+  icases Hview with ⟨#HtxIdx, #Hamt, #Hpo, #Hsc, #Hhc, #HsList, #Hscript, %Hget, -⟩
   obtain ⟨st, alt, conds, opc, opos, csep, wt⟩ := s
   simp only at hsmall hlcs hlcs2 hnops hopc ⊢
   wp_auto
@@ -603,8 +605,8 @@ theorem wpOpcodeCheckMultiSigLegacy
   merge_two_goals
   have hlcs' : 0 ≤ sint.Z lcs ∧ sint.Z lcs ≤ (v.scriptBytes.length : Int) := by omega
   wp_apply wpSubScript vm v.scripts v.scriptList m.scriptIdx v.script v.scriptBytes lcs hsi Hget
-    hlcs' $$ [Hsi Hlcs] as %sub ⟨#Hsub, Hsi, Hlcs⟩
-  on_goal 1 => (isplitr; iexact Hscripts; isplitr; iexact HsList; isplitr; iexact Hscript; iframe)
+    hlcs' $$ [Hscripts Hsi Hlcs] as %sub ⟨#Hsub, Hscripts, Hsi, Hlcs⟩
+  on_goal 1 => (iframe; isplitr; iexact HsList; iexact Hscript)
   wp_apply wpIsWitnessVersionActive vm m.witnessProgram m.witnessVersion (W64 0) $$ [$Hwp $Hwv]
     as ⟨Hwp, Hwv⟩
   rw [show decide (m.witnessProgram ≠ slice.nil ∧ m.witnessVersion = W64 0) = false by

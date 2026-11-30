@@ -44,18 +44,20 @@ local notation "engineField" => structFieldRef txscript.v2.Engine
 local notation "tapField" => structFieldRef txscript.v2.taprootExecutionCtx
 
 /-- `vm.subScript()` returns the running script's bytes from `lastCodeSep`
-on, as a read-only subslice, and changes nothing. -/
+on, as a read-only subslice, and changes nothing (the `scripts` field is
+handed back unchanged). -/
 theorem wpSubScript [txscript.v2.Engine.TypeAssumptions] (vm : Loc) (scripts : GoSlice)
     (scriptList : List GoSlice) (idx : w64) (script : GoSlice) (bytes : List w8) (lcs : w64)
     (hidx : 0 ≤ sint.Z idx) (hget : scriptList[(sint.Z idx).toNat]? = some script)
     (hlcs : 0 ≤ sint.Z lcs ∧ sint.Z lcs ≤ bytes.length) :
-    {{ (engineField go!"scripts" vm ↦□ scripts ∗ scripts ↦*□ scriptList ∗ script ↦*□ bytes ∗
+    {{ (engineField go!"scripts" vm ↦ scripts ∗ scripts ↦*□ scriptList ∗ script ↦*□ bytes ∗
         engineField go!"scriptIdx" vm ↦ idx ∗ engineField go!"lastCodeSep" vm ↦ lcs : IProp GF) }}
       (App (Val (vm @!! go.GoType.PointerType txscript.v2.Engine.ty @!! go!"subScript"))
         (Val #()))
     {{ (sub : GoSlice), RET #sub; sub ↦*□ bytes.drop (sint.Z lcs).toNat ∗
+        engineField go!"scripts" vm ↦ scripts ∗
         engineField go!"scriptIdx" vm ↦ idx ∗ engineField go!"lastCodeSep" vm ↦ lcs }} := by
-  wp_start as ⟨#Hs, #Hsl, #Hscr, Hidx, Hlcs⟩
+  wp_start as ⟨Hs, #Hsl, #Hscr, Hidx, Hlcs⟩
   ihave %HlenS := ownSlice_len $$ Hsl
   ihave %Hlen := ownSlice_len $$ Hscr
   ihave %Hwf := ownSlice_wf $$ Hscr

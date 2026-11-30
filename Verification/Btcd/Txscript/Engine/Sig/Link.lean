@@ -20,11 +20,15 @@ import Txscript.Engine.Sig.Verifier
     key, non-empty signature): `parseTaprootSigAndPubKey` succeeds, the
     tapscript sighash is defined, and `SchnorrVerify` accepts.
 
-  `SigLink ops checker` says the checker the Lean context carries is
-  answered by these sequences: an empty ECDSA signature never verifies; a
-  non-empty one verifies exactly when `ecdsaOutcome` holds; a non-empty
-  Schnorr signature under a 32-byte key verifies exactly when
-  `schnorrOutcome` holds. It also records the precondition that the BIP143
+  `SigLink ops checker v` says the checker the Lean context carries, for a
+  script run under signature version `v`, is answered by these sequences: an
+  empty ECDSA signature never verifies; a non-empty one verifies exactly when
+  `ecdsaOutcome` holds; and, when `v` is tapscript, a non-empty Schnorr
+  signature under a 32-byte key verifies exactly when `schnorrOutcome` holds.
+  The Schnorr clause is asked only of tapscript, the one signature version
+  whose signature opcodes call `checkSchnorr`: the Lean rule runs base and
+  witness v0 scripts with `signatureChecker none none`, whose `checkSchnorr`
+  is constantly `false`. It also records the precondition that the BIP143
   sighash call never fails (`calcWitnessSignatureHashRaw` errors only on an
   input index past the last input, which the engine never passes; finding
   18), because `opcodeCheckMultiSig` propagates that error where the rule
@@ -33,7 +37,10 @@ import Txscript.Engine.Sig.Verifier
   `sigLink_ofSpend` proves `SigLink` for the instantiation the contracts
   target (`SigOps.ofSpend`) and the Lean transaction checker
   `SpendContext.signatureChecker` (`Spend/Checker.lean`), Core's
-  `GenericTransactionSignatureChecker`. This is where the fork's order of
+  `GenericTransactionSignatureChecker`, under every signature version;
+  `sigLink_ofSpend_of_ne_tapscript` proves it, outside tapscript, for the
+  checker of any annex and tapleaf hash, in particular the rule's
+  `signatureChecker none none`. This is where the fork's order of
   parse checks is shown to give Core's verdict:
 
   * Core does not check the key or the lax parse separately: `CPubKey::Verify`
@@ -51,8 +58,10 @@ import Txscript.Engine.Sig.Verifier
   * `verifyEncoded_eq_and_parses`: Core's ECDSA verdict is false unless the
     key parses and the lax parse has both values nonzero.
   * `sigLink_ofSpend`: the fork's call sequences on the Lean instantiation
-    answer the Lean transaction checker's questions, for every spend, annex
-    and tapleaf hash.
+    answer the Lean transaction checker's questions, for every spend, annex,
+    tapleaf hash and signature version.
+  * `sigLink_ofSpend_of_ne_tapscript`: outside tapscript they answer the
+    questions of the spend's checker with any annex and tapleaf hash.
 -/
 
 namespace Perennial
@@ -90,20 +99,20 @@ def SigOps.schnorrOutcome (ops : SigOps) (sig pubKey : List UInt8) (codeSepPos :
     | some h => ops.schnorrVerify pubKey body h
     | none => false
 
-/-- The checker of the Lean context is answered by the fork's call sequences
-(module header). -/
-structure SigLink (ops : SigOps) (checker : SignatureChecker) : Prop where
+/-- The checker of the Lean context, for a script run under signature version
+`v`, is answered by the fork's call sequences (module header). -/
+structure SigLink (ops : SigOps) (checker : SignatureChecker) (v : SigVersion) : Prop where
   /-- An empty ECDSA signature never verifies. -/
-  ecdsa_nil : ∀ pubKey code v, checker.checkEcdsa [] pubKey code v = false
+  ecdsa_nil : ∀ pubKey code v', checker.checkEcdsa [] pubKey code v' = false
   /-- A non-empty ECDSA signature verifies exactly when the fork's sequence
   accepts it. -/
-  ecdsa : ∀ sig pubKey code v, sig ≠ [] → v ≠ .tapscript →
-    checker.checkEcdsa sig pubKey code v = ops.ecdsaOutcome v sig pubKey code
+  ecdsa : ∀ sig pubKey code v', sig ≠ [] → v' ≠ .tapscript →
+    checker.checkEcdsa sig pubKey code v' = ops.ecdsaOutcome v' sig pubKey code
   /-- The BIP143 sighash call never fails. -/
   witnessV0Sighash_isSome : ∀ code hashType, (ops.witnessV0Sighash code hashType).isSome
-  /-- A non-empty Schnorr signature under a 32-byte key verifies exactly when
-  the fork's sequence accepts it. -/
-  schnorr : ∀ sig pubKey pos, sig ≠ [] → pubKey.length = 32 →
+  /-- In tapscript, a non-empty Schnorr signature under a 32-byte key
+  verifies exactly when the fork's sequence accepts it. -/
+  schnorr : v = .tapscript → ∀ sig pubKey pos, sig ≠ [] → pubKey.length = 32 →
     checker.checkSchnorr sig pubKey pos = ops.schnorrOutcome sig pubKey pos
 
 /-- Core's ECDSA verdict (`Ecdsa.verifyEncoded false`) is false unless the key
@@ -135,9 +144,10 @@ theorem verifyEncoded_eq_and_parses (pubKey sig msgHash : List UInt8) :
 
 /-- The fork's call sequences on the Lean instantiation `SigOps.ofSpend`
 answer the questions of the Lean transaction checker of the same spend,
-annex and tapleaf hash. -/
-theorem sigLink_ofSpend (sc : SpendContext) (annex : Option (List UInt8)) (leaf : Hash256) :
-    SigLink (SigOps.ofSpend sc annex leaf) (sc.signatureChecker annex (some leaf)) where
+annex and tapleaf hash, under every signature version. -/
+theorem sigLink_ofSpend (sc : SpendContext) (annex : Option (List UInt8)) (leaf : Hash256)
+    (v : SigVersion) :
+    SigLink (SigOps.ofSpend sc annex leaf) (sc.signatureChecker annex (some leaf)) v where
   ecdsa_nil _ _ _ := rfl
   ecdsa sig pubKey code v hne hv := by
     obtain ⟨init, last, rfl⟩ := List.eq_nil_or_concat sig |>.resolve_left hne
@@ -154,7 +164,7 @@ theorem sigLink_ofSpend (sc : SpendContext) (annex : Option (List UInt8)) (leaf 
       exact verifyEncoded_eq_and_parses _ _ _
     | tapscript => exact absurd rfl hv
   witnessV0Sighash_isSome _ _ := rfl
-  schnorr sig pubKey pos hne hlen := by
+  schnorr _ sig pubKey pos hne hlen := by
     simp only [SpendContext.signatureChecker, SigOps.schnorrOutcome, parseTaprootSigAndPubKey,
       SigOps.ofSpend, SpendContext.checkSchnorrSignature, SpendContext.verifySchnorrWith]
     have hv : ∀ m b, Schnorr.verify pubKey m b = true →
@@ -239,6 +249,19 @@ theorem sigLink_ofSpend (sc : SpendContext) (annex : Option (List UInt8)) (leaf 
             exact hrule _ _ (fun m => hnx hx m _)
       · simp only [h65, ↓reduceIte, false_and]
         cases (parseXOnly pubKey).isSome <;> rfl
+
+/-- Outside tapscript, the fork's call sequences on the Lean instantiation
+`SigOps.ofSpend sc annex leaf` answer the questions of the spend's checker
+with any annex and tapleaf hash, in particular the checker
+`sc.signatureChecker none none` the Lean rule runs base and witness v0
+scripts with. -/
+theorem sigLink_ofSpend_of_ne_tapscript (sc : SpendContext) (annex annex' : Option (List UInt8))
+    (leaf : Hash256) (leaf' : Option Hash256) (v : SigVersion) (hv : v ≠ .tapscript) :
+    SigLink (SigOps.ofSpend sc annex leaf) (sc.signatureChecker annex' leaf') v where
+  ecdsa_nil := (sigLink_ofSpend sc annex leaf v).ecdsa_nil
+  ecdsa := (sigLink_ofSpend sc annex leaf v).ecdsa
+  witnessV0Sighash_isSome := (sigLink_ofSpend sc annex leaf v).witnessV0Sighash_isSome
+  schnorr h := absurd h hv
 
 end Sig
 end TxscriptEngine

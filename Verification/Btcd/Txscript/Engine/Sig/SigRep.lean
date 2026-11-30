@@ -23,41 +23,57 @@ import Txscript.Engine.Sig.Link
 
   ## The interface
 
-  `SigRep X` has six fields.
+  `SigRep X` has eight fields.
 
   * `view : X.State → SigView`: the Go values listed above.
   * `view_own`: `X.own vm m st` yields, without being consumed,
     `ownSigView vm m (view st)`: read-only (`↦□`) points-to facts for the
-    fields, the script slice's elements, the running script's bytes and, with
-    a taproot context, the annex slice and the tapleaf hash. All are
-    persistent: no opcode handler writes them.
-  * `tx`, `spentOutputs`: the represented transaction and spent outputs,
-    with `view_tx`: `X.own` yields
-    `ownMsgTx` of `vm.tx` and `ownPrevOuts` of `vm.prevOuts`
-    (`Sighash/Repr.lean`), the predicates the sighash triples take.
-  * `view_link`: whenever `X.checker st c`, `SigViewLink (view st) m (tx st)
-    (spentOutputs st) c`: there is a spend `sc`, an annex and a tapleaf hash
-    such that `SigLink (SigOps.ofSpend sc annex leaf) c` (`Link.lean`; the
-    context's checker is the Lean transaction checker, `sigLink_ofSpend`),
-    the transaction, spent outputs (one per input), index (naming an input)
-    and amount are the spend's, and in tapscript the annex and tapleaf hash
-    are the taproot context's.
+    fields other than `scripts`, the script slice's elements, the running
+    script's bytes and, with a taproot context, the annex slice and the
+    tapleaf hash. All are persistent: nothing writes them while a script
+    runs.
+  * `scripts_open`: `X.own vm m st` lends out the field `vm.scripts` itself,
+    owned in full, with a wand that closes the extras again around it. The
+    engine writes that field (`Step` and `verifyWitnessProgram` assign
+    `vm.scripts = append(...)`), so it cannot be read-only; a handler reads
+    it and hands it back unchanged.
+  * `tx`, `spentOutputs`: the represented transaction and spent outputs, and
+    `prevOutEntries`: the entries of `vm.prevOuts` (`some` where the engine
+    resolved the previous output). `view_tx`: `X.own` yields `ownMsgTx` of
+    `vm.tx` and `ownPrevOuts` of `vm.prevOuts` holding `prevOutEntries`
+    (`Sighash/Repr.lean`), the predicates the sighash triples take. Which
+    entries must be resolved is a precondition of each handler theorem, for
+    the entries its path reads: legacy scripts read none; witness v0 reads
+    all of them when `vm.hashCache` is `nil` (to build a cache) and none
+    otherwise; tapscript reads the signed input's.
+  * `view_link`: whenever `X.checker st c`, `X.own vm m st` yields, without
+    being consumed, `SigViewLink (view st) m (tx st) (spentOutputs st) c`:
+    there is a spend `sc`, an annex and a tapleaf hash such that
+    `SigLink (SigOps.ofSpend sc annex leaf) c m.sigVersion` (`Link.lean`;
+    the Lean transaction checker satisfies it, `sigLink_ofSpend`, and
+    outside tapscript so does `sc.signatureChecker none none`), the
+    transaction, spent outputs (one per input), index (naming an input) and
+    amount are the spend's, and in tapscript the annex and tapleaf hash are
+    the taproot context's. It is read off the ownership because which
+    checker the extras represent depends on the mode.
 
   ## What an instantiation must provide
 
   The `NewEngine` and sighash workers instantiate `SigRep` by:
 
-  1. holding the listed fields read-only (a full points-to can be made
-     persistent once at `NewEngine`, since nothing writes them afterwards);
+  1. holding the listed fields other than `scripts` read-only (a full
+     points-to can be made persistent once at `NewEngine`, since nothing
+     writes them afterwards), and `scripts` in full;
   2. relating them to one `SpendContext`: `txIdx` is `sc.index` and names an
      existing input (findings 18 and 20), `inputAmount` is `sc.amount`, `vm.tx`
-     is `sc.tx` and `vm.prevOuts` holds `sc.spentOutputs`, one per input
+     is `sc.tx`, and `vm.prevOuts` holds the entries the engine resolved
      (finding 21);
   3. tying `vm.scripts[vm.scriptIdx]` to the tokenizer's script, which
      `FrameRel` ties to `ctx.script`;
   4. making the represented checker `sc.signatureChecker annex (some leaf)`
-     (or one with the same answers), with the annex and leaf of the taproot
-     context.
+     in tapscript, with the annex and leaf of the taproot context, and the
+     rule's `sc.signatureChecker none none` (or one with the same answers)
+     otherwise.
 
   The Perennial triples of the handlers then show each Go handler returns
   the Go-order model with `ops := SigOps.ofSpend sc annex leaf` and
@@ -103,13 +119,13 @@ structure SigView where
 
 /-- The Lean side of a signature view (module header): one spend, annex and
 tapleaf hash whose Lean instantiation of the signature calls answers the
-checker, with the given transaction, one spent output per input, the view's
-index (naming an input) and amount, and in tapscript the view's annex and
-tapleaf hash. -/
+checker under the mode's signature version, with the given transaction, one
+spent output per input, the view's index (naming an input) and amount, and in
+tapscript the view's annex and tapleaf hash. -/
 def SigViewLink (v : SigView) (m : EngineMode) (tx : _root_.BtcVerified.Tx)
     (spentOutputs : List _root_.BtcVerified.TxOut) (c : SignatureChecker) : Prop :=
   ∃ (sc : SpendContext) (annex : Option (List UInt8)) (leaf : _root_.BtcVerified.Hash256),
-    Sig.SigLink (Sig.SigOps.ofSpend sc annex leaf) c ∧ sc.tx = tx ∧
+    Sig.SigLink (Sig.SigOps.ofSpend sc annex leaf) c m.sigVersion ∧ sc.tx = tx ∧
     sc.spentOutputs = spentOutputs ∧ spentOutputs.length = tx.body.inputs.val.length ∧
     v.txIdx = BitVec.ofNat 64 sc.index ∧ sc.index < sc.tx.body.inputs.val.length ∧
     v.inputAmount = sc.amount.toBitVec ∧
@@ -130,12 +146,12 @@ local notation "engineField" => structFieldRef txscript.v2.Engine
 local notation "tapField" => structFieldRef txscript.v2.taprootExecutionCtx
 
 open Classical in
-/-- Read-only ownership of the fields a signature view names (module
-header). -/
+/-- Read-only ownership of the fields a signature view names other than the
+`scripts` field itself (module header). -/
 noncomputable def ownSigView (vm : Loc) (m : EngineMode) (v : SigView) : IProp GF :=
   iprop(engineField go!"txIdx" vm ↦□ v.txIdx ∗ engineField go!"inputAmount" vm ↦□ v.inputAmount ∗
     engineField go!"prevOuts" vm ↦□ v.prevOuts ∗ engineField go!"sigCache" vm ↦□ v.sigCache ∗
-    engineField go!"hashCache" vm ↦□ v.hashCache ∗ engineField go!"scripts" vm ↦□ v.scripts ∗
+    engineField go!"hashCache" vm ↦□ v.hashCache ∗
     v.scripts ↦*□ v.scriptList ∗ v.script ↦*□ v.scriptBytes ∗
     ⌜v.scriptList[(sint.Z m.scriptIdx).toNat]? = some v.script⌝ ∗
     (if m.taprootCtx = null then True
@@ -146,23 +162,32 @@ noncomputable def ownSigView (vm : Loc) (m : EngineMode) (v : SigView) : IProp G
 structure SigRep (X : ExtrasRep GF) where
   /-- The Go values the signature opcodes read. -/
   view : X.State → SigView
-  /-- The extras hold the view's fields read-only. -/
+  /-- The extras hold the view's fields other than `scripts` read-only. -/
   view_own : ∀ (vm : Loc) (m : EngineMode) (st : X.State),
     X.own vm m st ⊢ X.own vm m st ∗ ownSigView vm m (view st)
+  /-- The extras lend out the `scripts` field in full, and close again around
+  it. -/
+  scripts_open : ∀ (vm : Loc) (m : EngineMode) (st : X.State),
+    X.own vm m st ⊢ engineField go!"scripts" vm ↦ (view st).scripts ∗
+      (engineField go!"scripts" vm ↦ (view st).scripts -∗ X.own vm m st)
   /-- The transaction and spent outputs the extras represent. -/
   tx : X.State → _root_.BtcVerified.Tx
   /-- The spent outputs, one per input. -/
   spentOutputs : X.State → List _root_.BtcVerified.TxOut
+  /-- The entries of `vm.prevOuts`, `some` where resolved. -/
+  prevOutEntries : X.State → List (Option _root_.BtcVerified.TxOut)
   /-- The extras hold `vm.tx` and `vm.prevOuts` as the sighash predicates
   state them. -/
   view_tx : ∀ (vm : Loc) (m : EngineMode) (st : X.State),
     X.own vm m st ⊢ X.own vm m st ∗
       TxscriptSighash.ownMsgTx (structFieldRef txscript.v2.Engine go!"tx" vm) (tx st) ∗
-      TxscriptSighash.ownPrevOuts (view st).prevOuts ((spentOutputs st).map some)
-  /-- The checker the extras implement is answered by the Lean
-  instantiation of the signature calls for the represented spend. -/
-  view_link : ∀ (m : EngineMode) (st : X.State) (c : SignatureChecker), X.checker st c →
-    SigViewLink (view st) m (tx st) (spentOutputs st) c
+      TxscriptSighash.ownPrevOuts (view st).prevOuts (prevOutEntries st)
+  /-- The checker the extras implement is answered, under the mode's
+  signature version, by the Lean instantiation of the signature calls for
+  the represented spend. -/
+  view_link : ∀ (vm : Loc) (m : EngineMode) (st : X.State) (c : SignatureChecker),
+    X.checker st c →
+    X.own vm m st ⊢ X.own vm m st ∗ ⌜SigViewLink (view st) m (tx st) (spentOutputs st) c⌝
 
 end
 

@@ -113,6 +113,8 @@ theorem wpOpcodeCheckSigWitnessV0
     (hlcs2 : SigEnv.lastCodeSep s ≤ v.scriptBytes.length)
     (hp2wpkh : isP2WPKHProgram (v.scriptBytes.drop (SigEnv.lastCodeSep s)) = false)
     (hidx : 0 ≤ sint.Z v.txIdx) (hidx2 : (sint.Z v.txIdx).toNat < tx.body.inputs.val.length)
+    (outs : List (Option _root_.BtcVerified.TxOut))
+    (houts : v.hashCache = null → outs = allPrevOuts spent)
     (hspent : spent.length = tx.body.inputs.val.length)
     (hv0 : hasV0Inputs tx.body spent = true)
     (hsmall : s.stack.length < 2 ^ 30)
@@ -124,17 +126,19 @@ theorem wpOpcodeCheckSigWitnessV0
       some (_root_.BtcVerified.Script.Sighash.witnessV0 code (UInt64.ofBitVec v.inputAmount) tx
         (sint.Z v.txIdx).toNat ht).bytes) :
     {{ (ownMode vm m ∗ ownDStack vm m s.stack ∗ engineField go!"lastCodeSep" vm ↦ lcs ∗
-        ownSigView vm m v ∗ TxscriptSighash.ownMsgTx (engineField go!"tx" vm) tx ∗
-        ownPrevOuts v.prevOuts (allPrevOuts spent) ∗ ownHashCache v.hashCache tx spent ∗
+        ownSigView vm m v ∗ engineField go!"scripts" vm ↦ v.scripts ∗
+        TxscriptSighash.ownMsgTx (engineField go!"tx" vm) tx ∗
+        ownPrevOuts v.prevOuts outs ∗ ownHashCache v.hashCache tx spent ∗
         ownSigGlobals GF D.ecdsaErr D.le D.errIdx : IProp GF) }}
       (App (App (App (Val #(functions txscript.v2.opcodeCheckSig [])) (Val #opp)) (Val #dataSl))
         (Val #vm))
     {{ (err : GoInterface), RET #err; ownMode vm m ∗ engineField go!"lastCodeSep" vm ↦ lcs ∗
+        engineField go!"scripts" vm ↦ v.scripts ∗
         ModelPost vm m (checkSig ops
           { flags := m.flags, dstackMinimal := m.dstackMinimal, witnessProgramNil := false,
             witnessV0Active := true, taprootActive := false, script := toU8 v.scriptBytes } s)
           err }} := by
-  wp_start as ⟨Hm, Hd, Hlcs, #Hview, #Htx, #Hprev, #Hcache, #Hg⟩
+  wp_start as ⟨Hm, Hd, Hlcs, #Hview, Hscripts, #Htx, #Hprev, #Hcache, #Hg⟩
   set env : SigEnv := ⟨m.flags, m.dstackMinimal, false, true, false, toU8 v.scriptBytes⟩
     with henv
   have eT : env.taprootActive = false := rfl
@@ -230,22 +234,22 @@ theorem wpOpcodeCheckSigWitnessV0
       Nat.add_one_ne_zero, decide_false, Bool.false_eq_true, ↓reduceIte, selectVerifier,
       newBaseSegwitSigVerifier, bind, Except.bind]
     unfold ownSigView
-    icases Hview with ⟨#HtxIdx, #Hamt, #Hpo, #Hsc, #Hhc, #Hscripts, #HsList, #Hscript, %Hget, -⟩
+    icases Hview with ⟨#HtxIdx, #Hamt, #Hpo, #Hsc, #Hhc, #HsList, #Hscript, %Hget, -⟩
     have hne : ofU8 (b0 :: sigt) ≠ [] := by simp
     have hlcs' : 0 ≤ sint.Z lcs ∧ sint.Z lcs ≤ (v.scriptBytes.length : Int) := by omega
     wp_apply wpNewBaseSegwitSigVerifier C ops env hP hS vm m.flags m.witnessProgram
       m.witnessVersion rfl env_v0.symm v.scripts v.scriptList m.scriptIdx v.script v.scriptBytes
       lcs hsi Hget hlcs' so so2 (ofU8 pk) (ofU8 (b0 :: sigt)) hne D.ecdsaErr D.ecdsaErr_ne_nil
-      $$ [Hf Hwp Hwv Hsi Hlcs] as %vr %err ⟨Hfs, Hpost⟩
+      $$ [Hf Hwp Hwv Hscripts Hsi Hlcs] as %vr %err ⟨Hfs, Hpost⟩
     on_goal 1 => (
       unfold ownBaseFields
-      isplitl [Hf Hwp Hwv Hsi Hlcs]
-      · iframe; isplitr; iexact Hscripts; isplitr; iexact HsList; iexact Hscript
+      isplitl [Hf Hwp Hwv Hscripts Hsi Hlcs]
+      · iframe; isplitr; iexact HsList; iexact Hscript
       isplitr; iexact Hpk; isplitr; iexact Hsig
       unfold ownSigGlobals; icases Hg with ⟨Hpg, -⟩; iexact Hpg)
     rw [TxscriptCrypto.toU8_ofU8, TxscriptCrypto.toU8_ofU8]
     unfold ownBaseFields
-    icases Hfs with ⟨Hf, Hwp, Hwv, -, -, -, Hsi, Hlcs⟩
+    icases Hfs with ⟨Hf, Hwp, Hwv, Hscripts, -, -, Hsi, Hlcs⟩
     unfold BaseOutcome
     obtain ⟨init, last, hil⟩ := List.eq_nil_or_concat (b0 :: sigt) |>.resolve_left (by simp)
     simp only [List.concat_eq_append] at hil
@@ -294,7 +298,7 @@ theorem wpOpcodeCheckSigWitnessV0
       dsimp only
       wp_apply wpVerifyWitnessV0 heq D C K verifier_ptr vr Hk vm so so2 h (ofU8 pk)
         (ofU8 (b0 :: sigt)).dropLast (v.scriptBytes.drop (sint.Z lcs).toNat) tx spent v.txIdx
-        v.inputAmount v.sigCache v.hashCache v.prevOuts hspent hv0 hidx hidx2
+        v.inputAmount v.sigCache v.hashCache v.prevOuts outs houts hspent hv0 hidx hidx2
         $$ [$verifier] as verifier
       on_goal 1 => (
         isplitr; iexact Hrep; isplitr; iexact Hpk; isplitr; iexact Htx; isplitr; iexact HtxIdx

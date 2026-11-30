@@ -152,7 +152,8 @@ theorem refines_opcodeCheckMultiSig_witnessV0
   icases S.view_own vm F.mode F.extra $$ Hx with ⟨Hx, #Hview⟩
   icases S.view_tx vm F.mode F.extra $$ Hx with ⟨Hx, #Htx, #Hpo⟩
   icases H.view_hashCache vm F.mode F.extra $$ Hx with ⟨Hx, #Hhc⟩
-  have hlink := S.view_link F.mode F.extra ctx.checker Hrel.checker
+  icases S.view_link vm F.mode F.extra ctx.checker Hrel.checker $$ Hx with ⟨Hx, %hlink⟩
+  icases S.scripts_open vm F.mode F.extra $$ Hx with ⟨Hscr, Hx⟩
   obtain ⟨sc, annex, leaf, hsl, hscTx, -, hspent, hidxv, hidxlt, hamt, -⟩ := hlink
   ihave %Hlt := ownMsgTx_inputs_lt _ (S.tx F.extra) $$ Htx
   have hidxZ : sint.Z (S.view F.extra).txIdx = (sc.index : Int) := by
@@ -171,18 +172,20 @@ theorem refines_opcodeCheckMultiSig_witnessV0
     F.mode s (S.view F.extra) (S.tx F.extra) (S.spentOutputs F.extra) lcs nops hcov.taproot
     hcov.program hcov.version hcov.policy (scriptIdx_nonneg hcov.scriptIdxWitness)
     Hlcsv hcs hp2 Hnv hopc (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
-    hspent hcov.v0Inputs (by have := hpre.small; omega) (fun _ => rfl) rfl (fun _ _ _ => rfl)
-    (fun code ht => by rw [hidxZ, ← hscTx, hamt]; rfl) $$ [$Hm $Hd $Hlcs $Hn]
-    as %err ⟨Hm, Hlcs, Hpost⟩
+    (S.prevOutEntries F.extra) hcov.prevOuts hspent hcov.v0Inputs (by have := hpre.small; omega)
+    (fun _ => rfl) rfl (fun _ _ _ => rfl)
+    (fun code ht => by rw [hidxZ, ← hscTx, hamt]; rfl) $$ [$Hm $Hd $Hlcs $Hn $Hscr]
+    as %err ⟨Hm, Hlcs, Hscr, Hpost⟩
   on_goal 1 => (
     isplitr; iexact Hview; isplitr; iexact Htx; isplitr
-    · unfold TxscriptSighash.allPrevOuts; iexact Hpo
+    · iexact Hpo
     isplitr; iexact Hhc
     iexact Hg)
   obtain ⟨hmode, hmin⟩ := witnessV0Env_facts I hcov Hrel
+  ispecialize Hx $$ Hscr
   have hagree := checkMultiSig_agrees (SigOps.ofSpend sc annex leaf)
     (witnessV0Env F.mode (S.view F.extra)) ctx s false hcov.policy Hrel.flags hmin hmode
-    hcov.script hsl
+    hcov.script (by rw [Hrel.sigVersion]; exact hsl)
   simp only [Bool.false_eq_true, ↓reduceIte] at hagree
   iapply HΦ
   unfold MultiSigPost
@@ -256,7 +259,8 @@ theorem refines_opcodeCheckMultiSigVerify_witnessV0
   icases S.view_own vm F.mode F.extra $$ Hx with ⟨Hx, #Hview⟩
   icases S.view_tx vm F.mode F.extra $$ Hx with ⟨Hx, #Htx, #Hpo⟩
   icases H.view_hashCache vm F.mode F.extra $$ Hx with ⟨Hx, #Hhc⟩
-  have hlink := S.view_link F.mode F.extra ctx.checker Hrel.checker
+  icases S.view_link vm F.mode F.extra ctx.checker Hrel.checker $$ Hx with ⟨Hx, %hlink⟩
+  icases S.scripts_open vm F.mode F.extra $$ Hx with ⟨Hscr, Hx⟩
   obtain ⟨sc, annex, leaf, hsl, hscTx, -, hspent, hidxv, hidxlt, hamt, -⟩ := hlink
   ihave %Hlt := ownMsgTx_inputs_lt _ (S.tx F.extra) $$ Htx
   have hidxZ : sint.Z (S.view F.extra).txIdx = (sc.index : Int) := by
@@ -276,18 +280,20 @@ theorem refines_opcodeCheckMultiSigVerify_witnessV0
     F.mode s (S.view F.extra) (S.tx F.extra) (S.spentOutputs F.extra) lcs nops hcov.taproot
     hcov.program hcov.version hcov.policy (scriptIdx_nonneg hcov.scriptIdxWitness)
     Hlcsv hcs hp2 Hnv hopc (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
-    hspent hcov.v0Inputs (by have := hpre.small; omega) (fun _ => rfl) rfl (fun _ _ _ => rfl)
-    (fun code ht => by rw [hidxZ, ← hscTx, hamt]; rfl) $$ [$Hm $Hd $Hlcs $Hn]
-    as %err ⟨Hm, Hlcs, Hpost⟩
+    (S.prevOutEntries F.extra) hcov.prevOuts hspent hcov.v0Inputs (by have := hpre.small; omega)
+    (fun _ => rfl) rfl (fun _ _ _ => rfl)
+    (fun code ht => by rw [hidxZ, ← hscTx, hamt]; rfl) $$ [$Hm $Hd $Hlcs $Hn $Hscr]
+    as %err ⟨Hm, Hlcs, Hscr, Hpost⟩
   on_goal 1 => (
     isplitr; iexact Hview; isplitr; iexact Htx; isplitr
-    · unfold TxscriptSighash.allPrevOuts; iexact Hpo
+    · iexact Hpo
     isplitr; iexact Hhc
     iexact Hg)
   obtain ⟨hmode, hmin⟩ := witnessV0Env_facts I hcov Hrel
+  ispecialize Hx $$ Hscr
   have hagree := checkMultiSig_agrees (SigOps.ofSpend sc annex leaf)
     (witnessV0Env F.mode (S.view F.extra)) ctx s true hcov.policy Hrel.flags hmin hmode
-    hcov.script hsl
+    hcov.script (by rw [Hrel.sigVersion]; exact hsl)
   simp only [↓reduceIte, checkMultiSigVerify, bind, Except.bind] at hagree
   unfold MultiSigPost
   revert hagree

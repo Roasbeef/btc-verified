@@ -31,7 +31,7 @@ import Txscript.Engine.Sig.Link
   `checkSigAdd_agrees` proves verdict and state agreement for every
   consensus flag word under `PolicyOff` (the unknown-key-type
   discouragement is the only policy bit read), `env.dstackMinimal = false`,
-  `env.ModeAgrees ctx.sigVersion` and `SigLink ops ctx.checker`.
+  `env.ModeAgrees ctx.sigVersion` and `SigLink ops ctx.checker ctx.sigVersion`.
 
   Checked claims:
   * `checkSigAdd_agrees`: `opcodeCheckSigAdd` agrees with the rule's
@@ -65,7 +65,7 @@ both succeed with the same state, under `PolicyOff`, MINIMALDATA off on the
 data stack, the mode correspondence and the checker link. -/
 theorem checkSigAdd_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecState)
     (hpol : PolicyOff env.flags) (hmin : env.dstackMinimal = false)
-    (hmode : env.ModeAgrees ctx.sigVersion) (hlink : SigLink ops ctx.checker) :
+    (hmode : env.ModeAgrees ctx.sigVersion) (hlink : SigLink ops ctx.checker ctx.sigVersion) :
     Agrees (checkSigAdd ops env s) (_root_.BtcVerified.Script.Interpreter.checkSigAdd ctx s) := by
   have hdisc' : env.hasFlag 524288#32 = false := hpol _ (by decide)
   unfold _root_.BtcVerified.Script.Interpreter.checkSigAdd
@@ -108,7 +108,7 @@ theorem checkSigAdd_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : Ex
               have hpe : pk.isEmpty = false := by simpa using hp
               simp only [hpl, hpe, ↓reduceIte, Bool.false_eq_true, newBaseTapscriptSigVerifier]
               by_cases h32 : pk.length = 32
-              · have hsch := hlink.schnorr sig pk
+              · have hsch := hlink.schnorr htap sig pk
                   (_root_.BtcVerified.Script.Interpreter.codeSeparatorPosition
                     ⟨pk :: num :: sig :: rest, a, c, o, p, cs, w - 50⟩) hs h32
                 simp only [h32, ↓reduceIte, decide_true, Bool.true_and, hsch, SigOps.schnorrOutcome]

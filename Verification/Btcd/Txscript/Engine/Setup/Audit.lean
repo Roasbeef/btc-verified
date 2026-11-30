@@ -20,6 +20,8 @@ run_cmd do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
   for name in [``Perennial.TxscriptEngine.Setup.ownExtras_persistentPart,
       ``Perennial.TxscriptEngine.Setup.ownSigView_persistent,
+      ``Perennial.TxscriptEngine.Setup.prevOutEntries_eq_allPrevOuts,
+      ``Perennial.TxscriptEngine.Setup.prevOutEntry_of_resolved,
       ``Perennial.TxscriptEngine.Setup.lockLink_of_checker,
       ``Perennial.TxscriptEngine.Setup.sigViewLink_of_checker,
       ``Perennial.TxscriptEngine.Setup.lockTimeRep,
