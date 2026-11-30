@@ -115,7 +115,9 @@ that gap; each carries an equivalence test and keeps the replay of Core's
 `script_tests.json` green. All ten are done and pushed, with two conformance
 fixes ([D14](#d14--align-the-fork-with-the-bips-where-the-library-differs)):
 twelve commits ending at `f437783`, and Goose still translates the package
-with zero errors. D3 stays in the register as the record of the
+with zero errors. Update, November 30: the fork is now seventeen commits
+ending at `bfb9708`; the later five follow BIP341, Bitcoin Core's lax DER
+parser and Core's `FindAndDelete`, and change the Go slice bounds to `int`. D3 stays in the register as the record of the
 earlier choice. Consequence: results about the fork are not results about the
 release until the changes are upstreamed or the equivalence is proved. Revisit
 if a refactor cannot be kept behaviour-preserving. [Fork route](ScriptVM/README.md#the-fork-route)
@@ -128,7 +130,8 @@ check, SHA-256, SHA-1, RIPEMD-160, HASH160, HASH256 and the tagged hash. The Go
 proof assumes each returns what its Lean specification says. This keeps the
 engine proof from descending into field arithmetic. Discharging the
 assumption is [issue #5](https://github.com/Roasbeef/btc-verified/issues/5).
-The boundary is now concrete: exactly ten function bodies of the translated
+The boundary is now concrete: ten function bodies (eight since the snapshot
+at `bfb9708`, where the signature parser is translated and proved) of the translated
 spend path are absent because they call btcec, secp256k1 or ripemd160, and a
 proof takes a contract for each as a hypothesis. Where writing the contracts
 for the Schnorr and Taproot functions showed the library and the BIPs to
