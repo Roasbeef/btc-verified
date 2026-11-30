@@ -1,0 +1,308 @@
+import Txscript.Engine.Sig.Link
+
+/-!
+  # `OP_CHECKSIG` and `OP_CHECKSIGVERIFY`: the fork's order against the rule
+
+  ## The Go-order model
+
+  `checkSig ops env s` is `opcodeCheckSig` (`txscript/opcode.go`, fork commit
+  `bfb9708`) statement by statement:
+
+  1. pop the public key, then the signature (`PopByteArray` twice);
+  2. outside tapscript, an empty signature: `checkPubKeyEncoding` (policy),
+     then push false — before any signature removal or encoding check;
+  3. the verifier switch (`selectVerifier`), in Go's case order:
+     * no witness program: `newBaseSigVerifier`; a script error fails, any
+       other error (`errECDSAParse`) pushes false;
+     * an active v0 program: `newBaseSegwitSigVerifier`, likewise;
+     * a taproot context: spend 50 units of budget for a non-empty
+       signature (`tallysigOp`), fail on an empty key, push the empty item
+       for an empty signature, else `newBaseTapscriptSigVerifier` (its
+       errors fail);
+     * otherwise the zero verifier (unreachable in the engine);
+  4. `Verify()` (the legacy verifier removes the signature from the script
+     code here, after all encoding checks and parsing), then the
+     CONST_SCRIPTCODE check on the removal (policy), then the BIP342 rule
+     that an invalid non-empty tapscript signature fails, then NULLFAIL
+     (policy), then push the verdict (`finishCheckSig`).
+
+  `checkSigVerify` is `opcodeCheckSigVerify`: `checkSig`, then
+  `abstractVerify(…, ErrCheckSigVerify)`. The signature cache is modelled
+  away (`Ops.lean`).
+
+  ## Agreement with the rule
+
+  The Lean rule (`Interpreter.checkSig`, Core's order) removes the
+  signature first, checks strict DER on the full signature under DERSIG,
+  and asks `checkEcdsa`; in tapscript it charges the budget, rejects an
+  empty key, and asks `checkSchnorr` for a 32-byte key. `checkSig_agrees`
+  proves the two give the same verdict and, on success, the same state, for
+  every consensus flag word, under:
+
+  * `PolicyOff env.flags` (STRICTENC, LOW_S, WITNESS_PUBKEYTYPE,
+    CONST_SCRIPTCODE, NULLFAIL and DISCOURAGE_UPGRADEABLE_PUBKEYTYPE are the
+    policy bits the handler reads);
+  * `ctx.flags = flagsOf env.flags` and `env.script = ctx.script`
+    (`FrameRel`);
+  * `env.ModeAgrees ctx.sigVersion` (`Env.lean`);
+  * `SigLink ops ctx.checker` (`Link.lean`; `sigLink_ofSpend` discharges it
+    for the Lean instantiation).
+
+  The orders differ only in when a check fails, never in whether: the
+  encoding check is a function of the signature alone, so running it before
+  or after the removal gives the same verdict, and for an empty signature
+  the rule's removal and check are followed by an `checkEcdsa []` that is
+  false (`SigLink.ecdsa_nil`), which is what Go pushes at once.
+
+  Checked claims:
+  * `checkSig_core`: on a stack `pk :: sig :: rest`, the Go model of
+    `OP_CHECKSIG` agrees with the rule's `checkSignature` followed by
+    pushing its Boolean onto `rest`.
+  * `checkSig_agrees`: `opcodeCheckSig` (`verify = false`) and
+    `opcodeCheckSigVerify` (`verify = true`) agree with the rule's
+    `checkSig ctx verify`: both fail, or both succeed with the same state.
+-/
+
+namespace Perennial
+namespace TxscriptEngine
+namespace Sig
+
+open _root_.BtcVerified.Script (Context ExecState SigVersion)
+open _root_.BtcVerified.Script.Interpreter (encodeBool checkSignature)
+
+/-- `opcodeCheckSig`'s verifier switch (module header, step 3): either an
+early result state, or a verifier and the state to finish with. -/
+def selectVerifier (ops : SigOps) (env : SigEnv) (pubKey fullSig : List UInt8) (s : ExecState) :
+    Except SigError (ExecState ⊕ (SigVerifier × ExecState)) :=
+  if env.witnessProgramNil then
+    match newBaseSigVerifier ops env s pubKey fullSig with
+    | .error e => if e.isScriptError then .error e else .ok (.inl (pushBool false s))
+    | .ok v => .ok (.inr (v, s))
+  else if env.witnessV0Active then
+    match newBaseSegwitSigVerifier ops env s pubKey fullSig with
+    | .error e => if e.isScriptError then .error e else .ok (.inl (pushBool false s))
+    | .ok v => .ok (.inr (v, s))
+  else if env.taprootActive then do
+    let s ← if fullSig.length > 0 then tallySigOp s else .ok s
+    if pubKey.length = 0 then .error .taprootPubkeyIsEmpty
+    else if fullSig.length = 0 then .ok (.inl (pushByteArray [] s))
+    else do
+      let v ← newBaseTapscriptSigVerifier ops env pubKey fullSig
+      .ok (.inr (v, s))
+  else .ok (.inr (.none, s))
+
+/-- The end of `opcodeCheckSig` (module header, step 4). -/
+def finishCheckSig (ops : SigOps) (env : SigEnv) (fullSig : List UInt8) (v : SigVerifier)
+    (s : ExecState) : Except SigError ExecState := do
+  let result ← v.verify ops (SigEnv.codeSepPos s)
+  let valid := result.sigValid
+  if env.hasFlag flagConstScriptCode && result.sigMatch then .error .nonConstScriptCode
+  else if !valid && env.taprootActive && fullSig.length != 0 then .error .nullFail
+  else if !valid && env.hasFlag flagNullFail && fullSig.length > 0 then .error .nullFail
+  else .ok (pushBool valid s)
+
+/-- `opcodeCheckSig` (module header). -/
+def checkSig (ops : SigOps) (env : SigEnv) (s : ExecState) : Except SigError ExecState := do
+  let (pubKey, s) ← popByteArray s
+  let (fullSig, s) ← popByteArray s
+  if !env.taprootActive && fullSig.length < 1 then do
+    checkPubKeyEncoding env.flags env.witnessV0Active pubKey
+    .ok (pushBool false s)
+  else
+    match ← selectVerifier ops env pubKey fullSig s with
+    | .inl s => .ok s
+    | .inr (v, s) => finishCheckSig ops env fullSig v s
+
+/-- `opcodeCheckSigVerify`: `opcodeCheckSig`, then `abstractVerify`. -/
+def checkSigVerify (ops : SigOps) (env : SigEnv) (s : ExecState) : Except SigError ExecState := do
+  let s ← checkSig ops env s
+  abstractVerify .checkSigVerify s
+
+/-- On a stack `pk :: sig :: rest`, the Go model of `OP_CHECKSIG` agrees with
+the rule's `checkSignature` followed by pushing its Boolean onto `rest`. -/
+theorem checkSig_core (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecState)
+    {pk sig : List UInt8} {rest : List (List UInt8)} (hstack : s.stack = pk :: sig :: rest)
+    (hpol : PolicyOff env.flags) (hflags : ctx.flags = flagsOf env.flags)
+    (hmode : env.ModeAgrees ctx.sigVersion) (hscript : env.script = ctx.script)
+    (hlink : SigLink ops ctx.checker) :
+    Agrees (checkSig ops env s)
+      ((checkSignature ctx s sig pk).map fun r =>
+        { r.2 with stack := encodeBool r.1 :: rest }) := by
+  have hpk := checkPubKeyEncoding_of_policyOff hpol
+  have hht := checkHashTypeEncoding_of_policyOff hpol
+  have hconst : env.hasFlag flagConstScriptCode = false := hpol _ (by decide)
+  have hnf : env.hasFlag flagNullFail = false := hpol _ (by decide)
+  have hdisc : env.hasFlag flagDiscourageUpgradeablePubkeyType = false := hpol _ (by decide)
+  have hconst' : env.hasFlag 1048576#32 = false := hpol _ (by decide)
+  have hnf' : env.hasFlag 512#32 = false := hpol _ (by decide)
+  have hdisc' : env.hasFlag 524288#32 = false := hpol _ (by decide)
+  obtain ⟨st, a, c, o, p, cs, w⟩ := s
+  dsimp only at hstack
+  subst hstack
+  have hsub : env.subScript ⟨rest, a, c, o, p, cs, w⟩ =
+      _root_.BtcVerified.Script.Interpreter.scriptCode ctx ⟨pk :: sig :: rest, a, c, o, p, cs, w⟩ :=
+    subScript_eq_scriptCode env ctx _ hscript
+  have hder : ∀ x, _root_.BtcVerified.Script.Interpreter.checkSignatureEncoding ctx.flags x =
+      if hasFlagBit env.flags flagDERSignatures && !x.isEmpty &&
+        !_root_.BtcVerified.Script.isValidSignatureEncoding x then .error .sigDer else .ok () := by
+    intro x; rw [hflags]; rfl
+  unfold checkSig
+  simp only [popByteArray, bind, Except.bind]
+  unfold checkSignature
+  revert hmode
+  cases ctx.sigVersion with
+  | base =>
+    rintro ⟨h1, h2, h3⟩
+    by_cases hs : sig = []
+    · subst hs
+      simp [h3, hpk, hder, hlink.ecdsa_nil, Agrees, pushBool, pushByteArray, Except.map, bind,
+        Except.bind]
+    · obtain ⟨init, last, rfl⟩ := List.eq_nil_or_concat sig |>.resolve_left hs
+      simp only [List.concat_eq_append] at hs hsub ⊢
+      have hlen : ¬ ((init ++ [last]).length < 1) := by simp
+      simp only [h3, hlen, Bool.not_false, decide_false, Bool.and_false, Bool.false_eq_true,
+        ite_false, selectVerifier, h1, ite_true, newBaseSigVerifier, parseBaseSigAndPubkey,
+        List.getLast?_concat, hht, checkSignatureEncoding_of_policyOff hpol init last, hpk, hder,
+        List.dropLast_concat, bind, Except.bind]
+      have hne : (init ++ [last]).isEmpty = false := by simp
+      have hecdsa := hlink.ecdsa (init ++ [last]) pk
+        (_root_.BtcVerified.Script.findAndDelete
+          (_root_.BtcVerified.Script.Interpreter.scriptCode ctx
+            ⟨pk :: (init ++ [last]) :: rest, a, c, o, p, cs, w⟩) (_root_.BtcVerified.Script.pushEncoding (init ++ [last]))) .base hs
+        (by decide)
+      rw [hne, hecdsa, ← hsub]
+      simp only [Bool.not_false, Bool.and_true]
+      cases hd : (hasFlagBit env.flags flagDERSignatures &&
+          !_root_.BtcVerified.Script.isValidSignatureEncoding (init ++ [last]))
+      · simp only [Bool.false_eq_true, ite_false, SigOps.ecdsaOutcome, List.getLast?_concat,
+          Option.getD_some, List.dropLast_concat]
+        cases hP : ops.ecdsaPubKeyParses pk <;> cases hS : ops.ecdsaSignatureParses init <;>
+          simp [SigError.isScriptError, finishCheckSig, SigVerifier.verify, removeSignature,
+            hconst',
+            hnf', h3, Agrees, Except.map, pushBool, pushByteArray, bind, Except.bind]
+      · simp [Agrees, Except.map, SigError.isScriptError]
+  | witnessV0 =>
+    rintro ⟨h1, h2, h3⟩
+    by_cases hs : sig = []
+    · subst hs
+      simp [h3, hpk, hder, hlink.ecdsa_nil, Agrees, pushBool, pushByteArray, Except.map, bind,
+        Except.bind]
+    · obtain ⟨init, last, rfl⟩ := List.eq_nil_or_concat sig |>.resolve_left hs
+      simp only [List.concat_eq_append] at hs hsub ⊢
+      have hlen : ¬ ((init ++ [last]).length < 1) := by simp
+      simp only [h3, hlen, Bool.not_false, decide_false, Bool.and_false, Bool.false_eq_true,
+        ite_false, selectVerifier, h1, h2, ite_true, newBaseSegwitSigVerifier,
+        parseBaseSigAndPubkey, List.getLast?_concat, hht,
+        checkSignatureEncoding_of_policyOff hpol init last, hpk, hder, List.dropLast_concat, bind,
+        Except.bind]
+      have hne : (init ++ [last]).isEmpty = false := by simp
+      have hecdsa := hlink.ecdsa (init ++ [last]) pk
+        (_root_.BtcVerified.Script.Interpreter.scriptCode ctx
+          ⟨pk :: (init ++ [last]) :: rest, a, c, o, p, cs, w⟩) .witnessV0 hs (by decide)
+      rw [hne, hecdsa, ← hsub]
+      simp only [Bool.not_false, Bool.and_true]
+      cases hd : (hasFlagBit env.flags flagDERSignatures &&
+          !_root_.BtcVerified.Script.isValidSignatureEncoding (init ++ [last]))
+      · simp only [Bool.false_eq_true, ite_false, SigOps.ecdsaOutcome, List.getLast?_concat,
+          Option.getD_some, List.dropLast_concat]
+        cases hP : ops.ecdsaPubKeyParses pk <;> cases hS : ops.ecdsaSignatureParses init <;>
+          cases hW : ops.witnessV0Sighash (env.subScript ⟨rest, a, c, o, p, cs, w⟩)
+            last.toUInt32 <;>
+          simp [SigError.isScriptError, finishCheckSig, SigVerifier.verify, hconst', hnf', h3, hW,
+            Agrees, Except.map, pushBool, pushByteArray, bind, Except.bind]
+      · simp [Agrees, Except.map, SigError.isScriptError]
+  | tapscript =>
+    rintro ⟨h1, h2, h3⟩
+    simp only [h3, Bool.not_true, Bool.false_and, Bool.false_eq_true, ite_false, selectVerifier,
+      h1, h2, ite_true, bind, Except.bind]
+    by_cases hs : sig = []
+    · subst hs
+      by_cases hp : pk = []
+      · subst hp
+        simp [Agrees, Except.map]
+      · have hpl : pk.length ≠ 0 := by simpa using hp
+        simp [hp, hpl, Agrees, Except.map, pushByteArray, encodeBool]
+    · have hl : 0 < sig.length := List.length_pos_iff.mpr hs
+      have hie : sig.isEmpty = false := by simpa using hs
+      simp only [hl, ↓reduceIte, hie, Bool.not_false, Bool.true_and, tallySigOp]
+      by_cases hw : w - 50 < 0
+      · simp [hw, Agrees, Except.map]
+      · simp only [hw, decide_false, Bool.false_eq_true, ↓reduceIte]
+        by_cases hp : pk = []
+        · subst hp
+          simp [Agrees, Except.map]
+        · have hpl : pk.length ≠ 0 := by simpa using hp
+          have hsl : sig.length ≠ 0 := by omega
+          have hpe : pk.isEmpty = false := by simpa using hp
+          simp only [hpl, hsl, hpe, ↓reduceIte, Bool.false_eq_true, newBaseTapscriptSigVerifier]
+          by_cases h32 : pk.length = 32
+          · have hsch := hlink.schnorr sig pk
+              (_root_.BtcVerified.Script.Interpreter.codeSeparatorPosition
+                ⟨pk :: sig :: rest, a, c, o, p, cs, w - 50⟩) hs h32
+            simp only [h32, ↓reduceIte, decide_true, Bool.true_and, hsch, SigOps.schnorrOutcome]
+            cases hpar : parseTaprootSigAndPubKey ops pk sig with
+            | error e => simp [Agrees, Except.map, bind, Except.bind]
+            | ok r =>
+              obtain ⟨body, ht⟩ := r
+              have hpos : SigEnv.codeSepPos ⟨rest, a, c, o, p, cs, w - 50⟩ =
+                  _root_.BtcVerified.Script.Interpreter.codeSeparatorPosition
+                    ⟨pk :: sig :: rest, a, c, o, p, cs, w - 50⟩ := rfl
+              cases hT : ops.tapscriptSighash ht
+                  (_root_.BtcVerified.Script.Interpreter.codeSeparatorPosition
+                    ⟨pk :: sig :: rest, a, c, o, p, cs, w - 50⟩) with
+              | none =>
+                simp [finishCheckSig, SigVerifier.verify, hpos, hT, hsl, h3, Agrees, Except.map,
+                  bind, Except.bind]
+              | some hh =>
+                cases hV : ops.schnorrVerify pk body hh <;>
+                  simp [finishCheckSig, SigVerifier.verify, hpos, hT, hV, hsl, h3, hconst', hnf',
+                    Agrees, Except.map, bind, Except.bind, pushBool, pushByteArray, encodeBool]
+          · simp [h32, hdisc', finishCheckSig, SigVerifier.verify, hconst', hnf', Agrees,
+              Except.map, bind, Except.bind, pushBool, pushByteArray, encodeBool]
+
+/-- `opcodeCheckSig` (`verify = false`) and `opcodeCheckSigVerify`
+(`verify = true`) agree with the rule's `checkSig ctx verify`: both fail, or
+both succeed with the same state, under `PolicyOff`, the frame links, the
+mode correspondence and the checker link. -/
+theorem checkSig_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecState)
+    (verify : Bool) (hpol : PolicyOff env.flags) (hflags : ctx.flags = flagsOf env.flags)
+    (hmode : env.ModeAgrees ctx.sigVersion) (hscript : env.script = ctx.script)
+    (hlink : SigLink ops ctx.checker) :
+    Agrees (if verify then checkSigVerify ops env s else checkSig ops env s)
+      (_root_.BtcVerified.Script.Interpreter.checkSig ctx verify s) := by
+  match hstack : s.stack with
+  | [] =>
+    have hgo : checkSig ops env s = .error .invalidStackOperation := by
+      simp [checkSig, popByteArray, hstack, bind, Except.bind]
+    unfold _root_.BtcVerified.Script.Interpreter.checkSig
+    rw [hstack]
+    cases verify <;> simp [checkSigVerify, hgo, Agrees, bind, Except.bind]
+  | [_] =>
+    have hgo : checkSig ops env s = .error .invalidStackOperation := by
+      simp [checkSig, popByteArray, hstack, bind, Except.bind]
+    unfold _root_.BtcVerified.Script.Interpreter.checkSig
+    rw [hstack]
+    cases verify <;> simp [checkSigVerify, hgo, Agrees, bind, Except.bind]
+  | pk :: sig :: rest =>
+    have core := checkSig_core ops env ctx s hstack hpol hflags hmode hscript hlink
+    unfold _root_.BtcVerified.Script.Interpreter.checkSig
+    rw [hstack]
+    cases hc : checkSignature ctx s sig pk with
+    | error e =>
+      rw [hc] at core
+      obtain ⟨e', he'⟩ := Agrees.eq_error core
+      cases verify <;> simp [checkSigVerify, he', hc, Agrees, bind, Except.bind]
+    | ok r =>
+      obtain ⟨b, s'⟩ := r
+      rw [hc] at core
+      have he := Agrees.eq_ok core
+      cases verify
+      · simp [he, hc, Agrees, bind, Except.bind]
+      · simp only [checkSigVerify, he, hc, ite_true, bind, Except.bind]
+        cases b <;>
+          simp [abstractVerify, popBool, popByteArray, castToBool_encodeBool, Agrees, bind,
+            Except.bind]
+
+end Sig
+end TxscriptEngine
+end Perennial
