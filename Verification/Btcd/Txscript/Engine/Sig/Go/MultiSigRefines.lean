@@ -194,6 +194,144 @@ theorem refines_opcodeCheckMultiSig_legacy
     · ipureintro; exact Hlcsv
     · ipureintro; exact Hrel
 
+/-- **`OP_CHECKMULTISIGVERIFY` in legacy scripts.** `opcodeCheckMultiSigVerify`
+refines the Lean rule on `0xaf` under the same cover and precondition as
+`refines_opcodeCheckMultiSig_legacy`. -/
+theorem refines_opcodeCheckMultiSigVerify_legacy
+    [FuncUnfold txscript.v2.opcodeCheckMultiSig [] txscript.v2.opcodeCheckMultiSig.impl]
+    [FuncUnfold txscript.v2.opcodeCheckMultiSigVerify []
+      txscript.v2.opcodeCheckMultiSigVerify.impl]
+    [FuncUnfold txscript.v2.abstractVerify [] txscript.v2.abstractVerify.impl]
+    [FuncUnfold txscript.v2.asBool [] txscript.v2.asBool.impl]
+    [txscript.v2.opcode.TypeAssumptions]
+    (D : SigDeps GF) (C : ScriptCryptoContracts GF) (S : SigRep X) :
+    SigHandlerRefines I X (LegacySigCover I S) (MultiSigPre I S)
+      txscript.v2.opcodeCheckMultiSigVerify (· = W8 0xaf) := by
+  intro vm opp dataSl F ctx s value name data hcov hms hv hpre
+  subst hv
+  have hexecuting := runOpcode_of_not_conditional hpre.reachable (by decide)
+  rw [runOpcode_of_executing hexecuting,
+    show Opcode.ofByte (UInt8.ofBitVec (W8 0xaf)) = .checkMultiSig true by decide]
+  simp only [execute]
+  wp_start as ⟨Heng, #Hop, #Hdata⟩
+  unfold ownEngine
+  icases Heng with ⟨Hm, Hd, Ha, Hc, Hn, Hcs, Hb, Ht, Hx, %Hrel⟩
+  icases S.view_own vm F.mode F.extra $$ Hx with ⟨Hx, #Hview⟩
+  icases S.view_tx vm F.mode F.extra $$ Hx with ⟨Hx, #Htx, #Hpo⟩
+  have hlink := S.view_link F.mode F.extra ctx.checker Hrel.checker
+  obtain ⟨sc, annex, leaf, hsl, hscTx, -, -, hidxv, hidxlt, -, -⟩ := hlink
+  ihave %Hlt := ownMsgTx_inputs_lt _ (S.tx F.extra) $$ Htx
+  have hidxZ : sint.Z (S.view F.extra).txIdx = (sc.index : Int) := by
+    rw [hidxv]; rw [hscTx] at hidxlt
+    have : sc.index < 2 ^ 63 := by omega
+    change (BitVec.ofNat 64 sc.index).toInt = _
+    rw [BitVec.toInt_eq_toNat_of_msb]
+    · simp; omega
+    · simp [BitVec.msb_eq_decide]; omega
+  unfold ownCodeSep
+  icases Hcs with ⟨⟨%lcs, Hlcs, %Hlcsv⟩, Htcs⟩
+  unfold ownNumOps
+  icases Hn with ⟨%nops, Hn, %Hnv⟩
+  ihave #Hg := D.globals
+  wp_auto
+  wp_apply wpOpcodeCheckMultiSigLegacy D C (SigOps.ofSpend sc annex leaf) vm opp dataSl F.mode s
+    (S.view F.extra) (S.tx F.extra) lcs nops hcov.taproot hcov.noWitness hcov.policy
+    hcov.scriptIdx Hlcsv hms.1 Hnv hms.2 (by rw [hidxZ]; omega)
+    (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
+    (by have := hpre.small; omega) (fun _ => rfl) rfl (fun _ _ _ => rfl)
+    (fun code ht => by rw [hidxZ, ← hscTx]; rfl) $$ [$Hm $Hd $Hlcs $Hn]
+    as %err ⟨Hm, Hlcs, Hpost⟩
+  on_goal 1 => (isplitr; iexact Hview; isplitr; iexact Htx; iexact Hg)
+  obtain ⟨hmode, hmin⟩ := legacyEnv_facts I hcov Hrel
+  have hagree := checkMultiSig_agrees (SigOps.ofSpend sc annex leaf)
+    (legacyEnv F.mode (S.view F.extra)) ctx s true hcov.policy Hrel.flags hmin hmode
+    hcov.script hsl
+  simp only [↓reduceIte, checkMultiSigVerify, bind, Except.bind] at hagree
+  unfold MultiSigPost
+  revert hagree
+  generalize hres : checkMultiSig (SigOps.ofSpend sc annex leaf)
+    (legacyEnv F.mode (S.view F.extra)) s = res
+  intro hagree
+  rcases res with e | s'
+  · -- `OP_CHECKMULTISIG` fails: so does the rule.
+    obtain ⟨e', he'⟩ : ∃ e', _root_.BtcVerified.Script.Interpreter.checkMultiSig ctx true s =
+        .error e' := by
+      revert hagree
+      cases _root_.BtcVerified.Script.Interpreter.checkMultiSig ctx true s with
+      | error e' => intro _; exact ⟨e', rfl⟩
+      | ok a => intro h; exact h.elim
+    dsimp only
+    icases Hpost with ⟨%Hne, ⟨%st, Hd⟩, %n, Hn⟩
+    cases err
+    all_goals first | exact absurd rfl Hne | skip
+    wp_auto
+    iapply HΦ
+    rw [he', handlerPost_error]
+    isplitr
+    · ipureintro; exact Hne
+    iexists { s with stack := st, opCount := n }
+    unfold ownEngine ownCodeSep
+    iframe
+    isplitr
+    · ipureintro; exact Hlcsv
+    · ipureintro; exact Hrel
+  · -- `OP_CHECKMULTISIG` succeeds: `abstractVerify` pops its Boolean.
+    obtain ⟨b, rest, n, rfl, hlen⟩ := checkMultiSig_ok_shape _ _ s s' rfl hres
+    dsimp only
+    icases Hpost with ⟨%Heq, Hd, Hn⟩
+    subst Heq
+    wp_auto
+    simp only [txscript.v2.ErrCheckMultiSigVerify]
+    simp only [pushBool, pushByteArray]
+    wp_apply wpAbstractVerify vm opp (W8 0xaf) name F.mode.dstackMinimal
+      ((_root_.BtcVerified.Script.Interpreter.encodeBool b :: rest).map ofU8) _ (by
+        have := hpre.small
+        simp only [List.length_cons, List.length_map]; omega) $$ [$Hd] as %err2 Hpost2
+    on_goal 1 => iexact Hop
+    iapply HΦ
+    dsimp only at hagree
+    simp only [TxscriptCrypto.toU8_ofU8]
+    simp only [abstractVerify_pushBool] at hagree
+    icases Hpost2 with ⟨Herr2, Hd⟩
+    cases b
+    · -- A false verdict: `ErrCheckMultiSigVerify`.
+      simp only [castToBool_encodeBool, Bool.false_eq_true, ↓reduceIte]
+      icases Herr2 with %Hne
+      obtain ⟨e', he'⟩ :
+          ∃ e', _root_.BtcVerified.Script.Interpreter.checkMultiSig ctx true s =
+          .error e' := by
+        revert hagree
+        simp only [Bool.false_eq_true, ↓reduceIte]
+        cases _root_.BtcVerified.Script.Interpreter.checkMultiSig ctx true s with
+        | error e' => intro _; exact ⟨e', rfl⟩
+        | ok a => intro h; exact h.elim
+      rw [he', handlerPost_error]
+      isplitr
+      · ipureintro; exact Hne
+      iexists { s with stack := rest, opCount := s.opCount + n }
+      unfold ownEngine ownCodeSep
+      iframe
+      isplitr
+      · ipureintro; exact Hlcsv
+      · ipureintro; exact Hrel
+    · simp only [castToBool_encodeBool, ↓reduceIte]
+      icases Herr2 with %Heq2
+      have hrule : _root_.BtcVerified.Script.Interpreter.checkMultiSig ctx true s =
+          .ok { s with stack := rest, opCount := s.opCount + n } := by
+        revert hagree
+        simp only [↓reduceIte]
+        cases _root_.BtcVerified.Script.Interpreter.checkMultiSig ctx true s with
+        | error e' => intro h; exact h.elim
+        | ok a => intro h; exact congrArg _ h.symm
+      rw [hrule, handlerPost_ok]
+      isplitr
+      · ipureintro; exact Heq2
+      unfold ownEngine ownCodeSep
+      iframe
+      isplitr
+      · ipureintro; exact Hlcsv
+      · ipureintro; exact Hrel
+
 end
 
 end Sig
