@@ -78,4 +78,4 @@ The goal of the Go-source rung is one triple at the top:
 { returns success exactly when the Lean scriptCheck accepts the spend }
 ```
 
-Every triple proved so far is a step its proof will apply: the stack methods, number decoding, the hashes, and next the opcode handlers and the main loop. [Current handoff](../docs/next.md) · [Go proofs and how to build them](../Verification/Btcd/README.md)
+Every triple proved so far is a step its proof will apply: the stack methods, number decoding, the tokenizer, the hashes, the lax DER parser, the BIP143 sighash, and 64 of the 69 opcode handlers ([engine guide](../Verification/Btcd/Txscript/Engine/README.md)). Next are the signature handlers and verifiers, the remaining sighash functions, Taproot verification, `NewEngine`, the dispatch and execution loop, and the top-level theorem. [Current handoff](../docs/next.md) · [Go proofs and how to build them](../Verification/Btcd/README.md)

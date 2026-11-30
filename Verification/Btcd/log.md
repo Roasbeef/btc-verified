@@ -625,3 +625,56 @@ ripemd160. The first Script triples are proved: `wpAsBool`,
 `wpCheckMinimalDataEncoding`, `wpMakeScriptNum` and `wpPushByteArray`. The
 stack methods, the tokenizer and the cryptographic contracts are in progress.
 [Decisions D14 to D16](decisions.md#d14--align-the-fork-with-the-bips-where-the-library-differs) · [Go proof setup](README.md#one-kernel-for-the-rule-and-the-go-proof)
+
+## 2026-11-30 — Handlers, signature models, sighash and the lax parser
+
+This entry records what is in the tree, counted from the source. No `lake`
+build was run in the documentation change that wrote it; the build and axiom
+status of each module is whatever its own commit recorded.
+
+**Snapshot.** `Verification/Btcd/TxscriptGoose/` is the Goose translation of
+the fork at `bfb9708`: about 26.3K lines, 238 txscript function bodies, 19
+modules, 38 declarations dropped (`Dropped.txt`, 40 lines). Eight boundary
+function bodies are absent (`Ripemd160`, `ECDSAPubKeyParses`,
+`ECDSAVerifyRS`, `SchnorrPubKeyParse`, `SchnorrSignatureParse`,
+`SchnorrVerify`, `TaprootOutputKey`, `taprootOutputKeyFromTweak`).
+
+**Handlers.** Counting the distinct `theorem refines_opcode…` declarations
+under `Verification/Btcd/Txscript/` gives 64 of the 69 handlers: 20 in the
+top-level `Engine/` modules, 18 in `Engine/Arith/`, 16 in `Engine/Rearrange/`
+and 10 in `Engine/Push/`. The five signature opcodes have none. Two lifts were
+added for the new families: `StackHandlerData` with `HandlerRefinesOn`
+(`Push/Lift.lean`), for stack functions that depend on the opcode's data or
+value byte, and the interface `LockTimeRep` (`Push/LockTime.lean`) for the two
+lock-time handlers. `OP_0` is stated for empty data only. The lock-time
+threshold constant is a hypothesis of the two lock-time theorems. The numeric
+and lock-time theorems are for MINIMALDATA off.
+
+**Signature opcodes.** `Engine/Sig/` (14 files, about 2.5K lines with its
+audit) holds Go-order models of `OP_CHECKSIG`, `OP_CHECKSIGVERIFY`,
+`OP_CHECKSIGADD`, `OP_CHECKMULTISIG` and `OP_CHECKMULTISIGVERIFY` as pure Lean
+functions, with `checkSig_agrees`, `checkMultiSig_agrees`,
+`checkSigAdd_agrees` and `multiSigLoop_agrees` relating them to the rule. The
+interface `SigRep` (`SigRep.lean`) lists what the engine extras must expose; it
+states no triple. The orders of signature removal, encoding checks and the
+dummy-element check are findings 16 and 17 of the
+[register](findings.md).
+
+**Sighash and crypto.** `Sighash/` has the transaction predicates
+(`ownMsgTx`, `ownPrevOuts`), serialization helpers, the five hash-cache
+helpers (`wpCalcHashPrevOuts`, `wpCalcHashSequence`, `wpCalcHashOutputs`,
+`wpCalcHashInputAmounts`, `wpCalcHashInputScripts`) and the BIP143 sighash
+`wpCalcWitnessSignatureHashRaw`, over the contracts bundled as
+`SighashContracts`. `Crypto/LaxDer.lean` proves the Go `parseDERLax` returns
+`Der.parseLax` for every input (`wpParseDERLax`); `wpECDSAVerify` follows from
+the one leaf contract `ECDSAVerifyRSContract`. The hypotheses
+`SliceInt32Semantics`, `SliceInt32LowSemantics`, `VerifyNegSInvariant` and
+`DoubleHashHContract` no longer exist; `OP_HASH256` goes through the
+translated `chainhash.DoubleHashH` (`wpDoubleHashH`). The fork follows Core's
+lax DER parser (`d423ffd`) and Core's `FindAndDelete` (`bfb9708`).
+
+**Open.** Go triples for the signature handlers and the signature verifiers;
+Go `findAndDelete` equal to the Lean one; `newTxSigHashes`, Taproot and legacy
+sighash triples; Taproot verification; `NewEngine`, `dispatchOpcode`,
+`executeOpcode`, `Step`, `Execute`; the top-level theorem; the MINIMALDATA-on
+cases; the opcode tables as a heap hypothesis. [Engine guide](Txscript/Engine/README.md) · [Signature models](Txscript/Engine/Sig/README.md) · [Register](findings.md)

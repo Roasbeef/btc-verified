@@ -100,16 +100,52 @@ regenerate it ([D16](decisions.md#d16--snapshot-the-spend-path-once)). The
 Perennial subset builds in 1,503 jobs in about 9.3 minutes on four cores, with
 about 4.2 GB peak memory.
 
-The proved Script triples so far are `wpAsBool`, `wpCheckMinimalDataEncoding`,
-`wpMakeScriptNum` and `wpPushByteArray`, described below. Three proof families
-are in progress and not landed: the stack methods; the tokenizer
-(`ScriptTokenizer.Next` against `Token.read`, then its loop clients); and the
-cryptographic contracts with the boundary functions that do have bodies. The
-opcode handlers, sighash and signature validation, Taproot verification,
-`NewEngine`, the dispatch switch, `Step`, the main loop in `execute` and the
-top-level theorem that the fork's `NewEngine` and `Execute` equal `scriptCheck`
-are not started. The full `lake lint` runs out of memory on the shared machine
-and passes module by module ([issue #9](https://github.com/Roasbeef/btc-verified/issues/9)).
+The proved Script triples are in four places. The statements are in the tree;
+each directory has an `Audit.lean` that checks the axioms of its theorems, and
+no build was run for this documentation change.
+
+* Stack and numbers: `wpAsBool`, `wpCheckMinimalDataEncoding`,
+  `wpMakeScriptNum` and `wpPushByteArray`, described below, and the stack
+  methods in [`Txscript/Stack/`](Txscript/Stack/) (`wpPopByteArray`,
+  `wpPopInt`, `wpPopBool`, `wpPushInt`, `wpDropN`, `wpDupN`, `wpNipN`,
+  `wpPickN`, `wpRollN`, `wpRotN`, `wpSwapN`, `wpOverN`, `wpTuck`, `wpDepth`
+  and others).
+* Tokenizer ([`Txscript/Tokenizer/`](Txscript/Tokenizer/)): `wpNext` against
+  `Token.read` (given the little-endian width specifications as hypotheses),
+  and its loop clients `wpCheckScriptParses`, `wpScriptHasOpSuccess`,
+  `wpIsPushOnlyScript` and `wpCountSigOpsV0`.
+* Cryptographic boundary and sighash
+  ([`Txscript/Crypto/`](Txscript/Crypto/README.md),
+  [`Txscript/Sighash/`](Txscript/Sighash/)): `wpParseDERLax` shows the Go
+  `parseDERLax` returns what the Lean `Der.parseLax` returns for every input;
+  `wpECDSAVerify` shows the ECDSA path returns `Ecdsa.verifyEncoded false`
+  given one leaf contract, `ECDSAVerifyRSContract`; `wpDoubleHashH`,
+  `wpHash160`, `wpHash256`, `wpNormalizeS`, `wpScalarInRange` and
+  `wpScalarBelowOrder` are proved. For the sighash, the five hash-cache
+  helpers (`wpCalcHashPrevOuts` and four more) and the BIP143 sighash
+  `wpCalcWitnessSignatureHashRaw`, over the contracts bundled in
+  `SighashContracts`. The hypotheses `SliceInt32Semantics`,
+  `SliceInt32LowSemantics`, `VerifyNegSInvariant` and `DoubleHashHContract` no
+  longer exist.
+* Opcode handlers ([`Txscript/Engine/`](Txscript/Engine/README.md)): 64 of
+  the 69 handlers have a `HandlerRefines` or `HandlerRefinesOn` theorem
+  against the rule (18 numeric handlers in `Arith/`, 16 rearrangements and
+  inspections in `Rearrange/`, 10 pushes, hashes and lock-time handlers in
+  `Push/`, and 20 earlier ones). The five signature opcodes have Go-order
+  models proved equal to the rule ([`Engine/Sig/`](Txscript/Engine/Sig/README.md))
+  but no Go triple yet.
+
+Still open: Go triples for the signature handlers and the signature verifiers;
+Go `findAndDelete` equal to the Lean `findAndDelete`; `newTxSigHashes` and the
+Taproot and legacy sighash triples; Taproot verification; `NewEngine`,
+`dispatchOpcode`, `executeOpcode`, `Step` and `Execute`; and the top-level
+theorem that the fork's `NewEngine` and `Execute` equal `scriptCheck`. Cases
+the handler theorems leave open are the MINIMALDATA-on cases of the numeric
+and lock-time handlers and `OP_0` on non-empty data; the lock-time threshold
+constant is a hypothesis, and the opcode tables are a heap hypothesis
+([register](findings.md)). The full `lake lint` runs out of memory on the
+shared machine and passes module by module
+([issue #9](https://github.com/Roasbeef/btc-verified/issues/9)).
 
 `TxscriptAsBool.lean` is the first triple about the fork's Script engine.
 Given ownership of a byte slice holding `bs`, the translated `asBool` returns

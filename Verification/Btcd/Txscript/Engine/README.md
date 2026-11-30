@@ -1,12 +1,15 @@
 # The Script engine: representation predicate and opcode handlers
 
 This directory relates the fork's `Engine` (Goose snapshot of
-`txscript/engine.go`, `opcode.go`, `opcode_dispatch.go` at commit
-f437783) to the Lean interpreter (`BtcVerified/Script/Interpreter/`). It
+`txscript/engine.go`, `opcode.go`, `opcode_dispatch.go` at fork commit
+`bfb9708`) to the Lean interpreter (`BtcVerified/Script/Interpreter/`). It
 fixes the contract every handler proof codes against, `ownEngine`, and the
-statement every handler proves, `HandlerRefines`, and proves the first 20
-handlers against them. The remaining 49 handlers can be proved in parallel
-by imitation; the partition is at the end.
+statement every handler proves, `HandlerRefines`. 64 of the 69 handlers have a
+`refines_opcode…` theorem against the rule (count: the distinct
+`theorem refines_opcode…` declarations under `Verification/Btcd/Txscript/`, by
+`grep`; not rebuilt in this documentation change). The five signature opcodes
+have Go-order models proved equal to the rule in `Sig/`, but no Go triple yet.
+The partition of what is left is at the end.
 
 | Module | Content |
 | --- | --- |
@@ -20,14 +23,20 @@ by imitation; the partition is at the end.
 | `Numeric.lean` | `OP_1ADD`, `OP_ADD`. |
 | `Trivial.lean` | `refines_of_error`; `OP_NOP`/upgradable NOPs, `OP_RETURN`, disabled, reserved, invalid. |
 | `Compare.lean` | `BytesEqualContract`, `wpAbstractVerify`; `OP_EQUAL`, `OP_EQUALVERIFY`, `OP_VERIFY`. |
-| `Hash.lean` | `OP_SHA256` (template for the other hashes). |
+| `Hash.lean` | `OP_SHA256`. |
 | `Cond.lean` | `OP_ELSE`, `OP_ENDIF`. |
 | `If.lean` | `wpIsWitnessVersionActive`, `wpPopIfBool`; `OP_IF`, `OP_NOTIF`. |
 | `CodeSep.lean` | `OP_CODESEPARATOR` (uses the tokenizer interface). |
-| `Audit.lean` | Axiom audit of every theorem above. |
+| `Rearrange/` | 16 handlers: `Shuffle.lean` (`OP_2DROP`, `OP_2DUP`, `OP_3DUP`, `OP_2OVER`, `OP_2ROT`, `OP_2SWAP`, `OP_NIP`, `OP_OVER`, `OP_ROT`, `OP_SWAP`, `OP_TUCK`), `Inspect.lean` (`OP_IFDUP`, `OP_DEPTH`, `OP_SIZE`), `PickRoll.lean` (`OP_PICK`, `OP_ROLL`). |
+| `Arith/` | 18 numeric handlers: `Unary.lean` (`OP_1SUB`, `OP_NEGATE`, `OP_ABS`, `OP_NOT`, `OP_0NOTEQUAL`), `Binary.lean` (11 binary handlers, `OP_SUB` to `OP_MAX`), `NumEqualVerify.lean`, `Within.lean`. |
+| `Push/` | 10 handlers: `Data.lean` (`OP_0`, data pushes, `OP_1NEGATE`, `OP_1`–`OP_16`), `Hashes.lean` (`OP_RIPEMD160`, `OP_SHA1`, `OP_HASH160`, `OP_HASH256`), `Cltv.lean`, `Csv.lean`; the lifts `StackHandlerData` and `HandlerRefinesOn` (`Lift.lean`) and the `LockTimeRep` interface (`LockTime.lean`). |
+| `Sig/` | Go-order models of the five signature opcodes and their agreement with the rule, and the `SigRep` interface. Has its own [README](Sig/README.md). |
+| `Audit.lean` | Axiom audit of the theorems in this directory's top-level modules; each subdirectory has its own `Audit.lean`. |
 
-Build one module with `lake build Txscript.Engine.<Name>`; `lake build
-Txscript.Engine.Audit` builds and audits everything.
+Build one module with `lake build Txscript.Engine.<Name>`. `lake build
+Txscript.Engine.Audit` audits the top-level modules and each subdirectory has
+its own `Audit.lean`. No build was run for the documentation change that
+wrote this table; the module headers state what each file proves.
 
 ## The contract: `ownEngine I X vm F ctx s`
 
@@ -70,7 +79,8 @@ values when the branch cannot change the verdict. The covers used so far:
 | Handler | Cover |
 | --- | --- |
 | `OP_NOP` family | `hasFlagBit flags flagDiscourageUpgradableNops = false` |
-| `OP_1ADD`, `OP_ADD` (every `PopInt` user) | `dstackMinimal = false` (MINIMALDATA off) |
+| `OP_1ADD`, `OP_ADD` and the other `PopInt` users (`Arith/`, `OP_PICK`, `OP_ROLL`) | `dstackMinimal = false` (MINIMALDATA off) |
+| `OP_CHECKLOCKTIMEVERIFY`, `OP_CHECKSEQUENCEVERIFY` | with the flag off, the discourage-NOPs bit clear; with it on, `dstackMinimal = false` |
 | `OP_IF`, `OP_NOTIF` | `IfModeAgrees`: btcd's MINIMALIF test ⇔ tapscript |
 | all others above | none (`True`) |
 
@@ -84,9 +94,28 @@ both unchanged. The tokenizer worker instantiates it with `ownTokenizer`
 reads `nextByte := I.offset F.tok` and assumes `I.opcodePos F.tok =
 s.opcodePosition` (the tokenizer has just read the current opcode; the Lean
 position is incremented only in `checkStackSize`, btcd's at the next
-`Next()`). `ExtrasRep GF` is `State`, `own : Loc → EngineMode → State →
-IProp`, and `checker : State → SignatureChecker → Prop`; the sighash,
-signature and `NewEngine` workers fill it in. Nothing proved here opens it.
+`Next()`). `ExtrasRep GF` is `State`, `own : Loc → EngineMode → State → IProp`, and
+`checker : State → SignatureChecker → Prop`. Two refinements expose the
+fields that handlers read from the opaque `X.own`, and each states what an
+instantiation must provide:
+
+* `LockTimeRep X` (`Push/LockTime.lean`), for `OP_CHECKLOCKTIMEVERIFY` and
+  `OP_CHECKSEQUENCEVERIFY`: a view of the transaction's lock time and
+  version, the input index and the current input's sequence, held read-only,
+  and the statement that, whenever `X.checker st c`, the checker's
+  `checkLockTime` and `checkSequence` are `SpendContext.checkLockTime` and
+  `SpendContext.checkSequence` of the represented spend on every operand in
+  `[0, 2 ^ 39)`, which is all the two opcodes ask about.
+* `SigRep X` (`Sig/SigRep.lean`), for the five signature opcodes: a view of
+  the input index, spent amount, previous outputs, the signature and hash
+  caches, the running script and, in Tapscript, the annex and tapleaf hash;
+  the represented transaction and spent outputs (`ownMsgTx`, `ownPrevOuts`
+  of `Sighash/Repr.lean`); and the statement that `X.checker` is the Lean
+  transaction checker of one spend (`SigLink`). It states no triple.
+
+No instance of `ExtrasRep`, `LockTimeRep` or `SigRep` is defined in the tree
+(checked by search). The `NewEngine` proof has to supply an `ExtrasRep` that
+also gives the other two.
 
 ## The template: `HandlerRefines I X cover h handles`
 
@@ -134,6 +163,18 @@ Pick the pattern that fits.
    `ownEngine_dstack`), which returns the pieces and a closing wand
    `Hclose`; run the code; close with `ispecialize Hclose $$ %new1 %new2`
    then `iapply Hclose $$ [...]`.
+
+4. **Data- or value-dependent data-stack handlers** (`OP_0`, data pushes,
+   `OP_1NEGATE`, `OP_1`–`OP_16`): prove `StackHandlerData cover h hdata f`,
+   where the stack function `f` takes the value byte and the data and
+   `hdata value data` relates them, and lift it with
+   `refines_of_stackHandlerData` (`Push/Lift.lean`). The result is
+   `HandlerRefinesOn … hdata`, which is `HandlerRefines` restricted to calls
+   whose data satisfy `hdata`; `handlerRefines_of_on` removes the
+   restriction when `hdata` holds on every byte served. `OP_0` is stated for
+   empty data only, as the tokenizer produces it, so the `dispatchOpcode`
+   proof has to discharge that from the tokenizer's parse of the current
+   token. `OP_DATA_1`–`OP_PUSHDATA4` hold on every data.
 
 ### Worked example: `OP_DROP` (`StackOps.lean`)
 
@@ -210,43 +251,70 @@ with `append`.
   for `witnessVersion = W64 1`); use `rw [decide_eq_true h]`.
 * Do not name a Lean variable `wp`: the WP notation captures it.
 
-## Findings (Go vs the Lean rule)
+## Proof obligations and preconditions
 
-* **E1 (`popIfBool`, witness v1 legacy scripts).** btcd applies tapscript
-  MINIMALIF whenever witness version 1 is active, including the scriptSig,
-  scriptPubKey and P2SH redeem script of a v1 spend, which the Lean rule
-  runs as `base` without MINIMALIF. Input: `OP_IF` with argument `0x02` in
-  such a script; btcd fails, the Lean rule takes the branch. Not reachable
-  through `Execute`: those scripts are empty, push-only (BIP16/BIP141
-  checks in `NewEngine`) or the `OP_1 <32 bytes>` template, none with
-  `OP_IF`. `refines_opcodeIf` excludes it by `IfModeAgrees`.
-* **E2 (`popIfBool`, witness v0 under `ScriptVerifyMinimalIf`).** The same
-  keying applies the v0 MINIMALIF policy to every script of a v0 spend,
-  not only the witness script (Core keys it on `SigVersion::WITNESS_V0`).
-  Policy only; the other scripts are again templates or push-only.
-* **E3 (order of the generic checks).** btcd's `executeOpcode`: disabled,
-  then `OP_VERIF`/`OP_VERNOTIF`, then the opcode count (non-tapscript,
-  above `OP_16`) *or else* the push size, then CONST_SCRIPTCODE, then the
-  skipped-branch return, then MINIMALDATA pushes, then dispatch. The Lean
-  `dispatch`: push size, opcode count, disabled, then run. Both reject the
-  same steps; when two checks fail at once the error class differs (a
-  disabled opcode that is also the 202nd counted opcode: btcd
-  `ErrDisabledOpcode`, Lean `opCount`). btcd skips the push-size check for
-  counted opcodes, which carry no data, so no verdict changes. The stack
-  size check follows a successful step in both. Not part of any theorem
-  here; it is the obligation of the `executeOpcode`/`Step` proof.
-* **E4 (error classes).** Verdicts agree; codes differ: `OP_FROMALTSTACK`
-  on an empty alt stack (btcd `ErrInvalidStackOperation`, Lean
-  `invalidAltstackOperation`); a one-item stack whose item is not a number
-  under `OP_ADD` (btcd the number error, Lean `invalidStackOperation`);
-  tapscript MINIMALIF (`ErrMinimalIf` vs `tapscriptMinimalIf`); operand
-  decoding (`ErrNumberTooBig` vs `invalidNumber`).
-* **E5 (skipped-branch encoding).** btcd keeps `OpCondSkip` through an
-  `OP_ELSE` in a skipped branch where the Lean rule toggles the Boolean;
-  execution status and every verdict agree (`CondRel`, `CondStack.lean`).
-* **E6 (`OP_VERIF` in dispatch).** `opcodeReserved` serves `OP_VERIF` and
-  `OP_VERNOTIF`, but `executeOpcode` rejects both before dispatch; the
-  handler theorem holds anyway.
+Each item is a condition a handler theorem carries or an obligation of a later
+proof, in the style of the [findings register](../../findings.md), where the
+numbered entries have the full text.
+
+* **MINIMALIF mode of `popIfBool`** (register 14). btcd decides whether
+  `OP_IF` needs a minimal argument from the engine's witness version and
+  Taproot context; the rule decides it from the signature version of the
+  script being run. `refines_opcodeIf` and `refines_opcodeNotIf` are proved
+  under `IfModeAgrees`, which says btcd's test agrees with the rule's
+  signature version. The spend-mode proof must show that every script that
+  executes `OP_IF` satisfies it: Tapscript, legacy scripts without a witness
+  program, and version 0 scripts with the MINIMALIF policy flag off. Under a
+  version 1 spend, the scriptSig, the scriptPubKey and a P2SH redeem script
+  are empty, push-only or the witness-program template, and the proof must
+  show that. With the policy flag on, the same holds for the scripts of a
+  version 0 spend other than the witness script.
+* **Order of the generic checks** (register 15). btcd's `executeOpcode`
+  checks, in order: disabled opcode, `OP_VERIF`/`OP_VERNOTIF`, the opcode
+  count (non-Tapscript, above `OP_16`) or else the push size, CONST_SCRIPTCODE,
+  the skipped-branch return, MINIMALDATA pushes, then dispatch. The Lean
+  `dispatch` checks push size, opcode count, then disabled, then runs. The
+  `executeOpcode`/`Step` proof must show the two orders give the same verdict
+  (`dispatch_eq`); no theorem here states it. The stack-size check follows a
+  successful step in both.
+* **Error classes.** The handler template asks only that an error on one side
+  is an error on the other. Which error class is returned is not part of any
+  handler claim: `OP_FROMALTSTACK` on an empty alternate stack, operand
+  decoding, a non-number operand, and tapscript MINIMALIF each name their own
+  class on each side.
+* **Skipped-branch encoding.** btcd keeps `OpCondSkip` through an `OP_ELSE` in
+  a skipped branch where the rule toggles a Boolean. `CondRel`
+  (`CondStack.lean`) relates the two encodings; execution status is the same
+  on both.
+* **`OP_VERIF` and `OP_VERNOTIF` in dispatch.** `opcodeReserved` serves both
+  bytes, but `executeOpcode` handles them before dispatch. The handler theorem
+  holds for them regardless; the `executeOpcode` proof owes the earlier check.
+* **`scriptNum.Bytes` on the minimum 64-bit integer** (register 11). The
+  `PushInt` triple assumes the value is not `-2 ^ 63`. The numeric handlers
+  discharge it from operand bounds: operands are at most four bytes, so
+  results fit in five.
+* **`RotN` bound** (register 10). `OP_ROT` and `OP_2ROT` meet `wpRotN`'s
+  `3n ≤ 2 ^ 31` because they pass 1 and 2.
+* **Signature opcodes** (register 16 and 17). The order of signature removal,
+  encoding checks and the constant-script-code check in `OP_CHECKSIG`, and the
+  position of the dummy-element check in `OP_CHECKMULTISIG`, are stated as
+  Go-order models in `Sig/` and proved to give the rule's verdict
+  (`checkSig_agrees`, `checkMultiSig_agrees`), under the conditions listed in
+  its [README](Sig/README.md). A later triple has to show the Go handlers
+  return those models.
+* **Lock-time threshold constant.** `LockTimeThreshold` is an opaque value in
+  the snapshot because Goose does not translate the untyped constant `5e8`.
+  `refines_opcodeCheckLockTimeVerify` and its sequence counterpart take its
+  value as the hypothesis `hthreshold`; the `NewEngine`/spend proof or the
+  fork has to supply it.
+* **MINIMALDATA on.** Every `PopInt` and `MakeScriptNum` user, including the
+  lock-time handlers, is proved with the data stack's MINIMALDATA flag clear.
+  The cases with it set are open.
+* **`OP_0` data.** `refines_opcodeFalse` is proved for empty data only; see
+  pattern 4.
+* **Opcode tables** (register 13). The tokenizer proofs take the opcode and
+  success tables as a heap hypothesis (`isOpcodeTable`, `isSuccessTable`),
+  not as proved facts about package initialisation.
 
 ## Lean-rule lemmas added here
 
@@ -256,66 +324,43 @@ None in `BtcVerified/`. Local facts: `CondRel` and its lemmas, the
 `W32_natCast_eq_toBitVec`, `map_reverse_eq_getLast_cons`,
 `set_length_sub_one`, `condRel_set_last`.
 
-## Remaining handlers: four independent groups
+## What is left
 
-Each group needs only what is here plus the stack triples, except where
-noted. Shared lemmas to add first are listed per group.
+Proved here: the `HandlerRefines` or `HandlerRefinesOn` theorem for 64 of the
+69 handlers. Not proved here:
 
-**Group A: stack rearrangements and inspection (16).** `opcode2Drop`,
-`opcode2Dup`, `opcode3Dup`, `opcode2Over`, `opcode2Rot`, `opcode2Swap`,
-`opcodeNip`, `opcodeOver`, `opcodeRot`, `opcodeSwap`, `opcodeTuck` (all
-`StackHandler` + `shuffleStack` + the `Loops`/`Rearrange` triples, exactly
-like `OP_DUP`); `opcodeIfDup` (`wpPeekByteArray`, `wpAsBool`,
-`wpPushByteArray`); `opcodeDepth`, `opcodeSize` (`wpDepth` /
-`wpPeekByteArray` + `wpPushInt`; need `liftStack` equations for
-`.depth`/`.size`); `opcodePick`, `opcodeRoll` (`wpPopInt`, a triple for
-`scriptNum.Int32`, which clamps but is exact on 4-byte operands, then
-`wpPickN`/`wpRollN`; need a `liftStack` equation for `pickOrRoll`). Cover:
-`True`, except Pick/Roll/Depth/Size with `PopInt` or none, and
-Pick/Roll need `dstackMinimal = false`.
-
-**Group B: numerics (18).** `opcode1Sub`, `opcodeNegate`, `opcodeAbs`,
-`opcodeNot`, `opcode0NotEqual` (`unaryStack`), `opcodeSub`, `opcodeBoolAnd`,
-`opcodeBoolOr`, `opcodeNumEqual`, `opcodeNumNotEqual`, `opcodeLessThan`,
-`opcodeGreaterThan`, `opcodeLessThanOrEqual`, `opcodeGreaterThanOrEqual`,
-`opcodeMin`, `opcodeMax` (`binaryStack`), `opcodeNumEqualVerify`
-(`binaryStack` then `wpAbstractVerify`, as `OP_EQUALVERIFY`), `opcodeWithin`
-(needs a `withinStack` equation). Template: `OP_ADD`. Shared: a small
-lemma that `sint.Z` of `-n`, `n - 1`, `a - b` is exact under
-`abs_lt_of_readNumber` bounds (each proof currently calls `word`); the
-comparisons push via `PushInt` of `0`/`1` or `PushBool` (check each body).
-Cover: `dstackMinimal = false`.
-
-**Group C: pushes, hashes and lock times (10).** `opcodeFalse`,
-`opcodePushData`, `opcode1Negate`, `opcodeN`: data- or value-dependent
-pushes; first generalize `StackHandler` so `f` may depend on `data` and
-`value` (`StackHandlerData`) and add its lifting lemma. `opcodeRipemd160`,
-`opcodeSha1`, `opcodeHash160`, `opcodeHash256`: copy `Hash.lean` with
-`wpHash160`/`wpSha1`/`wpHash256` and the `Ripemd160` contract (20-byte
-arrays: adjust `slice_array`'s length). `opcodeCheckLockTimeVerify`,
-`opcodeCheckSequenceVerify`: read flags (`wpHasFlag`), peek a 5-byte number
-(`MakeScriptNum` with limit 5) and the transaction; they need an
-`ExtrasRep` refinement exposing the lock time and sequence and their
-relation to `ctx.checker.checkLockTime`/`checkSequence`; coordinate with
-the sighash/NewEngine worker on that interface.
-
-**Group D: signatures (5).** `opcodeCheckSig`, `opcodeCheckSigVerify`,
-`opcodeCheckSigAdd`, `opcodeCheckMultiSig`, `opcodeCheckMultiSigVerify`.
-They depend on the sighash and signature-validation packets (`X.checker`,
-`ScriptCryptoContracts`), on `ownNumOps` (multisig keys count towards the
-opcode limit) and on `ownTapBudget` (tapscript validation weight). Add the
-open/close lemmas `ownEngine_numOps`, `ownEngine_tapBudget` and an
-`ownEngine_extras` in `State.lean`'s style. Keep the signature-verifier
-internals behind `ExtrasRep`; the fork's newer commits (c0e786e) merged the
-BER/DER signature-check kinds, so these proofs should start from the moved
-snapshot.
-
-Then `dispatchOpcode` (one lemma per case over these theorems),
-`executeOpcode` (the E3 checks, `dispatch_eq`), and `Step`.
+* **Go triples for the five signature handlers** (`opcodeCheckSig`,
+  `opcodeCheckSigVerify`, `opcodeCheckSigAdd`, `opcodeCheckMultiSig`,
+  `opcodeCheckMultiSigVerify`). `Sig/` proves the Go-order models equal the
+  rule; a triple must show the translated handler returns the model, using
+  `SigRep`, `ownNumOps` (multisig keys count towards the opcode limit) and
+  `ownTapBudget` (Tapscript validation weight). Add open/close lemmas
+  `ownEngine_numOps`, `ownEngine_tapBudget` and an `ownEngine_extras` in
+  `State.lean`'s style. The signature verifiers (`sigvalidate.go`), which
+  the models take as `SigOps`, also have no Go triple.
+* **Go `findAndDelete` equal to the Lean `findAndDelete`** (register 12), and
+  with it `pushEncoding`.
+* **Sighash:** `newTxSigHashes`, the Taproot sighash and the legacy sighash
+  (`calcSignatureHash`; register 20 and 21 are its preconditions). Proved so
+  far in `../Sighash/`: the hash-cache helpers (`wpCalcHashPrevOuts`,
+  `wpCalcHashSequence`, `wpCalcHashOutputs`, `wpCalcHashInputAmounts`,
+  `wpCalcHashInputScripts`) and the BIP143 sighash
+  (`wpCalcWitnessSignatureHashRaw`), with the `SighashContracts` hypotheses.
+* **Taproot verification** (`taproot_verify.go`).
+* **`NewEngine`**, which also has to produce `ExtrasRep`, `LockTimeRep` and
+  `SigRep` and discharge the opcode-table hypothesis.
+* **`dispatchOpcode`** (one lemma per `case` over these theorems, including the
+  data hypothesis of `OP_0`), **`executeOpcode`** (the order-of-checks
+  obligation above, `dispatch_eq`), **`Step`** and **`Execute`**.
+* **The top-level theorem** that the fork's `NewEngine` and `Execute` equal
+  `scriptCheck`.
+* **The cases listed under proof obligations:** MINIMALDATA on, the
+  lock-time threshold hypothesis, `IfModeAgrees` from the spend mode.
 
 ## Snapshot bodies each proof unfolds
 
-For re-checking after the snapshot moves: `Opcode.lean` bodies
+For re-checking after the snapshot moves, the original set (each newer
+module header lists its own): `Opcode.lean` bodies
 `opcodeDup`, `opcodeDrop`, `opcodeToAltStack`, `opcodeFromAltStack`,
 `opcode1Add`, `opcodeAdd`, `opcodeEqual`, `opcodeEqualVerify`,
 `opcodeVerify`, `abstractVerify`, `opcodeSha256`, `opcodeIf`,
