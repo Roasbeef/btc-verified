@@ -89,9 +89,10 @@ read-only points-to facts; `removeSignature` (= Lean `removeSignature`);
 `removeSignature` and `calcSignatureHash` statements under the preconditions
 of their triples, and the `…legacyProved` theorems use those in place of the
 fields.
-The `errors.As` fields stay hypotheses: Perennial's `errors.As.spec` needs
-the `errors` package initialized and, for the no-match case, the value of
-`errECDSAParse` as a known `errors.New` error.
+The `errors.As` fields are fields of `SigDeps` that `StdErrorsAs.lean`
+proves the statements of (below): the no-match case needs `errECDSAParse` to
+be an `errors.New` value, which is a fact of package initialisation
+([`../../../Init/`](../../../Init/README.md)).
 
 The tapscript signature opcodes and `OP_CHECKMULTISIG(VERIFY)` are covered in
 the sections below.
@@ -158,3 +159,113 @@ Checked claims:
 * `wpOpcodeCheckMultiSig_tapscript`, `refines_opcodeCheckMultiSig_tapscript`, `refines_opcodeCheckMultiSigVerify_tapscript`: with a taproot context the Go handlers return a non-nil error (`ErrTapscriptCheckMultisig`) and the rule fails (BIP342 disables both opcodes); `HandlerRefines` on `0xae` and `0xaf` with no hypotheses beyond the cover.
 
 Why it matters: with these, `OP_CHECKMULTISIG(VERIFY)` is proved from Go source to the Lean rule in all three script modes: legacy, witness v0 and tapscript.
+
+## Standard-library facts: `errors.As` and `checkSignature`
+
+| Module | Content |
+| --- | --- |
+| `StdErrorsAsWalk.lean` | `errors.As`: the first-match and leaf cases, from the standard library's body. |
+| `StdErrorsAs.lean` | `errors.As` on a script `Error` and on an `errors.New` value; the statements of `SigDeps.errorsAsScript` and `errorsAsEcdsa`. |
+| `StdCheckSignature.lean` | `checkSignature` with and without a signature cache. |
+| `StdAudit.lean` | Axiom audit. |
+
+The signature handlers call `errors.As(err, &scriptErr)` with a target of type
+`*txscript.Error`, on a script `Error` value or on `errECDSAParse`
+(`var errECDSAParse = errors.New(...)`). Perennial translates `errors.As` from
+its Go model of `errors`: `As` calls the tree walk `asWalk`, which calls
+`asAssign` and then looks for `As` and `Unwrap` methods. Perennial's
+`errors.As.spec` and its proofs are not built here, so `StdErrorsAsWalk.lean`
+re-proves the two cases the handlers need, following them: the error is
+assignable to the target type at once, or it is a leaf error that is not. The
+function bodies are reached through `FuncUnfold` instances; these bodies read
+no package state, so the triples do not ask for `isPkgInit errors`.
+`txscript.Error` is a named struct type with an `Error() string` method, so it
+is a valid target, and `*errors.errorString`, the dynamic type of an
+`errors.New` value, has only the method `Error`, so it is a leaf error and not
+assignable.
+
+`checkSignature(sigCache, c)` (`sigvalidate.go`) calls `verifySigCheck(c)` when
+`sigCache` is `nil`, and otherwise the method `(*SigCache).checkSignature(c)`.
+The method is declared in `sigcache.go`, which the snapshot does not translate
+(only the `SigCache` type is declared), so its behaviour is a hypothesis,
+`SigCacheMethodContract`: on a non-nil cache the method returns what
+`verifySigCheck(c)` returns. The fork's comment on the method states why this
+is expected: entries are added only after a successful verification, keyed on
+the exact sighash, signature and public key bytes. The statements are about
+calls whose result is a Go `bool`; the `SigDeps.checkSignature` field
+quantifies over every postcondition on Go values, so it is not derivable from
+these statements without a triple for `verifySigCheck` itself.
+
+Checked claims:
+
+* `typeSetContains_method`, `asTypeTyped_of_not_assignable`: Perennial's two
+  helper lemmas, re-proved.
+* `wpAsAssign`: `asAssign` returns `asAssignable T ii`, storing the error when
+  it is assignable and leaving the target unchanged otherwise.
+* `wpAsWalk_match`, `wpAs_match`: on an error assignable to `T`, `asWalk` and
+  `As` return `true` with the error stored.
+* `wpAsWalk_leaf`, `wpAs_leaf`: on a leaf error not assignable to `T`, they
+  return `false` with the target unchanged.
+* `underlying_error_ty`, `isInterfaceType_error_ty`, `identByName_error_ty`,
+  `asTarget_error_ty`: `txscript.Error`'s underlying type is its struct type,
+  not an interface, it is identified by name, and it is a valid `errors.As`
+  target.
+* `isLeafError_errorString`, `errorString_ne_error_ty`,
+  `asAssignable_errorString`, `asDecided_errorString`: an `errors.New` value is
+  a leaf error, not assignable to `txscript.Error`, and the model decides
+  that.
+* `wpErrorsAsScript`: `errors.As` on a script `Error` value with a
+  `*txscript.Error` target returns `true` (the statement of
+  `SigDeps.errorsAsScript`).
+* `wpErrorsAsErrorString`, `wpErrorsAsEcdsa`: on an `errors.New` value it
+  returns `false` and leaves the target unchanged (the statement of
+  `SigDeps.errorsAsEcdsa` for an `ecdsaErr` that is such a value).
+* `wpCheckSignature_nil`: with a `nil` cache, `checkSignature` refines
+  `verifySigCheck` for every postcondition on the Boolean result.
+* `wpCheckSignature_of_cache`: given `SigCacheMethodContract`, the same for
+  every cache pointer.
+
+Not proved here: that `errECDSAParse` holds an `errors.New` value (package
+initialisation), the behaviour of the signature cache's method, and the
+`SigDeps` fields themselves, which `SigDeps` still carries.
+
+Why it matters: the statements about `errors.As` and the cache-free path of
+`checkSignature` no longer rest on assumed standard-library behaviour; only
+the package-state and cache facts do.
+
+## MINIMALDATA on: the accept-only signature handlers
+
+| Module | Content |
+| --- | --- |
+| `SigHandlerMinimal.lean` | `SigHandlerRefinesStrict`: `SigHandlerRefines` with the accept-only post `HandlerPostStrict`. |
+| `LegacySigCoverMinimal.lean`, `WitnessV0SigCoverMinimal.lean`, `CheckSigAddCoverMinimal.lean` | The covers with `PolicyOffMinimal` in place of `PolicyOff`. |
+| `MultiSigLegacyMinimal.lean`, `MultiSigWitnessV0Minimal.lean`, `CheckSigAddTapscriptMinimal.lean` | The handler triples with MINIMALDATA free. |
+| `MultiSigRefinesMinimal.lean`, `MultiSigWitnessV0RefinesMinimal.lean`, `CheckSigAddRefinesMinimal.lean` | The accept-only refinements. |
+| `MinimalAudit.lean` | Axiom audit. |
+
+Checked claims:
+
+* `SigHandlerRefines.strict`, `HandlerRefinesStrict.toSig`: a
+  `SigHandlerRefines` theorem gives `SigHandlerRefinesStrict` under the same
+  cover and precondition, and a `HandlerRefinesStrict` theorem is one under
+  any state precondition.
+* `LegacySigCover.toMinimal`, `WitnessV0SigCover.toMinimal`,
+  `CheckSigAddCover.toMinimal`: each original cover implies the one without
+  the MINIMALDATA bit.
+* `wpOpcodeCheckMultiSigLegacy_minimal`,
+  `wpOpcodeCheckMultiSigWitnessV0_minimal`, `wpOpcodeCheckSigAdd_minimal`: the
+  handlers return the Go-order models under `PolicyOffMinimal` for either
+  value of the data stack's minimal flag.
+* `refines_opcodeCheckMultiSig_legacy_minimal` (`0xae`),
+  `refines_opcodeCheckMultiSigVerify_legacy_minimal` (`0xaf`): accept-only
+  under `LegacySigCoverMinimal` and `MultiSigPre`;
+  `refines_opcodeCheckMultiSig_witnessV0_minimal`,
+  `refines_opcodeCheckMultiSigVerify_witnessV0_minimal`: accept-only under
+  `WitnessV0SigCoverMinimal` and `MultiSigWitnessV0Pre`;
+  `refines_opcodeCheckSigAdd_minimal` (`0xba`): accept-only under
+  `CheckSigAddCoverMinimal` and `TapBudgetFits`, and
+  `refines_opcodeCheckSigAdd_strict` under `CheckSigAddCover`.
+
+Not proved here: accept-only theorems for `OP_CHECKSIG(VERIFY)`; their covers
+keep `PolicyOff`. The model-level comparison with the rule is in
+[`../README.md`](../README.md).

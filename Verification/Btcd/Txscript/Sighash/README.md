@@ -21,6 +21,7 @@ are those of the [findings register](../../findings.md).
 | `LegacySighash.lean` | `calcSignatureHash` for `SIGHASH_SINGLE` with no output at the index. |
 | `LegacyHash.lean` | `calcSignatureHash` for every hash type. |
 | `ContractsProved.lean` | `SighashContracts.ofSnapshot`: the structure with its three `standard.go` template tests proved from the translated bodies. |
+| `StdBuffer.lean`, `StdBufferGrow.lean`, `StdAudit.lean` | The `bytes.Buffer` contracts proved from the standard library's bodies; axiom audit. |
 | `Audit.lean` | Axiom audit. |
 
 Checked claims:
@@ -95,3 +96,47 @@ Lean rule only if each hash equals the rule's digest. These triples give that
 equality for the BIP143, BIP341 and legacy hashes, and for the cache
 constructor they read from, with each precondition stated, so the
 engine-level proof knows what it still has to discharge.
+
+## Standard-library facts: `bytes.Buffer`
+
+The three `bytes.Buffer` fields of `SighashContracts` (`BufferWriteContract`,
+`BufferWriteByteContract`, `BufferBytesContract`) restate Perennial's
+`bytes.Buffer.Write.spec`, `WriteByte.spec` and `Bytes.spec` over the
+predicate `ownBuffer`. `StdBuffer.lean` proves them from the translated bodies
+(`Perennial.Code.bytes`, built), with Perennial's proofs
+(`Perennial/Proof/bytes/Buffer__Write.lean`, `Buffer__WriteByte.lean`,
+`Buffer__Bytes.lean`, not built here) copied. `Write` and `WriteByte` make
+room with `tryGrowByReslice(n)` and, when that fails, `grow(n)`, which calls
+`Len`, possibly `Reset`, and `growSlice`; `StdBufferGrow.lean` re-proves those
+four specifications with the statements restated over this repository's copy
+of `ownBuffer`. The only premise beyond the `TypeAssumptions` in scope is the
+`FuncUnfold` instance of `growSlice`.
+
+Checked claims:
+
+* `bytesPointsto_pos`, `arrayElems_bytes_bounds`,
+  `typedPointsto_byte_array_bounds`: a non-empty byte points-to lies at
+  addresses in `(0, maxAddr]`.
+* `ownSlice_bytes_len_le`, `ownSliceCap_bytes_le`, `ownSlice_bytes_cap_le`: an
+  owned byte slice, its spare capacity, and its capacity are bounded by
+  `maxAddr` (twice that for the capacity).
+* `ownSlice_reslice`: reslicing `s[:high]` within the capacity keeps the owned
+  prefix.
+* `wpBufferLen`, `wpBufferTryGrowByReslice`, `wpGrowSlice`, `wpBufferGrow`: the
+  specifications `BufferLenSpec`, `BufferTryGrowSpec`, `GrowSliceSpec` and
+  `BufferGrowSpec` hold.
+* `bufferBytesContract_proved`: `BufferBytesContract` holds.
+* `bufferWriteContract_of`, `bufferWriteByteContract_of`: `Write` and
+  `WriteByte` from the specifications of `tryGrowByReslice` and `grow`.
+* `bufferWriteContract_proved`, `bufferWriteByteContract_proved`:
+  `BufferWriteContract` and `BufferWriteByteContract` hold.
+* `SighashContracts.ofStd`: the structure from the digest predicate and the
+  remaining contracts of the groups for the standard library and `wire/v2`.
+
+Not proved here: the digest object (`crypto/sha256.New` and the `hash.Hash`
+methods), `encoding/binary.Write`, `chainhash.DoubleHashRaw` and the `wire/v2`
+workers stay in `SighashContracts`. The top-level theorem takes the structure
+whole, so it does not use `SighashContracts.ofStd`.
+
+Why it matters: the serialization helpers of the sighash code no longer rest
+on an assumed `bytes.Buffer`.

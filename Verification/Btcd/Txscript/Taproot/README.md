@@ -21,6 +21,7 @@ axiom.
 | `Commitment.lean` | `verifyTaprootLeafCommitmentFields`, and the agreement of parse-then-verify with `verifyScriptPath`. |
 | `KeySpend.lean` | `taprootSigVerifier.Verify`, the key-path signature check. |
 | `ContractsProved.lean` | The control-block constants and the leaf-version encoding, proved from the snapshot; `TaprootVerifyContracts.ofSnapshot`. |
+| `StdBytesCompare.lean`, `StdAudit.lean` | `bytes.Compare` proved from the standard library's body; axiom audit. |
 | `Audit.lean` | Axiom audit. |
 
 Checked claims:
@@ -63,8 +64,8 @@ Checked claims:
   spent output).
 
 `TaprootVerifyContracts` (`Contracts.lean`, hypotheses, no axioms) states:
-`bytes.Compare` returns Perennial's `compareResult` (Perennial proves this,
-but the module is not built in the shared package directory); the constants
+`bytes.Compare` returns Perennial's `compareResult` (proved in
+`StdBytesCompare.lean`, below); the constants
 `ControlBlockBaseSize`, `ControlBlockNodeSize` and `ControlBlockMaxSize` are
 `33`, `32` and `4129`; a `TapscriptLeafVersion` value is a byte; and the two
 `scriptcrypto` tweak errors are two different pointers of one type. The
@@ -79,10 +80,38 @@ and the tweak-error shape alone. The theorems use the contracts of
 methods, `WriteVarBytesBuf`), `BytesEqualContract` and, for the key path,
 `SigDeps` and `TapSigDeps`.
 
-Not proved here: the exported `VerifyTaprootKeySpend` and the internal
-`verifyTaprootKeySpend` wrapper (the witness's annex extraction and the
-call of `newTaprootSigVerifier` before `Verify`), and the engine's use of
-these functions in witness program verification.
+The `verifyTaprootKeySpend` wrapper (the witness's annex extraction and the
+call of `newTaprootSigVerifier` before `Verify`) is proved in
+[`../Engine/Setup/`](../Engine/Setup/README.md) (`wpVerifyTaprootKeySpend`),
+and the engine's use of these functions in witness program verification is
+`wpVerifyWitnessProgram` there.
+
+Not proved here: the exported `VerifyTaprootKeySpend`, and the contracts the
+triples assume (`ScriptCryptoContracts`, `SighashContracts`, `SigDeps`,
+`TapSigDeps`).
+
+## Standard-library fact: `bytes.Compare`
+
+`BytesCompareContract` (`Contracts.lean`) states Go's `bytes.Compare`: it
+returns `compareResult` of the two slices' bytes and gives both back. The body
+is Perennial's translation of `bytes`: it compares `string(a)` and `string(b)`
+with `<` and `==`. Given the function's `FuncUnfold` instance (a field of
+Perennial's `bytes.Assumptions`), `StdBytesCompare.lean` proves the contract,
+following Perennial's `bytes.Compare.wp_proof`
+(`Perennial/Proof/bytes/Compare.lean`, not built here). The body reads no
+package state.
+
+Checked claims:
+
+* `bytesCompareContract_proved`: `BytesCompareContract` holds.
+* `TaprootVerifyContracts.ofSnapshotStd`: the structure, with `bytes.Compare`,
+  the constants and the leaf-version encoding proved, from the shape of the
+  two tweak errors.
+
+Not proved here: the shape of the two tweak errors (two different pointers of
+one type), which `ExecHyps` takes through `TaprootVerifyContracts`; that
+structure is taken whole, so the top-level theorem does not use
+`ofSnapshotStd`.
 
 Why it matters: every version 1 witness spend is checked either by the key
 path or by the script path. These triples show that the fork's script-path

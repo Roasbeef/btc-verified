@@ -151,11 +151,10 @@ The covers, as stated:
   script shorter than `2 ^ 31` bytes, `Next()` reading a token and `Done()`
   false after it, and the two `LittleEndian` width specs.
 
-Not yet covered here: the end-of-script branch of `Step` (balanced
-conditionals, the alt stack and counter resets, the P2SH and witness-program
-transitions, the move to the next script), the loop of `execute` with the
-final `CheckErrorCondition`, and the link of `StepInv` and `CodeInv` to the
-engine's tokenizer position across iterations.
+`refines_step` covers a token that is not the last of its script. The end of
+a script, the loop of `execute` and `Execute` are in the next two sections;
+the link of `StepInv` and `CodeInv` to the tokenizer's position across
+iterations is carried by the loop state (`LoopFacts`).
 
 Why it matters: these theorems turn the per-handler refinements into a
 refinement of one opcode step of the fork's engine, with the generic checks
@@ -163,17 +162,112 @@ in the fork's order shown to give the rule's verdict; the script loop, and
 with it the agreement of script validation used by the fork-choice stack,
 is built on this step.
 
+## MINIMALDATA free: accept-only dispatch and `executeOpcode`
+
+`ExecCover` asks for MINIMALDATA and CONST_SCRIPTCODE off. With MINIMALDATA
+on, btcd's `executeOpcode` checks an executed push with `checkMinimalDataPush`
+before dispatching; the rule has no such check, so the statements here are
+accept-only (`HandlerPostStrict`, `Engine/HandlerMinimal.lean`): a nil error
+comes with the rule's result, and a rule failure with a non-nil error.
+
+| Module | Content |
+| --- | --- |
+| `PushCheckMinimal.lean` | `minimalPush` and `wpCheckMinimalDataPush`. |
+| `RefinesMinimal.lean` | `ByteRefinesStrict`, `DispatchRefinesStrict`, `refines_dispatchOpcode_strict`. |
+| `TableMinimal.lean` | `HandlerTableMinimal`, `DispatchCoverMinimal`, `refines_dispatchOpcode_tableMinimal`. |
+| `TableProvedMinimal.lean` | `handlerTableMinimal_of_proved`. |
+| `ExecuteMinimal.lean` | `refines_executeOpcode_minimal`. |
+| `ExecuteTableMinimal.lean` | `refines_executeOpcode_tableMinimal`. |
+| `MinimalAudit.lean` | Axiom audit. |
+
+Checked claims:
+
+* `wpCheckMinimalDataPush`: `checkMinimalDataPush` returns the nil error
+  exactly when `minimalPush` holds of the opcode byte and the data (the
+  shape of Core's `CheckMinimalPush`: empty data with `OP_0`, one byte
+  `1` to `16` with `OP_1` to `OP_16`, `0x81` with `OP_1NEGATE`, up to 75
+  bytes with a direct push, then `OP_PUSHDATA1` up to 255 and
+  `OP_PUSHDATA2` up to 65535 bytes).
+* `ByteRefines.strict`, `DispatchRefines.strict`,
+  `byteRefinesStrict_of_handlerRefinesStrict`,
+  `byteRefinesStrict_of_sigHandlerRefinesStrict`, `ByteRefinesStrict.or`,
+  `ByteRefinesStrict.mono`, `refines_dispatchOpcode_strict`: the exact
+  statements give the accept-only ones, and an accept-only handler theorem is
+  an accept-only dispatch theorem at each byte it handles.
+* `HandlerTableMinimal.byteRefinesStrict`,
+  `refines_dispatchOpcode_tableMinimal`: from `HandlerTable` and
+  `HandlerTableMinimal`, `dispatchOpcode` is accept-only at every byte under
+  `DispatchCoverMinimal`, the cover of `DispatchCover` without the
+  minimal-data parts: no cover for the numeric handlers and
+  `OP_PICK`/`OP_ROLL`, the discourage-NOPs part only for the lock-time
+  handlers, and `PolicyOffMinimal` in place of `PolicyOff` for the multisig
+  and `OP_CHECKSIGADD` handlers. The `OP_CHECKSIG(VERIFY)` fields keep their
+  `PolicyOff` covers.
+* `handlerTableMinimal_of_proved`: `HandlerTableMinimal` follows from the
+  `…_strict` and `…_minimal` handler theorems and their hypotheses.
+* `refines_executeOpcode_minimal`: with only CONST_SCRIPTCODE off,
+  `executeOpcode` returns nil only with the rule's `dispatch` result, and an
+  error whenever the rule's `dispatch` fails, given an accept-only dispatch
+  refinement.
+* `refines_executeOpcode_tableMinimal`: the same from the two tables, under
+  `ExecPre` and `DispatchCoverMinimal` of the opcode's byte.
+
+Not proved: `refines_step`, the loop (`Step`, `execute`, `Execute`) and the
+top-level theorems with MINIMALDATA on. They use `ExecCover` and `PolicyOff`,
+and the `OP_CHECKSIG(VERIFY)` covers of `DispatchCoverMinimal` still ask for
+`PolicyOff`.
+
+Why it matters: these theorems are the per-opcode statement of the engine
+with the MINIMALDATA bit set, in the accept-only form the rule can support.
+
 ## `Execute` and the top-level statement for spends without a witness program
 
 | Module | Content |
 | --- | --- |
+| `ExecModel.lean` | `goVerify`: the script sequence in the engine's order, `goVerify_eq` (it gives the rule's verdict), `runScript`. |
+| `ExecStage.lean` | The stages of a spend (`Stage`), `SpendParams`, the engine-order verdict and its continuations. |
+| `ExecEngine.lean` | `ownScripts`, `ownEngineAt`: the engine between scripts. |
+| `ExecLoopState.lean` | `LoopState`, `LoopFacts`, `StageRel`, `EndPost`: the invariant of `execute`'s loop. |
+| `ExecBetween.lean` | `ownBetween`, `Between`, `reindex`, `nextFrame`: the engine between two scripts. |
+| `ExecCheckError.lean` | `checkErrorB`, `wpCheckErrorCondition`. |
+| `ExecEndRule.lean` | The pure facts of the end of a script without a witness program (`between_sig`, `between_pk_bip16`, `between_last`). |
+| `ExecPos.lean`, `ExecRun.lean` | A rule step advances the opcode position by one; the rule's run along the tokenizer. |
+| `ExecStepEnd.lean` | `refines_step_end`: `Step` on the last token of a script, for a spend without a witness program. |
 | `ExecMid.lean` | `refines_step_mid`: `Step` inside a script, in the loop state. |
 | `ExecLoop.lean` | `refines_step_loop`, `wpExecuteLoop`, `wpExecute`. |
 | `ExecHyps.lean` | `ExecHyps`: the remaining assumptions in one structure. |
 | `ExecTop.lean` | `newEngine_execute`, `newEngine_execute_scriptCheck`. |
+| `ExecAudit.lean` | Axiom audit of the `Exec*` modules. |
 
 Checked claims:
 
+* `goVerify_eq`, `eval_eq_runScript`, `runScript_witnessProgram`,
+  `runScript_p2sh_nil`: the engine's order of the scripts (scriptSig, then
+  scriptPubKey, then under BIP16 the redeem script, then the final checks)
+  gives the rule's `verifyScript` verdict on every spend that passes
+  `NewEngine`'s checks, assuming the recorded witness program reads as true
+  (`castToBool`).
+* `verdict_eq_sig`, `verdict_eq_pk`, `cont_sig_ok`, `cont_pk_bip16`,
+  `cont_redeem_ok`, `finishClean_initial`: the spend's engine-order verdict
+  is the continuation of the first stage applied to the run of the first
+  script, and the transitions between stages.
+* `wpCheckErrorCondition`: `vm.CheckErrorCondition(final)` returns nil exactly
+  when `checkErrorB` holds, leaving the mode, `scripts`, `mustSucceed` and a
+  data stack no longer than before.
+* `checkErrorB_legacy`, `between_sig`, `between_pk_bip16`, `between_last`:
+  the pure facts of the three transitions at the end of a script without a
+  witness program.
+* `dispatch_opcodePosition`, `step_opcodePosition`, `run_of_next`,
+  `remaining_of_done`: a successful rule step advances the opcode position by
+  one, and a tokenizer that reads a token follows the rule's `run`.
+* `refines_step_end`: `vm.Step()` on the last token of a script, for a spend
+  whose engine recorded no witness program, returns a non-nil error with a
+  false engine-order verdict, `(true, nil)` with the verdict being
+  `CheckErrorCondition(true)`'s decision, or `(false, nil)` with the loop
+  state of the next stage. It covers the open-conditional check, the alt
+  stack drop, the BIP16 save, `CheckErrorCondition(false)`, the redeem
+  script's parse check and `SetStack`, the skip of an empty script and
+  `MakeScriptTokenizer` for the next one. It assumes the `GetStack` contract.
 * `wpExecute`: from the engine `NewEngine` returns, `Execute` returns `nil`
   exactly when the spend's verdict holds.
 * `newEngine_execute`: for a spend whose engine records no witness program
@@ -187,8 +281,8 @@ Checked claims:
 * `newEngine_execute_scriptCheck`: the same against `scriptCheck` for coins
   matching the inputs.
 
-The triples are partial-correctness statements. Not yet covered: spends with
-a witness program.
+The triples are partial-correctness statements. Spends with a recorded
+witness program are in the sections below.
 
 Why it matters: for legacy and P2SH spends the fork's script check returns
 `nil` exactly when the Lean rule accepts.
@@ -273,7 +367,14 @@ cache or every previous output resolving through the fetcher, and the
 signed input's resolving, and `SpendKinds` (an input index below `2 ^ 63`,
 some input counting as version 0 for a version 0 program and as version 1
 for an unwrapped 32-byte version 1 program, at most 1,000 witness items, a
-witness Go size below `2 ^ 31 - 50`).
+witness Go size below `2 ^ 31 - 50`). `ExecHyps` carries the cryptographic,
+sighash, signature, Taproot and `getStack` contracts, array equality on
+hashes and the lock-time threshold constant; the assumptions are listed in
+the [proof guide](../../../README.md#the-go-source-statement).
+
+Not proved: termination (the triples are partial-correctness statements), the
+loop and the two top-level theorems with MINIMALDATA on (they assume
+`PolicyOff`), and the assumptions above.
 
 Why it matters: this is the fork's script check for one input agreeing with
 the Lean rule for every kind of spend the fork-choice stack validates.

@@ -5,8 +5,10 @@ interfaces: a tokenizer `TokenizerRep`, engine extras `ExtrasRep`, and the
 views `LockTimeRep`, `SigRep`, `HashCacheRep` and `TapSigRep` over them. This
 directory gives each one a concrete instance over the fork's real `Engine`
 struct (snapshot of fork commit `c4632ee`), proves the previous-output
-helpers `NewEngine` calls, and proves the first three rejections of
-`NewEngine` itself.
+helpers `NewEngine` calls, the whole `NewEngine` triple (`wpNewEngine`) and
+`verifyWitnessProgram` (`wpVerifyWitnessProgram`). The first sections cover the
+representation and the first three `NewEngine` rejections; the later ones the
+rest.
 
 | Module | Content |
 | --- | --- |
@@ -17,7 +19,7 @@ helpers `NewEngine` calls, and proves the first three rejections of
 | `PrevOuts.lean` | `wpPrevOutsResolved` and its pure reading. |
 | `Fetch.lean` | `FetcherSpec`, `wpFetchPrevOuts`, and its link to `ownPrevOuts`. |
 | `EngineStruct.lean` | Struct points-to instances for `Engine` and `stack`. |
-| `NewEngineEarly.lean`, `NewEngineFlags.lean` | The three `NewEngine` rejections proved so far. |
+| `NewEngineEarly.lean`, `NewEngineFlags.lean` | The first three `NewEngine` rejections. |
 | `Audit.lean` | Axiom audit. |
 
 Build with `lake build Txscript.Engine.Setup.Audit`.
@@ -89,11 +91,9 @@ Checked claims:
 * `wpNewEngine_invalidFlags`: the clean-stack flag without the P2SH and
   witness flags is rejected.
 
-Not yet proved here: the rest of `NewEngine` (the push-only and P2SH checks,
-script size and parse checks, witness-program detection, the tokenizer, the
-stacks and the hash cache built with `wpNewTxSigHashes`), the triple
-establishing `ownEngine` with these instances in the initial state, and
-`verifyWitnessProgram`.
+The rest of `NewEngine`, the triple establishing `ownEngine` with these
+instances in the initial state, and `verifyWitnessProgram` are in the sections
+below.
 
 Why it matters: every opcode refinement theorem is conditional on an
 instance of its interfaces. Exhibiting the instances over the real engine
@@ -158,9 +158,8 @@ Checked claims:
   returns `nil` exactly when the rule's `checkSchnorrSignature` (annex, no
   extension) accepts.
 
-Not yet proved here: the whole `NewEngine` and `verifyWitnessProgram`
-triples, and the agreement of an accepted program with the one the rule
-verifies.
+The whole `NewEngine` and `verifyWitnessProgram` triples are in the sections
+below.
 
 Why it matters: these are the decisions that pick which script the engine
 runs on a witness spend and on what stack; with them, the engine-level proof
@@ -198,7 +197,8 @@ Checked claims:
   push-only scriptSig leaves, of which the scriptSig is the canonical push).
 * `scriptCheck_eq_false_of_error`: a failing `verifyScript` fails `scriptCheck`.
 
-Not yet proved here: `NewEngine` with a `nil` fetcher.
+Not proved here: `NewEngine` with a `nil` fetcher (the theorem assumes a
+non-`nil` fetcher meeting `FetcherSpec`).
 
 ## `verifyWitnessProgram`
 
@@ -246,9 +246,14 @@ Checked claims:
   `wpIsPayToAnchorWitnessProgram`, `wpNewTaprootExecutionCtx`,
   `wpEngineGetStack`.
 
-Not yet proved here: the bridge from these field-level points-tos to
-`ownEngine`/`extrasRep` in the end-of-script branch of `Step` (the extras
-must also own `vm.scripts`' capacity).
+The bridge from these field-level points-tos to `ownEngine`/`extrasRep` in the
+end-of-script branch of `Step`, with the extras owning `vm.scripts`' capacity,
+is `wpWitnessCall` and `witness_join` in
+[`../Loop/`](../Loop/README.md) (`ExecWitnessCall.lean`,
+`ExecWitnessJoin.lean`). The theorem assumes the DISCOURAGE bits the method
+reads are clear, the callee contracts (`getStack`, `wire.VarIntSerializeSize`,
+the Taproot verification contracts), and the globals of
+`ownWitnessGlobals` (package initialisation).
 
 Why it matters: this is the step that picks the witness script, its stack,
 signature version, budget, annex and tapleaf hash; with it, the engine's

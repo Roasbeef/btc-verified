@@ -102,7 +102,7 @@ regenerate it ([D16](decisions.md#d16--snapshot-the-spend-path-once)). The
 Perennial subset builds in 1,503 jobs in about 9.3 minutes on four cores, with
 about 4.2 GB peak memory.
 
-The proved Script triples are in four places. The statements are in the tree;
+The proved Script triples are listed below. The statements are in the tree;
 each directory has an `Audit.lean` that checks the axioms of its theorems, and
 no build was run for this documentation change.
 
@@ -140,24 +140,136 @@ no build was run for this documentation change.
   the 69 handlers have a `HandlerRefines` or `HandlerRefinesOn` theorem
   against the rule (18 numeric handlers in `Arith/`, 16 rearrangements and
   inspections in `Rearrange/`, 10 pushes, hashes and lock-time handlers in
-  `Push/`, and 20 earlier ones). The signature opcodes have Go-order
-  models proved equal to the rule ([`Engine/Sig/`](Txscript/Engine/Sig/README.md)),
-  and `OP_CHECKSIG` and `OP_CHECKSIGVERIFY` have Go-level refinement theorems
-  for legacy scripts (`refines_opcodeCheckSig_legacy`, its `…_legacyProved`
-  variants) and witness v0 scripts (`refines_opcodeCheckSig_witnessV0` and the
-  `…Verify…` counterparts); their preconditions are registered as findings 18
-  to 24 ([Go triples](Txscript/Engine/Sig/Go/README.md)).
+  `Push/`, and 20 earlier ones). The five signature opcodes have Go-order
+  models proved equal to the rule
+  ([`Engine/Sig/`](Txscript/Engine/Sig/README.md)) and `SigHandlerRefines`
+  theorems against the Go source in the legacy, witness v0 and tapscript
+  modes (`OP_CHECKSIG(VERIFY)`, `OP_CHECKSIGADD`,
+  `OP_CHECKMULTISIG(VERIFY)`; [Go triples](Txscript/Engine/Sig/Go/README.md)).
+  With MINIMALDATA on, the numeric, `OP_PICK`/`OP_ROLL`, lock-time,
+  multisig and `OP_CHECKSIGADD` handlers have accept-only theorems
+  (`HandlerRefinesStrict`: a nil error comes with the rule's result, and a
+  rule failure with a non-nil error).
+* Taproot verification ([`Txscript/Taproot/`](Txscript/Taproot/README.md)):
+  `tapLeafHash`, `tapBranchHash`, `tapscriptRootHash`,
+  `parseControlBlockFields`, `verifyTaprootLeafCommitmentFields` and the
+  key-path `Verify` against the rule's `verifyScriptPath` and BIP340 check.
+* Engine setup and witness programs
+  ([`Txscript/Engine/Setup/`](Txscript/Engine/Setup/README.md)):
+  `wpNewEngine`, `NewEngine` against `verifyScript`, and
+  `wpVerifyWitnessProgram`.
+* Dispatch and execution
+  ([`Txscript/Engine/Loop/`](Txscript/Engine/Loop/README.md)):
+  `dispatchOpcode`, `executeOpcode`, `Step`, `execute` and `Execute`, and the
+  top-level theorems `newEngine_execute_any` and
+  `newEngine_execute_any_scriptCheck`.
+* Standard-library and package-state facts proved from the translated bodies:
+  `bytes.Equal`, `bytes.Compare`, `bytes.Buffer.Write`, `WriteByte` and
+  `Bytes`, `binary.LittleEndian.Uint16` and `Uint32`, `errors.As` on the two
+  error kinds the signature handlers use, and `checkSignature` with a `nil`
+  signature cache ([`Txscript/Init/`](Txscript/Init/README.md) and the `Std*`
+  modules of each directory).
+* The hypotheses `SliceInt32Semantics`, `SliceInt32LowSemantics`,
+  `VerifyNegSInvariant` and `DoubleHashHContract` no longer exist.
 
-Still open: Go triples for tapscript `OP_CHECKSIG`, `OP_CHECKSIGADD` and
-`OP_CHECKMULTISIG` (in progress); the Taproot verification helpers; witness
-program verification; `NewEngine`, `dispatchOpcode`, `executeOpcode`, `Step`
-and `Execute`; the top-level theorem that the fork's `NewEngine` and `Execute`
-equal `scriptCheck`; and discharging the stated preconditions at engine
-level. Cases the handler theorems leave open are the MINIMALDATA-on cases of
-the numeric and lock-time handlers and `OP_0` on non-empty data; the
-lock-time threshold constant is a hypothesis, and the opcode tables are a heap
-hypothesis ([register](findings.md)). The full `lake lint` runs out of memory on the
-shared machine and passes module by module
+## The Go-source statement
+
+`newEngine_execute_any` ([`Engine/Loop/ExecWitnessTop.lean`](Txscript/Engine/Loop/ExecWitnessTop.lean))
+states, for the fork at `c4632ee`, that for a spend meeting the assumptions
+below, `NewEngine` either returns a non-nil error and the Lean rule
+`verifyScript` fails the spend, or returns `nil` and an engine on which
+`vm.Execute()` returns `nil` exactly when `verifyScript` accepts it. The spend
+may be legacy, P2SH, native or nested witness v0 (P2WPKH, P2WSH), Taproot key
+path or script path, or a witness version without rules.
+`newEngine_execute_any_scriptCheck` is the same against `scriptCheck`, for
+coins matching the inputs one for one. Both are in
+`Engine/Loop/ExecWitnessAudit.lean`, which checks their axioms; no build was
+run for this documentation change.
+
+The theorems assume the following. Each item is a hypothesis of the theorem or
+a field of the structure `ExecHyps`
+([`ExecHyps.lean`](Txscript/Engine/Loop/ExecHyps.lean)); none is an axiom.
+
+* **Cryptographic contracts.** `ScriptCryptoContracts`: the eight boundary
+  functions named above, and `crypto/sha256.Sum256`, `crypto/sha1.Sum` and
+  `chainhash.TaggedHash`, each assumed to return what its Lean specification
+  says. The Taproot key path's two parse checks (`schnorrPubKey`,
+  `schnorrSig`) are assumed to be the rule's.
+* **Standard-library and package-state facts still assumed.**
+  * `SighashContracts`: the SHA-256 digest object and `hash.Hash` methods,
+    `encoding/binary.Write` for the fixed-size types the code passes,
+    `chainhash.DoubleHashRaw`, the `wire/v2` workers `WriteTxOutBuf`,
+    `writeOutPointBuf`, `WriteVarBytesBuf`, `SerializeNoWitness`, and the
+    free-list `Borrow` and `Return`. The structure also carries the
+    `bytes.Buffer` methods and the three `standard.go` template tests, which
+    have proofs (`SighashContracts.ofStd`, `ofSnapshot`) that `ExecHyps` does
+    not use; it takes the structure whole.
+  * `TaprootVerifyContracts`, likewise a whole structure: `bytes.Compare`,
+    the control-block constants, the leaf-version byte and the shape of the
+    two tweak errors; `bytes.Compare`, the constants and the leaf-version byte
+    have proofs (`TaprootVerifyContracts.ofSnapshotStd`) that `ExecHyps` does
+    not use.
+  * `SigDeps` and `TapSigDeps`: `removeSignature`, `calcSignatureHash` and
+    `checkSignature` stated as contracts, `errors.As` on a script `Error` and
+    on `errECDSAParse`, and the values of the package variables they name.
+  * `GetStackContract` (`getStack`), `wire.VarIntSerializeSize`,
+    `HashEqualsSemantics` (`==` on two `[32]byte` values), and the value of
+    `LockTimeThreshold` (`500000000`).
+  * Package initialisation: the opcode and OP_SUCCESS tables, the tag
+    strings, the tweak errors and the signature and Taproot globals
+    (`Setup.ownWitnessGlobals`). The snapshot holds no package initialiser
+    for these packages, so there is no program to prove them against.
+  * `ScriptBuilderContract`, which `NewEngine`'s callee takes and the proof
+    does not use.
+* **Caller facts.** The represented transaction and the script bytes; an index
+  that is not negative and names input `inp`; one spent output per input; a
+  non-nil previous-output fetcher meeting `FetcherSpec` and agreeing with the
+  spent outputs (`FetcherAgrees`); a hash cache that is `nil` or built for the
+  represented transaction and spent outputs (`ownHashCache`); `inputAmount`
+  equal to the spent amount. With a recorded witness program, the hash cache
+  is passed or every previous output resolves through the fetcher, and the
+  signed input's resolves. `SpendKinds`: for a version 0 program some input
+  counts as version 0, and for an unwrapped 32-byte version 1 program some
+  input counts as version 1.
+* **Flag conditions.** `PolicyOff`: the fourteen policy bits of the flag word
+  are clear, MINIMALDATA and CONST_SCRIPTCODE among them. The witness bit is
+  set only with the P2SH bit.
+* **Size bounds.** A scriptSig shorter than `2 ^ 31` bytes; an input index
+  below `2 ^ 63`; a witness of at most 1,000 items whose Go size plus 50 is
+  below `2 ^ 31`.
+* **A recorded witness program reads as true.** For every `(v, p)` that
+  `recordedProgram` gives for the flags, scriptSig, scriptPubKey and witness
+  presence, the theorem assumes `castToBool p = true`.
+* **The Go semantics.** Perennial's Go instruction semantics and the type and
+  `FuncUnfold` assumptions are typeclass parameters, and Goose's translation is
+  trusted, as for the finality proof.
+
+Not proved:
+
+* **Termination.** The triples are Iris weakest-precondition statements, which
+  give partial correctness: the postcondition holds if the call returns.
+* **MINIMALDATA on at the engine level.** `PolicyOff` clears the bit. The
+  accept-only handler, dispatch and `executeOpcode` statements exist
+  (`refines_executeOpcode_tableMinimal`), and `OP_CHECKSIG(VERIFY)` covers
+  still ask for `PolicyOff`; the loop and the top-level theorems are not
+  lifted to them.
+* **The assumptions above.** Each is a hypothesis; the stretch goals that
+  would discharge them are in
+  [issue #10](https://github.com/Roasbeef/btc-verified/issues/10): the
+  cryptographic leaves, the standard-library facts, the caller obligations,
+  the flag conditions, MINIMALDATA on in the loop, `getStack` and
+  `wire.VarIntSerializeSize`, the standing hypotheses (package
+  initialisation, the lock-time threshold constant, array equality, the
+  signature cache), and dropping the unused `ScriptBuilderContract`
+  parameter.
+* **The binary.** Nothing here concerns a compiled executable
+  ([issue #7](https://github.com/Roasbeef/btc-verified/issues/7)).
+
+`OP_0` on non-empty data and the opcode tables, which the handler theorems
+take as hypotheses, are handled in the loop by `lastData_of_zero` and
+`CountedNoData`, and by the opcode-table assumption above. The register lists
+each precondition ([findings](findings.md)). The full `lake lint` runs out of
+memory on the shared machine and passes module by module
 ([issue #9](https://github.com/Roasbeef/btc-verified/issues/9)).
 
 `TxscriptAsBool.lean` is the first triple about the fork's Script engine.

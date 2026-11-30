@@ -694,3 +694,96 @@ as findings 18 to 24; [Sighash](Txscript/Sighash/README.md) and
 `NewEngine`, `dispatchOpcode`, `executeOpcode`, `Step`, `Execute`; the
 top-level theorem; discharging the stated preconditions at engine level; the
 MINIMALDATA-on cases; the opcode tables as a heap hypothesis. [Engine guide](Txscript/Engine/README.md) · [Signature models](Txscript/Engine/Sig/README.md) · [Register](findings.md)
+
+## 2026-11-30 — The Go-source statement for every spend
+
+This entry lists what landed since the previous entry. No build was run for
+the documentation change; the statements are in the tree, and each directory's
+`Audit.lean` checks the axioms of its theorems. The count of the earlier entry
+(64 of the 69 handlers with a `HandlerRefines` or `HandlerRefinesOn` theorem)
+was not recounted.
+
+**Fork commits.** `520cb47`: `NewEngine` builds the sighash cache when none is
+supplied. `7cf78ff`: the spend path builds the canonical push of a nested
+witness program and the P2PKH template directly. `c4632ee`: witness programs
+are recognised byte by byte. With the last two, the `standard.go` and
+`taproot.go` declarations the spend path calls are translated with their
+bodies.
+
+**Snapshot.** The Goose snapshot was regenerated at `520cb47` and again at
+`c4632ee`: about 26.8K lines, 251 txscript function bodies and 20 modules, with
+38 declarations dropped and listed in `TxscriptGoose/Dropped.txt`. Goose
+rejected nothing. The `standard.go` contracts and the control-block constants
+and leaf-version byte of `taproot.go` are proved from the translated bodies
+(`Engine/Setup/WitnessContractsProved.lean`, `Taproot/ContractsProved.lean`).
+
+**Tapscript and multisig handlers.** Go triples for the remaining signature
+handlers in `Engine/Sig/Go/`: tapscript `OP_CHECKSIG(VERIFY)` and
+`OP_CHECKSIGADD` (`refines_opcodeCheckSig_tapscript`,
+`refines_opcodeCheckSigAdd`), and `OP_CHECKMULTISIG(VERIFY)` in legacy, witness
+v0 and tapscript scripts (`refines_opcodeCheckMultiSig_legacy`,
+`…_witnessV0`, `…_tapscript`). In a taproot context the multisig handlers
+return a non-nil error, as the rule does (BIP342). Each of the five signature
+handlers now has a `SigHandlerRefines` or `HandlerRefines` theorem in every
+script mode it runs in.
+
+**Taproot commitment verification.** `Taproot/`: `wpTapLeafHash`,
+`wpTapBranchHash`, `wpTapscriptRootHash`, `wpParseControlBlockFields`,
+`wpVerifyTaprootLeafCommitmentFields` and `goScriptPath_iff` against the rule's
+`verifyScriptPath`; the key-path `taprootSigVerifier.Verify`
+(`wpTaprootSigVerifierVerify`) and the `verifyTaprootKeySpend` wrapper
+(`wpVerifyTaprootKeySpend`, in `Engine/Setup/`).
+
+**Dispatch, `executeOpcode` and `Step`.** `Engine/Loop/`: `wpDispatchOpcode`
+(the 256-way switch calls `handlerOf n`, in eight modules of 32 bytes each),
+`HandlerTable` and `handlerTable_of_proved`, `refines_executeOpcode` (the
+fork's order of the generic checks gives the rule's verdict), `refines_step`
+with the invariants `StepInv` and `CodeInv`, the end-of-script branch
+`refines_step_end`, and, for a recorded witness program,
+`refines_step_end_witness`.
+
+**Engine setup and `wpNewEngine`.** `Engine/Setup/`: the concrete extras and
+views over the fork's `Engine` struct, the previous-output helpers, and
+`wpNewEngine`: `NewEngine` returns an error and the rule fails the spend, or
+returns the engine representing the rule's initial state.
+
+**`wpVerifyWitnessProgram`.** The witness-program method for witness v0,
+Taproot and the versions without rules, with `witnessOutcome_rule` relating
+each outcome to the rule's `verifyWitnessProgram`.
+
+**Standard-library facts.** `Std*` modules prove from translated bodies:
+`bytesEqualContract_proved`, `bytesCompareContract_proved`, the
+`bytes.Buffer` contracts (`SighashContracts.ofStd`),
+`littleEndianUint16Spec_of_global` and `littleEndianUint32Spec_of_global`,
+`wpErrorsAsScript` and `wpErrorsAsEcdsa`, and `wpCheckSignature_nil` and
+`wpCheckSignature_of_cache` (the last given `SigCacheMethodContract`).
+`Txscript/Init/` reduces the `LittleEndian` specifications to the variable's
+address being non-null. Package initialisation, the lock-time threshold
+constant and array equality stay assumptions
+([why](Txscript/Init/README.md)).
+
+**MINIMALDATA on.** The `*Minimal*` modules: `HandlerRefinesStrict`
+(accept-only: a nil error comes with the rule's result and a rule failure with
+a non-nil error), the `…_minimal` and `…_strict` theorems of the numeric,
+`OP_PICK`, `OP_ROLL`, lock-time, multisig and `OP_CHECKSIGADD` handlers,
+`wpCheckMinimalDataPush`, `HandlerTableMinimal` with `DispatchCoverMinimal`,
+`refines_executeOpcode_minimal` and `refines_executeOpcode_tableMinimal`. The
+loop and the top-level theorems are not lifted to it.
+
+**`wpExecute` and the top-level theorems.** `wpExecute`, and for every spend
+`wpExecuteLoop_any` and `wpExecute_any`: `Execute` returns `nil` exactly when
+the spend's engine-order verdict holds. `newEngine_execute_any`: for a spend
+meeting the assumptions listed in the
+[proof guide](README.md#the-go-source-statement), `NewEngine` returns an error
+and `verifyScript` fails the spend, or returns an engine on which `Execute`
+returns `nil` exactly when `verifyScript` accepts, for legacy, P2SH, native
+and nested witness v0, Taproot key and script path, and witness versions
+without rules. `newEngine_execute_any_scriptCheck` is the same against
+`scriptCheck`. The assumptions not recorded before are findings 25 to 30 of
+the [register](findings.md). The statements are partial correctness.
+
+**Open.** The assumptions of the theorem (cryptographic contracts,
+standard-library and package-state facts, caller facts, flag conditions, size
+bounds, the recorded-program condition), MINIMALDATA on in the loop, and the
+binary rung. [Issue #10](https://github.com/Roasbeef/btc-verified/issues/10) ·
+[Issue #7](https://github.com/Roasbeef/btc-verified/issues/7)

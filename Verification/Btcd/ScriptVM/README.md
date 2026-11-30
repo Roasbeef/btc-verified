@@ -11,10 +11,12 @@ refine the same rule. The
 earlier target, the full input-spend verdict of the unchanged v0.26.0 ELF, is
 now a later rung; its checked leaves remain. The Go proofs now cover the stack
 methods, the tokenizer, the lax DER parser and the ECDSA path, the hash-cache
-helpers and the BIP143 sighash, and 64 of the 69 opcode handlers (proved
-statements; the signature handlers have models equal to the rule but no Go
-triples). Taproot verification, `NewEngine`, the dispatch and execution loop and
-the top-level theorem are not started. [Verification ladder](../../../wiki/verification-ladder.md) · [Decisions D7 to D13](../decisions.md#d7--write-the-independent-rule-before-extending-machine-proofs) · [Binary baseline](../RiscV/README.md)
+helpers and the BIP143 sighash, Taproot verification, 64 of the 69 opcode
+handlers and the five signature handlers in each script mode, `NewEngine`,
+`verifyWitnessProgram`, the dispatch and execution loop, and the top-level
+theorem `newEngine_execute_any` under stated assumptions (proved statements;
+the assumptions are listed in the
+[proof guide](../README.md#the-go-source-statement)). [Verification ladder](../../../wiki/verification-ladder.md) · [Decisions D7 to D13](../decisions.md#d7--write-the-independent-rule-before-extending-machine-proofs) · [Binary baseline](../RiscV/README.md)
 
 The [two-track issue](https://github.com/Roasbeef/btc-verified/issues/4) joins
 an independent executable `ScriptCheck` with the proofs about btcd. A
@@ -79,7 +81,7 @@ layer has landed. The spend-modes merge is in, and the full build, the axiom aud
 | Evaluation | Consume raw script bytes one token at a time. On successful token reads, use `Token.read_progress` to prove termination. Preserve the distinction between a malformed token, a false final stack, and early Tapscript success. | Landed. A total `eval` follows Core's `EvalScript` with policy flags off, parametric in a `SignatureChecker`; the 767 `script_tests.json` rows that need only this layer agree on verdict and error name. [Token reader](../../../BtcVerified/Script/Token.lean) · [Interpreter](../../../BtcVerified/Script/Interpreter/) |
 | Spend modes | Compose scriptSig, scriptPubKey and redeem/witness programs under the active consensus flags. Include legacy, P2SH, SegWit v0 and Taproot's key, script and upgrade paths. | Landed. `verifyScript`, `verifyWitnessProgram`, `SpendContext.signatureChecker` and `scriptCheck`. [Spend](../../../BtcVerified/Script/Spend/) |
 | Cryptography | The exact sighash bytes and signature checks used at each spend mode, then the byte-level primitives and cache entries connected to those mathematical results. | Landed. SHA-1, RIPEMD-160, HASH160, secp256k1 with key parsing and BIP340 (all 19 official vectors); ECDSA with strict and lax DER (66 Wycheproof rows; consensus accepts both `s` and `n - s`, proved); legacy and BIP143 sighashes (all 500 rows of `sighash.json`); the BIP341 signature message with the BIP342 extension and the Taproot script-path commitment (every BIP341 wallet vector). [Crypto](../../../BtcVerified/Crypto/README.md) · [Sighash](../../../BtcVerified/Script/Sighash/) · [Taproot](../../../BtcVerified/Script/Taproot/) |
-| Boundary | Instantiate `ScriptCheck` with the active rules, transaction, input index and ordered spent coins. Prove the verdict of the fork, and later of the binaries, refines it. | The Lean instantiation is landed. The refinement of the fork is partly proved (stack, tokenizer, crypto, BIP143 sighash and 64 of 69 handler theorems; see the [engine guide](../Txscript/Engine/README.md#what-is-left)); the binaries are not started. |
+| Boundary | Instantiate `ScriptCheck` with the active rules, transaction, input index and ordered spent coins. Prove the verdict of the fork, and later of the binaries, refines it. | The Lean instantiation is landed. The refinement of the fork is proved under stated assumptions (`newEngine_execute_any_scriptCheck`; see the [proof guide](../README.md#the-go-source-statement) and the [engine guide](../Txscript/Engine/README.md#what-is-left)); the binaries are not started. |
 
 Agreement of the complete rule with Bitcoin Core v28.0 data: 750 of 750
 runnable rows of `script_tests.json` (verdict and error name), 120 of 120 rows
@@ -176,8 +178,10 @@ not describe the fork. [Fork decision](../decisions.md#d9--modify-btcd-in-the-ro
 
 The engine proofs against the rule: 64 of 69 opcode handlers have
 `HandlerRefines` theorems; the five signature opcodes have Go-order models
-proved equal to the rule but no Go triples yet. The list of what remains is in
-the [engine guide](../Txscript/Engine/README.md#what-is-left).
+proved equal to the rule and Go-level refinement theorems in each script mode;
+`NewEngine`, `verifyWitnessProgram`, the dispatch and execution loop and
+`newEngine_execute_any` are proved under stated assumptions. The list of what
+remains is in the [engine guide](../Txscript/Engine/README.md#what-is-left).
 
 ### Reducing the linked runtime surface
 

@@ -72,9 +72,9 @@ The bodies the snapshot keeps, each with an explicit `FuncUnfold`:
 From the engine, the BIP62 low-S test: `isHighS` (`wpIsHighS`,
 [HighS.lean](HighS.lean)) returns whether `⌊n / 2⌋ < natOfBytes s` for an
 `s` of any length, owned read-only, given the initialized `halfOrder`
-variable. The tap hash helpers `tapLeafHash` and `tapBranchHash` are not yet
-proved: they go through `bytes.Buffer`, `wire.WriteVarBytes` and
-`bytes.Compare`, whose Perennial proofs are not built here.
+variable. The tap hash helpers `tapLeafHash` and `tapBranchHash` are proved
+in [`../Taproot/`](../Taproot/README.md) (`wpTapLeafHash`,
+`wpTapBranchHash`).
 
 `wpECDSAVerify` needs no group-law hypothesis: the Go normalises `s` to the
 low half itself (`normalizeS`) before the trusted leaf, as Core does, so the

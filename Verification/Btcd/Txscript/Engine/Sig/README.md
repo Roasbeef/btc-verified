@@ -6,8 +6,8 @@ The snapshot-independent half of the five signature handlers
 Each handler is a pure Lean function that follows the Go control flow
 statement by statement, over the Lean `ExecState`, with the cryptography and
 sighash calls as a record of pure functions (`SigOps`). A theorem then shows
-it gives the Lean rule's verdict and, on success, the rule's state. A later
-Perennial triple only has to show that the Go handler returns the model.
+it gives the Lean rule's verdict and, on success, the rule's state. The Perennial
+triples that show the Go handlers return the models are in [`Go/`](Go/README.md).
 
 | Module | Content |
 | --- | --- |
@@ -52,3 +52,37 @@ encodings, remove signatures from the script code, count multisig keys and
 check the dummy element (findings 15 to 17). Proving that the different
 orders reach the same verdict is what lets the engine refinement, and through
 it the fork-choice stack's script validation, rest on the Lean rule.
+
+## MINIMALDATA on: the accept-only comparison
+
+The Go-order models read numbers with `popInt env.dstackMinimal`; the rule
+reads with `ScriptNum.read false 4`. With MINIMALDATA on, the model rejects
+operands the rule reads, so the model is compared with the rule by
+`AgreesStrict x y` (`StackMinimal.lean`): a model success is a rule success
+with the same value, and a rule failure is a model failure.
+
+| Module | Content |
+| --- | --- |
+| `StackMinimal.lean` | `AgreesStrict`. |
+| `EncodingMinimal.lean` | The three encoding checks under `PolicyOffMinimal`. |
+| `CheckSigAddMinimal.lean` | `OP_CHECKSIGADD`. |
+| `MultiSigMinimal.lean` | `OP_CHECKMULTISIG(VERIFY)`. |
+| `MinimalAudit.lean` | Axiom audit. |
+
+Checked claims:
+
+* `Agrees.strict`, `AgreesStrict.eq_ok`, `AgreesStrict.eq_error`: `Agrees`
+  implies `AgreesStrict`, which gives the rule's success from a model success
+  and a model failure from a rule failure.
+* `checkSignatureEncoding_of_policyOffMinimal`,
+  `checkHashTypeEncoding_of_policyOffMinimal`,
+  `checkPubKeyEncoding_of_policyOffMinimal`: the three encoding lemmas hold
+  under `PolicyOffMinimal`, which leaves the MINIMALDATA bit free.
+* `checkSigAdd_agrees_minimal`: the `OP_CHECKSIGADD` model agrees accept-only
+  with the rule under `PolicyOffMinimal`, for either value of the data
+  stack's minimal flag.
+* `multiSigLoop_agrees_policyMinimal`, `checkMultiSig_agrees_minimal`: the key
+  walk agrees with `matchSignatures`, and the `OP_CHECKMULTISIG(VERIFY)` model
+  agrees accept-only with the rule, under `PolicyOffMinimal`.
+
+Not proved here: an accept-only comparison for `OP_CHECKSIG(VERIFY)`.

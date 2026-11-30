@@ -7,11 +7,16 @@ fixes the contract every handler proof codes against, `ownEngine`, and the
 statement every handler proves, `HandlerRefines`. 64 of the 69 handlers have a
 `refines_opcode…` theorem against the rule (count: the distinct
 `theorem refines_opcode…` declarations under `Verification/Btcd/Txscript/`, by
-`grep`; not rebuilt in this documentation change). The five signature opcodes
-have Go-order models proved equal to the rule in `Sig/`; `OP_CHECKSIG` and
-`OP_CHECKSIGVERIFY` also have `SigHandlerRefines` theorems against the Go
-source for legacy and witness v0 scripts (`Sig/Go/`), counted separately. The
-partition of what is left is at the end.
+`grep`, before the accept-only `…_minimal` and `…_strict` theorems below were
+added; not rebuilt in this documentation change). The five signature opcodes
+have Go-order models proved equal to the rule in `Sig/`, and
+`SigHandlerRefines` theorems against the Go source for legacy, witness v0 and
+tapscript scripts (`Sig/Go/`), counted separately. The layers above the
+handlers are in subdirectories: [`Setup/`](Setup/README.md) (`NewEngine`,
+`verifyWitnessProgram`, the concrete representation) and
+[`Loop/`](Loop/README.md) (`dispatchOpcode`, `executeOpcode`, `Step`,
+`Execute`, and the top-level theorems). The handler-level assumptions are
+listed near the end.
 
 | Module | Content |
 | --- | --- |
@@ -32,7 +37,11 @@ partition of what is left is at the end.
 | `Rearrange/` | 16 handlers: `Shuffle.lean` (`OP_2DROP`, `OP_2DUP`, `OP_3DUP`, `OP_2OVER`, `OP_2ROT`, `OP_2SWAP`, `OP_NIP`, `OP_OVER`, `OP_ROT`, `OP_SWAP`, `OP_TUCK`), `Inspect.lean` (`OP_IFDUP`, `OP_DEPTH`, `OP_SIZE`), `PickRoll.lean` (`OP_PICK`, `OP_ROLL`). |
 | `Arith/` | 18 numeric handlers: `Unary.lean` (`OP_1SUB`, `OP_NEGATE`, `OP_ABS`, `OP_NOT`, `OP_0NOTEQUAL`), `Binary.lean` (11 binary handlers, `OP_SUB` to `OP_MAX`), `NumEqualVerify.lean`, `Within.lean`. |
 | `Push/` | 10 handlers: `Data.lean` (`OP_0`, data pushes, `OP_1NEGATE`, `OP_1`–`OP_16`), `Hashes.lean` (`OP_RIPEMD160`, `OP_SHA1`, `OP_HASH160`, `OP_HASH256`), `Cltv.lean`, `Csv.lean`; the lifts `StackHandlerData` and `HandlerRefinesOn` (`Lift.lean`) and the `LockTimeRep` interface (`LockTime.lean`). |
-| `Sig/` | Go-order models of the five signature opcodes and their agreement with the rule, and the `SigRep` interface. Has its own [README](Sig/README.md). `Sig/Go/` has the Go triples for `OP_CHECKSIG(VERIFY)` in legacy and witness v0 scripts ([README](Sig/Go/README.md)). |
+| `Sig/` | Go-order models of the five signature opcodes and their agreement with the rule, and the `SigRep` interface. Has its own [README](Sig/README.md). `Sig/Go/` has the Go triples for the five signature opcodes in legacy, witness v0 and tapscript scripts ([README](Sig/Go/README.md)). |
+| `FlagsMinimal.lean`, `HandlerMinimal.lean`, `LiftMinimal.lean`, `NumericMinimal.lean`, `MinimalAudit.lean` and the `*Minimal.lean` modules of `Arith/`, `Push/` and `Rearrange/` | The accept-only refinement with MINIMALDATA on (see below). |
+| `StdBytesEqual.lean`, `StdAudit.lean` | `bytes.Equal` proved from the standard library's body (see below). |
+| `Setup/` | The concrete engine representation and `NewEngine`, `verifyWitnessProgram` ([README](Setup/README.md)). |
+| `Loop/` | `dispatchOpcode`, `executeOpcode`, `Step`, `Execute` and the top-level theorems ([README](Loop/README.md)). |
 | `Audit.lean` | Axiom audit of the theorems in this directory's top-level modules; each subdirectory has its own `Audit.lean`. |
 
 Build one module with `lake build Txscript.Engine.<Name>`. `lake build
@@ -257,32 +266,34 @@ with `append`.
   for `witnessVersion = W64 1`); use `rw [decide_eq_true h]`.
 * Do not name a Lean variable `wp`: the WP notation captures it.
 
-## Proof obligations and preconditions
+## Preconditions and where each is handled
 
-Each item is a condition a handler theorem carries or an obligation of a later
-proof, in the style of the [findings register](../../findings.md), where the
-numbered entries have the full text.
+Each item is a condition a handler theorem carries, in the style of the
+[findings register](../../findings.md), where the numbered entries have the
+full text. The second half of each item says where the layers above this
+directory handle it.
 
 * **MINIMALIF mode of `popIfBool`** (register 14). btcd decides whether
   `OP_IF` needs a minimal argument from the engine's witness version and
   Taproot context; the rule decides it from the signature version of the
   script being run. `refines_opcodeIf` and `refines_opcodeNotIf` are proved
   under `IfModeAgrees`, which says btcd's test agrees with the rule's
-  signature version. The spend-mode proof must show that every script that
-  executes `OP_IF` satisfies it: Tapscript, legacy scripts without a witness
-  program, and version 0 scripts with the MINIMALIF policy flag off. Under a
-  version 1 spend, the scriptSig, the scriptPubKey and a P2SH redeem script
-  are empty, push-only or the witness-program template, and the proof must
-  show that. With the policy flag on, the same holds for the scripts of a
-  version 0 spend other than the witness script.
+  signature version. `dispatchCover_loop` (`Loop/ExecWitnessMid.lean`)
+  gives `DispatchCover`, which includes `IfModeAgrees`, in the loop state of
+  every spend; for tapscripts it records that the program is version 1 and
+  MINIMALIF is off, and before the witness script `Tame`
+  (`Loop/ExecWitnessTame.lean`) confines the scripts to pushes, small numbers,
+  `OP_HASH160` and `OP_EQUAL`.
 * **Order of the generic checks** (register 15). btcd's `executeOpcode`
   checks, in order: disabled opcode, `OP_VERIF`/`OP_VERNOTIF`, the opcode
   count (non-Tapscript, above `OP_16`) or else the push size, CONST_SCRIPTCODE,
   the skipped-branch return, MINIMALDATA pushes, then dispatch. The Lean
-  `dispatch` checks push size, opcode count, then disabled, then runs. The
-  `executeOpcode`/`Step` proof must show the two orders give the same verdict
-  (`dispatch_eq`); no theorem here states it. The stack-size check follows a
-  successful step in both.
+  `dispatch` checks push size, opcode count, then disabled, then runs.
+  `refines_executeOpcode` (`Loop/Execute.lean`) shows the two orders give the
+  same verdict, through `dispatch_of_disabled`, `dispatch_of_verIf`,
+  `dispatch_of_enabled`, `countOpcode_of_counted`, `countOpcode_of_uncounted`
+  and `runOpcode_of_skipped` (`Loop/CheckOrder.lean`). The stack-size check
+  follows a successful step in both (`refines_step`).
 * **Error classes.** The handler template asks only that an error on one side
   is an error on the other. Which error class is returned is not part of any
   handler claim: `OP_FROMALTSTACK` on an empty alternate stack, operand
@@ -294,7 +305,8 @@ numbered entries have the full text.
   on both.
 * **`OP_VERIF` and `OP_VERNOTIF` in dispatch.** `opcodeReserved` serves both
   bytes, but `executeOpcode` handles them before dispatch. The handler theorem
-  holds for them regardless; the `executeOpcode` proof owes the earlier check.
+  holds for them regardless; `dispatch_of_verIf` and `refines_executeOpcode`
+  cover the earlier check.
 * **`scriptNum.Bytes` on the minimum 64-bit integer** (register 11). The
   `PushInt` triple assumes the value is not `-2 ^ 63`. The numeric handlers
   discharge it from operand bounds: operands are at most four bytes, so
@@ -306,25 +318,125 @@ numbered entries have the full text.
   position of the dummy-element check in `OP_CHECKMULTISIG`, are stated as
   Go-order models in `Sig/` and proved to give the rule's verdict
   (`checkSig_agrees`, `checkMultiSig_agrees`), under the conditions listed in
-  its [README](Sig/README.md). `Sig/Go/` shows the Go `opcodeCheckSig` returns
-  the model for legacy and witness v0 scripts (`refines_opcodeCheckSig_legacy`,
-  `refines_opcodeCheckSig_witnessV0` and the `…Verify…` and `…_legacyProved`
-  variants), under the preconditions in its [README](Sig/Go/README.md) and
-  findings 18 to 24. A later triple has to show the same for tapscript
-  `OP_CHECKSIG`, `OP_CHECKSIGADD` and the two `OP_CHECKMULTISIG` handlers.
+  its [README](Sig/README.md). `Sig/Go/` shows the Go handlers return the
+  models in the legacy, witness v0 and tapscript modes, under the
+  preconditions in its [README](Sig/Go/README.md) and findings 18 to 24. The
+  state preconditions of those theorems (`CodeSepInScript`, `MultiSigPre`,
+  `LegacyProvedPre`, `WitnessV0SigPre`, `TapBudgetFits`) are derived from
+  `StepInv` and `CodeInv` in `Loop/` (`SigCodePre.lean`, `StepOfInv.lean`).
 * **Lock-time threshold constant.** `LockTimeThreshold` is an opaque value in
   the snapshot because Goose does not translate the untyped constant `5e8`.
   `refines_opcodeCheckLockTimeVerify` and its sequence counterpart take its
-  value as the hypothesis `hthreshold`; the `NewEngine`/spend proof or the
-  fork has to supply it.
-* **MINIMALDATA on.** Every `PopInt` and `MakeScriptNum` user, including the
-  lock-time handlers, is proved with the data stack's MINIMALDATA flag clear.
-  The cases with it set are open.
+  value as the hypothesis `hthreshold`. `ExecHyps.threshold` assumes
+  `LockTimeThreshold = 500000000`; nothing proves it.
+* **MINIMALDATA on.** The exact theorems for `PopInt` and `MakeScriptNum`
+  users (numeric handlers, `OP_PICK`, `OP_ROLL`, the lock-time handlers) are
+  proved with the data stack's MINIMALDATA flag clear. With it set, the
+  accept-only theorems below apply; the exact statement with it set is not
+  proved, and the loop and top-level theorems assume `PolicyOff`.
 * **`OP_0` data.** `refines_opcodeFalse` is proved for empty data only; see
-  pattern 4.
+  pattern 4. `lastData_of_zero` and `countedNoData_next` (`Loop/`) show the
+  tokenizer gives empty data for it.
 * **Opcode tables** (register 13). The tokenizer proofs take the opcode and
   success tables as a heap hypothesis (`isOpcodeTable`, `isSuccessTable`),
-  not as proved facts about package initialisation.
+  not as proved facts about package initialisation. The top-level theorems
+  assume it (`Setup.ownWitnessGlobals`); see [`../Init/`](../Init/README.md)
+  for why.
+
+## MINIMALDATA on: the accept-only handlers
+
+With MINIMALDATA set, btcd's data stack reads numbers with
+`MakeScriptNum(…, true, …)`, which also requires a minimal encoding. The rule
+models every policy flag as off and reads without that requirement. A
+handler with the flag set is therefore stated with an accept-only template,
+`HandlerRefinesStrict` (`HandlerMinimal.lean`): a nil error means the Lean
+rule succeeds and the engine represents its new state, and a rule failure
+means a non-nil error. A non-nil error on a rule success is allowed.
+
+| Module | Content |
+| --- | --- |
+| `FlagsMinimal.lean` | `PolicyOffMinimal`: every policy bit but MINIMALDATA clear; implied by `PolicyOff`. |
+| `HandlerMinimal.lean` | `HandlerPostStrict`, `HandlerRefinesStrict`; `HandlerRefines.strict`, `HandlerRefinesStrict.or`, `.mono`, `.of_minimal`. |
+| `LiftMinimal.lean` | `readNumberMinimal`, `unaryStackMinimal`, `binaryStackMinimal`, `StackStricter`; `refines_of_stackHandler_minimal`. |
+| `NumericMinimal.lean` | `OP_1ADD`, `OP_ADD`. |
+| `Arith/UnaryMinimal.lean`, `BinaryMinimal.lean`, `WithinMinimal.lean`, `NumEqualVerifyMinimal.lean` | The other 16 numeric handlers. |
+| `Rearrange/PickRollMinimal.lean` | `OP_PICK`, `OP_ROLL`. |
+| `Push/CltvMinimal.lean`, `CsvMinimal.lean` | `OP_CHECKLOCKTIMEVERIFY`, `OP_CHECKSEQUENCEVERIFY`. |
+| `MinimalAudit.lean` (here and in `Arith/`, `Push/`, `Rearrange/`) | Axiom audits. |
+
+The signature handlers' accept-only theorems are in `Sig/` and `Sig/Go/`; the
+dispatch, `executeOpcode` and table forms are in `Loop/`
+([README](Loop/README.md)).
+
+Checked claims:
+
+* `PolicyOff.toMinimal`, `PolicyOffMinimal.toPolicyOff`,
+  `PolicyOffMinimal.discourageUpgradableNops`, `PolicyOffMinimal.minimalIf`,
+  `PolicyOffMinimal.constScriptCode`: `PolicyOffMinimal` follows from
+  `PolicyOff`, and with the MINIMALDATA bit clear it implies `PolicyOff`.
+* `handlerPost_strict`, `HandlerRefines.strict`, `HandlerRefinesStrict.or`,
+  `HandlerRefinesStrict.mono`, `HandlerRefinesStrict.of_minimal`: every
+  `HandlerRefines` theorem is a `HandlerRefinesStrict` theorem; covers
+  combine by disjunction; an exact theorem with the flag clear and a strict
+  one with it set give a strict one under the cover `True`.
+* `read_false_of_read_true`, `read_false_of_read`,
+  `read_true_eq_of_isMinimal`, `readNumber_of_readNumberMinimal`,
+  `readNumberMinimal_eq_of_isMinimal`, `abs_lt_of_read_four`: a successful
+  minimal read is a successful plain read of the same value; on a minimal
+  encoding the two reads are equal; operands of at most four bytes are below
+  `2 ^ 31` in magnitude either way.
+* `unaryStackMinimal_stricter`, `binaryStackMinimal_stricter`,
+  `unaryStackMinimal_eq_of_isMinimal`, `binaryStackMinimal_eq_of_isMinimal`:
+  the stack functions with the minimal read are stricter than the rule's, and
+  equal to it on minimally encoded operands.
+* `refines_of_stackHandler_minimal`: a data-stack triple with the flag set,
+  for a stricter stack function, gives `HandlerRefinesStrict` under
+  `dstackMinimal = true`.
+* `refines_opcode1Add_minimal`, `refines_opcodeAdd_minimal`, the `…_minimal`
+  theorems of the unary, binary, `OP_WITHIN`, `OP_NUMEQUALVERIFY`,
+  `OP_PICK` and `OP_ROLL` handlers (built on `stackHandler_opcodeX_minimal`,
+  `withinStackMinimal_stricter`, `numEqualVerifyStackMinimal_stricter` and
+  `pickRollStackMinimal_stricter`), and
+  `refines_opcodeCheckLockTimeVerify_minimal`,
+  `refines_opcodeCheckSequenceVerify_minimal`: accept-only under
+  `dstackMinimal = true`.
+* The `…_strict` counterparts (`refines_opcodeAdd_strict`,
+  `refines_opcodeNegate_strict`, `refines_opcodeWithin_strict`,
+  `refines_opcodePick_strict`, `refines_opcodeCheckLockTimeVerify_strict` and
+  the rest of the same families): accept-only with no minimal-data cover; the
+  lock-time ones keep the cover that the discourage-NOPs bit is clear when
+  that flag is off.
+
+Not proved here: the exact statement of any of these handlers with the flag
+set. The accept-only form does not exclude a handler returning an error where
+the rule succeeds. The loop and top-level theorems are stated under
+`PolicyOff`, so they do not use these theorems.
+
+Why it matters: these theorems state the handlers that read numbers with the
+MINIMALDATA bit set, in the accept-only form the rule can support.
+
+## Standard-library facts proved from the translated bodies
+
+`StdBytesEqual.lean` proves `BytesEqualContract` (`Compare.lean`), what the
+engine needs of Go's `bytes.Equal`: it returns whether the two slices hold
+the same bytes and gives both back. The body is Perennial's translation of
+`bytes` (`string(a) == string(b)`), reached through the function's
+`FuncUnfold` instance; the proof follows Perennial's `bytes.Equal.wp_proof`,
+which is not built in the shared package directory. The body reads no package
+state, so no initialisation premise appears. The other standard-library
+proofs sit beside the code that uses them: `bytes.Compare`
+([`../Taproot/`](../Taproot/README.md)), `bytes.Buffer`
+([`../Sighash/`](../Sighash/README.md)), `errors.As` and `checkSignature`
+([`Sig/Go/`](Sig/Go/README.md)), and `binary.LittleEndian`
+([`../Init/`](../Init/README.md)).
+
+Checked claims:
+
+* `bytesEqualContract_proved`: `BytesEqualContract` holds.
+
+Why it matters: the engine's byte comparisons no longer rest on an assumed
+`bytes.Equal`; `newEngine_execute_any` uses this theorem and does not take the
+contract as a hypothesis.
 
 ## Lean-rule lemmas added here
 
@@ -336,32 +448,24 @@ None in `BtcVerified/`. Local facts: `CondRel` and its lemmas, the
 
 ## What is left
 
-Proved here: the `HandlerRefines` or `HandlerRefinesOn` theorem for 64 of the
-69 handlers; `SigHandlerRefines` for `OP_CHECKSIG` and `OP_CHECKSIGVERIFY` in
-legacy and witness v0 scripts (in `Sig/Go/`). Not proved here:
+Proved in this directory: `HandlerRefines` or `HandlerRefinesOn` for 64 of the
+69 handlers, and the accept-only forms with MINIMALDATA on. Proved in
+subdirectories: `SigHandlerRefines` for the five signature opcodes in each
+script mode they run in (`Sig/Go/`); `NewEngine` and `verifyWitnessProgram`
+(`Setup/`); `dispatchOpcode`, `executeOpcode`, `Step`, `execute` and
+`Execute`, and `newEngine_execute_any` and `newEngine_execute_any_scriptCheck`
+(`Loop/`). The assumptions of the top-level theorems are listed in the
+[proof guide](../../README.md#the-go-source-statement).
 
-* **Go triples for the remaining signature handlers**: tapscript
-  `OP_CHECKSIG` (the taproot parse and `verifyTapscript`), `OP_CHECKSIGADD`
-  and `OP_CHECKMULTISIG(VERIFY)` (in progress). `Sig/` proves the Go-order
-  models equal the rule; a triple must show the translated handler returns the
-  model, using `SigRep`, `ownNumOps` (multisig keys count towards the opcode
-  limit) and `ownTapBudget` (Tapscript validation weight). Add open/close
-  lemmas `ownEngine_numOps`, `ownEngine_tapBudget` and an `ownEngine_extras`
-  in `State.lean`'s style.
-* **Discharging the stated preconditions at engine level**: findings 18 to
-  24 and the hypotheses of the signature triples (`SigDeps`,
-  `ScriptCryptoContracts`, `SighashContracts`, `HashEqualsSemantics`,
-  `LegacyProvedPre`, `WitnessV0SigPre`).
-* **Taproot verification helpers** (`taproot_verify.go`) and **witness program verification**.
-* **`NewEngine`**, which also has to produce `ExtrasRep`, `LockTimeRep` and
-  `SigRep` and discharge the opcode-table hypothesis.
-* **`dispatchOpcode`** (one lemma per `case` over these theorems, including the
-  data hypothesis of `OP_0`), **`executeOpcode`** (the order-of-checks
-  obligation above, `dispatch_eq`), **`Step`** and **`Execute`**.
-* **The top-level theorem** that the fork's `NewEngine` and `Execute` equal
-  `scriptCheck`.
-* **The cases listed under proof obligations:** MINIMALDATA on, the
-  lock-time threshold hypothesis, `IfModeAgrees` from the spend mode.
+Not proved:
+
+* termination of any triple (partial correctness only);
+* the exact handler statements with MINIMALDATA on, and the loop and
+  top-level theorems with it on;
+* the assumptions of the top-level theorems: the cryptographic contracts, the
+  standard-library and package-state facts, the lock-time threshold
+  constant, array equality and the signature cache behaviour, which
+  [issue #10](https://github.com/Roasbeef/btc-verified/issues/10) tracks.
 
 ## Snapshot bodies each proof unfolds
 

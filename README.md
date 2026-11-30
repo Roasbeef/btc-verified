@@ -81,9 +81,11 @@ statement of what stands.
   The Go source of a btcd fork is checked separately, in
   [`Verification/Btcd/`](Verification/Btcd/README.md): one proof kernel checks
   the finality rule together with its Go proof, and the Script stack, tokenizer,
-  lax DER parser, BIP143 sighash and 64 of the 69 opcode handlers are proved
-  against the Lean rules; the signature opcodes, Taproot verification and the
-  top-level theorem are open.
+  lax DER parser, BIP143 sighash, Taproot verification, the opcode handlers,
+  `NewEngine` and the execution loop are proved against the Lean rules, and the
+  top-level theorem that the fork's `NewEngine` and `Execute` agree with the
+  Lean `verifyScript` is proved under stated assumptions, which the directory's
+  README lists.
 - [`Packed/`](BtcVerified/Packed/README.md) — A fast packed-byte form of
   every serializer, proved to compute exactly what the specification
   computes and measured at hundreds of times the spec decoder's speed on a
