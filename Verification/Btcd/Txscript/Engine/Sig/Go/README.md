@@ -17,6 +17,7 @@ handler refinements.
 | `CheckSigLegacy.lean` | `opcodeCheckSig` in a legacy script returns `Sig.checkSig`. |
 | `RefinesCheckSig.lean` | `SigHandlerRefines`; `OP_CHECKSIG`, `OP_CHECKSIGVERIFY` in legacy scripts. |
 | `DepsProved.lean` | `SigDeps.removeSignature` and `SigDeps.calcSignatureHash` statements from their proved triples; legacy `Verify` from them. |
+| `CheckSigLegacyProved.lean`, `RefinesCheckSigLegacyProved.lean` | The legacy handler and its refinements with those two triples; `RemovalFits`, `LegacyProvedPre`. |
 | `VerifySegwitV0.lean` | `baseSigVerifier.verifySegwitV0`, `sigVerifier.Verify` (kind witness v0); `ownHashCache`. |
 | `CheckSigWitnessV0.lean` | `opcodeCheckSig` in a witness v0 script returns `Sig.checkSig`. |
 | `HashCacheRep.lean` | `HashCacheRep`: the extras hold the hash cache `vm.hashCache`. |
@@ -52,6 +53,15 @@ Checked claims:
 * `wpBaseVerifyProved`, `wpVerifyBaseProved`: `Verify` of a legacy verifier
   with those two triples in place of the fields, assuming the script code after
   signature removal tokenizes and is shorter than `2 ^ 31` bytes.
+* `wpOpcodeCheckSigLegacyProved`, `refines_opcodeCheckSig_legacyProved`,
+  `refines_opcodeCheckSigVerify_legacyProved`: the legacy handler triple and
+  refinements with `removeSignature` and `calcSignatureHash` from their
+  triples. They add the byte-equality, sighash and `LittleEndian` contracts,
+  the opcode table (`⊢ isOpcodeTable tbl`), and the state precondition
+  `LegacyProvedPre`: `CodeSepInScript`, and a non-empty signature second on
+  the stack satisfies `RemovalFits` with the script code from `lastCodeSep` on
+  (shorter than `2 ^ 63 - 5` bytes; the code after removal tokenizes and is
+  shorter than `2 ^ 31` bytes).
 * `wpVerifySegwitV0`, `wpVerifyWitnessV0`: `Verify` of a witness v0 verifier
   is ECDSA over the BIP143 sighash of `witnessScriptCode` of the script code
   at the engine's input amount, with match flag `false` (`segwitResult`),
@@ -76,7 +86,8 @@ read-only points-to facts; `removeSignature` (= Lean `removeSignature`);
 `verifySigCheck` (cache transparency); `errors.As` on a script `Error`
 (true) and on `errECDSAParse` (false). `DepsProved.lean` proves the
 `removeSignature` and `calcSignatureHash` statements under the preconditions
-of their triples; the legacy handler theorems still take them from `SigDeps`.
+of their triples, and the `…legacyProved` theorems use those in place of the
+fields.
 The `errors.As` fields stay hypotheses: Perennial's `errors.As.spec` needs
 the `errors` package initialized and, for the no-match case, the value of
 `errECDSAParse` as a known `errors.New` error.

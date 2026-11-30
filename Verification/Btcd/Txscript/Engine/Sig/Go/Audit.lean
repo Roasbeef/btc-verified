@@ -1,6 +1,7 @@
 import Txscript.Engine.Sig.Go.RefinesCheckSig
 import Txscript.Engine.Sig.Go.RefinesCheckSigWitnessV0
 import Txscript.Engine.Sig.Go.DepsProved
+import Txscript.Engine.Sig.Go.RefinesCheckSigLegacyProved
 import Lean
 
 /-!
@@ -62,7 +63,10 @@ run_cmd do
       ``Perennial.TxscriptEngine.Sig.wpRemoveSignatureRO,
       ``Perennial.TxscriptEngine.Sig.wpCalcSignatureHashRO,
       ``Perennial.TxscriptEngine.Sig.wpBaseVerifyProved,
-      ``Perennial.TxscriptEngine.Sig.wpVerifyBaseProved] do
+      ``Perennial.TxscriptEngine.Sig.wpVerifyBaseProved,
+      ``Perennial.TxscriptEngine.Sig.wpOpcodeCheckSigLegacyProved,
+      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckSig_legacyProved,
+      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckSigVerify_legacyProved] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax =>
       !allowed.contains ax && !(ax.toString.splitOn "_native.bv_decide.ax").length > 1
