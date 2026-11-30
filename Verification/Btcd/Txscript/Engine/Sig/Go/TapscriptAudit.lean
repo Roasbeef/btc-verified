@@ -43,7 +43,9 @@ run_cmd do
       ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckSigVerify_tapscript,
       ``Perennial.TxscriptEngine.Sig.wpOpcodeCheckSigAdd,
       ``Perennial.TxscriptEngine.Sig.checkSigAdd_frame,
-      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckSigAdd] do
+      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckSigAdd,
+      ``Perennial.TxscriptEngine.Sig.wpOpcodeCheckSigAdd_noTaproot,
+      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckSigAdd_noTaproot] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax =>
       !allowed.contains ax && !(ax.toString.splitOn "_native.bv_decide.ax").length > 1

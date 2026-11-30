@@ -20,6 +20,8 @@ import Txscript.Engine.Sig.Go.TapscriptRefines
   * `checkSigAdd_frame`: with a taproot context the model changes only the
     data stack and the budget.
   * `refines_opcodeCheckSigAdd`.
+  * `wpOpcodeCheckSigAdd_noTaproot`, `refines_opcodeCheckSigAdd_noTaproot`:
+    without a taproot context both the Go handler and the rule fail on `0xba`.
 -/
 
 set_option linter.unusedSectionVars false
@@ -227,6 +229,67 @@ theorem refines_opcodeCheckSigAdd
     unfold ownEngine
     iframe
     ipureintro; exact Hrel
+
+
+/-- Without a taproot context, `opcodeCheckSigAdd` returns a non-nil error
+(`ErrReservedOpcode`) and changes nothing. -/
+theorem wpOpcodeCheckSigAdd_noTaproot
+    [FuncUnfold txscript.v2.opcodeCheckSigAdd [] txscript.v2.opcodeCheckSigAdd.impl]
+    [txscript.v2.opcode.TypeAssumptions]
+    (vm opp : Loc) (dataSl : GoSlice) (value : w8) (name : GoString) (tc : Loc) (htc : tc = null) :
+    {{ (ownOpcode opp value name ∗ structFieldRef txscript.v2.Engine go!"taprootCtx" vm ↦ tc :
+        IProp GF) }}
+      (App (App (App (Val #(functions txscript.v2.opcodeCheckSigAdd [])) (Val #opp)) (Val #dataSl))
+        (Val #vm))
+    {{ (err : GoInterface), RET #err; ⌜err ≠ interface.nil⌝ ∗
+        structFieldRef txscript.v2.Engine go!"taprootCtx" vm ↦ tc }} := by
+  wp_start as ⟨#Hop, Htap⟩
+  unfold ownOpcode
+  icases Hop with ⟨#Hv, #Hn⟩
+  wp_auto
+  rw [decide_eq_true htc]
+  wp_auto
+  simp only [txscript.v2.ErrReservedOpcode]
+  wp_apply wpScriptError
+  iapply HΦ
+  iframe
+  ipureintro; exact scriptErrorValue_ne_nil _ _
+
+/-- **`OP_CHECKSIGADD` outside tapscripts.** Without a taproot context,
+`opcodeCheckSigAdd` fails with `ErrReservedOpcode`, as the Lean rule fails on
+`0xba` outside tapscript: it refines the rule for every represented engine
+with no taproot context. -/
+theorem refines_opcodeCheckSigAdd_noTaproot
+    [FuncUnfold txscript.v2.opcodeCheckSigAdd [] txscript.v2.opcodeCheckSigAdd.impl]
+    [txscript.v2.opcode.TypeAssumptions] :
+    HandlerRefines I X (fun F _ => F.mode.taprootCtx = null) txscript.v2.opcodeCheckSigAdd
+      (· = W8 0xba) := by
+  intro vm opp dataSl F ctx s value name data hcov hv hpre
+  subst hv
+  have hexecuting := runOpcode_of_not_conditional hpre.reachable (by decide)
+  rw [runOpcode_of_executing hexecuting,
+    show Opcode.ofByte (UInt8.ofBitVec (W8 0xba)) = .checkSigAdd by decide]
+  simp only [execute]
+  iintro %Φ ⟨Heng, #Hop, #Hdata⟩ HΦ
+  icases ownEngine_mode I X vm F ctx s $$ Heng with ⟨Hm, %Hrel, Hclose⟩
+  have hnt : ctx.sigVersion ≠ .tapscript := by
+    rw [Hrel.sigVersion, Ne, EngineMode.sigVersion_eq_tapscript_iff]
+    exact fun h => h hcov
+  have hrule : _root_.BtcVerified.Script.Interpreter.checkSigAdd ctx s = .error .badOpcode := by
+    unfold _root_.BtcVerified.Script.Interpreter.checkSigAdd
+    simp only [ne_eq, hnt, not_false_eq_true, ↓reduceIte]
+  rw [hrule]
+  icases ownMode_tapFields vm F.mode $$ Hm with ⟨⟨Hf, Hwp, Hwv, Htap, Hsi⟩, Hmc⟩
+  wp_apply wpOpcodeCheckSigAdd_noTaproot vm opp dataSl (W8 0xba) name _ hcov $$ [$Htap]
+    as %err ⟨%Hne, Htap⟩
+  on_goal 1 => iexact Hop
+  iapply HΦ
+  rw [handlerPost_error]
+  isplitr
+  · ipureintro; exact Hne
+  iexists s
+  iapply Hclose
+  iapply Hmc $$ Hf Hwp Hwv Htap Hsi
 
 end
 
