@@ -13,7 +13,8 @@ import Txscript.Engine.Hash
   * `OP_SHA1`: `wpSha1` (from `Sha1SumContract`), 20 bytes;
   * `OP_HASH160`: `wpHash160` (from `Sum256Contract` and
     `Ripemd160Contract`), 20 bytes;
-  * `OP_HASH256`: `wpHash256` (from `DoubleHashHContract`), 32 bytes.
+  * `OP_HASH256`: `wpHash256` (from `Sum256Contract`, through the
+    translated `chainhash.DoubleHashH`), 32 bytes.
 
   The pushed slice aliases the handler's local array; the proof turns the
   array's points-to into the slice's (`slice_array`) and makes it read-only
@@ -24,6 +25,7 @@ import Txscript.Engine.Hash
   Snapshot bodies unfolded: `opcodeRipemd160`, `opcodeSha1`,
   `opcodeHash160`, `opcodeHash256` (`Opcode.lean`); `scriptcrypto.Sha1`,
   `scriptcrypto.Hash160`, `scriptcrypto.Hash256` (`Scriptcrypto.lean`);
+  `chainhash.DoubleHashH` (`Chainhash.lean`);
   through the stack triples `stack.PopByteArray`, `stack.nipN`,
   `stack.PushByteArray`, `scriptError`.
 
@@ -49,7 +51,7 @@ namespace TxscriptEngine
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [go.Semantics] [SliceInt32Semantics]
+variable [go.Semantics]
 variable [txscript.v2.stack.TypeAssumptions] [txscript.v2.Engine.TypeAssumptions]
 variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
 variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]
@@ -217,6 +219,8 @@ theorem refines_opcodeHash160 (C : ScriptCryptoContracts GF)
 /-- `opcodeHash256` computes `OP_HASH256`'s stack function. -/
 theorem stackHandler_opcodeHash256 (C : ScriptCryptoContracts GF)
     [FuncUnfold scriptcrypto.Hash256 [] scriptcrypto.Hash256.impl]
+    [FuncUnfold chainhash.v2.DoubleHashH [] chainhash.v2.DoubleHashH.impl]
+    [chainhash.v2.Hash.TypeAssumptions]
     [FuncUnfold txscript.v2.opcodeHash256 [] txscript.v2.opcodeHash256.impl] :
     StackHandler (GF := GF) (fun _ => True) txscript.v2.opcodeHash256
       (hashStack _root_.BtcVerified.Sha256.sha256d) := by
@@ -260,6 +264,8 @@ theorem stackHandler_opcodeHash256 (C : ScriptCryptoContracts GF)
 the crypto contracts. -/
 theorem refines_opcodeHash256 (C : ScriptCryptoContracts GF)
     [FuncUnfold scriptcrypto.Hash256 [] scriptcrypto.Hash256.impl]
+    [FuncUnfold chainhash.v2.DoubleHashH [] chainhash.v2.DoubleHashH.impl]
+    [chainhash.v2.Hash.TypeAssumptions]
     [FuncUnfold txscript.v2.opcodeHash256 [] txscript.v2.opcodeHash256.impl]
     (I : TokenizerRep GF) (X : ExtrasRep GF) :
     HandlerRefines I X (fun _ _ => True) txscript.v2.opcodeHash256 (· = W8 0xaa) :=
