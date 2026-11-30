@@ -269,9 +269,10 @@ witness spends reduce to the rule's `executeWitnessScript`.
 ## `NewEngine` on flag words it rejects outright
 
 `NewEngineInvalidFlags.lean`. btcd's `NewEngine` returns `ErrInvalidFlags`
-before reading either script when CLEANSTACK is set and both P2SH and
-WITNESS are clear. The Lean rule has no CLEANSTACK flag, so on these words
-btcd rejects every spend and accepts only what the rule accepts, trivially.
+when CLEANSTACK is set and both P2SH and WITNESS are clear (before reading
+either script), and when WITNESS is set without P2SH (after building the
+scripts). On these words btcd rejects every spend and so accepts only what
+the rule accepts, trivially.
 
 Checked claims:
 
@@ -279,10 +280,10 @@ Checked claims:
   with CLEANSTACK set and P2SH and WITNESS clear, `NewEngine` returns a
   non-`nil` error. The proof follows `wpNewEngine` to the check (the
   input-index and empty-scripts checks, which also return errors).
+* `wpNewEngine_witness_noP2sh_invalid`: under the caller facts of
+  `wpNewEngine` and `PolicyOffMinimal`, with WITNESS set and P2SH clear,
+  `NewEngine` returns a non-`nil` error. The proof follows `wpNewEngine`
+  through the script checks and the scripts' construction to the check.
 
-Not proved: the same for WITNESS without P2SH, which `NewEngine` rejects only
-after building the scripts (see the flag table in
-[`../Loop/README.md`](../Loop/README.md#flag-words-beyond-policyoff)).
-
-Why it matters: these flag words are out of the theorems' assumptions; this
-shows btcd accepts nothing under them.
+Why it matters: these flag words are outside the top-level theorems'
+assumptions; this shows btcd accepts nothing under them.

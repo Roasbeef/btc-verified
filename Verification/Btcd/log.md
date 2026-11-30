@@ -887,7 +887,9 @@ flag table in `Txscript/Engine/Loop/README.md`.
 **Proved.** `Setup.wpNewEngine_cleanStack_invalid`: with CLEANSTACK set and
 P2SH and WITNESS clear, `NewEngine` returns a non-`nil` error (it rejects
 the word before reading the scripts).
+`Setup.wpNewEngine_witness_noP2sh_invalid`: under `PolicyOffMinimal`, with
+WITNESS set and P2SH clear, `NewEngine` returns a non-`nil` error (after
+building the scripts).
 
-**Open.** WITNESS without P2SH (rejected only after the scripts are built),
-SIGPUSHONLY, and the handler-level bits; every bit but MINIMALDATA also needs
-the loop's policy field generalised.
+**Open.** SIGPUSHONLY and the handler-level bits; every bit but MINIMALDATA
+also needs the loop's policy field generalised.

@@ -33,7 +33,8 @@ run_cmd do
       ``Perennial.TxscriptEngine.Setup.scriptCheck_eq_false_of_error,
       ``Perennial.TxscriptEngine.Setup.ownWitnessFields_open,
       ``Perennial.TxscriptEngine.Setup.wpNewEngine,
-      ``Perennial.TxscriptEngine.Setup.wpNewEngine_cleanStack_invalid] do
+      ``Perennial.TxscriptEngine.Setup.wpNewEngine_cleanStack_invalid,
+      ``Perennial.TxscriptEngine.Setup.wpNewEngine_witness_noP2sh_invalid] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax =>
       !allowed.contains ax && !(ax.toString.splitOn "_native.bv_decide.ax").length > 1

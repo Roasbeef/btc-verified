@@ -488,10 +488,10 @@ policy bit.
 | DISCOURAGE_UPGRADEABLE_PUBKEYTYPE | tapscript signature check with an unknown key type (`sigvalidate.go`) | Assumed clear | The tapscript `OP_CHECKSIG`/`OP_CHECKSIGADD` models, accept-only. |
 | MINIMALIF | `OP_IF`/`OP_NOTIF` in witness v0 scripts (tapscript's rule is consensus and modelled) | Assumed clear (`IfModeAgrees`) | Accept-only `OP_IF`/`OP_NOTIF` in witness v0 mode. |
 | DISCOURAGE_UPGRADEABLE_WITNESS_PROGRAM, DISCOURAGE_UPGRADEABLE_TAPROOT_VERSION, DISCOURAGE_OP_SUCCESS | `verifyWitnessProgram` (unknown program versions, leaf versions, `OP_SUCCESS`) | Assumed clear (`wpWitnessCall`) | An accept-only `verifyWitnessProgram` outcome (an error with no rule failure) and its join. |
-| WITNESS without P2SH | `NewEngine` rejects it (`ErrInvalidFlags`) after building the scripts | Assumed absent (`hwb`) | `wpNewEngine`'s prefix to that check with the weak post `err ≠ nil`, as for CLEANSTACK. |
+| WITNESS without P2SH | `NewEngine` rejects it (`ErrInvalidFlags`) after building the scripts | `NewEngine` rejection proved under `PolicyOffMinimal` (`Setup.wpNewEngine_witness_noP2sh_invalid`); the top-level theorems assume it absent (`hwb`) | Nothing for the accept-only relation: btcd accepts no spend under these words. |
 
 Every bit but MINIMALDATA enters the loop through `StageRel.policy`, so
 lifting any of them to the top level also needs the loop's policy predicate
 generalised (or another `Exec.*` copy); the cheapest next steps are the
-NewEngine-only bits (SIGPUSHONLY, WITNESS without P2SH) and the one-handler
-bits (DISCOURAGE_UPGRADABLE_NOPS, MINIMALIF).
+`NewEngine`-only bit SIGPUSHONLY and the one-handler bits
+(DISCOURAGE_UPGRADABLE_NOPS, MINIMALIF).
