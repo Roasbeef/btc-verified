@@ -20,7 +20,7 @@ import Txscript.Engine.If
 
   Checked claims:
   * `wpCheckErrorCondition`: `vm.CheckErrorCondition(final)` returns nil
-    exactly when `checkErrorB` holds, and leaves the mode, `scripts`,
+    `mustSucceed`, and a data stack no longer than before.
     `mustSucceed` and some data stack.
 -/
 
@@ -207,7 +207,7 @@ local macro "ce_rest" : tactic => `(tactic| (
 items, `vm.CheckErrorCondition(final)` returns nil exactly when `checkErrorB`
 holds of the mode, `len(scripts)`, `mustSucceed`, `final` and the stack; it
 leaves the mode, `scripts` and `mustSucceed` unchanged and the data stack
-representing some stack. -/
+representing a stack no longer than before. -/
 theorem wpCheckErrorCondition (vm : Loc) (m : EngineMode) (scr : GoSlice) (must final : Bool)
     (stack : List (List UInt8)) (hsmall : stack.length < 2 ^ 31) :
     {{ (ownMode vm m ∗ engineField go!"scripts" vm ↦ scr ∗ ownMust m must ∗
@@ -216,7 +216,7 @@ theorem wpCheckErrorCondition (vm : Loc) (m : EngineMode) (scr : GoSlice) (must 
           go!"CheckErrorCondition")) (Val #final))
     {{ (err : GoInterface), RET #err;
         ownMode vm m ∗ engineField go!"scripts" vm ↦ scr ∗ ownMust m must ∗
-        (∃ st', ownDStack vm m st') ∗
+        (∃ st', ownDStack vm m st' ∗ ⌜st'.length ≤ stack.length⌝) ∗
         ⌜err = interface.nil ↔ checkErrorB m scr.len must final stack = true⌝ }} := by
   wp_start as ⟨Hm, Hscr, Hmust, Hd⟩
   unfold ownMode

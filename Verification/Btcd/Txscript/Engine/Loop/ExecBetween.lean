@@ -176,6 +176,125 @@ theorem ownExtras_reindex (sc : SpendContext) (vm : Loc) (m : EngineMode) (j : w
   ipureintro
   exact Hf
 
+/-- The concrete extras lend out the `scripts` field and its signature view,
+and close again around the same field. -/
+theorem ownExtras_scripts (sc : SpendContext) (vm : Loc) (m : EngineMode) (ex : ExtrasState) :
+    ownExtras GF sc vm m ex ⊢ structFieldRef txscript.v2.Engine go!"scripts" vm ↦ ex.sig.scripts ∗
+      ownSigView vm m ex.sig ∗
+      (structFieldRef txscript.v2.Engine go!"scripts" vm ↦ ex.sig.scripts -∗
+        ownExtras GF sc vm m ex) := by
+  unfold ownExtras
+  iintro ⟨#Hs, Hscr, #Hl, #Htx, #Hpo, #Hhc, #Htap, Hrest, %Hf⟩
+  iframe Hscr
+  isplitl []
+  · iexact Hs
+  iintro Hscr
+  iframe Hscr Hrest
+  isplitl []
+  · iexact Hs
+  isplitl []
+  · iexact Hl
+  isplitl []
+  · iexact Htx
+  isplitl []
+  · iexact Hpo
+  isplitl []
+  · iexact Hhc
+  isplitl []
+  · iexact Htap
+  ipureintro; exact Hf
+
+/-- The concrete extras lend out `savedFirstStack` and close around any new
+value, which they then record. -/
+theorem ownExtras_saved (sc : SpendContext) (vm : Loc) (m : EngineMode) (ex : ExtrasState) :
+    ownExtras GF sc vm m ex ⊢
+      structFieldRef txscript.v2.Engine go!"savedFirstStack" vm ↦ ex.saved ∗
+      (∀ x : GoSlice, structFieldRef txscript.v2.Engine go!"savedFirstStack" vm ↦ x -∗
+        ownExtras GF sc vm m { ex with saved := x }) := by
+  unfold ownExtras Setup.ownExtrasRest
+  iintro ⟨#Hs, Hscr, #Hl, #Htx, #Hpo, #Hhc, #Htap, ⟨Hi, Hsv, Hcb, Hm⟩, %Hf⟩
+  iframe Hsv
+  iintro %x Hsv
+  iframe
+  isplitl []
+  · iexact Hs
+  isplitl []
+  · iexact Hl
+  isplitl []
+  · iexact Htx
+  isplitl []
+  · iexact Hpo
+  isplitl []
+  · iexact Hhc
+  isplitl []
+  · iexact Htap
+  ipureintro; exact Hf
+
+/-- The concrete extras lend out the `scripts` and `savedFirstStack` fields
+and close around a new `scripts` slice holding a list that keeps the running
+script at the mode's index. -/
+theorem ownExtras_setScripts (sc : SpendContext) (vm : Loc) (m : EngineMode)
+    (ex : ExtrasState) :
+    ownExtras GF sc vm m ex ⊢
+      structFieldRef txscript.v2.Engine go!"scripts" vm ↦ ex.sig.scripts ∗
+      structFieldRef txscript.v2.Engine go!"savedFirstStack" vm ↦ ex.saved ∗
+      (∀ (ss : GoSlice) (L : List GoSlice),
+        structFieldRef txscript.v2.Engine go!"scripts" vm ↦ ss -∗
+        structFieldRef txscript.v2.Engine go!"savedFirstStack" vm ↦ ex.saved -∗ ss ↦*□ L -∗
+        ⌜L[(sint.Z m.scriptIdx).toNat]? = some ex.sig.script⌝ -∗
+        ownExtras GF sc vm m
+          { ex with sig := { ex.sig with scripts := ss, scriptList := L } }) := by
+  unfold ownExtras Setup.ownExtrasRest
+  iintro ⟨#Hs, Hscr, #Hl, #Htx, #Hpo, #Hhc, #Htap, ⟨Hi, Hsv, Hcb, Hm⟩, %Hf⟩
+  iframe Hscr Hsv
+  iintro %ss %L Hscr Hsv #HL %HLi
+  unfold ownSigView
+  icases Hs with ⟨#H1, #H2, #H3, #H4, #H5, #H6, #H7, %H8, #H9⟩
+  isplitl []
+  · iframe H1 H2 H3 H4 H5
+    isplitl []
+    · iexact HL
+    isplitl []
+    · iexact H7
+    isplitl []
+    · ipureintro; exact HLi
+    iexact H9
+  isplitl [Hscr]
+  · iexact Hscr
+  isplitl []
+  · iexact Hl
+  isplitl []
+  · iexact Htx
+  isplitl []
+  · iexact Hpo
+  isplitl []
+  · iexact Hhc
+  isplitl []
+  · iexact Htap
+  isplitl [Hi Hsv Hcb Hm]
+  · iframe
+  ipureintro; exact Hf
+
+/-- The concrete extras hold the `scripts` field and the `mustSucceed` field
+of a taproot context. -/
+theorem ownExtras_must [txscript.v2.taprootExecutionCtx.TypeAssumptions] (sc : SpendContext)
+    (vm : Loc) (m : EngineMode) (ex : ExtrasState) :
+    ownExtras GF sc vm m ex ⊢
+      structFieldRef txscript.v2.Engine go!"scripts" vm ↦ ex.sig.scripts ∗
+        ownMust m ex.mustSucceed := by
+  unfold ownExtras Setup.ownExtrasRest ownMust
+  iintro ⟨-, Hs, -, -, -, -, -, ⟨-, -, -, Hm⟩, -⟩
+  iframe
+
+/-- A word whose signed value is a small natural number is that number. -/
+theorem w64_eq_of_sint (w : w64) (n : Nat) (h : sint.Z w = n) (hn : n < 2 ^ 63) :
+    w = W64 (n : Int) := by
+  apply BitVec.eq_of_toInt_eq
+  rw [show (W64 (n : Int)) = BitVec.ofInt 64 n from rfl, BitVec.toInt_ofInt]
+  have : sint.Z w = w.toInt := rfl
+  rw [← this, h]
+  rw [Int.bmod_eq_of_le] <;> omega
+
 end
 
 end Exec

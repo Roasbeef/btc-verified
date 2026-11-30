@@ -55,7 +55,7 @@ theorem run_nil_initial (ctx : Context) (st : List (List UInt8)) (w : Int) :
   simp [_root_.BtcVerified.Script.Interpreter.run_nil, ExecState.initial]
 
 /-- `sint.Z (W64 k)` is `k` for small `k`. -/
-theorem sint_W64_small (k : Nat) (hk : k < 4) : sint.Z (W64 (k : Int)) = k := by
+theorem sint_W64_small (k : Nat) (hk : k < 8) : sint.Z (W64 (k : Int)) = k := by
   interval_cases k <;> rfl
 
 /-- The scriptSig's run gives `runScript`'s stack. -/
