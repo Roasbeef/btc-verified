@@ -109,8 +109,9 @@ variable [FuncUnfold txscript.v2.fromBool [] txscript.v2.fromBool.impl]
 
 /-- **`OP_CHECKSIG` in tapscripts, MINIMALDATA free.** `opcodeCheckSig` refines
 the Lean rule on `0xac` for every represented engine running a tapscript with
-no policy bit other than MINIMALDATA set and a budget of at least `-2 ^ 31 + 50`, given a signature view and the hash
-cache of the extras, the dependencies and the contracts (module header). -/
+no policy bit other than MINIMALDATA set and a budget of at least
+`-2 ^ 31 + 50`, given a signature view and the hash cache of the extras, the
+dependencies and the contracts (module header). -/
 theorem refines_opcodeCheckSig_tapscript_minimal
     [FuncUnfold txscript.v2.opcodeCheckSig [] txscript.v2.opcodeCheckSig.impl]
     (D : SigDeps GF) (T : TapSigDeps GF D) (C : ScriptCryptoContracts GF)
@@ -220,8 +221,8 @@ theorem refines_opcodeCheckSigVerify_tapscript_minimal
     [txscript.v2.opcode.TypeAssumptions]
     (D : SigDeps GF) (T : TapSigDeps GF D) (C : ScriptCryptoContracts GF)
     (K : TxscriptSighash.SighashContracts GF) (S : SigRep X) (R : TapSigRep S) :
-    SigHandlerRefines I X (TapSigCoverMinimal I S) (TapBudgetFits I) txscript.v2.opcodeCheckSigVerify
-      (· = W8 0xad) := by
+    SigHandlerRefines I X (TapSigCoverMinimal I S) (TapBudgetFits I)
+      txscript.v2.opcodeCheckSigVerify (· = W8 0xad) := by
   intro vm opp dataSl F ctx s value name data hcov hbud hv hpre
   subst hv
   have hexecuting := runOpcode_of_not_conditional hpre.reachable (by decide)

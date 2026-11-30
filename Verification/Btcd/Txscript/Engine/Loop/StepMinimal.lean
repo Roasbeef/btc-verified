@@ -276,7 +276,8 @@ theorem refines_step_concrete_strict (le16 : LittleEndianUint16Spec (GF := GF))
     {{ (ownEngine (Setup.tokenizerRep GF) (Setup.extrasRep GF sc) vm F ctx s : IProp GF) }}
       (App (Val (vm @!! go.GoType.PointerType txscript.v2.Engine.ty @!! go!"Step")) (Val #()))
     {{ (done : Bool) (err : GoInterface), RET (PairV #done #err);
-        StepPostStrict (Setup.tokenizerRep GF) (Setup.extrasRep GF sc) vm { F with tok := F.tok.next.2 }
+        StepPostStrict (Setup.tokenizerRep GF) (Setup.extrasRep GF sc) vm
+          { F with tok := F.tok.next.2 }
           ctx (step ctx ⟨UInt8.ofBitVec (Setup.lastByteOf F.tok.next.2),
             toU8 F.tok.next.2.lastData⟩ F.tok.next.2.offset s) done err }} :=
   refines_step_inv_strict (Setup.stepRep le16 le32 sc) vm F ctx s trivial hnext D hcs hinv

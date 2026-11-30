@@ -56,7 +56,8 @@ variable [FuncUnfold scriptcrypto.ECDSASignatureParses [] scriptcrypto.ECDSASign
 variable [txscript.v2.baseSigVerifier.TypeAssumptions]
 variable [txscript.v2.SigHashType.TypeAssumptions] [txscript.v2.Engine.TypeAssumptions]
 variable [txscript.v2.verifyResult.TypeAssumptions] [txscript.v2.sigVerifier.TypeAssumptions]
-variable [txscript.v2.sigVerifierKind.TypeAssumptions] [txscript.v2.taprootSigVerifier.TypeAssumptions]
+variable [txscript.v2.sigVerifierKind.TypeAssumptions]
+variable [txscript.v2.taprootSigVerifier.TypeAssumptions]
 variable [txscript.v2.ScriptFlags.TypeAssumptions] [txscript.v2.stack.TypeAssumptions]
 variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
 variable [txscript.v2.taprootExecutionCtx.TypeAssumptions]
@@ -71,13 +72,13 @@ variable [FuncUnfold txscript.v2.fromBool [] txscript.v2.fromBool.impl]
 
 /-- **`OP_CHECKSIG` in legacy scripts, MINIMALDATA free.** `opcodeCheckSig`
 refines the Lean rule on `0xac` for every represented engine running a legacy
-script with no policy bit other than MINIMALDATA set, given a signature view of the extras, the dependencies and the
-crypto contracts (module header). -/
+script with no policy bit other than MINIMALDATA set, given a signature view
+of the extras, the dependencies and the crypto contracts (module header). -/
 theorem refines_opcodeCheckSig_legacy_minimal
     [FuncUnfold txscript.v2.opcodeCheckSig [] txscript.v2.opcodeCheckSig.impl]
     (D : SigDeps GF) (C : ScriptCryptoContracts GF) (S : SigRep X) :
-    SigHandlerRefines I X (LegacySigCoverMinimal I S) (CodeSepInScript I S) txscript.v2.opcodeCheckSig
-      (· = W8 0xac) := by
+    SigHandlerRefines I X (LegacySigCoverMinimal I S) (CodeSepInScript I S)
+      txscript.v2.opcodeCheckSig (· = W8 0xac) := by
   intro vm opp dataSl F ctx s value name data hcov hcs hv hpre
   subst hv
   have hexecuting := runOpcode_of_not_conditional hpre.reachable (by decide)
@@ -262,7 +263,8 @@ theorem refines_opcodeCheckSigVerify_legacy_minimal
       _ (by
         have := hpre.small
         have := checkSig_legacy_len (SigOps.ofSpend sc annex leaf)
-          ⟨F.mode.flags, F.mode.dstackMinimal, true, false, false, toU8 (S.view F.extra).scriptBytes⟩
+          ⟨F.mode.flags, F.mode.dstackMinimal, true, false, false,
+            toU8 (S.view F.extra).scriptBytes⟩
           s s' rfl hres
         simp only [List.length_map]; omega) $$ [$Hd] as %err2 Hpost2
     on_goal 1 => iexact Hop
