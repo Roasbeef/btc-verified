@@ -1,0 +1,56 @@
+import Txscript.Engine.Sig.Go.RefinesCheckSig
+import Lean
+
+/-!
+  # Axiom audit for the signature-opcode triples
+
+  Checks the transitive axiom dependencies of every triple and lemma of
+  `Engine/Sig/Go/` against the repository's allowlist: `propext`,
+  `Classical.choice`, `Quot.sound`, plus the natively checked `bv_decide`
+  certificates that the repository's `Codec` laws (`BtcVerified.CompactSize`)
+  record, which reach statements mentioning the Lean signature hashes, as in
+  the sighash audit. The dependencies (`SigDeps`), the crypto contracts
+  (`ScriptCryptoContracts`) and the signature view (`SigRep`) are parameters,
+  never axioms.
+-/
+
+open Lean Elab Command in
+run_cmd do
+  let allowed := [``propext, ``Classical.choice, ``Quot.sound]
+  for name in [``Perennial.TxscriptEngine.Sig.isScriptErrorValue_ne_nil,
+      ``Perennial.TxscriptEngine.Sig.ScriptErrRel.sigErrRel,
+      ``Perennial.TxscriptEngine.Sig.wpCheckHashTypeEncoding,
+      ``Perennial.TxscriptEngine.Sig.wpIsCompressedPubKey,
+      ``Perennial.TxscriptEngine.Sig.wpCheckPubKeyEncoding,
+      ``Perennial.TxscriptEngine.Sig.wpCheckSignatureEncoding,
+      ``Perennial.TxscriptEngine.Sig.wpSubScript,
+      ``Perennial.TxscriptEngine.Sig.wpTallysigOp,
+      ``Perennial.TxscriptEngine.Sig.dropLast_slice,
+      ``Perennial.TxscriptEngine.Sig.ecdsaSignatureParses_eq_lax,
+      ``Perennial.TxscriptEngine.Sig.checkHashTypeEncoding_ne_ecdsa,
+      ``Perennial.TxscriptEngine.Sig.checkSignatureEncoding_ne_ecdsa,
+      ``Perennial.TxscriptEngine.Sig.checkPubKeyEncoding_ne_ecdsa,
+      ``Perennial.TxscriptEngine.Sig.wpParseBaseSigAndPubkey,
+      ``Perennial.TxscriptEngine.Sig.wpParseBaseSigVerifier,
+      ``Perennial.TxscriptEngine.Sig.wpNewBaseSigVerifier,
+      ``Perennial.TxscriptEngine.Sig.wpNewBaseSegwitSigVerifier,
+      ``Perennial.TxscriptEngine.Sig.sigVerifier_base_acc,
+      ``Perennial.TxscriptEngine.Sig.wpVerifySigCheckECDSA,
+      ``Perennial.TxscriptEngine.Sig.wpCheckSignatureECDSA,
+      ``Perennial.TxscriptEngine.Sig.wpBaseVerifySig,
+      ``Perennial.TxscriptEngine.Sig.wpBaseVerify,
+      ``Perennial.TxscriptEngine.Sig.wpVerifyBase,
+      ``Perennial.TxscriptEngine.Sig.parseBase_error_of_policyOff,
+      ``Perennial.TxscriptEngine.Sig.wpOpcodeCheckSigLegacy,
+      ``Perennial.TxscriptEngine.Sig.selectVerifier_legacy,
+      ``Perennial.TxscriptEngine.Sig.finishCheckSig_ok,
+      ``Perennial.TxscriptEngine.Sig.checkSig_legacy_frame,
+      ``Perennial.TxscriptEngine.Sig.checkSig_legacy_len,
+      ``Perennial.TxscriptEngine.Sig.ownMsgTx_inputs_lt,
+      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckSig_legacy,
+      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckSigVerify_legacy] do
+    let axioms ← liftCoreM (collectAxioms name)
+    let extra := axioms.filter fun ax =>
+      !allowed.contains ax && !(ax.toString.splitOn "_native.bv_decide.ax").length > 1
+    unless extra.isEmpty do
+      throwError "{name} uses unexpected axioms {extra}"
