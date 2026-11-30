@@ -1,4 +1,5 @@
 import Txscript.FindAndDelete.Delete
+import Txscript.FindAndDelete.RemoveOpcode
 import Lean
 
 /-!
@@ -7,7 +8,8 @@ import Lean
   Checks the transitive axiom dependencies of the `findanddelete.go` triples
   and their pure lemmas against the repository's allowlist: `propext`,
   `Classical.choice`, `Quot.sound`. The Go-side assumptions (`bytes.Equal`'s
-  contract, the generated type layouts and function unfoldings) are
+  contract, the opcode table, the `LittleEndian` width specs, the generated
+  type layouts and function unfoldings) are
   hypotheses or typeclass parameters of each theorem, never axioms.
 -/
 
@@ -31,7 +33,10 @@ run_cmd do
       ``Perennial.TxscriptFindAndDelete.DeleteInv.keep,
       ``Perennial.TxscriptFindAndDelete.DeleteInv.finish,
       ``Perennial.TxscriptFindAndDelete.wpFindAndDelete,
-      ``Perennial.TxscriptFindAndDelete.wpRemoveSignature] do
+      ``Perennial.TxscriptFindAndDelete.wpRemoveSignature,
+      ``Perennial.TxscriptFindAndDelete.removeCodeSeparators_cons_some,
+      ``Perennial.TxscriptFindAndDelete.wp_slice_append_cap,
+      ``Perennial.TxscriptFindAndDelete.wpRemoveOpcodeRaw] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax => !allowed.contains ax
     unless extra.isEmpty do
