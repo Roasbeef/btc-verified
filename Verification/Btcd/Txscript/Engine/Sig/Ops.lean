@@ -16,11 +16,11 @@ import BtcVerified.Script.Spend.Checker
   | `ecdsaSignatureParses` | `scriptcrypto.ECDSASignatureParses` (no hash-type byte) |
   | `ecdsaVerify pk sig hash` | `scriptcrypto.ECDSAVerify(pubKey, sig, hash)` |
   | `legacySighash code hashType` | `calcSignatureHash(script, hashType, &vm.tx, vm.txIdx)` |
-  | `witnessV0Sighash code hashType` | `calcWitnessSignatureHashRaw` on the script code; `none` for its error |
+  | `witnessV0Sighash code hashType` | `calcWitnessSignatureHashRaw`; `none` for its error |
   | `schnorrPubKeyParses` | `scriptcrypto.SchnorrPubKeyParse(pubKey) == nil` |
   | `schnorrSignatureParses` | `scriptcrypto.SchnorrSignatureParse(sig) == nil` (64 bytes) |
   | `schnorrVerify pk sig hash` | `scriptcrypto.SchnorrVerify(pubKey, sig, hash)` |
-  | `tapscriptSighash hashType pos` | `calcTaprootSignatureHashRaw` with the BIP342 options; `none` for its error |
+  | `tapscriptSighash hashType pos` | `calcTaprootSignatureHashRaw`; `none` for its error |
 
   The tapscript sighash options are `WithBaseTapscriptVersion(codeSepPos,
   tapLeafHash)` and, when the input has one, `WithAnnex(annex)`.
@@ -103,7 +103,8 @@ def SigOps.ofSpend (sc : SpendContext) (annex : Option (List UInt8)) (leaf : Has
   ecdsaPubKeyParses pk := (parseSec1 pk).isSome
   ecdsaSignatureParses := laxSignatureParses
   ecdsaVerify pk sig hash := Ecdsa.verifyEncoded false pk sig hash
-  legacySighash code hashType := (_root_.BtcVerified.Script.Sighash.legacy code sc.tx sc.index hashType).bytes
+  legacySighash code hashType :=
+    (_root_.BtcVerified.Script.Sighash.legacy code sc.tx sc.index hashType).bytes
   witnessV0Sighash code hashType :=
     some (_root_.BtcVerified.Script.Sighash.witnessV0 code sc.amount sc.tx sc.index hashType).bytes
   schnorrPubKeyParses pk := (parseXOnly pk).isSome

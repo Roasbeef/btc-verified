@@ -126,7 +126,8 @@ theorem checkSig_core (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecSta
     (hmode : env.ModeAgrees ctx.sigVersion) (hscript : env.script = ctx.script)
     (hlink : SigLink ops ctx.checker) :
     Agrees (checkSig ops env s)
-      ((checkSignature ctx s sig pk).map fun r => { r.2 with stack := encodeBool r.1 :: rest }) := by
+      ((checkSignature ctx s sig pk).map fun r =>
+        { r.2 with stack := encodeBool r.1 :: rest }) := by
   have hpk := checkPubKeyEncoding_of_policyOff hpol
   have hht := checkHashTypeEncoding_of_policyOff hpol
   have hconst : env.hasFlag flagConstScriptCode = false := hpol _ (by decide)
@@ -166,8 +167,8 @@ theorem checkSig_core (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecSta
       have hne : (init ++ [last]).isEmpty = false := by simp
       have hecdsa := hlink.ecdsa (init ++ [last]) pk
         (_root_.BtcVerified.Script.findAndDelete
-          (_root_.BtcVerified.Script.Interpreter.scriptCode ctx ⟨pk :: (init ++ [last]) :: rest, a, c,
-            o, p, cs, w⟩) (_root_.BtcVerified.Script.pushEncoding (init ++ [last]))) .base hs
+          (_root_.BtcVerified.Script.Interpreter.scriptCode ctx
+            ⟨pk :: (init ++ [last]) :: rest, a, c, o, p, cs, w⟩) (_root_.BtcVerified.Script.pushEncoding (init ++ [last]))) .base hs
         (by decide)
       rw [hne, hecdsa, ← hsub]
       simp only [Bool.not_false, Bool.and_true]
@@ -176,7 +177,8 @@ theorem checkSig_core (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecSta
       · simp only [Bool.false_eq_true, ite_false, SigOps.ecdsaOutcome, List.getLast?_concat,
           Option.getD_some, List.dropLast_concat]
         cases hP : ops.ecdsaPubKeyParses pk <;> cases hS : ops.ecdsaSignatureParses init <;>
-          simp [SigError.isScriptError, finishCheckSig, SigVerifier.verify, removeSignature, hconst',
+          simp [SigError.isScriptError, finishCheckSig, SigVerifier.verify, removeSignature,
+            hconst',
             hnf', h3, Agrees, Except.map, pushBool, pushByteArray, bind, Except.bind]
       · simp [Agrees, Except.map, SigError.isScriptError]
   | witnessV0 =>
@@ -195,8 +197,8 @@ theorem checkSig_core (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecSta
         Except.bind]
       have hne : (init ++ [last]).isEmpty = false := by simp
       have hecdsa := hlink.ecdsa (init ++ [last]) pk
-        (_root_.BtcVerified.Script.Interpreter.scriptCode ctx ⟨pk :: (init ++ [last]) :: rest, a, c,
-            o, p, cs, w⟩) .witnessV0 hs (by decide)
+        (_root_.BtcVerified.Script.Interpreter.scriptCode ctx
+          ⟨pk :: (init ++ [last]) :: rest, a, c, o, p, cs, w⟩) .witnessV0 hs (by decide)
       rw [hne, hecdsa, ← hsub]
       simp only [Bool.not_false, Bool.and_true]
       cases hd : (hasFlagBit env.flags flagDERSignatures &&
@@ -204,7 +206,8 @@ theorem checkSig_core (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecSta
       · simp only [Bool.false_eq_true, ite_false, SigOps.ecdsaOutcome, List.getLast?_concat,
           Option.getD_some, List.dropLast_concat]
         cases hP : ops.ecdsaPubKeyParses pk <;> cases hS : ops.ecdsaSignatureParses init <;>
-          cases hW : ops.witnessV0Sighash (env.subScript ⟨rest, a, c, o, p, cs, w⟩) last.toUInt32 <;>
+          cases hW : ops.witnessV0Sighash (env.subScript ⟨rest, a, c, o, p, cs, w⟩)
+            last.toUInt32 <;>
           simp [SigError.isScriptError, finishCheckSig, SigVerifier.verify, hconst', hnf', h3, hW,
             Agrees, Except.map, pushBool, pushByteArray, bind, Except.bind]
       · simp [Agrees, Except.map, SigError.isScriptError]

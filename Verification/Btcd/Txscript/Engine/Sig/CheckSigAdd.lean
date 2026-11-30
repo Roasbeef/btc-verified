@@ -84,7 +84,7 @@ theorem checkSigAdd_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : Ex
     | pk :: num :: sig :: rest =>
       simp only [readNumber]
       cases hr : _root_.BtcVerified.Script.ScriptNum.read false 4 num with
-      | none => simp [hr, Agrees]
+      | none => simp [Agrees]
       | some n =>
         simp only [_root_.BtcVerified.Script.Interpreter.checkSignature, htap]
         by_cases hs : sig = []
@@ -96,7 +96,7 @@ theorem checkSigAdd_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : Ex
             simp [hp, hpl, Agrees, pushInt, pushByteArray]
         · have hl : sig.length ≠ 0 := by simpa using hs
           have hie : sig.isEmpty = false := by simpa using hs
-          simp only [hl, hie, bne_iff_ne, ne_eq, not_false_eq_true, decide_true, ↓reduceIte,
+          simp only [hl, hie, bne_iff_ne, ne_eq, not_false_eq_true, ↓reduceIte,
             Bool.not_false, Bool.true_and, tallySigOp]
           by_cases hw : w - 50 < 0
           · simp [hw, Agrees]
@@ -128,7 +128,7 @@ theorem checkSigAdd_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : Ex
                     cases hV : ops.schnorrVerify pk body hh <;>
                       simp [SigVerifier.verify, hpos, hT, hV, Agrees, bind, Except.bind, pushInt,
                         pushByteArray]
-              · simp [h32, hdisc', SigVerifier.verify, Agrees, bind, Except.bind, pushInt,
+              · simp [h32, hdisc', SigVerifier.verify, Agrees, pushInt,
                   pushByteArray]
   · have h3 : env.taprootActive = false := by
       cases hv : ctx.sigVersion with

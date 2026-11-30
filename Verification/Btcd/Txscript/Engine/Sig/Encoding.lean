@@ -38,16 +38,20 @@ import Mathlib.Tactic.IntervalCases
   byte, by reading each index the rule reads inside the shorter list.
 
   Checked claims:
-  * `and_0x80_ne_zero_iff`: for a byte value, `b &&& 0x80 ≠ 0` is
-    `0x80 ≤ b`.
+  * `and_0x80_ne_zero_iff`, `and_0x80_eq_zero_iff`: for a byte value,
+    `b &&& 0x80 ≠ 0` is `0x80 ≤ b`, and `b &&& 0x80 = 0` is `b < 0x80`.
+  * `derShape_iff`: BIP66 on the signature followed by any hash-type byte
+    holds exactly when the signature without it has Go's DER shape.
   * `checkSignatureEncoding_eq`: with LOW_S clear and DERSIG or STRICTENC set,
     the Go check succeeds exactly when BIP66 accepts the signature followed
     by any hash-type byte, and fails with a DER error otherwise.
   * `checkSignatureEncoding_of_gate_off`: with DERSIG, LOW_S and STRICTENC all
     clear the check succeeds.
+  * `checkSignatureEncoding_of_policyOff`: under `PolicyOff` the check fails
+    exactly when DERSIG is set and BIP66 rejects the full signature.
   * `checkHashTypeEncoding_of_strictEncoding_off`,
-    `checkPubKeyEncoding_of_policy_off`: with their policy bits clear both
-    checks succeed.
+    `checkPubKeyEncoding_of_policy_off` (and their `_of_policyOff` forms):
+    with their policy bits clear both checks succeed.
 -/
 
 namespace Perennial
@@ -164,7 +168,8 @@ theorem derShape_iff (sig : List UInt8) (h : UInt8) :
     generalize hr : (sig.getD 3 0).toNat = rLen
     have hrl := hr ▸ getD_toNat_lt sig 3
     simp only [show rLen + 4 = 4 + rLen from Nat.add_comm _ _,
-      show rLen + 6 = 6 + rLen from Nat.add_comm _ _, show rLen + 7 = 7 + rLen from Nat.add_comm _ _]
+      show rLen + 6 = 6 + rLen from Nat.add_comm _ _,
+      show rLen + 7 = 7 + rLen from Nat.add_comm _ _]
     have h4' : 4 + rLen < sig.length ∨ ¬ 4 + rLen < sig.length := Classical.em _
     have h5' : 5 + rLen < sig.length ∨ ¬ 5 + rLen < sig.length := Classical.em _
     have h6' : 6 + rLen < sig.length ∨ ¬ 6 + rLen < sig.length := Classical.em _

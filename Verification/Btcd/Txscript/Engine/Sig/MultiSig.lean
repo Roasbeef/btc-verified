@@ -62,6 +62,10 @@ import Txscript.Engine.Sig.ParsedSigInfo
   Checked claims:
   * `removeSignatures_eq_foldl`: with CONST_SCRIPTCODE clear, removing the
     signatures one by one is the rule's left fold of `findAndDelete`.
+  * `cacheGood_fresh`, `getD_append_length`, `set_append_length`,
+    `multiSigLoop_false`: the walk's invariant holds of fresh infos; reading
+    and writing the current info; the walk stops with false when more
+    signatures than keys remain.
   * `multiSigLoop_agrees`: the Go key walk agrees with `matchSignatures`.
   * `checkMultiSig_agrees`: `opcodeCheckMultiSig` (`verify = false`) and
     `opcodeCheckMultiSigVerify` (`verify = true`) agree with the rule's
@@ -277,8 +281,8 @@ theorem multiSigLoop_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (code 
       · have h0 : info.signature.length = 0 := by simp [hs]
         have := miss info rfl hgi
         rw [hs] at this
-        simp only [h0, ↓reduceIte, hder, hs, List.isEmpty_nil, Bool.not_true, Bool.and_false,
-          Bool.false_and, Bool.false_eq_true, ite_false, bind, Except.bind, hlink.ecdsa_nil]
+        simp only [↓reduceIte, hder, hs, List.isEmpty_nil, Bool.not_true, Bool.and_false,
+          Bool.false_and, Bool.false_eq_true, bind, Except.bind, hlink.ecdsa_nil]
         exact this
       · have h0 : info.signature.length ≠ 0 := by simpa using hs
         obtain ⟨init, last, hsig⟩ := List.eq_nil_or_concat info.signature |>.resolve_left hs
@@ -297,7 +301,7 @@ theorem multiSigLoop_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (code 
                 !_root_.BtcVerified.Script.isValidSignatureEncoding info.signature)
             · rw [hd] at heq
               simp at heq
-            · simp [hd, Agrees, bind, Except.bind]
+            · simp [Agrees, bind, Except.bind]
           · simp [hp] at heq
         · rename_i info₁ heq
           have hfacts : info₁.signature = info.signature ∧
@@ -406,12 +410,12 @@ theorem checkMultiSig_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : 
             cases verify <;> simp [hk, this, Agrees]
         · have hk0 : ¬ n < 0 := by omega
           have hk20 : ¬ n > 20 := by omega
-          simp only [hk, hk0, hk20, ↓reduceIte]
+          simp only [hk0, hk20, ↓reduceIte]
           by_cases hops : o + n.toNat > 201
           · have : 201 < o + n.toNat := hops
-            cases verify <;> simp [hops, this, Agrees]
+            cases verify <;> simp [hops, Agrees]
           · have : ¬ 201 < o + n.toNat := hops
-            simp only [hops, this, ↓reduceIte, popN_eq]
+            simp only [hops, ↓reduceIte, popN_eq]
             by_cases hk1 : n.toNat ≤ tail.length
             · simp only [hk1, ↓reduceIte]
               cases hd1 : tail.drop n.toNat with
@@ -439,10 +443,10 @@ theorem checkMultiSig_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : 
                     · cases verify <;> simp [hs1, Agrees]
                     · have : ¬ m < 0 := by omega
                       have h' : m > n := hs1
-                      cases verify <;> simp [hs1, this, h', Agrees]
+                      cases verify <;> simp [hs1, this, Agrees]
                   · have hm0 : ¬ m < 0 := by omega
                     have hmn : ¬ m > n := by omega
-                    simp only [hs1, hm0, hmn, ↓reduceIte, or_self]
+                    simp only [hm0, hmn, ↓reduceIte, or_self]
                     by_cases hk2 : m.toNat ≤ tail2.length
                     · simp only [hk2, ↓reduceIte]
                       cases hd2 : tail2.drop m.toNat with
@@ -460,8 +464,9 @@ theorem checkMultiSig_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : 
                           rw [show n.toNat + m.toNat + 1 = (n.toNat + 1) + m.toNat by omega,
                             ← List.getElem?_drop, hT2, ← List.head?_drop, hd2]; rfl
                         have hrest : (top :: tail).drop (n.toNat + m.toNat + 3) = rest := by
-                          rw [show n.toNat + m.toNat + 3 = (n.toNat + 1 + 1) + (m.toNat + 1) by omega,
-                            ← List.drop_drop, List.drop_succ_cons, hT2, ← List.drop_drop, hd2]; rfl
+                          rw [show n.toNat + m.toNat + 3 = (n.toNat + 1 + 1) + (m.toNat + 1) by
+                              omega, ← List.drop_drop, List.drop_succ_cons, hT2, ← List.drop_drop,
+                            hd2]; rfl
                         have hsigs : (top :: tail).drop (n.toNat + 2) = tail2 := by
                           rw [List.drop_succ_cons, hT2]
                         have hkeys : (top :: tail).drop 1 = tail := rfl
@@ -487,11 +492,13 @@ theorem checkMultiSig_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : 
                         | tapscript => exact absurd hv htap
                         | base =>
                           have hv0' : env.witnessV0Active = false := by rw [hv0, hv]; rfl
-                          simp only [hv0', Bool.not_false, ↓reduceIte, removeSignatures_eq_foldl hconst,
-                            hsub]
-                          have hl := multiSigLoop_agrees ops env ctx (code := List.foldl (fun code sig => findAndDelete code (pushEncoding sig))
+                          simp only [hv0', Bool.not_false, ↓reduceIte,
+                            removeSignatures_eq_foldl hconst, hsub]
+                          have hl := multiSigLoop_agrees ops env ctx
+                            (code := List.foldl (fun code sig => findAndDelete code (pushEncoding sig))
                               (_root_.BtcVerified.Script.Interpreter.scriptCode ctx
-                                ⟨top :: tail, a, c, o + n.toNat, p, cs, w⟩) (List.take m.toNat tail2)) hpol hflags htap hv0 hlink
+                                ⟨top :: tail, a, c, o + n.toNat, p, cs, w⟩) (List.take m.toNat tail2))
+                            hpol hflags htap hv0 hlink
                             (tail.take n.toNat) [] ((tail2.take m.toNat).map ParsedSigInfo.fresh)
                             (by
                               intro i hi
@@ -504,7 +511,8 @@ theorem checkMultiSig_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : 
                           cases hM : matchSignatures ctx
                               (List.foldl (fun code sig => findAndDelete code (pushEncoding sig))
                               (_root_.BtcVerified.Script.Interpreter.scriptCode ctx
-                                ⟨top :: tail, a, c, o + n.toNat, p, cs, w⟩) (List.take m.toNat tail2)) (tail2.take m.toNat) (tail.take n.toNat) with
+                                ⟨top :: tail, a, c, o + n.toNat, p, cs, w⟩) (List.take m.toNat tail2))
+                              (tail2.take m.toNat) (tail.take n.toNat) with
                           | error e =>
                             rw [hM] at hl
                             obtain ⟨e', hL⟩ := Agrees.eq_error hl
@@ -513,7 +521,7 @@ theorem checkMultiSig_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : 
                             | nil => cases verify <;> simp [Agrees]
                             | cons d ds =>
                               cases hsm : env.hasFlag flagStrictMultiSig <;> cases verify <;>
-                                simp [hsm, Agrees]
+                                simp [Agrees]
                           | ok b =>
                             rw [hM] at hl
                             have hL := Agrees.eq_ok hl
@@ -525,15 +533,16 @@ theorem checkMultiSig_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : 
                               · cases b <;> simp [hnf', Agrees, abstractVerify_pushBool]
                             | cons d ds =>
                               cases hsm : env.hasFlag flagStrictMultiSig <;> cases verify
-                              · cases b <;> simp [hsm, hnf', Agrees, pushBool, pushByteArray]
-                              · cases b <;> simp [hsm, hnf', Agrees, abstractVerify_pushBool]
-                              · simp [hsm, Agrees]
-                              · simp [hsm, Agrees]
+                              · cases b <;> simp [hnf', Agrees, pushBool, pushByteArray]
+                              · cases b <;> simp [hnf', Agrees, abstractVerify_pushBool]
+                              · simp [Agrees]
+                              · simp [Agrees]
                         | witnessV0 =>
                           have hv0' : env.witnessV0Active = true := by rw [hv0, hv]; rfl
                           simp only [hv0', Bool.not_true, Bool.false_eq_true, ↓reduceIte, hsub,
                             reduceCtorEq]
-                          have hl := multiSigLoop_agrees ops env ctx (code := _root_.BtcVerified.Script.Interpreter.scriptCode ctx
+                          have hl := multiSigLoop_agrees ops env ctx
+                            (code := _root_.BtcVerified.Script.Interpreter.scriptCode ctx
                               ⟨top :: tail, a, c, o + n.toNat, p, cs, w⟩) hpol hflags htap hv0 hlink
                             (tail.take n.toNat) [] ((tail2.take m.toNat).map ParsedSigInfo.fresh)
                             (by
@@ -546,7 +555,8 @@ theorem checkMultiSig_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : 
                           rw [hnd]
                           cases hM : matchSignatures ctx
                               (_root_.BtcVerified.Script.Interpreter.scriptCode ctx
-                                ⟨top :: tail, a, c, o + n.toNat, p, cs, w⟩) (tail2.take m.toNat) (tail.take n.toNat) with
+                                ⟨top :: tail, a, c, o + n.toNat, p, cs, w⟩)
+                              (tail2.take m.toNat) (tail.take n.toNat) with
                           | error e =>
                             rw [hM] at hl
                             obtain ⟨e', hL⟩ := Agrees.eq_error hl
@@ -555,7 +565,7 @@ theorem checkMultiSig_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : 
                             | nil => cases verify <;> simp [Agrees]
                             | cons d ds =>
                               cases hsm : env.hasFlag flagStrictMultiSig <;> cases verify <;>
-                                simp [hsm, Agrees]
+                                simp [Agrees]
                           | ok b =>
                             rw [hM] at hl
                             have hL := Agrees.eq_ok hl
@@ -567,10 +577,10 @@ theorem checkMultiSig_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : 
                               · cases b <;> simp [hnf', Agrees, abstractVerify_pushBool]
                             | cons d ds =>
                               cases hsm : env.hasFlag flagStrictMultiSig <;> cases verify
-                              · cases b <;> simp [hsm, hnf', Agrees, pushBool, pushByteArray]
-                              · cases b <;> simp [hsm, hnf', Agrees, abstractVerify_pushBool]
-                              · simp [hsm, Agrees]
-                              · simp [hsm, Agrees]
+                              · cases b <;> simp [hnf', Agrees, pushBool, pushByteArray]
+                              · cases b <;> simp [hnf', Agrees, abstractVerify_pushBool]
+                              · simp [Agrees]
+                              · simp [Agrees]
                     · have hnone : tail[n.toNat + m.toNat + 1]? = none := by
                         rw [show n.toNat + m.toNat + 1 = (n.toNat + 1) + m.toNat by omega,
                           ← List.getElem?_drop, hT2]
