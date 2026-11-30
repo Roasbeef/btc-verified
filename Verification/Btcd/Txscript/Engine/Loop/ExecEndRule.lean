@@ -148,7 +148,10 @@ theorem between_sig (P : SpendParams) (sc : SpendContext)
         cleanOff := hrel.cleanOff
         policy := hrel.policy
         wpNone := fun _ => htap
-        facts := ⟨rfl, htap, rfl, rfl, rfl, rfl, runScript_of_run P _ _ _ hfin⟩ }
+        facts := ⟨rfl, htap, rfl, rfl, rfl, rfl, runScript_of_run P _ _ _ hfin⟩
+        ready := fun h => absurd hnw h
+        widx := fun h => by cases h
+        tame := fun h => absurd hnw h }
       verdict := hver.trans (cont_sig_ok P s)
       stackSize := hsize
       budget := by norm_num
@@ -276,7 +279,10 @@ theorem between_pk_bip16 (P : SpendParams) (sc : SpendContext)
         cleanOff := hrel.cleanOff
         policy := hrel.policy
         wpNone := fun _ => htap
-        facts := ⟨rfl, htap, hb, ⟨redeem, rest, rfl, rfl, rfl, rfl⟩, rfl, h0⟩ }
+        facts := ⟨rfl, htap, hb, ⟨redeem, rest, rfl, rfl, rfl, rfl⟩, rfl, h0⟩
+        ready := fun h => absurd hnw h
+        widx := fun h => by cases h
+        tame := fun h => absurd hnw h }
       verdict := hver'
       stackSize := by simp at hcnt; omega
       budget := by norm_num

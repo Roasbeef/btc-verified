@@ -1053,7 +1053,12 @@ theorem refines_step_end (le16 : LittleEndianUint16Spec (GF := GF))
         remTok := by
           simp only [TokenizerState.init, TokenizerState.remaining, List.drop_zero,
             TxscriptCrypto.toU8_ofU8]
-          exact hN.tokenizes }
+          exact hN.tokenizes
+        codeInv := by
+          convert CodeInv.initial ctx' (s := ExecState.initial stI wI) rfl using 1
+          all_goals first
+            | rfl
+            | (rw [hcs]; exact TxscriptCrypto.toU8_ofU8 script) }
 
 end
 

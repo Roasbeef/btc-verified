@@ -1,5 +1,6 @@
 import Txscript.Engine.Loop.ExecStepEnd
 import Txscript.Engine.Loop.ExecPos
+import Txscript.Engine.Loop.ExecNextRead
 import Txscript.Engine.Setup.Views
 
 /-!
@@ -192,7 +193,7 @@ theorem StageRel.retok {P : SpendParams} {stage : Stage}
     (h : StageRel P stage F ctx BL stInit wInit) (t : TokenizerState) :
     StageRel P stage { F with tok := t } ctx BL stInit wInit :=
   ⟨h.word, h.bip16, h.version, h.dmin, h.amin, h.witness, h.checks, h.progTrue, h.witnessEq,
-    h.cleanOff, h.policy, h.wpNone, by cases stage <;> exact h.facts⟩
+    h.cleanOff, h.policy, h.wpNone, by cases stage <;> exact h.facts, h.ready, h.widx, h.tame⟩
 
 /-- In the loop state the script index is non-negative. -/
 theorem scriptIdx_nonneg {P : SpendParams} {stage : Stage}
@@ -278,7 +279,13 @@ theorem loopFacts_step {P : SpendParams} {stage : Stage}
       tokenizes := hf.tokenizes
       viewScript := hf.viewScript
       pending := ?_
-      remTok := remTok_next F.tok hf.notFailed hnext hf.remTok }
+      remTok := remTok_next F.tok hf.notFailed hnext hf.remTok
+      codeInv := by
+        obtain ⟨tail, hrem, hrd, hoff⟩ := read_of_next ctx F.tok hscript hnext
+        have h := hf.codeInv
+        rw [hrem] at h
+        rw [hoff] at hs
+        exact CodeInv.step h hrd hs }
   · rw [hf.runEq, run_of_next ctx F.tok s hscript hnext, hs]
   · rw [hscript, TxscriptCrypto.length_toU8, ← hscr]
     omega

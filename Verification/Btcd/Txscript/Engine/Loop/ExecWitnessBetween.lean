@@ -93,7 +93,14 @@ theorem between_sig_w (P : SpendParams) (sc : SpendContext)
       cleanOff := hrel.cleanOff
       policy := hrel.policy
       wpNone := fun _ => htap
-      facts := ⟨rfl, htap, rfl, rfl, rfl, rfl, runScript_of_run P _ _ _ hfin⟩ }
+      facts := ⟨rfl, htap, rfl, rfl, rfl, rfl, runScript_of_run P _ _ _ hfin⟩
+      ready := hrel.ready
+      widx := fun h => by cases h
+      tame := fun _ _ => tame_of_p2sh (by
+        have := hrel.checks.bip16Eq
+        rw [hb] at this
+        simp only [Bool.true_eq, Bool.and_eq_true] at this
+        exact this.2) }
     verdict := hver.trans (cont_sig_ok P s)
     stackSize := hsize
     budget := by norm_num
@@ -177,7 +184,10 @@ theorem between_pk_bip16_w (P : SpendParams) (sc : SpendContext)
       cleanOff := hrel.cleanOff
       policy := hrel.policy
       wpNone := fun _ => htap
-      facts := ⟨rfl, htap, hb, ⟨redeem, [], rfl, rfl, rfl, rfl⟩, rfl, h0⟩ }
+      facts := ⟨rfl, htap, hb, ⟨redeem, [], rfl, rfl, rfl, rfl⟩, rfl, h0⟩
+      ready := hrel.ready
+      widx := fun h => by cases h
+      tame := fun _ _ => tame_of_pushOnly (isPushOnly_of_witnessProgram hwr) }
     verdict := hver'
     stackSize := by simp
     budget := by norm_num
@@ -223,7 +233,10 @@ theorem between_witness_run (P : SpendParams) (sc : SpendContext)
     (hver : P.verdict =
       finishClean (run ⟨P.flags, sv, chk, script⟩ script (ExecState.initial st w)))
     (hst : st.length ≤ 1000) (hwt : -2 ^ 31 + 50 ≤ w) (hshort : script.length < 2 ^ 31)
-    (htok : (Token.tokenize script).isSome = true) (hchk : extrasChecker sc ex chk) :
+    (htok : (Token.tokenize script).isSome = true) (hchk : extrasChecker sc ex chk)
+    (hkb : k = if P.bip16 then 3 else 2)
+    (hready : P.wp ≠ none → ex.sig.hashCache ≠ null ∧
+      ∃ o, ex.prevOutEntries[P.sc.index]? = some (some o)) :
     Between P sc { F.mode with scriptIdx := W64 (k : Int), taprootCtx := t } ex s BL items := by
   have hkZ : sint.Z (W64 (k : Int)) = k := sint_W64_small k (by omega)
   have hkz : (sint.Z (W64 (k : Int))).toNat = k := by rw [hkZ]; simp
@@ -302,7 +315,13 @@ theorem between_witness_run (P : SpendParams) (sc : SpendContext)
           · intro ht
             rcases hmode with ⟨-, ht', -⟩ | ⟨-, -, hm⟩
             · exact absurd ht' ht
-            · exact hm }
+            · exact hm
+        ready := hready
+        widx := fun _ => by
+          simp only [nextFrame]
+          rw [hkb, hrel.bip16]
+          cases P.bip16 <;> rfl
+        tame := fun _ h => absurd rfl h }
       verdict := hver
       stackSize := hst
       budget := hwt

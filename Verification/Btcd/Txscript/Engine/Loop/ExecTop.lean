@@ -124,7 +124,9 @@ theorem loopFacts_initial [GooseExts] {flags : BitVec 32} {sc : SpendContext}
       [sig, toU8 pkBytes] [] 0 :=
     ⟨hfr.flags, hfr.bip16, hfr.version, hfr.dstackMinimal, hfr.astackMinimal, hfr.witness,
       hchecks, (fun v p h => by rw [hnw] at h; cases h), rfl,
-      (hpol flagCleanStack (by decide)), hpol, (fun _ => hfr.taprootCtx), hfacts⟩
+      (hpol flagCleanStack (by decide)), hpol, (fun _ => hfr.taprootCtx), hfacts,
+      (fun h => absurd hnw h), (fun h => by unfold firstStage at h; split at h <;> cases h),
+      (fun h => absurd hnw h)⟩
   refine
     { rel := hrel
       runEq := by rw [hscr]; rfl
@@ -137,7 +139,8 @@ theorem loopFacts_initial [GooseExts] {flags : BitVec 32} {sc : SpendContext}
       tokenizes := hfirst.1
       viewScript := by rw [hfr.scriptBytes, TxscriptCrypto.toU8_ofU8]; rfl
       pending := ?_
-      remTok := by rw [hscr]; exact hfirst.1 }
+      remTok := by rw [hscr]; exact hfirst.1
+      codeInv := by rw [hscr]; exact CodeInv.initial _ rfl }
   · rw [newEngineContext_eq]
     by_cases hs : sig = []
     · simp only [firstStage, Setup.firstScript, hs, ↓reduceIte]
