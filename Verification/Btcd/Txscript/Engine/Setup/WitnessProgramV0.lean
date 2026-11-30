@@ -95,7 +95,7 @@ theorem ownElements_lookup (sl : GoSlice) (data : List (List w8)) (k : Nat) (x :
 set_option hygiene false in
 /-- Close a rejection: give back the mode fields and some values of the
 written fields, with a non-`nil` error; `ho` states the outcome. -/
-local macro "finish_reject" : tactic => `(tactic| (
+macro "witness_finish_reject" : tactic => `(tactic| (
   iapply HΦ
   isplitl [Hwp Hwv Hfl Hver Hb16]
   · iframe; try iexact Hprog
@@ -228,7 +228,7 @@ theorem wpVerifyWitnessProgram_v0 (C : ScriptCryptoContracts GF)
                   (by omega)
               unfold goWitnessOutcome
               simp only [h20', h2, ht', hbad, ↓reduceIte, Bool.false_eq_true]
-            finish_reject
+            witness_finish_reject
           · wp_for_post
             iframe
             iexists _, _
@@ -304,7 +304,7 @@ theorem wpVerifyWitnessProgram_v0 (C : ScriptCryptoContracts GF)
       wp_apply wpScriptError
       have ho : goWitnessOutcome false 0 (toU8 prog) b16 wit [] (fun _ => false) = .reject := by
         simp [goWitnessOutcome, h20, h2, toU8]
-      finish_reject
+      witness_finish_reject
   · have hl : wp.len ≠ W64 20 := by
       intro h; apply h20; rw [h] at Hpl; rw [Hpl.1]; rfl
     rw [decide_eq_false hl]
@@ -329,7 +329,7 @@ theorem wpVerifyWitnessProgram_v0 (C : ScriptCryptoContracts GF)
           have h32' : (toU8 prog).length = 32 := by simp [toU8, h32]
           unfold goWitnessOutcome
           simp [h32', hlast]
-        finish_reject
+        witness_finish_reject
       · have hne : wit ≠ [] := by rintro rfl; simp at hlast
         have hpos : 0 < wit.length := List.length_pos_of_ne_nil hne
         have hz : wsl.len ≠ W64 0 := by
@@ -366,7 +366,7 @@ theorem wpVerifyWitnessProgram_v0 (C : ScriptCryptoContracts GF)
               .reject := by
             unfold goWitnessOutcome
             simp [h32', hlast, hbig]
-          finish_reject
+          witness_finish_reject
         · rw [decide_eq_false (by omega)]
           wp_auto
           wp_apply TxscriptCrypto.wpSha256 C w (ofU8 s) DFrac.discard $$ [$Hs] as -
@@ -476,7 +476,7 @@ theorem wpVerifyWitnessProgram_v0 (C : ScriptCryptoContracts GF)
                         (List.mem_reverse.mpr (List.mem_of_getElem? he)) (by omega)
                     unfold goWitnessOutcome
                     simp [h32', hlast, hbig, hh, ht', hbad]
-                  finish_reject
+                  witness_finish_reject
                 · wp_for_post
                   iframe
                   iexists _, _
@@ -548,7 +548,7 @@ theorem wpVerifyWitnessProgram_v0 (C : ScriptCryptoContracts GF)
                 .reject := by
               unfold goWitnessOutcome
               simp [h32', hlast, hbig, hh]
-            finish_reject
+            witness_finish_reject
     · have hl32 : wp.len ≠ W64 32 := by
         intro h; apply h32; rw [h] at Hpl; rw [Hpl.1]; rfl
       rw [decide_eq_false hl32]
@@ -558,7 +558,7 @@ theorem wpVerifyWitnessProgram_v0 (C : ScriptCryptoContracts GF)
       have ho : goWitnessOutcome false 0 (toU8 prog) b16 wit [] (fun _ => false) = .reject := by
         unfold goWitnessOutcome
         simp [h20, h32]
-      finish_reject
+      witness_finish_reject
 
 end
 
