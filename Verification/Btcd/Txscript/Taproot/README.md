@@ -20,6 +20,7 @@ axiom.
 | `ControlBlock.lean` | `parseControlBlockFields`. |
 | `Commitment.lean` | `verifyTaprootLeafCommitmentFields`, and the agreement of parse-then-verify with `verifyScriptPath`. |
 | `KeySpend.lean` | `taprootSigVerifier.Verify`, the key-path signature check. |
+| `ContractsProved.lean` | The control-block constants and the leaf-version encoding, proved from the snapshot; `TaprootVerifyContracts.ofSnapshot`. |
 | `Audit.lean` | Axiom audit. |
 
 Checked claims:
@@ -50,6 +51,10 @@ Checked claims:
 * `goScriptPath_iff`: `verifyScriptPath` holds exactly when
   `parseFieldsSpec` accepts the control block and the condition of
   `wpVerifyTaprootLeafCommitmentFields` holds.
+* `controlBlockBaseSize_eq`, `controlBlockNodeSize_eq`,
+  `controlBlockMaxSize_eq`, `val_tapscriptLeafVersion`: the translated
+  constants are `33`, `32` and `4129`, and a leaf version is its byte;
+  `TaprootVerifyContracts.ofSnapshot` fills those fields of the structure.
 * `wpTaprootSigVerifierVerify`: the key-path verifier's `Verify()` returns
   `keySpendResult`, BIP340 verification over `Sighash.taproot` with the
   annex and no extension, or invalid where that sighash is undefined. It
@@ -57,19 +62,22 @@ Checked claims:
   index, one spent output per input, `prevOuts` holding the signed input's
   spent output).
 
-`TaprootVerifyContracts` (`Contracts.lean`, hypotheses, no axioms) assumes:
+`TaprootVerifyContracts` (`Contracts.lean`, hypotheses, no axioms) states:
 `bytes.Compare` returns Perennial's `compareResult` (Perennial proves this,
 but the module is not built in the shared package directory); the constants
 `ControlBlockBaseSize`, `ControlBlockNodeSize` and `ControlBlockMaxSize` are
-`33`, `32` and `4129` (they are declared in `taproot.go`, which the snapshot
-does not translate); a `TapscriptLeafVersion` value is a byte (the type is
-declared there too); and the two `scriptcrypto` tweak errors are two
-different pointers of one type. The theorems also take, as instance
-arguments, a points-to and `IntoValTypedUnderlying` for the opaque
-`TapscriptLeafVersion`, and use the contracts of `ScriptCryptoContracts`
-(`TaggedHash`, `SchnorrPubKeyParse`, `TaprootOutputKey`, `SchnorrVerify`),
-`SighashContracts` (the `bytes.Buffer` methods, `WriteVarBytesBuf`),
-`BytesEqualContract` and, for the key path, `SigDeps` and `TapSigDeps`.
+`33`, `32` and `4129`; a `TapscriptLeafVersion` value is a byte; and the two
+`scriptcrypto` tweak errors are two different pointers of one type. The
+snapshot translates the constants and the type from `taproot.go` (fork commit
+`c4632ee`), so `ContractsProved.lean` proves those fields
+(`controlBlockBaseSize_eq`, `controlBlockNodeSize_eq`,
+`controlBlockMaxSize_eq`, `val_tapscriptLeafVersion`) and
+`TaprootVerifyContracts.ofSnapshot` builds the structure from `bytes.Compare`
+and the tweak-error shape alone. The theorems use the contracts of
+`ScriptCryptoContracts` (`TaggedHash`, `SchnorrPubKeyParse`,
+`TaprootOutputKey`, `SchnorrVerify`), `SighashContracts` (the `bytes.Buffer`
+methods, `WriteVarBytesBuf`), `BytesEqualContract` and, for the key path,
+`SigDeps` and `TapSigDeps`.
 
 Not proved here: the exported `VerifyTaprootKeySpend` and the internal
 `verifyTaprootKeySpend` wrapper (the witness's annex extraction and the
