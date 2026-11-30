@@ -7,54 +7,53 @@ import BtcVerified.Script.Taproot.Tweak
 /-!
   # The fork's cryptographic boundary as Lean functions
 
-  `txscript/internal/scriptcrypto` (btcd fork, commit f437783) documents the
+  `txscript/internal/scriptcrypto` (btcd fork, commit c0e786e) documents the
   exact accept/reject behaviour of every primitive it exposes. Most of them
   are already Lean definitions in `BtcVerified`: `parseSec1`, `parseXOnly`,
-  `Schnorr.verify`, `Ecdsa.verify`, `Taproot.tapTweak`, the hashes. Three are
-  not, because btcd's library behaves differently from the Bitcoin Core
-  routine the Lean rule transcribes; this module states them as Go's doc
-  comments describe them, and proves where they meet the Lean rule.
+  `Schnorr.verify`, `Ecdsa.verify`, `Der.parseLax`, `Taproot.tapTweak`, the
+  hashes. This module adds the few the contracts and triples are stated
+  against, and proves where they meet the Lean rule.
 
-  * `parseSignature der sig` is btcec/v2.5.0's `ecdsa.parseSig`, the parser
-    behind `ECDSASignatureParsesBER` (`der = false`) and
-    `ECDSASignatureParsesDER` (`der = true`), clause by clause from the Go
-    doc comment and source. It is **not** Core's lax parser `Der.parseLax`:
-    it reads only short-form lengths, honours the sequence length byte (with
-    `uint8` wrap-around), and rejects `r` or `s` outside `[1, n - 1]` instead
-    of mapping an overflow to `(0, 0)`.
-  * `ecdsaVerify der pubKey sig hash` is the fork's `ecdsaVerify`: SEC1 key
-    parse, `parseSignature`, then textbook `Ecdsa.verify` with the `s` as
-    given (no low-S normalisation; dcrd's verifier accepts both halves).
-  * `outputKeyOfPoint` is how the fork serialises `Q = P + t⋅G`, including
-    the point at infinity, which BIP341's `taproot_tweak_pubkey` and the Lean
-    `tweakPubKey` treat as a failure.
+  * `scalarInRange`, `laxSignatureBytes`, `ecdsaSignatureParses`: what the
+    fork's `ScalarInRange`, `parseDERLax` and `ECDSASignatureParses` return,
+    in terms of `Der.parseLax` (proved for the Go bodies in `ScalarRange.lean`
+    and `LaxDer.lean`).
+  * `ecdsaVerifyRS pubKey hash r s`: the trusted leaf `ECDSAVerifyRS`, SEC1
+    key parse then textbook `Ecdsa.verify` with the `s` as given.
+  * `outputKeyOfPoint`: how the fork serialises a finite `Q = P + t⋅G`.
+  * `parseSignature`, kept in a historical section: btcec/v2.5.0's
+    `ecdsa.parseSig`, which the fork used before commit `d423ffd`, for the
+    witnesses of findings 3 to 5.
+
+  Finding numbers are those of the findings register
+  (`Verification/Btcd/findings.md`).
 
   Checked claims:
   * `taggedHash_eq_taggedHashBytes`: the Lean BIP340 tagged hash on a
     `String` tag is the byte-tag construction the Go uses on the tag's UTF-8
     bytes.
-  * `scalarBelowOrder_eq`: the 32-byte scalar range check is
-    `length = 32 ∧ natOfBytes < n`.
-  * `parseSignature_of_isStrict`: on a BIP66-strict encoding both btcd
-    parsers return the lax parse whenever both values are nonzero, and fail
-    otherwise.
-  * `ecdsaVerify_eq_verifyEncoded_of_isStrict`: on a BIP66-strict signature
-    and a 32-byte hash the fork's verdict equals `Ecdsa.verifyEncoded` for
-    either `strictDer`, given the (unproved here) group-law fact that ECDSA
-    verification is invariant under `s ↦ n - s`.
+  * `scalarBelowOrder_eq`, `scalarInRange_eq`: the 32-byte range checks are
+    `length = 32 ∧ natOfBytes < n` and `length = 32 ∧ 1 ≤ natOfBytes < n`.
+  * `scalarInRange_bytesOfNat`, `normalizeS_mem`: on the 32-byte encoding of
+    a value below `n` the range check is "nonzero"; low-S normalisation
+    keeps `[1, n - 1]`.
+  * `verifyEncoded_false_eq`: for a 32-byte hash, `Ecdsa.verifyEncoded false`
+    is the lax parse with both values nonzero followed by `ecdsaVerifyRS` on
+    the normalised `s`, the fork's `ECDSAVerify` flow. No group-law fact is
+    needed: the Go normalises `s` itself.
   * `parseLax_longForm`, `parseSignature_longForm`: a concrete signature with
-    a long-form sequence length parses under Core's lax rules and is
-    rejected by btcd's BER parser (finding F1); `parseLax_seqLength`,
+    a long-form sequence length parses under Core's lax rules and was
+    rejected by btcec's BER parser (finding 3); `parseLax_seqLength`,
     `parseSignature_seqLength` the same for a sequence length that
-    disagrees with the content (finding F2).
-  * `parseSignature_der_trailing`, `isStrict_trailing`: btcd's DER parser
-    ignores a trailing byte that BIP66 rejects (finding F3).
+    disagrees with the content (finding 4).
+  * `parseSignature_der_trailing`, `isStrict_trailing`: btcec's DER parser
+    ignored a trailing byte that BIP66 rejects (finding 5).
   * `schnorrSigParses_of_verify`, `parseXOnly_isSome_of_verify`: a Lean
     Schnorr signature that verifies passes both of Go's parse checks.
   * `tweakPubKey_eq_some_iff`: `tweakPubKey` succeeds exactly when the key
     lifts, the tweak is below `n`, the tweaked point is finite, and then its
     result is the fork's serialisation; `outputKeyOfPoint_infinity` is what
-    the fork returns at infinity (finding F5).
+    the fork returned at infinity before commit `ccd09aa` (finding 6).
 -/
 
 namespace BtcVerified.Btcd.ScriptCrypto
@@ -167,6 +166,18 @@ theorem natOfBytes_lt_iff_of_getElem? {b g : List UInt8} {i : Nat} {x y : UInt8}
   rw [← htake, ← hb, htake, ← hg] at key
   exact key
 
+/-- Re-encoding a byte string's big-endian value at its own length returns
+the string. -/
+theorem bytesOfNat_natOfBytes (l : List UInt8) : bytesOfNat l.length (natOfBytes l) = l := by
+  induction l using List.reverseRecOn with
+  | nil => rfl
+  | append_singleton l b ih =>
+    rw [List.length_append, List.length_singleton, bytesOfNat, natOfBytes_append_singleton]
+    have hb := b.toNat_lt
+    rw [show (natOfBytes l * 256 + b.toNat) / 256 = natOfBytes l by omega,
+      show (natOfBytes l * 256 + b.toNat) % 256 = b.toNat by omega, ih]
+    simp
+
 /-- Two byte strings of the same length that agree at every position are
 equal. -/
 theorem eq_of_getElem?_eq {b g : List UInt8} (hl : b.length = g.length)
@@ -178,7 +189,93 @@ theorem eq_of_getElem?_eq {b g : List UInt8} (hl : b.length = g.length)
 
 /-! ### ECDSA -/
 
-/-- btcec/v2.5.0 `ecdsa.parseSig(sig, der)` (`ECDSASignatureParsesBER`/`DER`),
+/-- `ScalarInRange`: a 32-byte big-endian integer in `[1, n - 1]`; every other
+length is rejected. -/
+def scalarInRange (b : List UInt8) : Bool :=
+  b.length == 32 && decide (1 ≤ natOfBytes b) && decide (natOfBytes b < groupOrder)
+
+/-- `scalarInRange b` holds exactly when `b` has 32 bytes and reads as a
+number in `[1, n - 1]`. -/
+theorem scalarInRange_eq (b : List UInt8) :
+    scalarInRange b = true ↔ b.length = 32 ∧ 1 ≤ natOfBytes b ∧ natOfBytes b < groupOrder := by
+  simp [scalarInRange, and_assoc]
+
+/-- The three fields `(r, s, parsed)` of the fork's `laxSignature` for a lax
+parse result: `none` is the zero struct (`r = s = 0`, not parsed); `(r, s)` is
+the two values as 32 big-endian bytes, parsed. Every pair `Der.parseLax`
+returns is below `n`, so the 32-byte encodings lose nothing. -/
+def laxSignatureBytes : Option (Nat × Nat) → List UInt8 × List UInt8 × Bool
+  | none => (bytesOfNat 32 0, bytesOfNat 32 0, false)
+  | some (r, s) => (bytesOfNat 32 r, bytesOfNat 32 s, true)
+
+/-- The fork's `ECDSASignatureParses`: the lax parse succeeds and both values
+are nonzero (and so, being lax values, in `[1, n - 1]`). -/
+def ecdsaSignatureParses (sig : List UInt8) : Bool :=
+  match Der.parseLax sig with
+  | some (r, s) => decide (0 < r) && decide (0 < s)
+  | none => false
+
+/-- The trusted leaf `ECDSAVerifyRS(pubKey, hash, r, s)` on the values `r`,
+`s`: the SEC1 key parses, and textbook ECDSA accepts `(r, s)` on
+`e = int(hash) mod n`, with `s` as given. -/
+def ecdsaVerifyRS (pubKey hash : List UInt8) (r s : Nat) : Bool :=
+  match parseSec1 pubKey with
+  | some P => Ecdsa.verify P (natOfBytes hash) r s
+  | none => false
+
+/-- A 32-byte encoding of a value below `n` reads as a value in `[1, n - 1]`
+exactly when the value is nonzero. -/
+theorem scalarInRange_bytesOfNat {x : Nat} (hx : x < groupOrder) :
+    scalarInRange (bytesOfNat 32 x) = decide (0 < x) := by
+  have hn : groupOrder < 256 ^ 32 := by decide
+  rw [scalarInRange, bytesOfNat_length, natOfBytes_bytesOfNat (by omega)]
+  by_cases h : 0 < x <;> simp [h, hx] <;> omega
+
+/-- Low-S normalisation keeps a value in `[1, n - 1]` in that range. -/
+theorem normalizeS_mem {s : Nat} (h0 : 0 < s) (hs : s < groupOrder) :
+    0 < Ecdsa.normalizeS s ∧ Ecdsa.normalizeS s < groupOrder := by
+  unfold Ecdsa.normalizeS
+  split_ifs <;> omega
+
+/-- For a 32-byte hash, the Lean rule's `Ecdsa.verifyEncoded false` is the
+fork's `ECDSAVerify` flow: the lax parse succeeds with `r` and `s` nonzero,
+and the trusted leaf accepts `r` with `s` normalised to low-S. -/
+theorem verifyEncoded_false_eq (pubKey sig hash : List UInt8) (hlen : hash.length = 32) :
+    Ecdsa.verifyEncoded false pubKey sig hash =
+      match Der.parseLax sig with
+      | some (r, s) =>
+        (decide (0 < r) && decide (0 < s)) && ecdsaVerifyRS pubKey hash r (Ecdsa.normalizeS s)
+      | none => false := by
+  unfold Ecdsa.verifyEncoded ecdsaVerifyRS
+  rw [ite_eq_left hlen]
+  cases hP : parseSec1 pubKey with
+  | none => cases Der.parseLax sig <;> simp
+  | some P =>
+    simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+    cases Der.parseLax sig with
+    | none => rfl
+    | some rs =>
+      obtain ⟨r, s⟩ := rs
+      simp only [Ecdsa.verifyLowS]
+      by_cases hr : 0 < r
+      · by_cases hs : 0 < s
+        · simp [hr, hs]
+        · obtain rfl : s = 0 := by omega
+          simp [Ecdsa.normalizeS, Ecdsa.verify_eq_false_of_s_eq_zero]
+      · obtain rfl : r = 0 := by omega
+        simp [Ecdsa.verify_eq_false_of_r_eq_zero]
+
+/-! ### Historical: btcec's signature parser (fork commits before `d423ffd`)
+
+Until fork commit `d423ffd` the engine parsed ECDSA signatures with btcec's
+`ecdsa.parseSig` (`ECDSASignatureParsesBER`/`DER`). Those entry points are
+gone; every signature now goes through the proved port `parseDERLax` of
+Core's lax parser. The transcription `parseSignature` below is kept solely
+for the witnesses of findings 3, 4 and 5 (the findings register), which
+record where btcec's parser and Core's disagreed. Nothing else uses it. -/
+
+
+/-- btcec/v2.5.0 `ecdsa.parseSig(sig, der)` (the old `ECDSASignatureParsesBER`/`DER`),
 on the signature without its sighash byte, transcribed from the fork's doc
 comments and the library source. `none` where the Go returns an error.
 
@@ -224,124 +321,8 @@ def parseSignature (der : Bool) (sig : List UInt8) : Option (Nat × Nat) :=
         | _ => none
     | _ => none
 
-/-- The fork's `ecdsaVerify(pubKey, sig, hash, der)`: the SEC1 key parses, the
-signature parses with `parseSignature der`, and textbook ECDSA accepts
-`(r, s)` on `e = int(hash) mod n` (no low-S normalisation). -/
-def ecdsaVerify (der : Bool) (pubKey sig hash : List UInt8) : Bool :=
-  match parseSec1 pubKey, parseSignature der sig with
-  | some P, some (r, s) => Ecdsa.verify P (natOfBytes hash) r s
-  | _, _ => false
 
-/-- Every pair btcd's parser returns lies in `[1, n - 1]`. -/
-theorem parseSignature_range {der : Bool} {sig : List UInt8} {r s : Nat}
-    (h : parseSignature der sig = some (r, s)) :
-    0 < r ∧ r < groupOrder ∧ 0 < s ∧ s < groupOrder := by
-  unfold parseSignature at h
-  dsimp only at h
-  repeat' (first | (split at h) | (dsimp only at h))
-  all_goals first
-    | (simp at h; done)
-    | skip
-  all_goals
-    simp only [Option.some.injEq, Prod.mk.injEq] at h
-    obtain ⟨rfl, rfl⟩ := h
-    exact ⟨by omega, Der.laxScalar_lt (by assumption), by omega,
-      Der.laxScalar_lt (by assumption)⟩
-
-/-- Bytes of a strictly framed signature: what `parseSignature` sees. -/
-private theorem parseSignature_strict_form (der : Bool) (total lenR lenS : UInt8)
-    (rBytes sBytes : List UInt8) (hr : rBytes.length = lenR.toNat)
-    (hs : sBytes.length = lenS.toNat)
-    (htotal : total.toNat = rBytes.length + sBytes.length + 4)
-    (hmax : rBytes.length + sBytes.length + 6 ≤ 72)
-    (hrpos : 0 < rBytes.length) (hspos : 0 < sBytes.length)
-    (hmin : Der.minimalInteger rBytes = true ∧ Der.minimalInteger sBytes = true) :
-    parseSignature der (0x30 :: total :: 0x02 :: lenR :: (rBytes ++ 0x02 :: lenS :: sBytes)) =
-      match Der.laxScalar rBytes, Der.laxScalar sBytes with
-      | some r, some s => if r = 0 ∨ s = 0 then none else some (r, s)
-      | _, _ => none := by
-  have htot : (total + 2).toNat = rBytes.length + sBytes.length + 6 := by
-    rw [UInt8.toNat_add]; simp; omega
-  unfold parseSignature
-  simp only [List.length_cons, List.length_append, htot]
-  rw [ite_eq_right (by omega), ite_eq_right (by simp; omega)]
-  rw [List.take_of_length_le (by simp; omega)]
-  simp only
-  rw [ite_eq_right (by simp; omega)]
-  rw [show lenR.toNat = rBytes.length from hr.symm, List.take_left' rfl,
-    List.drop_left' rfl]
-  simp only
-  rw [ite_eq_right (by simp; omega), List.take_of_length_le (by omega),
-    ite_eq_right (by simp [hmin])]
-
-/-- On a BIP66-strict encoding (sighash byte excluded), btcd's BER and DER
-parsers agree, and return `(r, s)` exactly when Core's lax parser returns
-`(r, s)` with both values nonzero; otherwise they fail. -/
-theorem parseSignature_of_isStrict (der : Bool) {sig : List UInt8} (h : Der.isStrict sig = true) :
-    parseSignature der sig =
-      match Der.parseLax sig with
-      | some (r, s) => if r = 0 ∨ s = 0 then none else some (r, s)
-      | none => none := by
-  unfold Der.isStrict at h
-  split at h
-  · rename_i rBytes sBytes hparts
-    simp only [Bool.and_eq_true] at h
-    rw [Der.parseLax_of_strictParts hparts]
-    obtain ⟨total, lenR, lenS, rfl, hr, hs, htotal, hmax⟩ :=
-      Der.eq_of_strictParts_eq_some hparts
-    rw [parseSignature_strict_form der total lenR lenS rBytes sBytes hr hs htotal hmax
-      (Der.length_pos_of_minimalInteger h.1) (Der.length_pos_of_minimalInteger h.2) h]
-    simp only [Der.laxValues]
-    split <;> simp_all
-  · simp at h
-
-/-- The group-law fact the low-S normalisation relies on: textbook ECDSA
-accepts `(r, s)` exactly when it accepts `(r, n - s)`. It holds because
-`(-u₁)⋅G + (-u₂)⋅P = -(u₁⋅G + u₂⋅P)` has the same `x`, which needs the group
-axioms and `n⋅P = O` on the curve; neither is proved in `BtcVerified` yet, so
-it enters as a hypothesis. -/
-def VerifyNegSInvariant : Prop :=
-  ∀ (P : Point) (z r s : Nat), 0 < s → s < groupOrder →
-    Ecdsa.verify P z r (groupOrder - s) = Ecdsa.verify P z r s
-
-/-- Given `VerifyNegSInvariant`, verification after low-S normalisation is
-verification of the given `s`. -/
-theorem verifyLowS_eq_verify (hneg : VerifyNegSInvariant) (P : Point) (z r s : Nat)
-    (hs : 0 < s) (hsn : s < groupOrder) : Ecdsa.verifyLowS P z r s = Ecdsa.verify P z r s := by
-  unfold Ecdsa.verifyLowS Ecdsa.normalizeS
-  split_ifs
-  · exact hneg P z r s hs hsn
-  · rfl
-
-/-- On a BIP66-strict signature and a 32-byte hash, the fork's `ecdsaVerify`
-(BER or DER) returns `Ecdsa.verifyEncoded` (with or without the BIP66 gate),
-given that ECDSA verification is invariant under `s ↦ n - s`. -/
-theorem ecdsaVerify_eq_verifyEncoded_of_isStrict (hneg : VerifyNegSInvariant)
-    (der strictDer : Bool) (pubKey sig hash : List UInt8) (hstrict : Der.isStrict sig = true)
-    (hlen : hash.length = 32) :
-    ecdsaVerify der pubKey sig hash = Ecdsa.verifyEncoded strictDer pubKey sig hash := by
-  unfold ecdsaVerify Ecdsa.verifyEncoded
-  rw [parseSignature_of_isStrict der hstrict, ite_eq_left hlen]
-  cases hP : parseSec1 pubKey with
-  | none => rfl
-  | some P =>
-    simp only [hstrict, Bool.not_true, Bool.and_false, Bool.false_eq_true, ↓reduceIte]
-    cases hlax : Der.parseLax sig with
-    | none => rfl
-    | some rs =>
-      obtain ⟨r, s⟩ := rs
-      have hlt := Der.parseLax_lt hlax
-      simp only
-      by_cases hz : r = 0 ∨ s = 0
-      · rw [ite_eq_left hz]
-        rcases hz with rfl | rfl
-        · simp [Ecdsa.verifyLowS, Ecdsa.verify]
-        · simp [Ecdsa.verifyLowS, Ecdsa.normalizeS, Ecdsa.verify]
-      · rw [ite_eq_right hz]
-        simp only
-        rw [verifyLowS_eq_verify hneg P _ r s (by omega) hlt.2]
-
-/-- Finding F1's input: `30 81 06 02 01 01 02 01 01`, a DER-shaped `(1, 1)`
+/-- Finding 3's input: `30 81 06 02 01 01 02 01 01`, a DER-shaped `(1, 1)`
 whose sequence length uses the long form `81 06`. -/
 def longFormSig : List UInt8 := [0x30, 0x81, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01]
 
@@ -352,7 +333,7 @@ theorem parseLax_longForm : Der.parseLax longFormSig = some (1, 1) := by decide
 9 bytes. -/
 theorem parseSignature_longForm : parseSignature false longFormSig = none := by decide
 
-/-- Finding F2's input: `30 07 02 01 01 02 01 01 00`, an `(1, 1)` whose
+/-- Finding 4's input: `30 07 02 01 01 02 01 01 00`, an `(1, 1)` whose
 sequence length `07` counts one byte more than the two integers. -/
 def seqLengthSig : List UInt8 := [0x30, 0x07, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01, 0x00]
 
@@ -364,7 +345,7 @@ theorem parseLax_seqLength : Der.parseLax seqLengthSig = some (1, 1) := by decid
 before `sig[1] + 2`. -/
 theorem parseSignature_seqLength : parseSignature false seqLengthSig = none := by decide
 
-/-- Finding F3's input: the strict DER `(1, 1)` signature followed by one
+/-- Finding 5's input: the strict DER `(1, 1)` signature followed by one
 trailing zero byte. -/
 def trailingSig : List UInt8 := [0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01, 0x00]
 
@@ -407,14 +388,16 @@ theorem parseXOnly_isSome_of_verify {pubkey msg sig : List UInt8}
 /-! ### Taproot -/
 
 /-- The fork's serialisation of `Q = P + t⋅G` in `taprootOutputKeyFromTweak`:
-`bytes(x(Q))` and whether `y(Q)` is odd; at infinity Jacobian-to-affine yields
-`(0, 0)`, so 32 zero bytes and even. -/
+`bytes(x(Q))` and whether `y(Q)` is odd. Since fork commit `ccd09aa` the
+fork fails at infinity (`ErrTapTweakInfinity`); before it, Jacobian-to-affine
+yielded `(0, 0)` there, which is the `infinity` case: 32 zero bytes, even. -/
 def outputKeyOfPoint : Point → List UInt8 × Bool
   | infinity => (bytesOfNat 32 0, false)
   | affine x y => (bytesOfNat 32 x, y % 2 == 1)
 
-/-- At the point at infinity the fork returns 32 zero bytes, even (finding F5:
-the Lean `tweakPubKey` fails instead). -/
+/-- At the point at infinity the fork's serialisation is 32 zero bytes, even:
+what the fork returned there before commit `ccd09aa` (finding 6; the Lean
+`tweakPubKey` fails instead, as the fork now does). -/
 theorem outputKeyOfPoint_infinity : outputKeyOfPoint infinity = (List.replicate 32 0, false) := by
   decide
 
