@@ -4,7 +4,7 @@ The opcode-handler theorems of `Engine/` are stated over abstract
 interfaces: a tokenizer `TokenizerRep`, engine extras `ExtrasRep`, and the
 views `LockTimeRep`, `SigRep`, `HashCacheRep` and `TapSigRep` over them. This
 directory gives each one a concrete instance over the fork's real `Engine`
-struct (snapshot of fork commit `c4632ee`), proves the previous-output
+struct (snapshot of fork commit `3c13f2c`), proves the previous-output
 helpers `NewEngine` calls, the whole `NewEngine` triple (`wpNewEngine`) and
 `verifyWitnessProgram` (`wpVerifyWitnessProgram`). The first sections cover the
 representation and the first three `NewEngine` rejections; the later ones the
@@ -185,7 +185,7 @@ Checked claims:
   `recordedProgram`, the previous-output entries (`expectedEntries`) and the
   hash cache by case. It assumes the callee contracts (tokenizer
   `LittleEndian` specs, `standard.go`/`scriptbuilder.go` contracts,
-  `BytesEqualContract`, `HashEqualsSemantics`, `ScriptCryptoContracts`,
+  `BytesEqualContract`, `ScriptCryptoContracts`,
   `SighashContracts`), the opcode table, a non-`nil` fetcher meeting
   `FetcherSpec` and agreeing with the spent outputs (`FetcherAgrees`), one
   spent output per input, a passed cache built for the spend, `inputAmount`
@@ -207,6 +207,7 @@ non-`nil` fetcher meeting `FetcherSpec`).
 | `WitnessProgramOutcome.lean` | `WitnessOutcome`: reject, accept, succeed (taproot context marked to succeed), keep-bottom, run (script, stack, tapscript inputs). |
 | `WitnessProgramModel.lean` | `goWitnessOutcome`, the method in Go's order with the DISCOURAGE flags off, and its link to the rule. |
 | `WitnessProgramContracts.lean` | `VarIntSerializeSize`, `getStack`; `goVarIntSize_eq`, `goWitnessSize_eq`. |
+| `WitnessProgramContractsProved.lean` | The two contracts proved from the translated bodies: `varIntSerializeSizeContract_holds`, `getStackContract_holds`. |
 | `WitnessProgramStack.lean` | `GetStack`, `SerializeSize`, `witnessProgramAcceptStack`, `IsPayToAnchorWitnessProgram`; witness-slice ownership. |
 | `WitnessProgramTapCtx.lean` | `taprootExecutionCtx` points-to; `newTaprootExecutionCtx`. |
 | `WitnessProgramDeps.lean`, `WitnessProgramSpec.lean` | The hypotheses bundle (`WitnessProgramDeps`, `WitnessProgramDeps.ofSnapshot`), the ownership, `witnessPost`, `VerifyWitnessProgramSpec`. |
@@ -214,11 +215,11 @@ non-`nil` fetcher meeting `FetcherSpec`).
 | `WitnessProgram.lean` | `wpVerifyWitnessProgram`, `witnessOutcome_rule`. |
 | `WitnessProgramAudit.lean` | Axiom audit (`lake build Txscript.Engine.Setup.WitnessProgramAudit`). |
 
-Two callees are assumed as contracts: `getStack`, whose body passes
-`Depth()`'s `int32` to `make` without a conversion, for which the Go
-semantics here has no rule; and `wire.VarIntSerializeSize`, which the
-snapshot does not translate, stated against `goVarIntSize` and proved equal
-to the CompactSize length. `WitnessProgramDeps.ofSnapshot` fills the
+Two callees are stated as contracts and proved from their translated
+bodies (`WitnessProgramContractsProved.lean`): `getStack`, whose body
+converts `Depth()` to `int` before `make`, on a stack of fewer than
+`2 ^ 31` items; and `wire.VarIntSerializeSize`, stated against
+`goVarIntSize` and proved equal to the CompactSize length. `WitnessProgramDeps.ofSnapshot` fills the
 `isAnnexedWitness`, `extractAnnex` and `payToPubKeyHashScript` fields with
 the contracts proved in `WitnessContractsProved.lean`; the leaf-version
 constant and comparison are the translated ones.
@@ -245,14 +246,18 @@ Checked claims:
 * `wpSerializeSize`, `wpWitnessProgramAcceptStack`,
   `wpIsPayToAnchorWitnessProgram`, `wpNewTaprootExecutionCtx`,
   `wpEngineGetStack`.
+* `varIntSerializeSizeContract_holds`, `getStackContract_holds`: the
+  `wire.VarIntSerializeSize` and `getStack` contracts hold of the translated
+  bodies.
 
 The bridge from these field-level points-tos to `ownEngine`/`extrasRep` in the
 end-of-script branch of `Step`, with the extras owning `vm.scripts`' capacity,
 is `wpWitnessCall` and `witness_join` in
 [`../Loop/`](../Loop/README.md) (`ExecWitnessCall.lean`,
 `ExecWitnessJoin.lean`). The theorem assumes the DISCOURAGE bits the method
-reads are clear, the callee contracts (`getStack`, `wire.VarIntSerializeSize`,
-the Taproot verification contracts), and the globals of
+reads are clear, the callee contracts (`getStack` and
+`wire.VarIntSerializeSize`, both proved, and the Taproot verification
+contracts), and the globals of
 `ownWitnessGlobals` (package initialisation).
 
 Why it matters: this is the step that picks the witness script, its stack,

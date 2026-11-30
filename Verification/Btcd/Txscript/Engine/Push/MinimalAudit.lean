@@ -8,8 +8,8 @@ import Lean
   Checks the transitive axiom dependencies of every theorem in
   `CltvMinimal.lean` and `CsvMinimal.lean` against the repository's
   allowlist: `propext`, `Classical.choice`, `Quot.sound`. Go semantics
-  (type assumptions, `FuncUnfold`) and the lock-time threshold value are
-  hypotheses of each theorem, never axioms.
+  (type assumptions, `FuncUnfold`) are hypotheses of each theorem, never
+  axioms.
 -/
 
 open Lean Elab Command in

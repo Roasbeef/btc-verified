@@ -122,11 +122,11 @@ variable [txscript.v2.stack.TypeAssumptions]
 variable [wire.v2.MsgTx.TypeAssumptions] [txscript.v2.ScriptFlags.TypeAssumptions]
 variable [txscript.v2.ScriptTokenizer.TypeAssumptions] [txscript.v2.Engine.TypeAssumptions]
 
-/-- Given `GetStackContract`, `vm.GetStack()` on a represented data stack
-returns a slice whose read-only elements are the items bottom first, and
-leaves the stack unchanged. -/
+/-- Given `GetStackContract`, `vm.GetStack()` on a represented data stack of
+fewer than `2 ^ 31` items returns a slice whose read-only elements are the
+items bottom first, and leaves the stack unchanged. -/
 theorem wpEngineGetStack (G : GetStackContract (GF := GF)) (vm : Loc) (minimal : Bool)
-    (items : List (List w8)) :
+    (items : List (List w8)) (fits : items.length < 2 ^ 31) :
     {{ (ownStack (structFieldRef txscript.v2.Engine go!"dstack" vm) minimal items : IProp GF) }}
       (App (Val (vm @!! go.GoType.PointerType txscript.v2.Engine.ty @!! go!"GetStack"))
         (Val #()))
@@ -135,7 +135,7 @@ theorem wpEngineGetStack (G : GetStackContract (GF := GF)) (vm : Loc) (minimal :
         ownElements out items.reverse }} := by
   wp_start as Hst
   wp_auto
-  wp_apply G _ minimal items $$ [$Hst] as %out ⟨Hst, #Hel⟩
+  wp_apply G _ minimal items fits $$ [$Hst] as %out ⟨Hst, #Hel⟩
   iapply HΦ
   iframe
   iexact Hel

@@ -25,7 +25,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8 ScriptCryptoContracts wpECDSASignatureParses)
 open TxscriptSighash (ownPrevOuts allPrevOuts ownTxSigHashes hasV0Inputs isP2WPKHProgram
-  witnessScriptCode SighashContracts HashEqualsSemantics)
+  witnessScriptCode SighashContracts)
 open _root_.BtcVerified.Script (ExecState)
 
 namespace TxscriptEngine
@@ -105,7 +105,7 @@ stack, `opcodeCheckMultiSig` returns the Go-order model's outcome
 header). -/
 theorem wpOpcodeCheckMultiSigWitnessV0_minimal
     [FuncUnfold txscript.v2.opcodeCheckMultiSig [] txscript.v2.opcodeCheckMultiSig.impl]
-    (heq : HashEqualsSemantics) (D : SigDeps GF) (C : ScriptCryptoContracts GF)
+    [FuncUnfold bytes.Equal [] bytes.Equal.impl] (D : SigDeps GF) (C : ScriptCryptoContracts GF)
     (K : SighashContracts GF) (ops : SigOps)
     (vm opp : Loc) (dataSl : GoSlice) (m : EngineMode) (s : ExecState) (v : SigView)
     (tx : _root_.BtcVerified.Tx) (spent : List _root_.BtcVerified.TxOut) (lcs nops : w64)
@@ -842,7 +842,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0_minimal
     wp_join (iprop(∃ sh : Loc,
         sigHashes_ptr ↦ sh ∗ vm_ptr ↦ vm ∗ ownTxSigHashes sh tx spent))
       with [sigHashes vm] as ⟨%sh, sigHashes, vm, #Hsh⟩
-    · wp_apply (TxscriptSighash.wpNewTxSigHashes heq C K _ tx D.le v.prevOuts spent hspent) $$ []
+    · wp_apply (TxscriptSighash.wpNewTxSigHashes C K _ tx D.le v.prevOuts spent hspent) $$ []
         as %sh ⟨#Hsh, -⟩
       · rw [← houts (by simpa using Hif)]
         isplitr; iexact Htx; isplitr; iexact Hprev; iexact Hle

@@ -15,8 +15,8 @@ import Lean
   against the repository's allowlist: `propext`, `Classical.choice`,
   `Quot.sound`, plus the natively checked `bv_decide` certificates that the
   repository's own codec proofs record (`AGENTS.md`). The trusted contracts
-  (`SighashContracts`, `ScriptCryptoContracts`), the semantic hypothesis
-  `HashEqualsSemantics`, the tokenizer's `LittleEndian` specs and
+  (`SighashContracts`, `ScriptCryptoContracts`), the tokenizer's
+  `LittleEndian` specs and
   `RemoveOpcodeRawCodeSepContract` are parameters of the theorems that use
   them, never axioms; `wpCalcSignatureHash` discharges the last from
   `wpRemoveOpcodeRaw` (`removeOpcodeRawCodeSepContract`).

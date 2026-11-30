@@ -2,6 +2,7 @@ import Txscript.Engine.Loop.ExecWitnessRule
 import Txscript.Engine.Loop.ExecHyps
 import Txscript.Engine.StdBytesEqual
 import Txscript.Engine.Setup.WitnessContractsProved
+import Txscript.Engine.Setup.WitnessProgramContractsProved
 
 /-!
   # `NewEngine` then `Execute` against `verifyScript`, without a witness program
@@ -419,6 +420,7 @@ variable [FuncUnfold txscript.v2.isOpcodeAlwaysIllegal [] txscript.v2.isOpcodeAl
 variable [FuncUnfold txscript.v2.isOpcodeConditional [] txscript.v2.isOpcodeConditional.impl]
 variable [FuncUnfold txscript.v2.setStack [] txscript.v2.setStack.impl]
 variable [FuncUnfold bytes.Equal [] bytes.Equal.impl]
+variable [FuncUnfold txscript.v2.getStack [] txscript.v2.getStack.impl]
 variable [FuncUnfold txscript.v2.isScriptHashScript [] txscript.v2.isScriptHashScript.impl]
 variable [FuncUnfold txscript.v2.extractScriptHash [] txscript.v2.extractScriptHash.impl]
 variable [FuncUnfold txscript.v2.isWitnessProgramScript [] txscript.v2.isWitnessProgramScript.impl]
@@ -592,7 +594,7 @@ theorem newEngine_execute (H : ExecHyps GF)
   ihave #Hle := H.deps.littleEndian_global
   iapply (Setup.wpNewEngine le16 le32 Setup.isScriptHashScriptContract_holds
     Setup.isWitnessProgramScriptContract_holds Setup.extractWitnessProgramInfoContract_holds
-    H.builder H.builderSpec hEqual H.hashEquals H.crypto H.sighash pk pkBytes m tbl tx idx
+    H.builder H.builderSpec hEqual H.crypto H.sighash pk pkBytes m tbl tx idx
     flags sigCache hashCache amount ii lookup H.deps.le inp spent hspent hagree hpos hinp
     hsiglen hamount hpol hwb) $$ [$Htx $Hpk $Htbl $Hf $Hhc $Hle]
   inext
@@ -605,14 +607,14 @@ theorem newEngine_execute (H : ExecHyps GF)
   · ipureintro; exact Hnil
   have T := handlerTable_of_proved (tokenizerRep GF)
     (extrasRep GF ⟨spent, (sint.Z idx).toNat, tx⟩)
-    hEqual H.crypto H.threshold (Setup.lockTimeRep _) H.hashEquals H.deps H.tapDeps H.sighash
+    hEqual H.crypto (Setup.lockTimeRep _) H.deps H.tapDeps H.sighash
     (Setup.sigRep _) (Setup.hashCacheRep _) (Setup.tapSigRep _)
   ihave HR := ownReady_of_started (sc := ⟨spent, (sint.Z idx).toNat, tx⟩) vm tbl Hfr hpol hnw
     $$ [Hst Htbl]
   · isplitl [Hst]
     · iexact Hst
     · iexact Htbl
-  iapply (wpExecute le16 le32 H.getStack _ _ hnw T vm tbl) $$ [$HR]
+  iapply (wpExecute le16 le32 (Setup.getStackContract_holds (GF := GF)) _ _ hnw T vm tbl) $$ [$HR]
   inext
   iintro %e %He
   iexists e

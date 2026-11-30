@@ -19,8 +19,7 @@ import Txscript.Engine.Loop.ExecWitnessLoop
 
   * `ExecHyps`, whose witness fields are the callee contracts of
     `verifyWitnessProgram` that are not proved from the snapshot (the Taproot
-    verification contracts, `wire.VarIntSerializeSize`, the key path's parse
-    checks);
+    verification contracts, the key path's parse checks);
   * the globals `verifyWitnessProgram` reads (`Setup.ownWitnessGlobals`);
   * the caller facts of `wpNewEngine`;
   * a recorded program of version 0, or of version 1 with 32 bytes outside
@@ -503,6 +502,9 @@ variable [FuncUnfold txscript.v2.isOpcodeAlwaysIllegal [] txscript.v2.isOpcodeAl
 variable [FuncUnfold txscript.v2.isOpcodeConditional [] txscript.v2.isOpcodeConditional.impl]
 variable [FuncUnfold txscript.v2.setStack [] txscript.v2.setStack.impl]
 variable [FuncUnfold bytes.Equal [] bytes.Equal.impl]
+variable [FuncUnfold txscript.v2.getStack [] txscript.v2.getStack.impl]
+variable [FuncUnfold wire.v2.VarIntSerializeSize []
+  wire.v2.VarIntSerializeSize.impl]
 variable [FuncUnfold txscript.v2.isScriptHashScript [] txscript.v2.isScriptHashScript.impl]
 variable [FuncUnfold txscript.v2.extractScriptHash [] txscript.v2.extractScriptHash.impl]
 variable [FuncUnfold txscript.v2.isWitnessProgramScript [] txscript.v2.isWitnessProgramScript.impl]
@@ -584,7 +586,7 @@ theorem newEngine_execute_any (H : ExecHyps GF)
   ihave #Hle := H.deps.littleEndian_global
   iapply (Setup.wpNewEngine le16 le32 Setup.isScriptHashScriptContract_holds
     Setup.isWitnessProgramScriptContract_holds Setup.extractWitnessProgramInfoContract_holds
-    H.builder H.builderSpec hEqual H.hashEquals H.crypto H.sighash pk pkBytes m tbl tx idx
+    H.builder H.builderSpec hEqual H.crypto H.sighash pk pkBytes m tbl tx idx
     flags sigCache hashCache amount ii lookup H.deps.le inp spent hspent hagree hpos hinp
     hsiglen hamount hpol hwb) $$ [$Htx $Hpk $Htbl $Hf $Hhc $Hle]
   inext
@@ -597,7 +599,7 @@ theorem newEngine_execute_any (H : ExecHyps GF)
   · ipureintro; exact Hnil
   have T := handlerTable_of_proved (tokenizerRep GF)
     (extrasRep GF ⟨spent, (sint.Z idx).toNat, tx⟩)
-    hEqual H.crypto H.threshold (Setup.lockTimeRep _) H.hashEquals H.deps H.tapDeps H.sighash
+    hEqual H.crypto (Setup.lockTimeRep _) H.deps H.tapDeps H.sighash
     (Setup.sigRep _) (Setup.hashCacheRep _) (Setup.tapSigRep _)
   have hready := ready_of_frame (sc := ⟨spent, (sint.Z idx).toNat, tx⟩) Hfr rfl hagree hinp hres
   have hf := loopFacts_initial_any (sc := ⟨spent, (sint.Z idx).toNat, tx⟩) Hfr hpol hprog hready
@@ -606,9 +608,10 @@ theorem newEngine_execute_any (H : ExecHyps GF)
   · isplitl [Hst]
     · iexact Hst
     · iexact Htbl
-  have W := Setup.WitnessProgramDeps.ofSnapshot H.taproot le16 le32 hEqual H.getStack
-    H.varIntSize H.ops H.schnorrPubKey H.schnorrSig
-  iapply (wpExecute_any le16 le32 H.getStack H.crypto H.sighash H.taproot H.deps H.tapDeps W _
+  have hgs := Setup.getStackContract_holds (GF := GF)
+  have W := Setup.WitnessProgramDeps.ofSnapshot H.taproot le16 le32 hEqual hgs
+    (Setup.varIntSerializeSizeContract_holds (GF := GF)) H.ops H.schnorrPubKey H.schnorrSig
+  iapply (wpExecute_any le16 le32 hgs H.crypto H.sighash H.taproot H.deps H.tapDeps W _
     hkinds T vm tbl stagL stagB) $$ [HR]
   · isplitl [HR]
     · iExactEq HR; rfl

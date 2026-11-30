@@ -51,7 +51,7 @@ sys.dont_write_bytecode = True
 from generate import PERENNIAL, run
 
 HERE = Path(__file__).resolve().parent
-FORK = "c4632ee617a04899dd4bcbcbf2cca8d523dbf2e1"
+FORK = "3c13f2cbeeaaa82ccf81256e544d31c3899f7658"
 TXSCRIPT = "github.com/btcsuite/btcd/txscript/v2"
 SCRIPTCRYPTO = TXSCRIPT + "/internal/scriptcrypto"
 WIRE = "github.com/btcsuite/btcd/wire/v2"
@@ -62,8 +62,9 @@ SPEND_PATH_FILES = ["engine.go", "opcode.go", "opcode_dispatch.go", "stack.go", 
                     "sighash.go", "hashcache.go", "error.go", "findanddelete.go"]
 # The declarations of other txscript files that the spend path calls or
 # names, with their callees: the script-template tests of `standard.go` and
-# its fixed P2PKH template, the witness-program lengths of `pkscript.go`, and
-# the leaf-version type and control-block sizes of `taproot.go`. The rest of
+# its fixed P2PKH template, the witness-program lengths of `pkscript.go`, the
+# lock-time threshold of `consensus.go`, and the leaf-version type and
+# control-block sizes of `taproot.go`. The rest of
 # those files (address, policy and signing code) is not translated.
 SPEND_PATH_DECLS = {
     "standard.go": ["extractScriptHash", "isScriptHashScript", "extractWitnessPubKeyHash",
@@ -72,14 +73,16 @@ SPEND_PATH_DECLS = {
                     "isWitnessProgramScript", "isAnnexedWitness", "extractAnnex",
                     "payToPubKeyHashScript"],
     "pkscript.go": ["witnessV0PubKeyHashLen", "witnessV1TaprootLen"],
+    "consensus.go": ["LockTimeThreshold"],
     "taproot.go": ["TapscriptLeafVersion", "BaseLeafVersion", "ControlBlockBaseSize",
                    "ControlBlockNodeSize", "ControlBlockMaxNodeCount", "ControlBlockMaxSize"],
 }
 # The wire and chainhash declarations the spend path names (types, called
-# functions and methods).
+# functions and methods), and the body of `VarIntSerializeSize`, which
+# `TxWitness.SerializeSize` calls.
 WIRE_DECLS = ["OutPoint", "TxIn", "TxOut", "TxWitness", "MsgTx", "MsgTx.SerializeNoWitness",
               "MsgTx.TxHash", "TxWitness.SerializeSize", "WriteOutPoint", "WriteTxOut",
-              "WriteVarBytes"]
+              "WriteVarBytes", "VarIntSerializeSize"]
 CHAINHASH_DECLS = ["Hash", "DoubleHashH", "DoubleHashRaw", "HashB", "HashH", "TaggedHash",
                    "TagTapBranch", "TagTapLeaf", "TagTapSighash"]
 # The non-test Go files of the cryptographic boundary package.

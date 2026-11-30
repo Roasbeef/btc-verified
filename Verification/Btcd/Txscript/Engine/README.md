@@ -2,7 +2,7 @@
 
 This directory relates the fork's `Engine` (Goose snapshot of
 `txscript/engine.go`, `opcode.go`, `opcode_dispatch.go` at fork commit
-`c4632ee`) to the Lean interpreter (`BtcVerified/Script/Interpreter/`). It
+`3c13f2c`) to the Lean interpreter (`BtcVerified/Script/Interpreter/`). It
 fixes the contract every handler proof codes against, `ownEngine`, and the
 statement every handler proves, `HandlerRefines`. 64 of the 69 handlers have a
 `refines_opcode…` theorem against the rule (count: the distinct
@@ -324,11 +324,9 @@ directory handle it.
   state preconditions of those theorems (`CodeSepInScript`, `MultiSigPre`,
   `LegacyProvedPre`, `WitnessV0SigPre`, `TapBudgetFits`) are derived from
   `StepInv` and `CodeInv` in `Loop/` (`SigCodePre.lean`, `StepOfInv.lean`).
-* **Lock-time threshold constant.** `LockTimeThreshold` is an opaque value in
-  the snapshot because Goose does not translate the untyped constant `5e8`.
-  `refines_opcodeCheckLockTimeVerify` and its sequence counterpart take its
-  value as the hypothesis `hthreshold`. `ExecHyps.threshold` assumes
-  `LockTimeThreshold = 500000000`; nothing proves it.
+* **Lock-time threshold constant.** `LockTimeThreshold` is the translated
+  untyped integer constant `500000000`; `refines_opcodeCheckLockTimeVerify`
+  unfolds it, and it is no longer a hypothesis.
 * **MINIMALDATA on.** The exact theorems for `PopInt` and `MakeScriptNum`
   users (numeric handlers, `OP_PICK`, `OP_ROLL`, the lock-time handlers) are
   proved with the data stack's MINIMALDATA flag clear. With it set, the
@@ -463,8 +461,8 @@ Not proved:
 * the exact handler statements with MINIMALDATA on, and the loop and
   top-level theorems with it on;
 * the assumptions of the top-level theorems: the cryptographic contracts, the
-  standard-library and package-state facts, the lock-time threshold
-  constant, array equality and the signature cache behaviour, which
+  standard-library and package-state facts and the signature cache
+  behaviour, which
   [issue #10](https://github.com/Roasbeef/btc-verified/issues/10) tracks.
 
 ## Snapshot bodies each proof unfolds

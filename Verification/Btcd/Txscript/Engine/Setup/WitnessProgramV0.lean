@@ -178,7 +178,9 @@ theorem wpVerifyWitnessProgram_v0 (C : ScriptCryptoContracts GF)
         wp_apply wpIsWitnessVersionActive vm wp (W64 0) (W64 0) $$ [$Hwp $Hwv] as ⟨Hwp, Hwv⟩
         rw [decide_eq_false hwp]
         wp_auto
-        wp_apply wpEngineGetStack W.getStack vm minimal _ $$ [$Hst] as %out ⟨Hst, #Hout⟩
+        wp_apply wpEngineGetStack W.getStack vm minimal (wit.map ofU8).reverse
+          (by simp only [List.length_reverse, List.length_map]; omega)
+          $$ [$Hst] as %out ⟨Hst, #Hout⟩
         rw [List.reverse_reverse]
         unfold ownElements
         icases Hout with ⟨%ws, #Hws, %Hwsl, #Hwse⟩
@@ -426,7 +428,9 @@ theorem wpVerifyWitnessProgram_v0 (C : ScriptCryptoContracts GF)
               wp_apply wpIsWitnessVersionActive vm wp (W64 0) (W64 0) $$ [$Hwp $Hwv] as ⟨Hwp, Hwv⟩
               rw [decide_eq_false hwp]
               wp_auto
-              wp_apply wpEngineGetStack W.getStack vm minimal _ $$ [$Hst] as %out ⟨Hst, #Hout⟩
+              wp_apply wpEngineGetStack W.getStack vm minimal (wit.dropLast.map ofU8).reverse
+                (by simp only [List.length_reverse, List.length_map, List.length_dropLast]; omega)
+                $$ [$Hst] as %out ⟨Hst, #Hout⟩
               rw [List.reverse_reverse]
               unfold ownElements
               icases Hout with ⟨%ws2, #Hws2, %Hwsl2, #Hwse⟩

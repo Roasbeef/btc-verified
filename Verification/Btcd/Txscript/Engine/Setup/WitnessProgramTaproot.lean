@@ -665,7 +665,8 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
                     iexists _; iexact Hst
                   · rw [decide_eq_false (by omega)]
                     wp_auto
-                    wp_apply wpEngineGetStack W.getStack vm minimal _ $$ [$Hst] as %out ⟨Hst, #Hout⟩
+                    wp_apply wpEngineGetStack W.getStack vm minimal (inputs.map ofU8)
+                      (by simp only [List.length_map]; omega) $$ [$Hst] as %out ⟨Hst, #Hout⟩
                     rw [← List.map_reverse]
                     unfold ownElements
                     icases Hout with ⟨%ws4, #Hws4, %Hwsl4, #Hwse⟩

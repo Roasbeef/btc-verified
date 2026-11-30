@@ -38,7 +38,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8 ScriptCryptoContracts)
 open TxscriptSighash (ownPrevOuts allPrevOuts hasV0Inputs isP2WPKHProgram witnessScriptCode
-  SighashContracts HashEqualsSemantics)
+  SighashContracts)
 open _root_.BtcVerified.Script (ExecState)
 
 namespace TxscriptEngine
@@ -102,7 +102,7 @@ local notation "engineField" => structFieldRef txscript.v2.Engine
 /-- **`opcodeCheckSig` in a witness v0 script** (module header). -/
 theorem wpOpcodeCheckSigWitnessV0
     [FuncUnfold txscript.v2.opcodeCheckSig [] txscript.v2.opcodeCheckSig.impl]
-    (heq : HashEqualsSemantics) (D : SigDeps GF) (C : ScriptCryptoContracts GF)
+    [FuncUnfold bytes.Equal [] bytes.Equal.impl] (D : SigDeps GF) (C : ScriptCryptoContracts GF)
     (K : SighashContracts GF) (ops : SigOps)
     (vm opp : Loc) (dataSl : GoSlice) (m : EngineMode) (s : ExecState) (v : SigView)
     (tx : _root_.BtcVerified.Tx) (spent : List _root_.BtcVerified.TxOut) (lcs : w64)
@@ -296,7 +296,7 @@ theorem wpOpcodeCheckSigWitnessV0
       icases Hpost with ⟨%Herr, %Hk, #Hrep⟩
       subst Herr
       dsimp only
-      wp_apply wpVerifyWitnessV0 heq D C K verifier_ptr vr Hk vm so so2 h (ofU8 pk)
+      wp_apply wpVerifyWitnessV0 D C K verifier_ptr vr Hk vm so so2 h (ofU8 pk)
         (ofU8 (b0 :: sigt)).dropLast (v.scriptBytes.drop (sint.Z lcs).toNat) tx spent v.txIdx
         v.inputAmount v.sigCache v.hashCache v.prevOuts outs houts hspent hv0 hidx hidx2
         $$ [$verifier] as verifier

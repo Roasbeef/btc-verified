@@ -6,18 +6,17 @@ import BtcVerified.Script.Spend.WitnessProgram
   # What the `verifyWitnessProgram` triple assumes
 
   Beyond the contracts of `WitnessContracts.lean`, the method reaches two
-  functions whose bodies are not unfolded here. Each is assumed here as a
-  hypothesis (never an `axiom`), stated against a Lean function:
+  functions whose specifications are stated here, each against a Lean
+  function. Both are proved from their translated bodies in
+  `WitnessProgramContractsProved.lean`:
 
   * `VarIntSerializeSizeContract`: `wire.VarIntSerializeSize(v)` returns
-    `goVarIntSize v`, the Lean transcription of its Go source (`common.go`,
-    fork commit `520cb47`), which `goVarIntSize_eq` proves is the length of
-    the rule's `CompactSize.encode`; `goWitnessSize_eq` lifts that to the
-    rule's `witnessSerializedSize`.
-  * `GetStackContract`: `getStack(s)` returns a fresh slice of the stack's
-    slots, bottom first. The snapshot's body passes the `int32` result of
-    `Depth()` to `make` without a conversion, and the Go semantics here has
-    a rule for `make` on `int` lengths only, so the body is not unfolded.
+    `goVarIntSize v`, the Lean transcription of its Go source
+    (`common.go`), which `goVarIntSize_eq` proves is the length of the
+    rule's `CompactSize.encode`; `goWitnessSize_eq` lifts that to the rule's
+    `witnessSerializedSize`.
+  * `GetStackContract`: on a stack of fewer than `2 ^ 31` items,
+    `getStack(s)` returns a fresh slice of the stack's slots, bottom first.
 
   Checked claims:
   * `goVarIntSize_eq`: `goVarIntSize n` is the length of
@@ -100,11 +99,11 @@ def VarIntSerializeSizeContract : Prop :=
 
 variable [txscript.v2.stack.TypeAssumptions]
 
-/-- On a represented stack, `getStack(s)` returns a fresh slice of the
-stack's slots, bottom first (the top-first items reversed), and leaves the
-stack unchanged. -/
+/-- On a represented stack of fewer than `2 ^ 31` items, `getStack(s)`
+returns a fresh slice of the stack's slots, bottom first (the top-first items
+reversed), and leaves the stack unchanged. -/
 def GetStackContract : Prop :=
-  ∀ (s : Loc) (minimal : Bool) (items : List (List w8)),
+  ∀ (s : Loc) (minimal : Bool) (items : List (List w8)), items.length < 2 ^ 31 →
     {{ (ownStack s minimal items : IProp GF) }}
       (App (Val #(functions txscript.v2.getStack [])) (Val #s))
     {{ (out : GoSlice), RET #out; ownStack s minimal items ∗ ownElements out items.reverse }}

@@ -120,7 +120,7 @@ Ten refactors prepare the engine, and two specification alignments follow
 them. All twelve commits are pushed, ending at `f437783`. Every step kept
 txscript's tests green, and Goose still translates the package with zero
 errors. The branch has moved on since: the snapshot the proofs use is the fork
-at `c4632ee`. The later commits named in the
+at `3c13f2c`. The later commits named in the
 [findings register](../findings.md) are `c0e786e` (`int` instead of `int32`
 slice bounds, which Goose translates), `ccd09aa` and `69a775c` (BIP341's
 infinity check on the tweaked key, and the exported Taproot helpers following
@@ -129,8 +129,9 @@ BIP341), `d423ffd` (signature parsing follows Bitcoin Core's lax DER parser,
 (signature removal follows Core's `FindAndDelete`), then `520cb47`
 (the fork's `NewEngine` builds the sighash cache when none is supplied), then
 `7cf78ff` (the spend path builds the canonical push of a nested witness program
-and the P2PKH template directly) and `c4632ee` (witness programs are recognised
-byte by byte). The verdict corpus test
+and the P2PKH template directly), `c4632ee` (witness programs are recognised
+byte by byte) and `3c13f2c` (the integer lock-time threshold, `bytes.Equal` on
+the outpoint hash and an `int` length in `getStack`). The verdict corpus test
 and the 300,000-case comparisons with a second rendering of Core's code are
 the fork's own checks, recorded there; they were not rerun for this page.
 

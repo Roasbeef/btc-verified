@@ -787,3 +787,23 @@ standard-library and package-state facts, caller facts, flag conditions, size
 bounds, the recorded-program condition), MINIMALDATA on in the loop, and the
 binary rung. [Issue #10](https://github.com/Roasbeef/btc-verified/issues/10) ·
 [Issue #7](https://github.com/Roasbeef/btc-verified/issues/7)
+
+## 2026-11-30 — Four assumptions proved at `3c13f2c`
+
+**Fork commit.** `3c13f2c` writes `LockTimeThreshold` as the integer
+`500000000`, tests the null outpoint's hash in `newTxSigHashes` with
+`bytes.Equal(outpoint.Hash[:], zeroHash[:])`, and converts `Depth()` to `int`
+before `make` in `getStack`.
+
+**Snapshot.** Regenerated at `3c13f2c`: about 26.9K lines, 251 txscript
+function bodies and 20 modules, 38 declarations dropped. The generator now
+also translates `LockTimeThreshold` (`consensus.go`) and the body of
+`wire.VarIntSerializeSize`.
+
+**Proved.** `getStackContract_holds` and `varIntSerializeSizeContract_holds`
+(`Engine/Setup/WitnessProgramContractsProved.lean`); `wpNewTxSigHashes`
+through `bytesEqualContract_proved`; the lock-time handlers unfold the
+translated constant. `ExecHyps` loses `threshold`, `hashEquals`, `getStack`
+and `varIntSize`, and `HashEqualsSemantics` no longer exists.
+`GetStackContract` now asks for a stack of fewer than `2 ^ 31` items, which
+every caller has. `lake build GoProof` passes (3,097 jobs).

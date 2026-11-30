@@ -21,7 +21,7 @@ import Txscript.Engine.LiftMinimal
   Checked claims:
   * `refines_opcodeCheckLockTimeVerify_strict`: `OP_CHECKLOCKTIMEVERIFY`
     (`0xb1`) is accept-only for every flag word and either value of the data
-    stack's minimal flag, given the threshold value and a `LockTimeRep`,
+    stack's minimal flag, given a `LockTimeRep`,
     under the cover "the discourage-NOPs bit is clear when the flag is off".
   * `refines_opcodeCheckLockTimeVerify_minimal`: the same under the cover
     of `refines_opcodeCheckLockTimeVerify` with the minimal flag set when
@@ -54,12 +54,11 @@ variable [FuncUnfold txscript.v2.verifyLockTime [] txscript.v2.verifyLockTime.im
 
 /-- `opcodeCheckLockTimeVerify` is accept-only for `OP_CHECKLOCKTIMEVERIFY`
 (`0xb1`) for every flag word and either value of the data stack's minimal
-flag, given the threshold constant's value and a lock-time view of the
-extras, when the discourage-NOPs bit is clear if the flag is off. -/
+flag, given a lock-time view of the extras, when the discourage-NOPs bit is
+clear if the flag is off. -/
 theorem refines_opcodeCheckLockTimeVerify_strict
     [FuncUnfold txscript.v2.opcodeCheckLockTimeVerify []
       txscript.v2.opcodeCheckLockTimeVerify.impl]
-    (hthreshold : txscript.v2.LockTimeThreshold = #(mkRat 500000000 1))
     (I : TokenizerRep GF) (X : ExtrasRep GF) (L : LockTimeRep X) :
     HandlerRefinesStrict I X
       (fun F _ => hasFlagBit F.mode.flags flagCheckLockTimeVerify = false →
@@ -160,7 +159,7 @@ theorem refines_opcodeCheckLockTimeVerify_strict
         rw [read_false_of_read hread]
         have hk := _root_.BtcVerified.Script.ScriptNum.abs_lt_of_read_eq_some hread
         rw [show (8 * 5 - 1 : Nat) = 39 from rfl] at hk
-        rw [hthreshold]
+        simp only [txscript.v2.LockTimeThreshold]
         wp_auto
         wp_if_destruct
         · -- A negative operand.
@@ -243,13 +242,12 @@ theorem refines_opcodeCheckLockTimeVerify_strict
 
 
 /-- `opcodeCheckLockTimeVerify` is accept-only for `OP_CHECKLOCKTIMEVERIFY`
-(`0xb1`), given the threshold constant's value and a lock-time view of the
-extras, when the discourage-NOPs bit is clear if the flag is off and the
-data stack's minimal flag is set if the flag is on. -/
+(`0xb1`), given a lock-time view of the extras, when the discourage-NOPs
+bit is clear if the flag is off and the data stack's minimal flag is set if
+the flag is on. -/
 theorem refines_opcodeCheckLockTimeVerify_minimal
     [FuncUnfold txscript.v2.opcodeCheckLockTimeVerify []
       txscript.v2.opcodeCheckLockTimeVerify.impl]
-    (hthreshold : txscript.v2.LockTimeThreshold = #(mkRat 500000000 1))
     (I : TokenizerRep GF) (X : ExtrasRep GF) (L : LockTimeRep X) :
     HandlerRefinesStrict I X
       (fun F _ => (hasFlagBit F.mode.flags flagCheckLockTimeVerify = false →
@@ -257,7 +255,7 @@ theorem refines_opcodeCheckLockTimeVerify_minimal
         (hasFlagBit F.mode.flags flagCheckLockTimeVerify = true →
           F.mode.dstackMinimal = true))
       txscript.v2.opcodeCheckLockTimeVerify (· = W8 0xb1) :=
-  (refines_opcodeCheckLockTimeVerify_strict hthreshold I X L).mono (fun _ _ h => h.1)
+  (refines_opcodeCheckLockTimeVerify_strict I X L).mono (fun _ _ h => h.1)
 
 end
 

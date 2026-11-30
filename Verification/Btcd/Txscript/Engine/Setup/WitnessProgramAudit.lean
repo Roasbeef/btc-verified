@@ -1,4 +1,5 @@
 import Txscript.Engine.Setup.WitnessProgram
+import Txscript.Engine.Setup.WitnessProgramContractsProved
 import Lean
 
 /-!
@@ -8,9 +9,10 @@ import Lean
   `WitnessProgram*.lean` modules of `Engine/Setup/` against the repository's
   allowlist: `propext`, `Classical.choice`, `Quot.sound`, plus the natively
   checked `bv_decide` certificates that the repository's `Codec` laws record.
-  The contracts of `WitnessProgramContracts.lean`, `WitnessContracts.lean`
-  and the other assumed Go behaviour are hypotheses of the theorems, never
-  axioms.
+  The contracts of `WitnessProgramContracts.lean` (proved in
+  `WitnessProgramContractsProved.lean`, also audited here),
+  `WitnessContracts.lean` and the other assumed Go behaviour are hypotheses
+  of the theorems, never axioms.
 -/
 
 open Lean Elab Command in
@@ -29,6 +31,9 @@ run_cmd do
       ``Perennial.TxscriptEngine.Setup.rejectStack_cases,
       ``Perennial.TxscriptEngine.Setup.goVarIntSize_eq,
       ``Perennial.TxscriptEngine.Setup.goWitnessSize_eq,
+      ``Perennial.TxscriptEngine.Setup.set_replicate_append,
+      ``Perennial.TxscriptEngine.Setup.varIntSerializeSizeContract_holds,
+      ``Perennial.TxscriptEngine.Setup.getStackContract_holds,
       ``Perennial.TxscriptEngine.Setup.bigSepL_persist_of_mem,
       ``Perennial.TxscriptEngine.Setup.ownElements_of_witnessItems,
       ``Perennial.TxscriptEngine.Setup.ownElements_take,

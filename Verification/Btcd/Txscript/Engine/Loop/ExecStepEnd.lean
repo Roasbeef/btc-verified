@@ -409,6 +409,7 @@ theorem refines_step_end (le16 : LittleEndianUint16Spec (GF := GF))
           exact ⟨Htnn, hBtw F.extra.saved items (fun h => absurd h (by simp [← hf.rel.bip16, hbb]))⟩
         · wp_auto
           wp_apply Setup.wpEngineGetStack hgs vm F.mode.dstackMinimal (s1.stack.map ofU8)
+            (by simp only [List.length_map]; omega)
             $$ [$Hds] as %out ⟨Hds, #Hout⟩
           ihave Hx : ownExtras GF sc vm F.mode F.extra $$ [Hx]
           · iExactEq Hx; rfl

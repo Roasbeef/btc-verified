@@ -45,9 +45,10 @@ Checked claims:
   byte.
 * `wpNewTxSigHashes`: from a represented transaction and fully resolved
   previous outputs, `newTxSigHashes` returns a pointer to a cache satisfying
-  `ownTxSigHashes`. It assumes `HashEqualsSemantics` (`==` on two `[32]byte`
-  values returns whether they are equal), `ScriptCryptoContracts`,
-  `SighashContracts` and one spent output per input.
+  `ownTxSigHashes`. It assumes `ScriptCryptoContracts`, `SighashContracts`
+  and one spent output per input; the null-outpoint test,
+  `bytes.Equal(outpoint.Hash[:], zeroHash[:])`, goes through the
+  standard-library body (`bytesEqualContract_proved`).
   `ownTxSigHashes_sigHashesV0` and `ownTxSigHashes_sigHashesV1`: the cache
   holds the BIP143 midstate when some input counts as version 0, and the BIP341
   sub-hashes when some input counts as version 1.

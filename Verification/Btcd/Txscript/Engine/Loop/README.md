@@ -135,9 +135,9 @@ The covers, as stated:
   count below `2 ^ 62`, and `CountedNoData` (an opcode above `OP_16` carries
   no data, as the tokenizer produces it).
 * `handlerTable_of_proved` takes the hypotheses of the handler theorems it
-  uses: `BytesEqualContract`, `ScriptCryptoContracts`, the
-  `LockTimeThreshold` value, `LockTimeRep`, `HashEqualsSemantics`, `SigDeps`,
-  `TapSigDeps`, `SighashContracts`, `SigRep`, `HashCacheRep`, `TapSigRep`.
+  uses: `BytesEqualContract`, `ScriptCryptoContracts`, `LockTimeRep`,
+  `SigDeps`, `TapSigDeps`, `SighashContracts`, `SigRep`, `HashCacheRep`,
+  `TapSigRep`.
 
 * `refines_step` takes `StepRep` (the tokenizer's `Next`, `Done`, `Data` and,
   after a `Next()` that read a token, `op` field over its abstract state,
@@ -267,16 +267,16 @@ Checked claims:
   state of the next stage. It covers the open-conditional check, the alt
   stack drop, the BIP16 save, `CheckErrorCondition(false)`, the redeem
   script's parse check and `SetStack`, the skip of an empty script and
-  `MakeScriptTokenizer` for the next one. It assumes the `GetStack` contract.
+  `MakeScriptTokenizer` for the next one. It takes the `GetStack` contract,
+  which the top-level theorems supply from `getStackContract_holds`.
 * `wpExecute`: from the engine `NewEngine` returns, `Execute` returns `nil`
   exactly when the spend's verdict holds.
 * `newEngine_execute`: for a spend whose engine records no witness program
   (legacy and P2SH), `NewEngine` either returns an error and `verifyScript`
   fails, or returns an engine on which `Execute` returns `nil` exactly when
   `verifyScript` accepts. It assumes `ExecHyps` (the signature and tapscript
-  package facts, the cryptographic and sighash contracts, array equality on
-  hashes, the lock-time threshold constant, the unused builder contract and
-  `getStack`), the caller facts of `wpNewEngine`, `PolicyOff`, and the
+  package facts, the cryptographic and sighash contracts and the unused
+  builder contract), the caller facts of `wpNewEngine`, `PolicyOff`, and the
   witness bit only with the P2SH bit.
 * `newEngine_execute_scriptCheck`: the same against `scriptCheck` for coins
   matching the inputs.
@@ -337,8 +337,9 @@ output), the witness script's index (`StageRel.widx`), the program version
 under a taproot context (`StageRel.tapVersion`) and `Tame` of the scripts
 before the witness script (`StageRel.tame`). `NewEngine` exports the cache it
 builds (`NewEngineFrame.cacheBuilt`); `ExecHyps` gains the Taproot
-verification contracts, the `wire.VarIntSerializeSize` contract and the key
-path's parse checks. `loopFacts_initial`, `ownReady_of_started` and
+verification contracts and the key path's parse checks (`getStack` and
+`wire.VarIntSerializeSize` are proved from their bodies,
+`Setup/WitnessProgramContractsProved.lean`). `loopFacts_initial`, `ownReady_of_started` and
 `verdict_iff` are now corollaries of their `_any` forms.
 
 Checked claims:
@@ -375,8 +376,7 @@ signed input's resolving, and `SpendKinds` (an input index below `2 ^ 63`,
 some input counting as version 0 for a version 0 program and as version 1
 for an unwrapped 32-byte version 1 program, at most 1,000 witness items for a
 version 0 program, a witness Go size below `2 ^ 31 - 50`). `ExecHyps` carries the cryptographic,
-sighash, signature, Taproot and `getStack` contracts, array equality on
-hashes and the lock-time threshold constant; the assumptions are listed in
+sighash, signature and Taproot contracts; the assumptions are listed in
 the [proof guide](../../../README.md#the-go-source-statement).
 
 Not proved: termination (the triples are partial-correctness statements), the

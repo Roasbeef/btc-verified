@@ -34,9 +34,8 @@ import Txscript.Engine.Trivial
   `Engine/Rearrange/`, `Engine/Push/` and `Engine/Sig/Go/`. Each field is
   the theorem of the same handler, applied to the hypotheses that theorem
   takes: the byte-equality contract, the cryptographic contracts, the
-  lock-time threshold value and `LockTimeRep`, the signature dependencies
-  (`SigDeps`, `TapSigDeps`), the sighash contracts, `HashEqualsSemantics`,
-  and the extras' `SigRep`, `HashCacheRep` and `TapSigRep`.
+  `LockTimeRep`, the signature dependencies (`SigDeps`, `TapSigDeps`), the
+  sighash contracts, and the extras' `SigRep`, `HashCacheRep` and `TapSigRep`.
 
   The multisig fields in witness v0 scripts and with a taproot context use
   `refines_opcodeCheckMultiSig_witnessV0`, `refines_opcodeCheckMultiSig_tapscript`
@@ -251,8 +250,8 @@ variable (I : TokenizerRep GF) (X : ExtrasRep GF)
 handler theorems, every field of the handler table holds. -/
 theorem handlerTable_of_proved
     (beq : BytesEqualContract (GF := GF)) (C : ScriptCryptoContracts GF)
-    (hthreshold : txscript.v2.LockTimeThreshold = #(mkRat 500000000 1)) (L : LockTimeRep X)
-    (heq : TxscriptSighash.HashEqualsSemantics) (D : Sig.SigDeps GF) (T : Sig.TapSigDeps GF D)
+    (L : LockTimeRep X)
+    [FuncUnfold bytes.Equal [] bytes.Equal.impl] (D : Sig.SigDeps GF) (T : Sig.TapSigDeps GF D)
     (K : TxscriptSighash.SighashContracts GF) (S : SigRep X) (H : Sig.HashCacheRep S)
     (R : TapSigRep S) :
     HandlerTable I X S where
@@ -318,19 +317,19 @@ theorem handlerTable_of_proved
   hash256 := refines_opcodeHash256 C I X
   codeSeparator := refines_opcodeCodeSeparator I X
   checkSigLegacy := Sig.refines_opcodeCheckSig_legacy I D C S
-  checkSigWitnessV0 := Sig.refines_opcodeCheckSig_witnessV0 I heq D C K S H
+  checkSigWitnessV0 := Sig.refines_opcodeCheckSig_witnessV0 I D C K S H
   checkSigTapscript := Sig.refines_opcodeCheckSig_tapscript I D T C K S R
   checkSigVerifyLegacy := Sig.refines_opcodeCheckSigVerify_legacy I D C S
-  checkSigVerifyWitnessV0 := Sig.refines_opcodeCheckSigVerify_witnessV0 I heq D C K S H
+  checkSigVerifyWitnessV0 := Sig.refines_opcodeCheckSigVerify_witnessV0 I D C K S H
   checkSigVerifyTapscript := Sig.refines_opcodeCheckSigVerify_tapscript I D T C K S R
   checkMultiSigLegacy := Sig.refines_opcodeCheckMultiSig_legacy I D C S
-  checkMultiSigWitnessV0 := Sig.refines_opcodeCheckMultiSig_witnessV0 I heq D C K S H
+  checkMultiSigWitnessV0 := Sig.refines_opcodeCheckMultiSig_witnessV0 I D C K S H
   checkMultiSigTapscript := Sig.refines_opcodeCheckMultiSig_tapscript I
   checkMultiSigVerifyLegacy := Sig.refines_opcodeCheckMultiSigVerify_legacy I D C S
   checkMultiSigVerifyWitnessV0 :=
-    Sig.refines_opcodeCheckMultiSigVerify_witnessV0 I heq D C K S H
+    Sig.refines_opcodeCheckMultiSigVerify_witnessV0 I D C K S H
   checkMultiSigVerifyTapscript := Sig.refines_opcodeCheckMultiSigVerify_tapscript I
-  checkLockTimeVerify := refines_opcodeCheckLockTimeVerify hthreshold I X L
+  checkLockTimeVerify := refines_opcodeCheckLockTimeVerify I X L
   checkSequenceVerify := refines_opcodeCheckSequenceVerify I X L
   checkSigAddTapscript := Sig.refines_opcodeCheckSigAdd I D T C K S R
   checkSigAddNoTaproot := Sig.refines_opcodeCheckSigAdd_noTaproot I

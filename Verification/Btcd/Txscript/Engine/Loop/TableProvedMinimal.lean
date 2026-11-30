@@ -21,7 +21,7 @@ import Txscript.Engine.Sig.Go.CheckSigAddRefinesMinimal
   lock-time handlers under the discourage-NOPs cover only, and the legacy and
   witness v0 multisig handlers and `OP_CHECKSIGADD` in tapscript under
   `PolicyOffMinimal`. The hypotheses are those of the theorems used: the
-  lock-time threshold value and `LockTimeRep`, `HashEqualsSemantics`, the
+  `LockTimeRep`, the
   signature dependencies, the cryptographic and sighash contracts, and the
   extras' `SigRep`, `HashCacheRep` and `TapSigRep`.
 
@@ -232,8 +232,8 @@ variable (I : TokenizerRep GF) (X : ExtrasRep GF)
 hypotheses of the handler theorems, every field of `HandlerTableMinimal`
 holds. -/
 theorem handlerTableMinimal_of_proved (C : ScriptCryptoContracts GF)
-    (hthreshold : txscript.v2.LockTimeThreshold = #(mkRat 500000000 1)) (L : LockTimeRep X)
-    (heq : TxscriptSighash.HashEqualsSemantics) (D : Sig.SigDeps GF) (T : Sig.TapSigDeps GF D)
+    (L : LockTimeRep X)
+    [FuncUnfold bytes.Equal [] bytes.Equal.impl] (D : Sig.SigDeps GF) (T : Sig.TapSigDeps GF D)
     (K : TxscriptSighash.SighashContracts GF) (S : SigRep X) (H : Sig.HashCacheRep S)
     (R : TapSigRep S) :
     HandlerTableMinimal I X S where
@@ -260,12 +260,12 @@ theorem handlerTableMinimal_of_proved (C : ScriptCryptoContracts GF)
   max := refines_opcodeMax_strict I X
   within := refines_opcodeWithin_strict I X
   checkMultiSigLegacy := Sig.refines_opcodeCheckMultiSig_legacy_minimal I D C S
-  checkMultiSigWitnessV0 := Sig.refines_opcodeCheckMultiSig_witnessV0_minimal I heq D C K S H
+  checkMultiSigWitnessV0 := Sig.refines_opcodeCheckMultiSig_witnessV0_minimal I D C K S H
   checkMultiSigVerifyLegacy := Sig.refines_opcodeCheckMultiSigVerify_legacy_minimal I D C S
   checkMultiSigVerifyWitnessV0 :=
-    Sig.refines_opcodeCheckMultiSigVerify_witnessV0_minimal I heq D C K S H
+    Sig.refines_opcodeCheckMultiSigVerify_witnessV0_minimal I D C K S H
   checkSigAddTapscript := Sig.refines_opcodeCheckSigAdd_minimal I D T C K S R
-  checkLockTimeVerify := refines_opcodeCheckLockTimeVerify_strict hthreshold I X L
+  checkLockTimeVerify := refines_opcodeCheckLockTimeVerify_strict I X L
   checkSequenceVerify := refines_opcodeCheckSequenceVerify_strict I X L
 
 end

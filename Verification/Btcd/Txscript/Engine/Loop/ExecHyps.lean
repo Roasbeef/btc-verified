@@ -12,14 +12,13 @@ import Txscript.Taproot.Contracts
   code outside the proved snapshot bodies: the signature and tapscript
   dependencies (`Sig.SigDeps`, which also give the `binary.LittleEndian`
   specifications, and `Sig.TapSigDeps`), the cryptographic and sighash
-  contracts, the hash comparison semantics, the value of
-  `LockTimeThreshold`, the script builder contract `NewEngine`'s callee takes,
-  the `GetStack` contract, and for witness programs the Taproot verification
-  contracts, the `wire.VarIntSerializeSize` contract and the key path's
+  contracts, the script builder contract `NewEngine`'s callee takes, and for
+  witness programs the Taproot verification contracts and the key path's
   signature-parse checks with their agreement with the rule. The
-  `bytes.Equal` contract and the three
-  `standard.go` script-template contracts are proved from their translated
-  bodies and are not fields.
+  `bytes.Equal` contract, the three `standard.go` script-template contracts,
+  `getStack` and `wire.VarIntSerializeSize` are proved from their translated
+  bodies, and `LockTimeThreshold` is a translated constant; none is a
+  field.
 
   Checked claims: none; this module fixes a structure.
 -/
@@ -260,20 +259,12 @@ structure ExecHyps where
   crypto : TxscriptCrypto.ScriptCryptoContracts GF
   /-- The sighash contracts. -/
   sighash : TxscriptSighash.SighashContracts GF
-  /-- Comparison of 32-byte arrays. -/
-  hashEquals : TxscriptSighash.HashEqualsSemantics
-  /-- The value of `LockTimeThreshold`. -/
-  threshold : txscript.v2.LockTimeThreshold = #(mkRat 500000000 1)
   /-- The script builder's state predicate. -/
   builder : Loc → List UInt8 → IProp GF
   /-- The script builder's contract. -/
   builderSpec : Setup.ScriptBuilderContract builder
-  /-- The `GetStack` contract. -/
-  getStack : Setup.GetStackContract (GF := GF)
   /-- The Taproot verification contracts (`verifyWitnessProgram`). -/
   taproot : TxscriptTaproot.TaprootVerifyContracts GF
-  /-- `wire.VarIntSerializeSize`, which the snapshot does not translate. -/
-  varIntSize : Setup.VarIntSerializeSizeContract (GF := GF)
   /-- The key path's signature-parse checks. -/
   ops : Sig.SigOps
   /-- The x-only key parse check is the rule's. -/

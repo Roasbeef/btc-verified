@@ -11,7 +11,7 @@ import Lean
   `Classical.choice`, `Quot.sound`, plus the natively checked `bv_decide`
   certificates that the repository's `Codec` laws record (as in `Audit.lean`).
   The dependencies (`SigDeps`), the crypto and sighash contracts
-  (`ScriptCryptoContracts`, `SighashContracts`, `HashEqualsSemantics`) and
+  (`ScriptCryptoContracts`, `SighashContracts`) and
   the signature and hash cache views (`SigRep`, `HashCacheRep`) are
   parameters, never axioms.
 -/

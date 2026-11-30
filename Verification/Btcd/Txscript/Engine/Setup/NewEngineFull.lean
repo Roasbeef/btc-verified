@@ -50,7 +50,7 @@ import Txscript.Engine.Setup.NewEngineFullFrame
     `LittleEndianUint16Spec`/`LittleEndianUint32Spec`, the `standard.go` and
     `scriptbuilder.go` contracts (`IsScriptHashScriptContract`,
     `IsWitnessProgramScriptContract`, `ExtractWitnessProgramInfoContract`,
-    `ScriptBuilderContract`), `BytesEqualContract`, `HashEqualsSemantics`,
+    `ScriptBuilderContract`), `BytesEqualContract`,
     `ScriptCryptoContracts`, `SighashContracts`;
   * the opcode table (`isOpcodeTable`), the `binary.LittleEndian` variable,
     and a fetcher meeting `FetcherSpec` (a non-`nil` interface);
@@ -208,7 +208,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
     (hExtract : ExtractWitnessProgramInfoContract (GF := GF))
     (builder : Loc → List UInt8 → IProp GF) (hBuilder : ScriptBuilderContract builder)
     (hEqual : BytesEqualContract (GF := GF))
-    (heq : HashEqualsSemantics) (C : TxscriptCrypto.ScriptCryptoContracts GF)
+    [FuncUnfold bytes.Equal [] bytes.Equal.impl] (C : TxscriptCrypto.ScriptCryptoContracts GF)
     (K : SighashContracts GF)
     (pk : GoSlice) (pkBytes : List w8) (m tbl : Loc)
     (tx : _root_.BtcVerified.Tx) (idx : w64) (flags : w32) (sigCache hashCache : Loc)
@@ -761,7 +761,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
             ihave #HpoAll : (ownPrevOuts sl (allPrevOuts spent) : IProp GF) $$ []
             · rw [← hall]; iexact Hfetched'
             wp_auto
-            wp_apply wpNewTxSigHashes heq C K m tx le sl spent hspent $$ [$HtxR $HpoAll $Hle]
+            wp_apply wpNewTxSigHashes C K m tx le sl spent hspent $$ [$HtxR $HpoAll $Hle]
               as %sh ⟨#Hsh, %Hshnn⟩
             wp_join_done
             iexists sl, sh, inputLookups lookup tx

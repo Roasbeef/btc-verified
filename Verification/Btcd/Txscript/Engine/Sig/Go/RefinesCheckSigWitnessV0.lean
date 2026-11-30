@@ -27,8 +27,7 @@ import Txscript.Engine.Sig.Go.HashCacheRep
     (`isP2WPKHProgram`), so the BIP143 sighash commits to it unchanged.
 
   Besides `SigDeps`, `ScriptCryptoContracts` and a `SigRep`, the theorems take
-  the `SighashContracts`, `HashEqualsSemantics` (for `newTxSigHashes`) and a
-  `HashCacheRep` of the signature view.
+  the `SighashContracts` and a `HashCacheRep` of the signature view.
 
   Checked claims:
   * `sigVersion_witnessV0`: the mode of a witness script has signature version
@@ -42,7 +41,7 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8 ScriptCryptoContracts)
-open TxscriptSighash (hasV0Inputs isP2WPKHProgram SighashContracts HashEqualsSemantics)
+open TxscriptSighash (hasV0Inputs isP2WPKHProgram SighashContracts)
 open _root_.BtcVerified.Script (Context ExecState Opcode)
 open _root_.BtcVerified.Script.Interpreter (execute)
 
@@ -164,7 +163,7 @@ of the extras, the dependencies, the crypto and sighash contracts and the
 program (module header). -/
 theorem refines_opcodeCheckSig_witnessV0
     [FuncUnfold txscript.v2.opcodeCheckSig [] txscript.v2.opcodeCheckSig.impl]
-    (heq : HashEqualsSemantics) (D : SigDeps GF) (C : ScriptCryptoContracts GF)
+    [FuncUnfold bytes.Equal [] bytes.Equal.impl] (D : SigDeps GF) (C : ScriptCryptoContracts GF)
     (K : SighashContracts GF) (S : SigRep X) (H : HashCacheRep S) :
     SigHandlerRefines I X (WitnessV0SigCover I S) (WitnessV0SigPre I S)
       txscript.v2.opcodeCheckSig (· = W8 0xac) := by
@@ -194,7 +193,7 @@ theorem refines_opcodeCheckSig_witnessV0
   unfold ownCodeSep
   icases Hcs with ⟨⟨%lcs, Hlcs, %Hlcsv⟩, Htcs⟩
   ihave #Hg := D.globals
-  wp_apply wpOpcodeCheckSigWitnessV0 heq D C K (SigOps.ofSpend sc annex leaf) vm opp dataSl
+  wp_apply wpOpcodeCheckSigWitnessV0 D C K (SigOps.ofSpend sc annex leaf) vm opp dataSl
     F.mode s (S.view F.extra) (S.tx F.extra) (S.spentOutputs F.extra) lcs hcov.taproot
     hcov.program hcov.version hcov.policy (scriptIdx_nonneg hcov.scriptIdxWitness)
     Hlcsv hcs hp2 (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
@@ -276,7 +275,7 @@ theorem refines_opcodeCheckSigVerify_witnessV0
     [FuncUnfold txscript.v2.abstractVerify [] txscript.v2.abstractVerify.impl]
     [FuncUnfold txscript.v2.asBool [] txscript.v2.asBool.impl]
     [txscript.v2.opcode.TypeAssumptions]
-    (heq : HashEqualsSemantics) (D : SigDeps GF) (C : ScriptCryptoContracts GF)
+    [FuncUnfold bytes.Equal [] bytes.Equal.impl] (D : SigDeps GF) (C : ScriptCryptoContracts GF)
     (K : SighashContracts GF) (S : SigRep X) (H : HashCacheRep S) :
     SigHandlerRefines I X (WitnessV0SigCover I S) (WitnessV0SigPre I S)
       txscript.v2.opcodeCheckSigVerify (· = W8 0xad) := by
@@ -307,7 +306,7 @@ theorem refines_opcodeCheckSigVerify_witnessV0
   icases Hcs with ⟨⟨%lcs, Hlcs, %Hlcsv⟩, Htcs⟩
   ihave #Hg := D.globals
   wp_auto
-  wp_apply wpOpcodeCheckSigWitnessV0 heq D C K (SigOps.ofSpend sc annex leaf) vm opp dataSl
+  wp_apply wpOpcodeCheckSigWitnessV0 D C K (SigOps.ofSpend sc annex leaf) vm opp dataSl
     F.mode s (S.view F.extra) (S.tx F.extra) (S.spentOutputs F.extra) lcs hcov.taproot
     hcov.program hcov.version hcov.policy (scriptIdx_nonneg hcov.scriptIdxWitness)
     Hlcsv hcs hp2 (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt)

@@ -26,10 +26,8 @@ import Txscript.Engine.Push.LockTime
   of the represented transaction, whose three conjuncts are steps 5 (same
   kind, not larger) and 6. The stack is left unchanged on success in both.
 
-  `LockTimeThreshold` is an opaque value in the snapshot (Goose does not
-  translate the untyped float constant `5e8`); the theorem takes its value,
-  `mkRat 500000000 1`, as the hypothesis `hthreshold`. Perennial's
-  `UntypedFloatSemantics` then converts it to the `int64` `500000000`.
+  `LockTimeThreshold` is the untyped integer constant `500000000` in the
+  snapshot; its conversion to `int64` is the word `500000000`.
 
   Snapshot bodies unfolded: `opcodeCheckLockTimeVerify`, `verifyLockTime`
   (`Opcode.lean`), `Engine.hasFlag`; through the stack and number triples
@@ -68,13 +66,12 @@ variable [FuncUnfold txscript.v2.MakeScriptNum [] txscript.v2.MakeScriptNum.impl
 variable [FuncUnfold txscript.v2.verifyLockTime [] txscript.v2.verifyLockTime.impl]
 
 /-- `opcodeCheckLockTimeVerify` refines `OP_CHECKLOCKTIMEVERIFY` (`0xb1`) for
-every flag word, given the threshold constant's value and a lock-time view of
-the extras, when the discourage-NOPs bit is clear if the flag is off and the
-data stack's minimal flag is clear if the flag is on. -/
+every flag word, given a lock-time view of the extras, when the
+discourage-NOPs bit is clear if the flag is off and the data stack's minimal
+flag is clear if the flag is on. -/
 theorem refines_opcodeCheckLockTimeVerify
     [FuncUnfold txscript.v2.opcodeCheckLockTimeVerify []
       txscript.v2.opcodeCheckLockTimeVerify.impl]
-    (hthreshold : txscript.v2.LockTimeThreshold = #(mkRat 500000000 1))
     (I : TokenizerRep GF) (X : ExtrasRep GF) (L : LockTimeRep X) :
     HandlerRefines I X
       (fun F _ => (hasFlagBit F.mode.flags flagCheckLockTimeVerify = false →
@@ -175,7 +172,7 @@ theorem refines_opcodeCheckLockTimeVerify
         obtain ⟨rfl, Hnk⟩ := Hn
         have hk := _root_.BtcVerified.Script.ScriptNum.abs_lt_of_read_eq_some hread
         rw [show (8 * 5 - 1 : Nat) = 39 from rfl] at hk
-        rw [hthreshold]
+        simp only [txscript.v2.LockTimeThreshold]
         wp_auto
         wp_if_destruct
         · -- A negative operand.

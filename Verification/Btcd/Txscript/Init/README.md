@@ -69,15 +69,6 @@ Checked claims:
   program to prove them against. The theorem takes them through
   `SigDeps.globals`, `TapSigDeps.globals` and `Setup.ownWitnessGlobals`
   ([findings 13](../../findings.md)).
-* **The lock-time threshold constant.** `LockTimeThreshold` is an opaque
-  value in the snapshot (`TxscriptGoose/Base.lean`), because Goose does not
-  translate the untyped constant `5e8`. `ExecHyps.threshold` assumes it is
-  `500000000`.
-* **Array equality.** `HashEqualsSemantics` says `==` on two `[32]byte` values
-  returns whether they are equal (the Go specification's rule for array
-  comparison). Perennial's semantics class leaves this step unspecified, so
-  the triples that compare hashes take it as a hypothesis
-  (`Sighash/NewTxSigHashes.lean`).
 * **The signature cache.** `checkSignature` is proved with a `nil` cache
   (`wpCheckSignature_nil`); the cache's method is declared in `sigcache.go`,
   which the snapshot does not translate, so its behaviour is the hypothesis

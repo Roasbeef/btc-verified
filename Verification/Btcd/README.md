@@ -74,7 +74,8 @@ The spend-path snapshot covers every top-level declaration of the fork's
 `tokenizer.go`, `script.go`, `sigvalidate.go`, `taproot_verify.go`,
 `sighash.go`, `hashcache.go`, `error.go` and `findanddelete.go`, the whole
 `internal/scriptcrypto` package (`scriptcrypto.go` and `ecdsalax.go`), and the `wire/v2`, `chainhash/v2` and `encoding/hex` declarations
-those name. Goose's declarations are kept verbatim and in order; a
+those name, with the body of `wire.VarIntSerializeSize`, which
+`TxWitness.SerializeSize` calls. Goose's declarations are kept verbatim and in order; a
 declaration is left out only when it names a package with no Lean model here,
 or a left-out declaration, and `TxscriptGoose/Dropped.txt` lists each with the
 name that caused it. The `scriptcrypto` functions that call btcec, secp256k1
@@ -85,11 +86,11 @@ dependency package, `Base` (names, type descriptors, constants), one module of
 function bodies per Go file, and `Types` (structures and per-type
 assumptions); `TxscriptGoose.lean` is the umbrella. [Snapshot](TxscriptGoose.lean) · [Left out](TxscriptGoose/Dropped.txt)
 
-The snapshot is of the fork at `c4632ee`: about 26.8K lines, 251 txscript
+The snapshot is of the fork at `3c13f2c`: about 26.9K lines, 251 txscript
 function bodies and 20 modules, with 38 declarations dropped by the generator
 and listed in `Dropped.txt`. Besides the spend-path files, the generator
-translates the `standard.go`, `pkscript.go` and `taproot.go` declarations the
-spend path calls or names (`SPEND_PATH_DECLS`). Goose rejected nothing. Exactly eight boundary
+translates the `standard.go`, `pkscript.go`, `consensus.go` and `taproot.go`
+declarations the spend path calls or names (`SPEND_PATH_DECLS`). Goose rejected nothing. Exactly eight boundary
 function bodies are absent because they call btcec, secp256k1 or ripemd160:
 `Ripemd160`, `ECDSAPubKeyParses`, `ECDSAVerifyRS`, `SchnorrPubKeyParse`,
 `SchnorrSignatureParse`, `SchnorrVerify`, `TaprootOutputKey` and
@@ -136,6 +137,13 @@ no build was run for this documentation change.
   `removeCodeSeparators`.
 * The hypotheses `SliceInt32Semantics`, `SliceInt32LowSemantics`,
   `VerifyNegSInvariant` and `DoubleHashHContract` no longer exist.
+* `getStack`, `wire.VarIntSerializeSize`, the null-outpoint test of
+  `newTxSigHashes` and `LockTimeThreshold` are proved from the snapshot at
+  `3c13f2c` (`getStackContract_holds`, `varIntSerializeSizeContract_holds`,
+  `wpNewTxSigHashes` through `bytes.Equal`, and the translated constant); the
+  hypotheses `HashEqualsSemantics`, the threshold value, `GetStackContract`
+  and `VarIntSerializeSizeContract` are no longer assumed by the top-level
+  theorems.
 * Opcode handlers ([`Txscript/Engine/`](Txscript/Engine/README.md)): 64 of
   the 69 handlers have a `HandlerRefines` or `HandlerRefinesOn` theorem
   against the rule (18 numeric handlers in `Arith/`, 16 rearrangements and
@@ -175,7 +183,7 @@ no build was run for this documentation change.
 ## The Go-source statement
 
 `newEngine_execute_any` ([`Engine/Loop/ExecWitnessTop.lean`](Txscript/Engine/Loop/ExecWitnessTop.lean))
-states, for the fork at `c4632ee`, that for a spend meeting the assumptions
+states, for the fork at `3c13f2c`, that for a spend meeting the assumptions
 below, `NewEngine` either returns a non-nil error and the Lean rule
 `verifyScript` fails the spend, or returns `nil` and an engine on which
 `vm.Execute()` returns `nil` exactly when `verifyScript` accepts it. The spend
@@ -212,9 +220,6 @@ a field of the structure `ExecHyps`
   * `SigDeps` and `TapSigDeps`: `removeSignature`, `calcSignatureHash` and
     `checkSignature` stated as contracts, `errors.As` on a script `Error` and
     on `errECDSAParse`, and the values of the package variables they name.
-  * `GetStackContract` (`getStack`), `wire.VarIntSerializeSize`,
-    `HashEqualsSemantics` (`==` on two `[32]byte` values), and the value of
-    `LockTimeThreshold` (`500000000`).
   * Package initialisation: the opcode and OP_SUCCESS tables, the tag
     strings, the tweak errors and the signature and Taproot globals
     (`Setup.ownWitnessGlobals`). The snapshot holds no package initialiser
@@ -257,11 +262,9 @@ Not proved:
   would discharge them are in
   [issue #10](https://github.com/Roasbeef/btc-verified/issues/10): the
   cryptographic leaves, the standard-library facts, the caller obligations,
-  the flag conditions, MINIMALDATA on in the loop, `getStack` and
-  `wire.VarIntSerializeSize`, the standing hypotheses (package
-  initialisation, the lock-time threshold constant, array equality, the
-  signature cache), and dropping the unused `ScriptBuilderContract`
-  parameter.
+  the flag conditions, MINIMALDATA on in the loop, the standing hypotheses
+  (package initialisation, the signature cache), and dropping the unused
+  `ScriptBuilderContract` parameter.
 * **The binary.** Nothing here concerns a compiled executable
   ([issue #7](https://github.com/Roasbeef/btc-verified/issues/7)).
 

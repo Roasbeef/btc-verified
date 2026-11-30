@@ -13,9 +13,8 @@ import Lean
   certificates that the repository's `Codec` laws (`BtcVerified.CompactSize`)
   record, which reach statements mentioning the Lean signature hashes, as in
   the sighash audit. The dependencies (`SigDeps`), the crypto contracts
-  (`ScriptCryptoContracts`), the sighash contracts (`SighashContracts`), the
-  `[32]byte` comparison step (`HashEqualsSemantics`) and the signature and
-  hash cache views (`SigRep`, `HashCacheRep`) are parameters, never axioms.
+  (`ScriptCryptoContracts`), the sighash contracts (`SighashContracts`) and
+  the signature and hash cache views (`SigRep`, `HashCacheRep`) are parameters, never axioms.
 -/
 
 open Lean Elab Command in

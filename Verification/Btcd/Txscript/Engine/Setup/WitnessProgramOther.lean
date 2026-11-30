@@ -192,7 +192,8 @@ theorem wpVerifyWitnessProgram_other
         simp only [List.length_singleton, Nat.cast_one]
         rw [show decide (sint.Z (W32 1000) < sint.Z (W32 1)) = false by decide]
         wp_auto
-        wp_apply wpEngineGetStack W.getStack vm minimal _ $$ [$Hst] as %out ⟨Hst, #Hout⟩
+        wp_apply wpEngineGetStack W.getStack vm minimal [stack.getLast?.getD []] (by simp)
+          $$ [$Hst] as %out ⟨Hst, #Hout⟩
         simp only [List.reverse_singleton]
         unfold ownElements
         icases Hout with ⟨%ws2, #Hws2, %Hwsl2, #Hwse⟩

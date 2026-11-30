@@ -1,5 +1,6 @@
 import Txscript.Sighash.Hashcache
 import Txscript.Sighash.WitnessV0
+import Txscript.Engine.StdBytesEqual
 
 /-!
   # The hash cache `newTxSigHashes` builds
@@ -22,11 +23,10 @@ import Txscript.Sighash.WitnessV0
   (`sigHashesV0`) when some input counts as version 0, and that of the
   Taproot triple (`sigHashesV1`) when some input counts as version 1.
 
-  The scan compares a Go `chainhash.Hash` with `==`. Perennial's model of Go
-  does not give array comparison a step (it states only that arrays of
-  comparable elements are comparable), so the triple takes that step as a
-  named hypothesis, `HashEqualsSemantics`: `==` on two `[32]byte` values
-  returns whether they are equal, as the Go specification says.
+  The scan compares the outpoint's hash with the zero hash through
+  `bytes.Equal(outpoint.Hash[:], zeroHash[:])`; the call is the
+  standard-library body, through `bytesEqualContract_proved`
+  (`Engine/StdBytesEqual.lean`).
 
   Checked claims:
   * `wpNewTxSigHashes`: from a represented transaction and fully resolved
@@ -83,20 +83,12 @@ def hasV1Inputs [GooseExts] (body : TxBody) (spent : List TxOut) : Bool :=
 /-- The 32 zero bytes of an unset `chainhash.Hash`. -/
 def zeroHashBytes [GooseExts] : List w8 := List.replicate 32 (W8 0)
 
-/-- `==` on two `[32]byte` values returns whether they are equal (Go
-specification, "Comparison operators": array values are equal if their
-corresponding elements are equal). Perennial's semantics class leaves this
-step unspecified, so it is a hypothesis of the triples that compare hashes. -/
-def HashEqualsSemantics [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] :
-    Prop :=
-  go.IsStrictlyComparable (go.ArrayType 32 go.byte) (GoArray w8 32)
-
 /-- For a Go outpoint related to a Lean one, Go's coinbase test (index
-`0xffffffff` and hash equal to the zero `chainhash.Hash`) is `isNullOutPoint`. -/
+`0xffffffff` and hash bytes equal to the 32 zero bytes) is `isNullOutPoint`. -/
 theorem isNullOutPoint_eq [GooseExts] (vop : wire.v2.OutPoint) (op : OutPoint)
     (h : OutPointRel vop op) :
     isNullOutPoint op = (decide (vop.Index' = W32 4294967295) &&
-      decide (vop.Hash' = (zero_val (GoArray w8 32)))) := by
+      decide (vop.Hash'.arr = zeroHashBytes)) := by
   obtain ⟨⟨arr⟩, idx⟩ := vop
   obtain ⟨hh, hi⟩ := h
   simp only at hh hi
@@ -106,12 +98,12 @@ theorem isNullOutPoint_eq [GooseExts] (vop : wire.v2.OutPoint) (op : OutPoint)
       ⟨fun h => UInt32.toBitVec_inj.mp (h.trans rfl), fun h => h ▸ rfl⟩
     apply Bool.eq_iff_iff.mpr
     simp only [beq_iff_eq, decide_eq_true_eq, hiff]
-  have hz : (zero_val (GoArray w8 32)) = ⟨ofU8 (List.replicate 32 0)⟩ := rfl
+  have hz : zeroHashBytes = ofU8 (List.replicate 32 0) := rfl
   have e2 : (op.txid.bytes == List.replicate 32 0) =
-      decide ((⟨ofU8 op.txid.bytes⟩ : GoArray w8 32) = ⟨ofU8 (List.replicate 32 0)⟩) := by
+      decide (ofU8 op.txid.bytes = ofU8 (List.replicate 32 0)) := by
     have hinj : Function.Injective (ofU8 : List UInt8 → List w8) :=
       List.map_injective_iff.mpr (fun a b h => UInt8.toBitVec_inj.mp h)
-    simp only [GoArray.mk.injEq, hinj.eq_iff]
+    simp only [hinj.eq_iff]
     apply Bool.eq_iff_iff.mpr
     simp only [beq_iff_eq, decide_eq_true_eq]
   rw [isNullOutPoint, e1, e2, hz]
@@ -291,7 +283,7 @@ theorem wpNewTxSigHashes [encoding.binary.ByteOrder.TypeAssumptions]
     [FuncUnfold chainhash.v2.HashH [] chainhash.v2.HashH.impl]
     [FuncUnfold wire.v2.WriteTxOut [] wire.v2.WriteTxOut.impl]
     [FuncUnfold wire.v2.WriteVarBytes [] wire.v2.WriteVarBytes.impl]
-    (heq : HashEqualsSemantics)
+    [FuncUnfold bytes.Equal [] bytes.Equal.impl]
     (C : ScriptCryptoContracts GF) (K : SighashContracts GF) (m : Loc) (tx : Tx)
     (le : encoding.binary.littleEndian) (sl : GoSlice) (spent : List TxOut)
     (hspent : spent.length = tx.body.inputs.val.length) :
@@ -309,7 +301,6 @@ theorem wpNewTxSigHashes [encoding.binary.ByteOrder.TypeAssumptions]
   wp_auto
   rename_i iv_ptr
   irename : (iv_ptr ↦ zero_val w64 : IProp GF) => iv
-  have : go.IsStrictlyComparable (go.ArrayType 32 go.byte) (GoArray w8 32) := heq
   ihave %Hlen := ownSlice_len $$ Hins
   ihave %Hplen := ownSlice_len $$ Hps
   have hpl : ps.length = ins.length := by
@@ -361,14 +352,30 @@ theorem wpNewTxSigHashes [encoding.binary.ByteOrder.TypeAssumptions]
       rw [ite_eq_left ⟨Hn.1, live⟩]
       wp_apply wp_load_slice_index v.TxIn' (sint.Z n) ins DFrac.discard p Hn.1 $$ [] as -
       · iframe Hins; ipureintro; exact hp
-      wp_join (v := #(isNullOutPoint inp.prevout)) at (if: _ then _ else #false) with [outpoint]
+      imod (typedPointsto_dfractional _ _).dfractional_persist _ $$ outpoint with #outpoint
+      wp_join (v := #(isNullOutPoint inp.prevout)) at (if: _ then _ else #false) with [iv]
       · by_cases hI : vi.PreviousOutPoint'.Index' = W32 4294967295
         · rw [decide_eq_true hI]
           wp_auto
-          wp_pures
+          ihave ⟨#Hoh, -⟩ := OutPoint_fields _ vi.PreviousOutPoint' _ $$ outpoint
+          have hhl : vi.PreviousOutPoint'.Hash'.arr.length = 32 := by
+            rw [Hvi.1.1]; simp [ofU8, inp.prevout.txid.property]
+          ihave #Hs1 := slice_array_dq (GF := GF) _ 32 vi.PreviousOutPoint'.Hash' DFrac.discard
+            (by omega) $$ Hoh
+          ihave #Hs0 := slice_array_dq (GF := GF) _ 32 (zero_val (GoArray w8 32)) DFrac.discard
+            (by decide) $$ zeroHash
+          simp only [slice_full_array]
+          wp_apply (TxscriptEngine.bytesEqualContract_proved (GF := GF)
+            (slice.mk (structFieldRef wire.v2.OutPoint go!"Hash" outpoint_ptr) (W64 32) (W64 32))
+            (slice.mk zeroHash_ptr (W64 32) (W64 32)) DFrac.discard DFrac.discard
+            vi.PreviousOutPoint'.Hash'.arr (zero_val (GoArray w8 32)).arr) $$ [] as -
+          · isplitl
+            · iexact Hs1
+            · iexact Hs0
           iframe
           ipureintro
           rw [isNullOutPoint_eq _ _ Hvi.1, decide_eq_true hI, Bool.true_and]
+          rfl
         · rw [decide_eq_false hI]
           wp_auto
           iframe

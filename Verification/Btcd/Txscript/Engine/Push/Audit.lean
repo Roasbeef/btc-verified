@@ -11,8 +11,7 @@ import Lean
   lifting lemmas and the helper triples of `Engine/Push/` against the
   repository's allowlist: `propext`, `Classical.choice`, `Quot.sound`. Go
   semantics (type assumptions, `FuncUnfold`), the
-  crypto contracts, the `LockTimeThreshold` value and the `LockTimeRep`
-  interface are hypotheses of each theorem, never axioms.
+  crypto contracts and the `LockTimeRep` interface are hypotheses of each theorem, never axioms.
 -/
 
 open Lean Elab Command in
