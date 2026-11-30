@@ -183,7 +183,8 @@ theorem dispatchCover_loop (P : SpendParams) (sc : SpendContext) (hsc : P.sc = s
           policy := hpol
           minimal := hdmin
           prevOut := hpo }
-      have hbud : Sig.TapBudgetFits (tokenizerRep GF) (X := extrasRep GF sc) { F with tok := F.tok.next.2 } ctx s1 :=
+      have hbud : Sig.TapBudgetFits (tokenizerRep GF) (X := extrasRep GF sc)
+          { F with tok := F.tok.next.2 } ctx s1 :=
         tapBudgetFits_of_count hf.inv hc
       have hif : IfModeAgrees F.mode := by
         unfold IfModeAgrees MinimalIfStrict
