@@ -68,6 +68,7 @@ theorem stack_fields (l : Loc) (v : txscript.v2.stack) (dq : DFrac) :
 end stack
 
 section engine
+local notation "engineField" => structFieldRef txscript.v2.Engine
 variable [txscript.v2.stack.TypeAssumptions] [txscript.v2.ScriptTokenizer.TypeAssumptions]
 variable [wire.v2.MsgTx.TypeAssumptions] [txscript.v2.Engine.TypeAssumptions]
 variable [txscript.v2.ScriptFlags.TypeAssumptions]
@@ -76,29 +77,29 @@ variable [txscript.v2.ScriptFlags.TypeAssumptions]
 noncomputable instance Engine_typed_pointsto :
     TypedPointsto (GF := GF) txscript.v2.Engine where
   typedPointstoDef l v dq := iprop(
-    "flags" ∷ typedPointsto (structFieldRef txscript.v2.Engine go!"flags" l) v.flags' dq ∗
-    "tx" ∷ typedPointsto (structFieldRef txscript.v2.Engine go!"tx" l) v.tx' dq ∗
-    "txIdx" ∷ typedPointsto (structFieldRef txscript.v2.Engine go!"txIdx" l) v.txIdx' dq ∗
-    "version" ∷ typedPointsto (structFieldRef txscript.v2.Engine go!"version" l) v.version' dq ∗
-    "bip16" ∷ typedPointsto (structFieldRef txscript.v2.Engine go!"bip16" l) v.bip16' dq ∗
-    "sigCache" ∷ typedPointsto (structFieldRef txscript.v2.Engine go!"sigCache" l) v.sigCache' dq ∗
-    "hashCache" ∷ typedPointsto (structFieldRef txscript.v2.Engine go!"hashCache" l) v.hashCache' dq ∗
-    "prevOuts" ∷ typedPointsto (structFieldRef txscript.v2.Engine go!"prevOuts" l) v.prevOuts' dq ∗
-    "scripts" ∷ typedPointsto (structFieldRef txscript.v2.Engine go!"scripts" l) v.scripts' dq ∗
-    "scriptIdx" ∷ typedPointsto (structFieldRef txscript.v2.Engine go!"scriptIdx" l) v.scriptIdx' dq ∗
-    "opcodeIdx" ∷ typedPointsto (structFieldRef txscript.v2.Engine go!"opcodeIdx" l) v.opcodeIdx' dq ∗
-    "lastCodeSep" ∷ typedPointsto (structFieldRef txscript.v2.Engine go!"lastCodeSep" l) v.lastCodeSep' dq ∗
-    "tokenizer" ∷ typedPointsto (structFieldRef txscript.v2.Engine go!"tokenizer" l) v.tokenizer' dq ∗
-    "savedFirstStack" ∷ typedPointsto (structFieldRef txscript.v2.Engine go!"savedFirstStack" l) v.savedFirstStack' dq ∗
-    "dstack" ∷ typedPointsto (structFieldRef txscript.v2.Engine go!"dstack" l) v.dstack' dq ∗
-    "astack" ∷ typedPointsto (structFieldRef txscript.v2.Engine go!"astack" l) v.astack' dq ∗
-    "condStack" ∷ typedPointsto (structFieldRef txscript.v2.Engine go!"condStack" l) v.condStack' dq ∗
-    "numOps" ∷ typedPointsto (structFieldRef txscript.v2.Engine go!"numOps" l) v.numOps' dq ∗
-    "witnessVersion" ∷ typedPointsto (structFieldRef txscript.v2.Engine go!"witnessVersion" l) v.witnessVersion' dq ∗
-    "witnessProgram" ∷ typedPointsto (structFieldRef txscript.v2.Engine go!"witnessProgram" l) v.witnessProgram' dq ∗
-    "inputAmount" ∷ typedPointsto (structFieldRef txscript.v2.Engine go!"inputAmount" l) v.inputAmount' dq ∗
-    "taprootCtx" ∷ typedPointsto (structFieldRef txscript.v2.Engine go!"taprootCtx" l) v.taprootCtx' dq ∗
-    "stepCallback" ∷ typedPointsto (structFieldRef txscript.v2.Engine go!"stepCallback" l) v.stepCallback' dq ∗
+    "flags" ∷ typedPointsto (engineField go!"flags" l) v.flags' dq ∗
+    "tx" ∷ typedPointsto (engineField go!"tx" l) v.tx' dq ∗
+    "txIdx" ∷ typedPointsto (engineField go!"txIdx" l) v.txIdx' dq ∗
+    "version" ∷ typedPointsto (engineField go!"version" l) v.version' dq ∗
+    "bip16" ∷ typedPointsto (engineField go!"bip16" l) v.bip16' dq ∗
+    "sigCache" ∷ typedPointsto (engineField go!"sigCache" l) v.sigCache' dq ∗
+    "hashCache" ∷ typedPointsto (engineField go!"hashCache" l) v.hashCache' dq ∗
+    "prevOuts" ∷ typedPointsto (engineField go!"prevOuts" l) v.prevOuts' dq ∗
+    "scripts" ∷ typedPointsto (engineField go!"scripts" l) v.scripts' dq ∗
+    "scriptIdx" ∷ typedPointsto (engineField go!"scriptIdx" l) v.scriptIdx' dq ∗
+    "opcodeIdx" ∷ typedPointsto (engineField go!"opcodeIdx" l) v.opcodeIdx' dq ∗
+    "lastCodeSep" ∷ typedPointsto (engineField go!"lastCodeSep" l) v.lastCodeSep' dq ∗
+    "tokenizer" ∷ typedPointsto (engineField go!"tokenizer" l) v.tokenizer' dq ∗
+    "savedFirstStack" ∷ typedPointsto (engineField go!"savedFirstStack" l) v.savedFirstStack' dq ∗
+    "dstack" ∷ typedPointsto (engineField go!"dstack" l) v.dstack' dq ∗
+    "astack" ∷ typedPointsto (engineField go!"astack" l) v.astack' dq ∗
+    "condStack" ∷ typedPointsto (engineField go!"condStack" l) v.condStack' dq ∗
+    "numOps" ∷ typedPointsto (engineField go!"numOps" l) v.numOps' dq ∗
+    "witnessVersion" ∷ typedPointsto (engineField go!"witnessVersion" l) v.witnessVersion' dq ∗
+    "witnessProgram" ∷ typedPointsto (engineField go!"witnessProgram" l) v.witnessProgram' dq ∗
+    "inputAmount" ∷ typedPointsto (engineField go!"inputAmount" l) v.inputAmount' dq ∗
+    "taprootCtx" ∷ typedPointsto (engineField go!"taprootCtx" l) v.taprootCtx' dq ∗
+    "stepCallback" ∷ typedPointsto (engineField go!"stepCallback" l) v.stepCallback' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -112,32 +113,33 @@ noncomputable instance Engine_into_val_typed :
 /-- An `Engine` points-to is its fields' points-tos (at the same fraction). -/
 theorem Engine_fields (l : Loc) (v : txscript.v2.Engine) (dq : DFrac) :
     typedPointsto (GF := GF) l v dq ⊢
-      typedPointsto (structFieldRef txscript.v2.Engine go!"flags" l) v.flags' dq ∗
-      typedPointsto (structFieldRef txscript.v2.Engine go!"tx" l) v.tx' dq ∗
-      typedPointsto (structFieldRef txscript.v2.Engine go!"txIdx" l) v.txIdx' dq ∗
-      typedPointsto (structFieldRef txscript.v2.Engine go!"version" l) v.version' dq ∗
-      typedPointsto (structFieldRef txscript.v2.Engine go!"bip16" l) v.bip16' dq ∗
-      typedPointsto (structFieldRef txscript.v2.Engine go!"sigCache" l) v.sigCache' dq ∗
-      typedPointsto (structFieldRef txscript.v2.Engine go!"hashCache" l) v.hashCache' dq ∗
-      typedPointsto (structFieldRef txscript.v2.Engine go!"prevOuts" l) v.prevOuts' dq ∗
-      typedPointsto (structFieldRef txscript.v2.Engine go!"scripts" l) v.scripts' dq ∗
-      typedPointsto (structFieldRef txscript.v2.Engine go!"scriptIdx" l) v.scriptIdx' dq ∗
-      typedPointsto (structFieldRef txscript.v2.Engine go!"opcodeIdx" l) v.opcodeIdx' dq ∗
-      typedPointsto (structFieldRef txscript.v2.Engine go!"lastCodeSep" l) v.lastCodeSep' dq ∗
-      typedPointsto (structFieldRef txscript.v2.Engine go!"tokenizer" l) v.tokenizer' dq ∗
-      typedPointsto (structFieldRef txscript.v2.Engine go!"savedFirstStack" l) v.savedFirstStack' dq ∗
-      typedPointsto (structFieldRef txscript.v2.Engine go!"dstack" l) v.dstack' dq ∗
-      typedPointsto (structFieldRef txscript.v2.Engine go!"astack" l) v.astack' dq ∗
-      typedPointsto (structFieldRef txscript.v2.Engine go!"condStack" l) v.condStack' dq ∗
-      typedPointsto (structFieldRef txscript.v2.Engine go!"numOps" l) v.numOps' dq ∗
-      typedPointsto (structFieldRef txscript.v2.Engine go!"witnessVersion" l) v.witnessVersion' dq ∗
-      typedPointsto (structFieldRef txscript.v2.Engine go!"witnessProgram" l) v.witnessProgram' dq ∗
-      typedPointsto (structFieldRef txscript.v2.Engine go!"inputAmount" l) v.inputAmount' dq ∗
-      typedPointsto (structFieldRef txscript.v2.Engine go!"taprootCtx" l) v.taprootCtx' dq ∗
-      typedPointsto (structFieldRef txscript.v2.Engine go!"stepCallback" l) v.stepCallback' dq := by
+      typedPointsto (engineField go!"flags" l) v.flags' dq ∗
+      typedPointsto (engineField go!"tx" l) v.tx' dq ∗
+      typedPointsto (engineField go!"txIdx" l) v.txIdx' dq ∗
+      typedPointsto (engineField go!"version" l) v.version' dq ∗
+      typedPointsto (engineField go!"bip16" l) v.bip16' dq ∗
+      typedPointsto (engineField go!"sigCache" l) v.sigCache' dq ∗
+      typedPointsto (engineField go!"hashCache" l) v.hashCache' dq ∗
+      typedPointsto (engineField go!"prevOuts" l) v.prevOuts' dq ∗
+      typedPointsto (engineField go!"scripts" l) v.scripts' dq ∗
+      typedPointsto (engineField go!"scriptIdx" l) v.scriptIdx' dq ∗
+      typedPointsto (engineField go!"opcodeIdx" l) v.opcodeIdx' dq ∗
+      typedPointsto (engineField go!"lastCodeSep" l) v.lastCodeSep' dq ∗
+      typedPointsto (engineField go!"tokenizer" l) v.tokenizer' dq ∗
+      typedPointsto (engineField go!"savedFirstStack" l) v.savedFirstStack' dq ∗
+      typedPointsto (engineField go!"dstack" l) v.dstack' dq ∗
+      typedPointsto (engineField go!"astack" l) v.astack' dq ∗
+      typedPointsto (engineField go!"condStack" l) v.condStack' dq ∗
+      typedPointsto (engineField go!"numOps" l) v.numOps' dq ∗
+      typedPointsto (engineField go!"witnessVersion" l) v.witnessVersion' dq ∗
+      typedPointsto (engineField go!"witnessProgram" l) v.witnessProgram' dq ∗
+      typedPointsto (engineField go!"inputAmount" l) v.inputAmount' dq ∗
+      typedPointsto (engineField go!"taprootCtx" l) v.taprootCtx' dq ∗
+      typedPointsto (engineField go!"stepCallback" l) v.stepCallback' dq := by
   rw [typedPointsto_unseal_eq]
   dsimp only [typedPointstoDef]
-  iintro ⟨⟨H0, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, H16, H17, H18, H19, H20, H21, H22, -⟩, -⟩
+  iintro ⟨⟨H0, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11,
+    H12, H13, H14, H15, H16, H17, H18, H19, H20, H21, H22, -⟩, -⟩
   iframe
 
 end engine

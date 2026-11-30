@@ -12,9 +12,8 @@ import BtcVerified.Script.Spend.ScriptCheck
 
   * `wpNewEngine_invalidIndex`: for an index outside the inputs of a
     represented transaction, `NewEngine` returns a `nil` engine and a
-    non-`nil` error. The Lean rule fails such a spend as well
-    (`scriptCheck_of_length_le_index`, for the non-negative indices it
-    names).
+    non-`nil` error. The Lean rule fails an index naming no input as well
+    (`scriptCheck_of_length_le_index`).
   * `wpNewEngine_emptyScripts`: for a valid index whose input has an empty
     scriptSig and an empty scriptPubKey, `NewEngine` returns a `nil` engine
     and a non-`nil` error; `verifyScript_nil_nil` shows the Lean rule fails
@@ -83,7 +82,8 @@ theorem wpNewEngine_invalidIndex (pk : GoSlice) (m : Loc) (tx : _root_.BtcVerifi
     (hidx : sint.Z idx < 0 ∨ tx.body.inputs.val.length ≤ sint.Z idx) :
     {{ (ownMsgTx m tx : IProp GF) }}
       (newEngineCall pk m idx flags sigCache hashCache amount fetcher)
-    {{ (err : GoInterface), RET (PairV #(null : Loc) #err); (⌜err ≠ interface.nil⌝ : IProp GF) }} := by
+    {{ (err : GoInterface), RET (PairV #(null : Loc) #err);
+        (⌜err ≠ interface.nil⌝ : IProp GF) }} := by
   unfold newEngineCall
   wp_start as #Htx
   unfold ownMsgTx
@@ -119,7 +119,8 @@ theorem wpNewEngine_emptyScripts (pk : GoSlice) (m : Loc) (tx : _root_.BtcVerifi
     (hsig : inp.scriptSig.code.val = []) :
     {{ (ownMsgTx m tx ∗ pk ↦*□ ([] : List w8) : IProp GF) }}
       (newEngineCall pk m idx flags sigCache hashCache amount fetcher)
-    {{ (err : GoInterface), RET (PairV #(null : Loc) #err); (⌜err ≠ interface.nil⌝ : IProp GF) }} := by
+    {{ (err : GoInterface), RET (PairV #(null : Loc) #err);
+        (⌜err ≠ interface.nil⌝ : IProp GF) }} := by
   unfold newEngineCall
   wp_start as ⟨#Htx, #Hpk⟩
   unfold ownMsgTx
