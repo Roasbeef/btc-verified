@@ -5,7 +5,7 @@ import Txscript.Engine.Setup.EngineStruct
 
   For a Taproot spend, `verifyWitnessProgram` allocates the taproot
   execution context with `newTaprootExecutionCtx(int32(witness.SerializeSize()))`
-  (`engine.go`, fork commit `520cb47`), which returns a pointer to
+  (`engine.go`, fork commit `b544d11`), which returns a pointer to
   `taprootExecutionCtx{codeSepPos: blankCodeSepValue, sigOpsBudget:
   sigOpsDelta + inputWitnessSize}`; the method then writes its `annex`,
   `tapLeafHash` and `mustSucceed` fields. This file states the struct

@@ -29,7 +29,7 @@ open github_com.btcsuite.btcd
 
 namespace TxscriptSighash
 
-open TxscriptCrypto _root_.BtcVerified _root_.BtcVerified.Serialize
+open TxscriptCrypto _root_.BtcLean _root_.BtcLean.Serialize
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
@@ -45,7 +45,7 @@ variable [wire.v2.MsgTx.TypeAssumptions] [io.Writer.TypeAssumptions]
 `to` represents to the writer and returns `nil`. -/
 theorem wpWriteTxOut [FuncUnfold wire.v2.WriteTxOut [] wire.v2.WriteTxOut.impl]
     (K : SighashContracts GF) (ii : GoInterfaceOk) (S : List w8 → IProp GF) (bs : List w8)
-    (pver ver : w32) (pto : Loc) (out : _root_.BtcVerified.TxOut) (q : DFrac) :
+    (pver ver : w32) (pto : Loc) (out : _root_.BtcLean.TxOut) (q : DFrac) :
     {{ writeSpec GF ii S ∗ S bs ∗ txOutAt (GF := GF) q pto out }}
       (App (App (App (App (Val #(functions wire.v2.WriteTxOut []))
         (Val #(interface.ok ii))) (Val #pver)) (Val #ver)) (Val #pto))
@@ -69,7 +69,7 @@ theorem wpWriteTxOut [FuncUnfold wire.v2.WriteTxOut [] wire.v2.WriteTxOut.impl]
 outpoint `op` points to (related to `lop`) and returns `nil`. -/
 theorem wpWriteOutPoint [FuncUnfold wire.v2.WriteOutPoint [] wire.v2.WriteOutPoint.impl]
     (K : SighashContracts GF) (ii : GoInterfaceOk) (S : List w8 → IProp GF) (bs : List w8)
-    (pver ver : w32) (op : Loc) (v : wire.v2.OutPoint) (lop : _root_.BtcVerified.OutPoint)
+    (pver ver : w32) (op : Loc) (v : wire.v2.OutPoint) (lop : _root_.BtcLean.OutPoint)
     (q : DFrac) (hrel : OutPointRel v lop) :
     {{ writeSpec GF ii S ∗ S bs ∗ op ↦{q} v }}
       (App (App (App (App (Val #(functions wire.v2.WriteOutPoint []))
@@ -99,7 +99,7 @@ theorem wpWriteVarBytes [FuncUnfold wire.v2.WriteVarBytes [] wire.v2.WriteVarByt
       (App (App (App (Val #(functions wire.v2.WriteVarBytes []))
         (Val #(interface.ok ii))) (Val #pver)) (Val #sl))
     {{ RET #interface.nil;
-        S (bs ++ ofU8 (_root_.BtcVerified.Script.Sighash.serializeScriptCode (toU8 d))) ∗
+        S (bs ++ ofU8 (_root_.BtcLean.Script.Sighash.serializeScriptCode (toU8 d))) ∗
         sl ↦*{dq} d }} := by
   wp_start as ⟨#Hw, HS, Hsl⟩
   wp_auto

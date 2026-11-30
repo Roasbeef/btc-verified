@@ -1,4 +1,4 @@
-import BtcVerified.Consensus.Activation.LockTime
+import BtcLean.Consensus.Activation.LockTime
 import Tests.TransactionFixtures
 /-!
   # Height activation through absolute finality
@@ -11,7 +11,7 @@ import Tests.TransactionFixtures
 
 namespace Tests.ActivationHeight
 
-open BtcVerified Consensus Tests.TransactionFixtures
+open BtcLean Consensus Tests.TransactionFixtures
 
 set_option linter.hashCommand false
 

@@ -6,7 +6,7 @@ import Txscript.Tokenizer.State
   # Engine helpers of the signature opcodes
 
   Triples for the two small engine methods the signature handlers call
-  (`engine.go`, commit `bfb9708`):
+  (`engine.go`, commit `adf3176`):
 
   * `vm.subScript()`, `vm.scripts[vm.scriptIdx][vm.lastCodeSep:]`: given
     read-only ownership of `scripts`, its elements and the running script's

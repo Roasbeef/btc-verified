@@ -13,7 +13,7 @@ import Txscript.Engine.Setup.NewEngineFullFrame
 
   `wpNewEngine` is the triple of the translated `NewEngine(scriptPubKey, tx,
   txIdx, flags, sigCache, hashCache, inputAmount, prevOutFetcher)` (snapshot
-  of fork commit `520cb47`) against the Lean rule, for an index naming input
+  of fork commit `b544d11`) against the Lean rule, for an index naming input
   `inp` of a represented transaction. It walks the whole body in order: the
   empty-scripts check, the engine struct and the flag checks, the P2SH
   push-only check (setting `vm.bip16`), the script list and its size and
@@ -180,15 +180,15 @@ and `stepCallback` fields (the latter `nil`), the engine representation for
 the rule's initial state once both fields are given back, the capacity of the
 `scripts` slice, its two elements holding the scriptSig and scriptPubKey
 bytes, a non-`nil` tokenizer field and no saved stack. -/
-noncomputable def ownStarted (vm : Loc) (sc : _root_.BtcVerified.Script.SpendContext)
-    (F : EngineFrame TokenizerState ExtrasState) (ctx : _root_.BtcVerified.Script.Context)
+noncomputable def ownStarted (vm : Loc) (sc : _root_.BtcLean.Script.SpendContext)
+    (F : EngineFrame TokenizerState ExtrasState) (ctx : _root_.BtcLean.Script.Context)
     (sig : List UInt8) (pkBytes : List w8) : IProp GF :=
   iprop(engineField go!"version" vm ↦ F.mode.version ∗
     engineField go!"stepCallback" vm ↦ func.nil ∗
     (engineField go!"version" vm ↦ F.mode.version -∗
       engineField go!"stepCallback" vm ↦ func.nil -∗
       ownEngine (tokenizerRep GF) (extrasRep GF sc) vm F ctx
-        (_root_.BtcVerified.Script.ExecState.initial [] 0)) ∗
+        (_root_.BtcLean.Script.ExecState.initial [] 0)) ∗
     ownSliceCap GoSlice F.extra.sig.scripts (DFrac.own 1) ∗
     (∃ s1 s2 : GoSlice, ⌜F.extra.sig.scriptList = [s1, s2]⌝ ∗ s1 ↦*□ ofU8 sig ∗
       s2 ↦*□ pkBytes) ∗
@@ -211,16 +211,16 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
     [FuncUnfold bytes.Equal [] bytes.Equal.impl] (C : TxscriptCrypto.ScriptCryptoContracts GF)
     (K : SighashContracts GF)
     (pk : GoSlice) (pkBytes : List w8) (m tbl : Loc)
-    (tx : _root_.BtcVerified.Tx) (idx : w64) (flags : w32) (sigCache hashCache : Loc)
+    (tx : _root_.BtcLean.Tx) (idx : w64) (flags : w32) (sigCache hashCache : Loc)
     (amount : w64) (ii : GoInterfaceOk)
-    (lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut)
-    (le : encoding.binary.littleEndian) (inp : _root_.BtcVerified.TxIn)
-    (spent : List _root_.BtcVerified.TxOut)
+    (lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut)
+    (le : encoding.binary.littleEndian) (inp : _root_.BtcLean.TxIn)
+    (spent : List _root_.BtcLean.TxOut)
     (hspent : spent.length = tx.body.inputs.val.length) (hagree : FetcherAgrees lookup tx spent)
     (hpos : 0 ≤ sint.Z idx) (hinp : tx.body.inputs.val[(sint.Z idx).toNat]? = some inp)
     (hsiglen : inp.scriptSig.code.val.length < 2 ^ 31)
     (hamount : amount =
-      (⟨spent, (sint.Z idx).toNat, tx⟩ : _root_.BtcVerified.Script.SpendContext).amount.toBitVec)
+      (⟨spent, (sint.Z idx).toNat, tx⟩ : _root_.BtcLean.Script.SpendContext).amount.toBitVec)
     (hpol : PolicyOff flags)
     (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true) :
     {{ (ownMsgTx m tx ∗ pk ↦*□ pkBytes ∗ isOpcodeTable tbl ∗ FetcherSpec ii lookup ∗
@@ -228,7 +228,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
         globalAddr encoding.binary.LittleEndian ↦□ le : IProp GF) }}
       (newEngineCall pk m idx flags sigCache hashCache amount (interface.ok ii))
     {{ (vmp : Loc) (err : GoInterface), RET (PairV #vmp #err);
-        (⌜err ≠ interface.nil ∧ ∃ e, _root_.BtcVerified.Script.verifyScript (flagsOf flags)
+        (⌜err ≠ interface.nil ∧ ∃ e, _root_.BtcLean.Script.verifyScript (flagsOf flags)
           ⟨spent, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val (toU8 pkBytes)
           (tx.inputWitness (sint.Z idx).toNat) = .error e⌝ ∨
         ⌜err = interface.nil⌝ ∗ ∃ F, ⌜NewEngineFrame flags inp.scriptSig.code.val pkBytes
@@ -249,7 +249,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
   have hk : (sint.Z idx).toNat < ins.length := by omega
   obtain ⟨p, hp⟩ : ∃ p, ins[(sint.Z idx).toNat]? = some p := ⟨_, List.getElem?_eq_getElem hk⟩
   obtain ⟨w, hw⟩ : ∃ w, tx.witnesses[(sint.Z idx).toNat]? = some w :=
-    ⟨_, List.getElem?_eq_getElem (by rw [BtcVerified.Tx.length_witnesses]; exact hk')⟩
+    ⟨_, List.getElem?_eq_getElem (by rw [BtcLean.Tx.length_witnesses]; exact hk')⟩
   ihave Hinp := BigSepL.bigSepL_lookup (Φ := fun _ x => (ownTxIn (GF := GF) x.1 x.2.1 x.2.2))
     (i := (sint.Z idx).toNat) (x := (p, inp, w))
     (by simp [List.getElem?_zip_eq_some, hp, hinp, hw]) $$ Hinputs
@@ -325,8 +325,8 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
   have hsigL : (ofU8 inp.scriptSig.code.val).length < 2 ^ 31 := by
     simpa [TxscriptCrypto.ofU8] using hsiglen
   by_cases hbad : hasFlagBit flags (W32 1) = true ∧
-      _root_.BtcVerified.Script.isPayToScriptHash (toU8 pkBytes) = true ∧
-      _root_.BtcVerified.Script.isPushOnly inp.scriptSig.code.val = false
+      _root_.BtcLean.Script.isPayToScriptHash (toU8 pkBytes) = true ∧
+      _root_.BtcLean.Script.isPushOnly inp.scriptSig.code.val = false
   · obtain ⟨hb1, hsh, hpo⟩ := hbad
     wp_apply wpHasFlag vm_ptr _ (W32 1) $$ [Hvf] as Hvf
     · iexact Hvf
@@ -352,7 +352,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
     exact verifyScript_p2sh_notPushOnly hb1 _ _ hsh hpo
   wp_join (iprop(engineField go!"flags" vm_ptr ↦ flags ∗
       engineField go!"bip16" vm_ptr ↦ (hasFlagBit flags (W32 1) &&
-        _root_.BtcVerified.Script.isPayToScriptHash (toU8 pkBytes)) ∗
+        _root_.BtcLean.Script.isPayToScriptHash (toU8 pkBytes)) ∗
       scriptPubKey_ptr ↦ pk ∗ scriptSig_ptr ↦ vi.SignatureScript' : IProp GF))
     at next with [Hvf HvB16 scriptPubKey scriptSig] as ⟨Hvf, HvB16, scriptPubKey, scriptSig⟩
   · wp_apply wpHasFlag vm_ptr _ (W32 1) $$ [Hvf] as Hvf
@@ -364,7 +364,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
     · wp_auto
       wp_apply hIsSH pk pkBytes DFrac.discard $$ [$Hpk] as -
       rw [goIsScriptHash_eq]
-      cases hsh : _root_.BtcVerified.Script.isPayToScriptHash (toU8 pkBytes)
+      cases hsh : _root_.BtcLean.Script.isPayToScriptHash (toU8 pkBytes)
       · wp_auto
         simp only [Bool.and_false]
         wp_join_done
@@ -375,7 +375,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
         wp_auto
         rw [FuncUnfold.func_unfold (f := txscript.v2.IsPushOnlyScript) (type_args := [])]
         wp_apply wpIsPushOnlyScript le16 le32 tbl _ _ hsigL $$ [$Htbl $Hsig]
-        have hpo : _root_.BtcVerified.Script.isPushOnly inp.scriptSig.code.val = true := by
+        have hpo : _root_.BtcLean.Script.isPushOnly inp.scriptSig.code.val = true := by
           by_contra h
           exact hbad ⟨hb1, hsh, by simpa using h⟩
         rw [hsigU, ← isPushOnly_eq_token, hpo]
@@ -396,15 +396,15 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
   ihave HI : iprop(∃ (n : w64) (cur : GoSlice),
       "i" ∷ i_ptr ↦ n ∗ "scr" ∷ scr_ptr ↦ cur ∗
       "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ 2 ∧ ∀ k s, k < (sint.Z n).toNat → L[k]? = some s →
-        s.length ≤ 10000 ∧ (_root_.BtcVerified.Script.Token.tokenize s).isSome⌝)
+        s.length ≤ 10000 ∧ (_root_.BtcLean.Script.Token.tokenize s).isSome⌝)
     $$ [i scr]
   · iexists (W64 0), _
     iframe
     ipureintro
     refine ⟨by decide, by decide, fun k s hk => absurd hk (by simp)⟩
   have hfail : ∀ (k : Nat) (s : List UInt8), L[k]? = some s →
-      (10000 < s.length ∨ _root_.BtcVerified.Script.Token.tokenize s = none) →
-      ∃ e, _root_.BtcVerified.Script.verifyScript (flagsOf flags)
+      (10000 < s.length ∨ _root_.BtcLean.Script.Token.tokenize s = none) →
+      ∃ e, _root_.BtcLean.Script.verifyScript (flagsOf flags)
         ⟨spent, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val (toU8 pkBytes)
         (tx.inputWitness (sint.Z idx).toNat) = .error e := by
     intro k s hk hbad
@@ -567,7 +567,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
     have hsig31 : (ofU8 inp.scriptSig.code.val).length < 2 ^ 31 := hsigL
     by_cases hwerr : hasFlagBit flags (W32 4096) = true ∧
         buildOutcome (hasFlagBit flags (W32 1) &&
-          _root_.BtcVerified.Script.isPayToScriptHash (toU8 pkBytes))
+          _root_.BtcLean.Script.isPayToScriptHash (toU8 pkBytes))
           inp.scriptSig.code.val (toU8 pkBytes)
           (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) = .error ()
     · have hwerr0 := hwerr
@@ -603,7 +603,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
     have hfb : flagBip16 = W32 1 := rfl
     wp_join (iprop(engineField go!"flags" vm_ptr ↦ flags ∗
         engineField go!"bip16" vm_ptr ↦ (hasFlagBit flags (W32 1) &&
-          _root_.BtcVerified.Script.isPayToScriptHash (toU8 pkBytes)) ∗
+          _root_.BtcLean.Script.isPayToScriptHash (toU8 pkBytes)) ∗
         scriptSig_ptr ↦ vi.SignatureScript' ∗ scriptPubKey_ptr ↦ pk ∗
         tx_ptr ↦ m ∗ txIdx_ptr ↦ idx ∗
         ownWitnessFields vm_ptr (recordedProgram flags inp.scriptSig.code.val (toU8 pkBytes)
@@ -634,7 +634,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
           $$ [$Htbl $Hsig $Hpk $HvB16 $HvWV $HvWP] as %err ⟨HvB16, Hw⟩
         rw [hsigB]
         simp only [ite_true]
-        cases ho : buildOutcome (true && _root_.BtcVerified.Script.isPayToScriptHash (toU8 pkBytes))
+        cases ho : buildOutcome (true && _root_.BtcLean.Script.isPayToScriptHash (toU8 pkBytes))
             inp.scriptSig.code.val (toU8 pkBytes) (!(tx.inputWitness (sint.Z idx).toNat).isEmpty)
           with
         | error u => exact absurd ⟨hW, by rw [hb1t]; exact ho⟩ hwerr
@@ -681,7 +681,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
       split <;> omega
     generalize hrec : recordedProgram flags inp.scriptSig.code.val (toU8 pkBytes)
       (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) = rec_
-    wp_join (iprop(∃ (po : GoSlice) (hc : Loc) (entries : List (Option _root_.BtcVerified.TxOut)),
+    wp_join (iprop(∃ (po : GoSlice) (hc : Loc) (entries : List (Option _root_.BtcLean.TxOut)),
         engineField go!"prevOuts" vm_ptr ↦ po ∗ engineField go!"hashCache" vm_ptr ↦ hc ∗
         ownPrevOuts po entries ∗ Sig.ownHashCache hc tx spent ∗
         ownWitnessFields vm_ptr rec_ ∗ tx_ptr ↦ m ∗ txIdx_ptr ↦ idx ∗
@@ -828,7 +828,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
       { flags := flags
         version := W16 0
         bip16 := hasFlagBit flags (W32 1) &&
-          _root_.BtcVerified.Script.isPayToScriptHash (toU8 pkBytes)
+          _root_.BtcLean.Script.isPayToScriptHash (toU8 pkBytes)
         scriptIdx := if inp.scriptSig.code.val = [] then W64 1 else W64 0
         witnessVersion := wvv
         witnessProgram := wsl
@@ -864,7 +864,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
     have hsv : F.mode.sigVersion = .base := by
       have hne : ¬ ((if inp.scriptSig.code.val = [] then W64 1 else W64 0) =
           (if (hasFlagBit flags (W32 1) &&
-            _root_.BtcVerified.Script.isPayToScriptHash (toU8 pkBytes)) then W64 3
+            _root_.BtcLean.Script.isPayToScriptHash (toU8 pkBytes)) then W64 3
             else W64 2)) := by
         split <;> split <;> decide
       simp only [EngineMode.sigVersion, F, md, ne_eq, not_true_eq_false, ite_false]
@@ -896,7 +896,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
         unfold recordedProgram
         simp only [hW, ↓reduceIte]
         change buildOutcome (hasFlagBit flags flagBip16 &&
-          _root_.BtcVerified.Script.isPayToScriptHash (toU8 pkBytes)) _ _ _ = _
+          _root_.BtcLean.Script.isPayToScriptHash (toU8 pkBytes)) _ _ _ = _
         split
         · rename_i o ho; rw [ho]
         · rename_i u ho; exact absurd ⟨hW', ho⟩ hwerr
@@ -951,7 +951,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
       exact ⟨Htnn, rfl⟩
     iintro HvVer HvStep
     · unfold ownEngine
-      simp only [F, md, _root_.BtcVerified.Script.ExecState.initial]
+      simp only [F, md, _root_.BtcLean.Script.ExecState.initial]
       isplitl [Hvf HvVer HvB16 HvSI HvWV HvWP HvTap]
       · unfold ownMode
         iframe

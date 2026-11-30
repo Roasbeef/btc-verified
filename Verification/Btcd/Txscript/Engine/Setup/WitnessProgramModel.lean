@@ -8,7 +8,7 @@ import Txscript.Tokenizer.OpSuccess
   # `verifyWitnessProgram` in the Lean rule's vocabulary
 
   `goWitnessOutcome` is the fork's `Engine.verifyWitnessProgram` (`engine.go`,
-  fork commit `520cb47`) read as a pure function of what it inspects, in Go's
+  fork commit `b544d11`) read as a pure function of what it inspects, in Go's
   order of checks and with the three DISCOURAGE policy flags off: the TAPROOT
   flag, the witness version and program, whether the program came from a
   P2SH redeem script, the witness (bottom element first), the data stack the
@@ -55,7 +55,7 @@ import Txscript.Tokenizer.OpSuccess
 -/
 
 namespace Perennial.TxscriptEngine.Setup
-open _root_.BtcVerified _root_.BtcVerified.Script
+open _root_.BtcLean _root_.BtcLean.Script
 open Perennial.TxscriptTaproot (parseFieldsSpec goScriptPath_iff)
 
 /-- The element limits checked on the stack a witness program sets up: for

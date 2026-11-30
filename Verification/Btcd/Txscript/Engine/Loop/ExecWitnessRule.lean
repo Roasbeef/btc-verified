@@ -22,9 +22,9 @@ set_option linter.unusedSectionVars false
 namespace Perennial
 open TxscriptCrypto (toU8 ofU8)
 open TxscriptTokenizer (TokenizerState)
-open _root_.BtcVerified.Script (Context ExecState SpendContext castToBool Token Flags
+open _root_.BtcLean.Script (Context ExecState SpendContext castToBool Token Flags
   SignatureChecker SigVersion)
-open _root_.BtcVerified.Script.Interpreter (run step)
+open _root_.BtcLean.Script.Interpreter (run step)
 
 namespace TxscriptEngine
 namespace Exec
@@ -33,11 +33,11 @@ open Setup (ExtrasState extrasChecker)
 
 /-- The numbers 1 to 16 encode as their one byte. -/
 theorem encode_small {k : Nat} (h1 : 1 ≤ k) (h16 : k ≤ 16) :
-    _root_.BtcVerified.Script.ScriptNum.encode (k : Int) = [UInt8.ofNat k] := by
-  unfold _root_.BtcVerified.Script.ScriptNum.encode
+    _root_.BtcLean.Script.ScriptNum.encode (k : Int) = [UInt8.ofNat k] := by
+  unfold _root_.BtcLean.Script.ScriptNum.encode
   rw [show (k : Int).natAbs = k from rfl,
-    _root_.BtcVerified.Script.ScriptNum.magnitudeBytes_of_ne_zero (by omega),
-    show k / 256 = 0 by omega, _root_.BtcVerified.Script.ScriptNum.magnitudeBytes_zero]
+    _root_.BtcLean.Script.ScriptNum.magnitudeBytes_of_ne_zero (by omega),
+    show k / 256 = 0 by omega, _root_.BtcLean.Script.ScriptNum.magnitudeBytes_zero]
   have hk : (UInt8.ofNat (k % 256)).toNat < 128 := by
     rw [show k % 256 = k by omega]
     simp; omega
@@ -50,11 +50,11 @@ program on top of the version push and the input stack; the version push has
 at most one byte and is true exactly when the version is not 0. -/
 theorem runScript_witnessProgram_bottom (flags : Flags) (checker : SignatureChecker)
     {script : List UInt8} {v : Nat} {p : List UInt8}
-    (h : _root_.BtcVerified.Script.witnessProgram? script = some (v, p))
+    (h : _root_.BtcLean.Script.witnessProgram? script = some (v, p))
     {stack : List (List UInt8)} (hroom : stack.length < 999) :
     ∃ x, runScript flags checker script stack = .ok (p :: x :: stack) ∧ x.length ≤ 1 ∧
       castToBool x = decide (v ≠ 0) := by
-  unfold _root_.BtcVerified.Script.witnessProgram? at h
+  unfold _root_.BtcLean.Script.witnessProgram? at h
   rcases script with _ | ⟨op, _ | ⟨size, program⟩⟩
   · cases h
   · cases h
@@ -86,7 +86,7 @@ theorem runScript_witnessProgram_bottom (flags : Flags) (checker : SignatureChec
         simp [Token.lengthFieldSize, ne 0x4c (by decide), ne 0x4d (by decide),
           ne 0x4e (by decide)]
       have field :
-          _root_.BtcVerified.Serialize.decodeBitVecLE (Token.lengthFieldSize size) program =
+          _root_.BtcLean.Serialize.decodeBitVecLE (Token.lengthFieldSize size) program =
           some (0, program) := by
         rw [hfield]; rfl
       simp [Token.read, field, Token.directPushLength, hsz, show program.length ≤ 75 by omega]
@@ -99,15 +99,15 @@ theorem runScript_witnessProgram_bottom (flags : Flags) (checker : SignatureChec
           .ok (program :: first :: stack) := by
       intro first s1 hs1 hst halt hcond
       unfold runScript
-      rw [_root_.BtcVerified.Script.Interpreter.run_cons_of_read _ hread1, hs1]
+      rw [_root_.BtcLean.Script.Interpreter.run_cons_of_read _ hread1, hs1]
       simp only
-      rw [_root_.BtcVerified.Script.Interpreter.run_cons_of_read _ hread2,
-        _root_.BtcVerified.Script.Interpreter.step_push (by simp only; omega)
+      rw [_root_.BtcLean.Script.Interpreter.run_cons_of_read _ hread2,
+        _root_.BtcLean.Script.Interpreter.step_push (by simp only; omega)
         (by simp only; omega) (by simp [hcond]) (by simp [hst, halt]; omega)]
-      simp [_root_.BtcVerified.Script.Interpreter.run_nil, hcond, hst, Except.map]
+      simp [_root_.BtcLean.Script.Interpreter.run_nil, hcond, hst, Except.map]
     rcases hop with h0 | h0
     · subst h0
-      refine ⟨[], hrun [] _ (_root_.BtcVerified.Script.Interpreter.step_push (by decide)
+      refine ⟨[], hrun [] _ (_root_.BtcLean.Script.Interpreter.step_push (by decide)
         (by simp) rfl (by simp [ExecState.initial]; omega)) rfl rfl rfl, by simp, ?_⟩
       subst hv
       simp [castToBool]
@@ -144,10 +144,10 @@ empty scriptSig. -/
 theorem native_of_checks {flags : Flags} {sig pk : List UInt8}
     {witness : List (List UInt8)} {v : Nat} {p : List UInt8}
     (hc : NewEngineChecks flags sig pk witness false (some (v, p))) :
-    _root_.BtcVerified.Script.witnessProgram? pk = some (v, p) ∧ sig = [] := by
+    _root_.BtcLean.Script.witnessProgram? pk = some (v, p) ∧ sig = [] := by
   have h := (buildOutcome_of_checks hc).2
   unfold Setup.buildOutcome at h
-  cases hpk : _root_.BtcVerified.Script.witnessProgram? pk with
+  cases hpk : _root_.BtcLean.Script.witnessProgram? pk with
   | some info =>
     rw [hpk] at h
     simp only at h
@@ -175,8 +175,8 @@ theorem nested_of_checks {flags : Flags} {sc : SpendContext} {sig pk : List UInt
     (hc : NewEngineChecks flags sig pk witness true (some (v, p)))
     {st0 : List (List UInt8)}
     (h0 : runScript flags (sc.signatureChecker none none) sig [] = .ok st0) :
-    ∃ redeem, st0 = [redeem] ∧ _root_.BtcVerified.Script.witnessProgram? redeem = some (v, p) ∧
-      sig = _root_.BtcVerified.Script.pushEncoding redeem := by
+    ∃ redeem, st0 = [redeem] ∧ _root_.BtcLean.Script.witnessProgram? redeem = some (v, p) ∧
+      sig = _root_.BtcLean.Script.pushEncoding redeem := by
   obtain ⟨hw, hbo⟩ := buildOutcome_of_checks hc
   have hb' := hc.bip16Eq
   rw [hb'] at hbo
@@ -187,10 +187,10 @@ theorem nested_of_checks {flags : Flags} {sc : SpendContext} {sig pk : List UInt
     ((eval_eq_runScript flags (sc.signatureChecker none none) [] hc.sigSize).trans h0)
   subst heq
   have hrl' := Setup.length_of_witnessProgram? hwr
-  have hpush : _root_.BtcVerified.Script.pushEncoding redeem =
+  have hpush : _root_.BtcLean.Script.pushEncoding redeem =
       UInt8.ofNat redeem.length :: redeem := by
-    simp [_root_.BtcVerified.Script.pushEncoding, show redeem.length < 0x4c by omega]
-  have hd := _root_.BtcVerified.Script.Interpreter.eval_directPush (flags := flags)
+    simp [_root_.BtcLean.Script.pushEncoding, show redeem.length < 0x4c by omega]
+  have hd := _root_.BtcLean.Script.Interpreter.eval_directPush (flags := flags)
     (sigVersion := .base) (checker := sc.signatureChecker none none) (validationWeight := 0)
     (data := redeem) (stack := []) (by omega) (by simp)
   rw [← hpush, ← hsig, eval_eq_runScript _ _ _ hc.sigSize, h0] at hd
@@ -252,8 +252,8 @@ theorem okB_runWitnessScript (flags : Flags) (sv : SigVersion) (chk : SignatureC
     rcases h with rfl | h
     · simp [SigVersion.isPreTapscript]
     · simp; omega
-  unfold Setup.runWitnessScript _root_.BtcVerified.Script.eval
-    _root_.BtcVerified.Script.evalState
+  unfold Setup.runWitnessScript _root_.BtcLean.Script.eval
+    _root_.BtcLean.Script.evalState
   rw [ite_eq_right hs]
   cases run ⟨flags, sv, chk, script⟩ script (ExecState.initial st w) with
   | error e => rfl
@@ -350,7 +350,7 @@ theorem outcome_run_tap {script : List UInt8} {st : List (List UInt8)}
     (h : Setup.goWitnessOutcome taproot v p b16 wit stack keyOk = .run script st (some (a, l, w))) :
     v = 1 ∧ p.length = 32 ∧ b16 = false ∧ taproot = true ∧
       (Token.tokenize script).isSome = true ∧ st.length ≤ 1000 ∧ script ∈ wit ∧
-      w = _root_.BtcVerified.Script.witnessSerializedSize wit + 50 := by
+      w = _root_.BtcLean.Script.witnessSerializedSize wit + 50 := by
   unfold Setup.goWitnessOutcome at h
   by_cases hv : v = 0
   · subst hv
@@ -365,15 +365,15 @@ theorem outcome_run_tap {script : List UInt8} {st : List (List UInt8)}
       by_cases hw : wit = []
       · simp [hw] at h
       rw [ite_eq_right hw] at h
-      have hmem : ∀ e, e ∈ (_root_.BtcVerified.Script.Taproot.stripAnnex wit).reverse →
+      have hmem : ∀ e, e ∈ (_root_.BtcLean.Script.Taproot.stripAnnex wit).reverse →
           e ∈ wit := by
         intro e he
         have he' := List.mem_reverse.mp he
-        unfold _root_.BtcVerified.Script.Taproot.stripAnnex at he'
+        unfold _root_.BtcLean.Script.Taproot.stripAnnex at he'
         split at he'
         · exact List.mem_of_mem_dropLast he'
         · exact he'
-      rcases hr : (_root_.BtcVerified.Script.Taproot.stripAnnex wit).reverse with
+      rcases hr : (_root_.BtcLean.Script.Taproot.stripAnnex wit).reverse with
         _ | ⟨c, _ | ⟨s, inputs⟩⟩ <;> rw [hr] at h hmem
       · cases h
       · simp only at h; split_ifs at h
@@ -398,19 +398,19 @@ clean-stack check of the script's run under witness v0 or under tapscript
 theorem verdict_of_outcome (P : SpendParams) (b16 : Bool) {v : Nat} {p : List UInt8}
     (stack : List (List UInt8)) {keyOk : List UInt8 → Bool}
     (hkey : ∀ sig, keyOk sig =
-      (match P.sc.checkSchnorrSignature (_root_.BtcVerified.Script.Taproot.annex? P.witness)
+      (match P.sc.checkSchnorrSignature (_root_.BtcLean.Script.Taproot.annex? P.witness)
           none sig p with
         | .ok () => true
         | .error _ => false))
     (hver : P.verdict =
-      okB (_root_.BtcVerified.Script.verifyWitnessProgram P.flags P.sc P.witness v p b16)) :
+      okB (_root_.BtcLean.Script.verifyWitnessProgram P.flags P.sc P.witness v p b16)) :
     match Setup.goWitnessOutcome P.flags.taproot v p b16 P.witness stack keyOk with
     | .reject => P.verdict = false
     | .run script st none => P.verdict = finishClean
         (run ⟨P.flags, .witnessV0, P.sc.signatureChecker none none, script⟩ script
           (ExecState.initial st 0))
     | .run script st (some (annex, leaf, w)) =>
-        ∃ h : _root_.BtcVerified.Hash256, h.bytes = leaf ∧ P.verdict = finishClean
+        ∃ h : _root_.BtcLean.Hash256, h.bytes = leaf ∧ P.verdict = finishClean
           (run ⟨P.flags, .tapscript, P.sc.signatureChecker annex (some h), script⟩ script
             (ExecState.initial st w))
     | _ => P.verdict = true := by

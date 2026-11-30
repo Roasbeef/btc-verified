@@ -8,11 +8,11 @@ context reaches the caller’s return address in finitely many instruction
 steps. The last step fetches and executes the RET encoding. Register x10 contains exactly 0 or 1, equal to the existing
 `TxBody.isLockTimeSatisfied` verdict. The only memory change is the
 eight-byte argument spill at `sp + 40`. The theorem covers every input
-slice satisfying the heap representation, with no separate proof bound. [Headline theorem](../../../BtcVerified/Impl/Btcd/RiscV/Proof.lean) · [Machine and ABI assumptions](architecture.md)
+slice satisfying the heap representation, with no separate proof bound. [Headline theorem](../../../BtcLean/Impl/Btcd/RiscV/Proof.lean) · [Machine and ABI assumptions](architecture.md)
 
 ## Rebuild and verify
 
-Run the build and proof replay from the btc-verified root with Go and elan installed.
+Run the build and proof replay from the btclean root with Go and elan installed.
 
 ```sh
 lake exe cache get
@@ -36,7 +36,7 @@ supply its absolute path with `--elf`. [Replay](replay/) · [Extraction checks](
 | Symbol | `github.com/btcsuite/btcd/blockchain.IsFinalizedTransaction`, entry `0x2f0d50`, exclusive end `0x2f0df2`, file offset `0x2e0d50` |
 | Symbol SHA-256 | `e05e6856d27b7b0ce59c4f06b2e837bf01282e8503d7b6aa17aab9db4fea4e9e`, 162 bytes, 50 instructions (19 compressed) |
 
-The same ELF contains the tokenizer, separator handler, and Go runtime code. For a short write-barrier buffer, Lean starts at the reservation entry, checks the capacity branch and 23 register spills, then follows the ABI thunk to the flush body entry. The theorem specifies the stack writes and saved return PC. From flush entry, the [discard path](../../../BtcVerified/Impl/Btcd/RiscV/FlushDiscard.lean) resets the cursor and returns. The [ordinary path](../../../BtcVerified/Impl/Btcd/RiscV/FlushSystemStack.lean) reaches the linked system-stack routine with its function argument. On each represented runtime stack the linked switch reaches the callback. With sufficient stack the callback passes the current processor to `runtime.wbBufFlush1`. A separate processor theorem reaches the branch on its computed word count with threshold 512 and exact frame and register state. Its caller still owes cursor validity; heap writes and the retry remain open. [Processor prefix](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkPrefix.lean) · [Flush branch](../../../BtcVerified/Impl/Btcd/RiscV/BarrierFlush.lean#L122) · [Short-buffer theorem](../../../BtcVerified/Impl/Btcd/RiscV/BarrierFlush.lean#L87) · [Script VM proof](../ScriptVM/README.md#one-byte-returns-and-gos-write-barrier)
+The same ELF contains the tokenizer, separator handler, and Go runtime code. For a short write-barrier buffer, Lean starts at the reservation entry, checks the capacity branch and 23 register spills, then follows the ABI thunk to the flush body entry. The theorem specifies the stack writes and saved return PC. From flush entry, the [discard path](../../../BtcLean/Impl/Btcd/RiscV/FlushDiscard.lean) resets the cursor and returns. The [ordinary path](../../../BtcLean/Impl/Btcd/RiscV/FlushSystemStack.lean) reaches the linked system-stack routine with its function argument. On each represented runtime stack the linked switch reaches the callback. With sufficient stack the callback passes the current processor to `runtime.wbBufFlush1`. A separate processor theorem reaches the branch on its computed word count with threshold 512 and exact frame and register state. Its caller still owes cursor validity; heap writes and the retry remain open. [Processor prefix](../../../BtcLean/Impl/Btcd/RiscV/FlushWorkPrefix.lean) · [Flush branch](../../../BtcLean/Impl/Btcd/RiscV/BarrierFlush.lean#L122) · [Short-buffer theorem](../../../BtcLean/Impl/Btcd/RiscV/BarrierFlush.lean#L87) · [Script VM proof](../ScriptVM/README.md#one-byte-returns-and-gos-write-barrier)
 
 To check an existing executable or regenerate the Lean image declarations, pass the absolute path. The extractor compares the generated files by default. Use `--write` to replace those files with the authenticated images.
 
@@ -82,7 +82,7 @@ branch at +648 with no additional writes. With x9 zero, the linked exit
 calls `runtime.(*gcWork).putObjBatch` at `0x3fba0`. The guest maps that
 symbol from the pinned ELF and stops before its first instruction; the
 callee's effects remain open.
-[Replay](onebyte/flush.go) · [Branch theorem](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkPrefix.lean) · [Reset theorem](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkThroughReset.lean) · [Shading theorem](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkShadeBranch.lean) · [Zero path](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkZeroShade.lean) · [Exit call](../../../BtcVerified/Impl/Btcd/RiscV/FlushWorkZeroExit.lean)
+[Replay](onebyte/flush.go) · [Branch theorem](../../../BtcLean/Impl/Btcd/RiscV/FlushWorkPrefix.lean) · [Reset theorem](../../../BtcLean/Impl/Btcd/RiscV/FlushWorkThroughReset.lean) · [Shading theorem](../../../BtcLean/Impl/Btcd/RiscV/FlushWorkShadeBranch.lean) · [Zero path](../../../BtcLean/Impl/Btcd/RiscV/FlushWorkZeroShade.lean) · [Exit call](../../../BtcLean/Impl/Btcd/RiscV/FlushWorkZeroExit.lean)
 
 The `tokenizer` driver replays the concrete `02 aa bb` direct-push branch
 from `Next+206` to +244. It checks both frame stores, cursor three, exact
@@ -94,7 +94,7 @@ epilogue. A Lean theorem composes the disabled path from the represented
 width branch through RET. An entry theorem derives those post-store readbacks
 from initial values and separation. The bridge
 from final heap fields to the independent token remains open.
-[Replay](tokenizer/direct_push.go) · [Cursor theorem](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectPayload.lean) · [Barrier theorem](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectBarrierChoice.lean) · [Entry readbacks](../../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectReadbacks.lean)
+[Replay](tokenizer/direct_push.go) · [Cursor theorem](../../../BtcLean/Impl/Btcd/RiscV/TokenizerDirectPayload.lean) · [Barrier theorem](../../../BtcLean/Impl/Btcd/RiscV/TokenizerDirectBarrierChoice.lean) · [Entry readbacks](../../../BtcLean/Impl/Btcd/RiscV/TokenizerDirectReadbacks.lean)
 
 ## Check the strict boundary independently
 
@@ -107,7 +107,7 @@ go -C Verification/Btcd/RiscV run ./finality "$elf"
 go -C Verification/Btcd/RiscV run ./successscan "$elf"
 ```
 
-The `successscan` driver runs the linked opcode map initializer on an empty, preallocated 128-slot table. For each of its 87 assignments, it checks the byte hash at `mapassign +96`, the table pointer and exact two writes at +282, then resumes the same guest VM through key copy and publication. On the first insertion, it also checks the empty-group branch at +604 and all eight stack writes from +282. It then checks lane-zero vacancy selection, 112 available growth slots, and unchanged memory at +820. The same guest execution reaches the first `typedmemmove` call with its key type, destination and source, exactly two stack writes, and unchanged map heap before the callee. It then resumes all 87 insertions and runs every complete one-byte script on the resulting heap. With the fixture's seed, opcodes `0x54` and `0x89` have the same seven-bit tag, `0x49`. The linked comparison rejects the former and accepts the latter. The driver changes `memequal8+12` from `SLTIU x10,x5,1` to `ADDI x10,x0,1` and reruns the same input and heap. The scanner now returns true for `0x54`. The `negative` command applies the same change to the Lean image and checks that the proof fails at byte equality. [Initializer checkpoints](successscan/initialize.go) · [Vacancy theorem](../../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignVacancy.lean) · [Copy-call theorem](../../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignSlot.lean) · [Nonempty replay](successscan/nonempty.go) · [Equality theorem](../../../BtcVerified/Impl/Btcd/RiscV/SuccessProbeKey.lean)
+The `successscan` driver runs the linked opcode map initializer on an empty, preallocated 128-slot table. For each of its 87 assignments, it checks the byte hash at `mapassign +96`, the table pointer and exact two writes at +282, then resumes the same guest VM through key copy and publication. On the first insertion, it also checks the empty-group branch at +604 and all eight stack writes from +282. It then checks lane-zero vacancy selection, 112 available growth slots, and unchanged memory at +820. The same guest execution reaches the first `typedmemmove` call with its key type, destination and source, exactly two stack writes, and unchanged map heap before the callee. It then resumes all 87 insertions and runs every complete one-byte script on the resulting heap. With the fixture's seed, opcodes `0x54` and `0x89` have the same seven-bit tag, `0x49`. The linked comparison rejects the former and accepts the latter. The driver changes `memequal8+12` from `SLTIU x10,x5,1` to `ADDI x10,x0,1` and reruns the same input and heap. The scanner now returns true for `0x54`. The `negative` command applies the same change to the Lean image and checks that the proof fails at byte equality. [Initializer checkpoints](successscan/initialize.go) · [Vacancy theorem](../../../BtcLean/Impl/Btcd/RiscV/SuccessAssignVacancy.lean) · [Copy-call theorem](../../../BtcLean/Impl/Btcd/RiscV/SuccessAssignSlot.lean) · [Nonempty replay](successscan/nonempty.go) · [Equality theorem](../../../BtcLean/Impl/Btcd/RiscV/SuccessProbeKey.lean)
 
 The first insertion replay also executes the authenticated
 `internal/runtime/maps.typedmemmove` wrapper to the first instruction of
@@ -122,7 +122,7 @@ zero remaining length and return frame. The guest then checks the linked
 `runtime.typedmemmove` epilogue to the wrapper return address with no new
 stores; a Lean theorem composes that path. The backward address-order theorem
 is separate and was not exercised by this fixture. The wrapper and map
-insertion returns remain open. [Wrapper theorem](../../../BtcVerified/Impl/Btcd/RiscV/SuccessTypedCopy.lean) · [Typed-copy return](../../../BtcVerified/Impl/Btcd/RiscV/SuccessTypedCopyReturn.lean) · [Guest checkpoint](successscan/initialize.go)
+insertion returns remain open. [Wrapper theorem](../../../BtcLean/Impl/Btcd/RiscV/SuccessTypedCopy.lean) · [Typed-copy return](../../../BtcLean/Impl/Btcd/RiscV/SuccessTypedCopyReturn.lean) · [Guest checkpoint](successscan/initialize.go)
 
 The negative control changes the signed branch from `BLT x6,x7` to
 `BGE x7,x6` in a temporary image and updates its decode annotation.
@@ -136,6 +136,6 @@ the original returns 0 and the altered function returns 1.
 
 The project's `lake build` checks the theorem and axiom audit using the
 checked-in image declarations. The artifact replay also checks those declarations
-against the pinned ELF. The proof uses btc-verified's Lean toolchain and
+against the pinned ELF. The proof uses btclean's Lean toolchain and
 imports the same word contract and Bitcoin rule as the Goose experiment.
-[ELF bytes](../../../BtcVerified/Impl/Btcd/RiscV/Image.lean) · [Source-level proof](../README.md)
+[ELF bytes](../../../BtcLean/Impl/Btcd/RiscV/Image.lean) · [Source-level proof](../README.md)

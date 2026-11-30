@@ -21,7 +21,7 @@ import Tests.ScriptSpend.ScriptVectors
 
 namespace Tests.ScriptSpend
 
-open BtcVerified BtcVerified.Script Tests.ScriptInterpreter
+open BtcLean BtcLean.Script Tests.ScriptInterpreter
 
 /-- One row: JSON index, witness (if an array was given), amount, scriptSig,
 scriptPubKey, flags, expected result. -/

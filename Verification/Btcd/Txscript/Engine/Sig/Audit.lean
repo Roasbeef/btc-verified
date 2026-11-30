@@ -12,7 +12,7 @@ import Lean
   allowlist: `propext`, `Classical.choice`, `Quot.sound`. Only
   `sigLink_ofSpend` and `sigLink_ofSpend_of_ne_tapscript` mention the Lean
   signature hashes, whose `Codec` instances carry the repository's natively
-  checked `bv_decide` certificates (`BtcVerified.CompactSize`, on the
+  checked `bv_decide` certificates (`BtcLean.CompactSize`, on the
   `AGENTS.md` allowlist); they alone are allowed those, as in the sighash
   audit. The policy flags,
   the frame links, the mode correspondence and the checker link are

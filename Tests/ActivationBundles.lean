@@ -1,4 +1,4 @@
-import BtcVerified.Consensus.Activation.Finality
+import BtcLean.Consensus.Activation.Finality
 import Tests.TransactionFixtures
 /-!
   # Combined requirements and clock refinement examples
@@ -10,7 +10,7 @@ import Tests.TransactionFixtures
 
 namespace Tests.ActivationBundles
 
-open BtcVerified Consensus Tests.TransactionFixtures
+open BtcLean Consensus Tests.TransactionFixtures
 
 set_option linter.hashCommand false
 

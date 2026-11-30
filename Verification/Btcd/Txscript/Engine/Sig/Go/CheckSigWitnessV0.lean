@@ -6,7 +6,7 @@ import Txscript.Engine.Sig.Go.VerifySegwitV0
 
   `wpOpcodeCheckSigWitnessV0`: with a version 0 witness program and no
   taproot context, the translated `opcodeCheckSig` (`opcode.go`, commit
-  `bfb9708`) on a data stack holding `s.stack` returns nil exactly when the
+  `adf3176`) on a data stack holding `s.stack` returns nil exactly when the
   Go-order model `Sig.checkSig ops env s` succeeds, and then the data stack
   holds the model's new stack; otherwise a non-nil error. `ops` is any
   instantiation whose ECDSA fields are the Lean functions the Go calls compute
@@ -39,7 +39,7 @@ open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8 ScriptCryptoContracts)
 open TxscriptSighash (ownPrevOuts allPrevOuts hasV0Inputs isP2WPKHProgram witnessScriptCode
   SighashContracts)
-open _root_.BtcVerified.Script (ExecState)
+open _root_.BtcLean.Script (ExecState)
 
 namespace TxscriptEngine
 namespace Sig
@@ -105,7 +105,7 @@ theorem wpOpcodeCheckSigWitnessV0
     [FuncUnfold bytes.Equal [] bytes.Equal.impl] (D : SigDeps GF) (C : ScriptCryptoContracts GF)
     (K : SighashContracts GF) (ops : SigOps)
     (vm opp : Loc) (dataSl : GoSlice) (m : EngineMode) (s : ExecState) (v : SigView)
-    (tx : _root_.BtcVerified.Tx) (spent : List _root_.BtcVerified.TxOut) (lcs : w64)
+    (tx : _root_.BtcLean.Tx) (spent : List _root_.BtcLean.TxOut) (lcs : w64)
     (htap : m.taprootCtx = null) (hprog : m.witnessProgram ≠ slice.nil)
     (hwv : m.witnessVersion = W64 0)
     (hpol : PolicyOff m.flags) (hsi : 0 ≤ sint.Z m.scriptIdx)
@@ -113,17 +113,17 @@ theorem wpOpcodeCheckSigWitnessV0
     (hlcs2 : SigEnv.lastCodeSep s ≤ v.scriptBytes.length)
     (hp2wpkh : isP2WPKHProgram (v.scriptBytes.drop (SigEnv.lastCodeSep s)) = false)
     (hidx : 0 ≤ sint.Z v.txIdx) (hidx2 : (sint.Z v.txIdx).toNat < tx.body.inputs.val.length)
-    (outs : List (Option _root_.BtcVerified.TxOut))
+    (outs : List (Option _root_.BtcLean.TxOut))
     (houts : v.hashCache = null → outs = allPrevOuts spent)
     (hspent : spent.length = tx.body.inputs.val.length)
     (hv0 : hasV0Inputs tx.body spent = true)
     (hsmall : s.stack.length < 2 ^ 30)
-    (hP : ∀ pk, ops.ecdsaPubKeyParses pk = (_root_.BtcVerified.Secp256k1.parseSec1 pk).isSome)
+    (hP : ∀ pk, ops.ecdsaPubKeyParses pk = (_root_.BtcLean.Secp256k1.parseSec1 pk).isSome)
     (hS : ops.ecdsaSignatureParses = laxSignatureParses)
     (hV : ∀ pk sig hash, ops.ecdsaVerify pk sig hash =
-      _root_.BtcVerified.Secp256k1.Ecdsa.verifyEncoded false pk sig hash)
+      _root_.BtcLean.Secp256k1.Ecdsa.verifyEncoded false pk sig hash)
     (hW : ∀ code ht, ops.witnessV0Sighash code ht =
-      some (_root_.BtcVerified.Script.Sighash.witnessV0 code (UInt64.ofBitVec v.inputAmount) tx
+      some (_root_.BtcLean.Script.Sighash.witnessV0 code (UInt64.ofBitVec v.inputAmount) tx
         (sint.Z v.txIdx).toNat ht).bytes) :
     {{ (ownMode vm m ∗ ownDStack vm m s.stack ∗ engineField go!"lastCodeSep" vm ↦ lcs ∗
         ownSigView vm m v ∗ engineField go!"scripts" vm ↦ v.scripts ∗
@@ -321,17 +321,17 @@ theorem wpOpcodeCheckSigWitnessV0
         simp only [Bool.false_eq_true, ↓reduceIte, e1, SigEnv.subScript, henv,
           TxscriptCrypto.toU8, List.map_drop]
       rw [hcode]
-      generalize hval : _root_.BtcVerified.Secp256k1.Ecdsa.verifyEncoded false (toU8 (ofU8 pk))
+      generalize hval : _root_.BtcLean.Secp256k1.Ecdsa.verifyEncoded false (toU8 (ofU8 pk))
         (toU8 (ofU8 (b0 :: sigt)).dropLast)
-        (_root_.BtcVerified.Script.Sighash.witnessV0
+        (_root_.BtcLean.Script.Sighash.witnessV0
           (env.subScript ⟨rest, alt, conds, opc, opos, csep, wt⟩)
           (UInt64.ofBitVec v.inputAmount) tx (sint.Z v.txIdx).toNat h).bytes = val
       have hvalid : ops.witnessV0Sighash (env.subScript ⟨rest, alt, conds, opc, opos, csep, wt⟩)
-          h = some (_root_.BtcVerified.Script.Sighash.witnessV0
+          h = some (_root_.BtcLean.Script.Sighash.witnessV0
             (env.subScript ⟨rest, alt, conds, opc, opos, csep, wt⟩)
             (UInt64.ofBitVec v.inputAmount) tx (sint.Z v.txIdx).toNat h).bytes := hW _ _
       have hvalid2 : ops.ecdsaVerify pk (b0 :: sigt).dropLast
-          (_root_.BtcVerified.Script.Sighash.witnessV0
+          (_root_.BtcLean.Script.Sighash.witnessV0
             (env.subScript ⟨rest, alt, conds, opc, opos, csep, wt⟩)
             (UInt64.ofBitVec v.inputAmount) tx (sint.Z v.txIdx).toNat h).bytes = val := by
         rw [hV, ← hval]

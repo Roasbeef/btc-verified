@@ -29,7 +29,7 @@ import Tests.GoldenVectors
 
 namespace Tests.BlockFixtures
 
-open Tests.GoldenVectors BtcVerified BtcVerified.Serialize
+open Tests.GoldenVectors BtcLean BtcLean.Serialize
 
 /-- The bytes of a `ByteArray` as a list, in order. Tail-recursive (walks
 backward, consing forward), so megabyte arrays are fine. -/

@@ -139,7 +139,7 @@ end RunContext
 private structure Harness where
   /-- Instrumented Bitcoin Core bitcoinkernel library. -/
   core : FilePath
-  /-- Instrumented btc-verified bitcoinkernel library. -/
+  /-- Instrumented btclean bitcoinkernel library. -/
   verified : FilePath
   /-- libFuzzer driver that compares both libraries. -/
   binary : FilePath
@@ -148,7 +148,7 @@ private structure Harness where
 private def preparedHarness (directory : FilePath) : Harness :=
   let extension := if Platform.isOSX then "dylib" else "so"
   { core := directory / s!"libbitcoinkernel.{extension}"
-    verified := directory / s!"libbtc_verified_kernel.{extension}"
+    verified := directory / s!"libbtclean_kernel.{extension}"
     binary := directory / "transaction" }
 
 /-- All executables and providers whose identities define a prepared build. -/
@@ -209,7 +209,7 @@ private def recordBuildMetadata (context : RunContext) : IO Unit := do
     (toJson (← checked context.logs "lean-version" "lean" #["--version"]))
   context.record "lakeVersion"
     (toJson (← checked context.logs "lake-version" "lake" #["--version"]))
-  context.record "instrumentation" (toJson "libFuzzer coverage: Core, btc-verified generated \
+  context.record "instrumentation" (toJson "libFuzzer coverage: Core, btclean generated \
     Lean C, C boundary, and driver; dependencies and Lean runtime are uninstrumented; \
     no address/leak analysis")
 
@@ -227,7 +227,7 @@ private def requireCoverage (logs : FilePath) (label description : String)
   unless symbols.contains "__sanitizer_cov_" do
     throw <| IO.userError s!"{description} lacks SanitizerCoverage callbacks"
 
-/-- Build btc-verified separately so coverage flags never contaminate ordinary Lake objects. -/
+/-- Build btclean separately so coverage flags never contaminate ordinary Lake objects. -/
 private def buildVerified (context : RunContext) (cc : String) : IO FilePath := do
   context.record "coverageCompilerVersion" (toJson
     (← checked context.logs "coverage-compiler-version" cc #["--version"]))
@@ -241,12 +241,12 @@ private def buildVerified (context : RunContext) (cc : String) : IO FilePath := 
       "-K", s!"transactionCoverageCompiler={ccHash}", "build", "kernel"]
     #[ ("CC", some cc), ("LEAN_CC", some cc) ]
   let verified := context.root / ".lake/conformance/verified-build/lib" /
-    s!"libbtc_verified_kernel.{if Platform.isOSX then "dylib" else "so"}"
+    s!"libbtclean_kernel.{if Platform.isOSX then "dylib" else "so"}"
   for (label, object) in #[
       ("verified-kernel-coverage", context.root /
         ".lake/conformance/verified-build/ir/Kernel/Transaction.c.o.export"),
       ("verified-model-coverage", context.root /
-        ".lake/conformance/verified-build/ir/BtcVerified/Packed/Codec.c.o.export"),
+        ".lake/conformance/verified-build/ir/BtcLean/Packed/Codec.c.o.export"),
       ("verified-boundary-coverage", context.root /
         ".lake/conformance/verified-build/kernel/bitcoinkernel.o")] do
     requireCoverage context.logs label label object
@@ -271,11 +271,11 @@ private def buildHarness (context : RunContext) : IO Harness := do
   let core ← buildCore context.logs
   copyFile core snapshot.core
   announce "  Bitcoin Core ready."
-  context.beginStage "Building btc-verified and checking coverage instrumentation"
+  context.beginStage "Building btclean and checking coverage instrumentation"
   let cc ← compiler context.logs "FUZZ_CC" "clang"
   let verified ← buildVerified context cc
   copyFile verified snapshot.verified
-  announce "  btc-verified ready; coverage instrumentation checked."
+  announce "  btclean ready; coverage instrumentation checked."
   context.beginStage "Building the comparison driver"
   discard <| buildDriver context cc
   announce "  Comparison driver ready."
@@ -498,7 +498,7 @@ def main (args : List String) : IO UInt32 := do
     let (buildId, replay) ← runArguments args
     pure (← RunContext.create (some buildId), replay)
   announce (if args == ["--build-only"] then "Preparing kernel conformance"
-    else "Kernel conformance: btc-verified vs Bitcoin Core")
+    else "Kernel conformance: btclean vs Bitcoin Core")
   announce s!"Logs: {context.logs}"
   let result ← try
     if args == ["--build-only"] then prepare context else execute context replay

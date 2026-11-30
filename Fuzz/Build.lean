@@ -102,10 +102,10 @@ def buildCore (logs : FilePath) : IO FilePath := do
   let cache := root / ".lake/conformance"
   let ready := cache / "core-cache-ready"
   if ← ready.pathExists then IO.FS.removeFile ready
-  let override ← IO.getEnv "BTC_VERIFIED_CORE_SOURCE"
+  let override ← IO.getEnv "BTCLEAN_CORE_SOURCE"
   let source := FilePath.mk (override.getD (cache / "sources" / revision).toString)
   unless ← source.pathExists do
-    if override.isSome then throw <| IO.userError "BTC_VERIFIED_CORE_SOURCE does not exist"
+    if override.isSome then throw <| IO.userError "BTCLEAN_CORE_SOURCE does not exist"
     IO.FS.createDirAll source
   if override.isNone then
     discard <| checked logs "core-init" "git" #["init", source.toString]

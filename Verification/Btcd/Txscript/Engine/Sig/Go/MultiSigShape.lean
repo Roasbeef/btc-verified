@@ -19,7 +19,7 @@ namespace Perennial
 namespace TxscriptEngine
 namespace Sig
 
-open _root_.BtcVerified.Script (ExecState)
+open _root_.BtcLean.Script (ExecState)
 
 /-- A successful `popByteArray` removes the top item and changes nothing
 else. -/

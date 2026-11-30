@@ -1,6 +1,6 @@
 import Txscript.Engine.Setup.WitnessStack
 import Txscript.Taproot.Contracts
-import BtcVerified.Script.Spend.WitnessProgram
+import BtcLean.Script.Spend.WitnessProgram
 
 /-!
   # What the `verifyWitnessProgram` triple assumes
@@ -49,10 +49,10 @@ def goWitnessSize (wit : List (List UInt8)) : Nat :=
 /-- `goVarIntSize n` is the length of the rule's `CompactSize.encode n` for
 every `n < 2 ^ 64`. -/
 theorem goVarIntSize_eq (n : Nat) (hn : n < 2 ^ 64) :
-    goVarIntSize n = (_root_.BtcVerified.CompactSize.encode (UInt64.ofNat n)).length := by
+    goVarIntSize n = (_root_.BtcLean.CompactSize.encode (UInt64.ofNat n)).length := by
   have hv : (UInt64.ofNat n).toNat = n := by
     simpa using hn
-  unfold goVarIntSize _root_.BtcVerified.CompactSize.encode
+  unfold goVarIntSize _root_.BtcLean.CompactSize.encode
   have e1 : (UInt64.ofNat n < 253) ↔ n < 253 := by rw [UInt64.lt_iff_toNat_lt, hv]; rfl
   have e2 : (UInt64.ofNat n < 2 ^ 16) ↔ n < 2 ^ 16 := by rw [UInt64.lt_iff_toNat_lt, hv]; rfl
   have e3 : (UInt64.ofNat n < 2 ^ 32) ↔ n < 2 ^ 32 := by rw [UInt64.lt_iff_toNat_lt, hv]; rfl
@@ -61,22 +61,22 @@ theorem goVarIntSize_eq (n : Nat) (hn : n < 2 ^ 64) :
   · have h1' : ¬ UInt64.ofNat n < 253 := fun h => h1 (e1.mp h)
     by_cases h2 : n < 2 ^ 16
     · simp [show ¬ n < 0xfd from h1, show n ≤ 0xffff by omega, h1', e2.mpr h2,
-        _root_.BtcVerified.CompactSize.encodeFixedWidth_length]
+        _root_.BtcLean.CompactSize.encodeFixedWidth_length]
     · have h2' : ¬ UInt64.ofNat n < 2 ^ 16 := fun h => h2 (e2.mp h)
       by_cases h3 : n < 2 ^ 32
       · simp [show ¬ n < 0xfd from h1, show ¬ n ≤ 0xffff by omega, show n ≤ 0xffffffff by omega,
-          h1', h2', e3.mpr h3, _root_.BtcVerified.CompactSize.encodeFixedWidth_length]
+          h1', h2', e3.mpr h3, _root_.BtcLean.CompactSize.encodeFixedWidth_length]
       · have h3' : ¬ UInt64.ofNat n < 2 ^ 32 := fun h => h3 (e3.mp h)
         simp [show ¬ n < 0xfd from h1, show ¬ n ≤ 0xffff by omega,
           show ¬ n ≤ 0xffffffff by omega, h1', h2', h3',
-          _root_.BtcVerified.CompactSize.encodeFixedWidth_length]
+          _root_.BtcLean.CompactSize.encodeFixedWidth_length]
 
 /-- The Go witness size of a witness with fewer than `2 ^ 64` elements, each
 shorter than `2 ^ 64` bytes, is the rule's `witnessSerializedSize`. -/
 theorem goWitnessSize_eq (wit : List (List UInt8)) (hn : wit.length < 2 ^ 64)
     (he : ∀ e ∈ wit, e.length < 2 ^ 64) :
-    goWitnessSize wit = _root_.BtcVerified.Script.witnessSerializedSize wit := by
-  unfold goWitnessSize _root_.BtcVerified.Script.witnessSerializedSize
+    goWitnessSize wit = _root_.BtcLean.Script.witnessSerializedSize wit := by
+  unfold goWitnessSize _root_.BtcLean.Script.witnessSerializedSize
   rw [goVarIntSize_eq _ hn]
   congr 1
   congr 1

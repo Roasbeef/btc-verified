@@ -34,8 +34,8 @@ open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8 ScriptCryptoContracts)
 open TxscriptTokenizer (TokenizerState ownTokenizer isOpcodeTable LittleEndianUint16Spec
   LittleEndianUint32Spec)
-open _root_.BtcVerified.Script (Context ExecState Opcode ScriptError Token SpendContext)
-open _root_.BtcVerified.Script.Interpreter (countOpcode dispatch step checkStackSize run)
+open _root_.BtcLean.Script (Context ExecState Opcode ScriptError Token SpendContext)
+open _root_.BtcLean.Script.Interpreter (countOpcode dispatch step checkStackSize run)
 
 attribute [-instance] go.SliceSemantics.composite_literal_slice
 

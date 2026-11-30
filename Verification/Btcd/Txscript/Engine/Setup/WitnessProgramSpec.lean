@@ -101,9 +101,9 @@ instance instPersistentOwnWitnessGlobals (tbl : Loc) (stagL stagB : GoSlice)
 /-- What the Taproot key path reads, read-only: the embedded transaction, the
 input index, the previous outputs, the signature cache and the hash cache,
 whose BIP341 sub-hashes are required when `keyPath` holds. -/
-def ownKeySpendInputs (vm : Loc) (tx : _root_.BtcVerified.Tx) (idx : w64) (po : GoSlice)
-    (outs : List (Option _root_.BtcVerified.TxOut)) (hc sigc : Loc)
-    (spent : List _root_.BtcVerified.TxOut) (keyPath : Prop) [Decidable keyPath] :
+def ownKeySpendInputs (vm : Loc) (tx : _root_.BtcLean.Tx) (idx : w64) (po : GoSlice)
+    (outs : List (Option _root_.BtcLean.TxOut)) (hc sigc : Loc)
+    (spent : List _root_.BtcLean.TxOut) (keyPath : Prop) [Decidable keyPath] :
     IProp GF :=
   iprop(TxscriptSighash.ownMsgTx (engineField go!"tx" vm) tx ∗
     engineField go!"txIdx" vm ↦□ idx ∗ engineField go!"prevOuts" vm ↦□ po ∗
@@ -112,9 +112,9 @@ def ownKeySpendInputs (vm : Loc) (tx : _root_.BtcVerified.Tx) (idx : w64) (po : 
     (if keyPath then TxscriptSighash.sigHashesV1 hc tx.body spent else True))
 
 /-- The key path's inputs are persistent. -/
-instance instPersistentOwnKeySpendInputs (vm : Loc) (tx : _root_.BtcVerified.Tx) (idx : w64)
-    (po : GoSlice) (outs : List (Option _root_.BtcVerified.TxOut)) (hc sigc : Loc)
-    (spent : List _root_.BtcVerified.TxOut) (keyPath : Prop) [Decidable keyPath] :
+instance instPersistentOwnKeySpendInputs (vm : Loc) (tx : _root_.BtcLean.Tx) (idx : w64)
+    (po : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) (hc sigc : Loc)
+    (spent : List _root_.BtcLean.TxOut) (keyPath : Prop) [Decidable keyPath] :
     Persistent (ownKeySpendInputs (GF := GF) vm tx idx po outs hc sigc spent keyPath) := by
   unfold ownKeySpendInputs TxscriptSighash.sigHashesV1
   by_cases h : keyPath <;> simp only [h, ↓reduceIte] <;> infer_instance
@@ -185,9 +185,9 @@ def VerifyWitnessProgramSpec (T : TxscriptTaproot.TaprootVerifyContracts GF)
     (D : Sig.SigDeps GF) (TD : Sig.TapSigDeps GF D) (W : WitnessProgramDeps T)
     (vm : Loc) (wsl : GoSlice) (wit : List (List UInt8)) (wp : GoSlice) (prog : List w8)
     (wv : w64) (fl : w32) (b16 : Bool) (ss : GoSlice) (sl : List GoSlice) (minimal : Bool)
-    (stack : List (List w8)) (tbl : Loc) (stagL stagB : GoSlice) (tx : _root_.BtcVerified.Tx)
-    (idx : w64) (po : GoSlice) (outs : List (Option _root_.BtcVerified.TxOut)) (hc sigc : Loc)
-    (spent : List _root_.BtcVerified.TxOut) : Prop :=
+    (stack : List (List w8)) (tbl : Loc) (stagL stagB : GoSlice) (tx : _root_.BtcLean.Tx)
+    (idx : w64) (po : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) (hc sigc : Loc)
+    (spent : List _root_.BtcLean.TxOut) : Prop :=
   {{ (ownWitnessMode vm wp prog wv fl b16 ∗ engineField go!"scripts" vm ↦ ss ∗ ss ↦*□ sl ∗
       ownSliceCap GoSlice ss (DFrac.own 1) ∗ engineField go!"taprootCtx" vm ↦ null ∗
       ownStack (structFieldRef txscript.v2.Engine go!"dstack" vm) minimal stack ∗
@@ -201,7 +201,7 @@ def VerifyWitnessProgramSpec (T : TxscriptTaproot.TaprootVerifyContracts GF)
         (goWitnessOutcome (hasFlagBit fl flagTaproot) wv.toNat (toU8 prog) b16 wit
           (stack.map toU8)
           (fun sig => keySpendVerdict W.ops spent tx (sint.Z idx).toNat
-            (_root_.BtcVerified.Script.Taproot.annex? wit) (toU8 prog) sig)) err }}
+            (_root_.BtcLean.Script.Taproot.annex? wit) (toU8 prog) sig)) err }}
 
 end
 

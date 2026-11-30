@@ -26,9 +26,9 @@ set_option linter.unusedSectionVars false
 namespace Perennial
 open TxscriptCrypto (toU8 ofU8)
 open TxscriptTokenizer (TokenizerState)
-open _root_.BtcVerified.Script (Context ExecState SpendContext castToBool Token Flags
+open _root_.BtcLean.Script (Context ExecState SpendContext castToBool Token Flags
   SignatureChecker SigVersion)
-open _root_.BtcVerified.Script.Interpreter (run)
+open _root_.BtcLean.Script.Interpreter (run)
 
 namespace TxscriptEngine
 namespace Exec
@@ -61,7 +61,7 @@ theorem between_sig_w (P : SpendParams) (sc : SpendContext)
     intro h
     have := hrel.checks.bip16Eq
     rw [hb, h] at this
-    simp [_root_.BtcVerified.Script.isPayToScriptHash] at this
+    simp [_root_.BtcLean.Script.isPayToScriptHash] at this
   have h1 : (sint.Z (W64 1)).toNat = 1 := rfl
   have hsk : skipIdx [P.sig, P.pk] 1 = 1 := by simp [skipIdx, hpk]
   unfold Between

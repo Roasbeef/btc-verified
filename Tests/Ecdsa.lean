@@ -1,5 +1,5 @@
-import BtcVerified.Crypto.Secp256k1.Ecdsa
-import BtcVerified.Crypto.Sha256
+import BtcLean.Crypto.Secp256k1.Ecdsa
+import BtcLean.Crypto.Sha256
 /-!
   # ECDSA and DER signature vectors
 
@@ -58,13 +58,13 @@ import BtcVerified.Crypto.Sha256
     sighash byte appended.
 
   Each `#guard` runs at build time. The file imports only the secp256k1
-  modules and SHA-256 (not the `BtcVerified` root), so it carries its own
+  modules and SHA-256 (not the `BtcLean` root), so it carries its own
   small hex reader.
 -/
 
 namespace Tests.Ecdsa
 
-open BtcVerified.Secp256k1 BtcVerified.Sha256
+open BtcLean.Secp256k1 BtcLean.Sha256
 
 set_option linter.hashCommand false
 

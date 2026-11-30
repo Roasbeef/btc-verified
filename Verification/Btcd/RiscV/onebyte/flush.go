@@ -5,7 +5,7 @@ import (
 	"encoding/binary"
 	"slices"
 
-	"btc-verified/verification/btcd/riscv/internal/unicorn"
+	"btclean/verification/btcd/riscv/internal/unicorn"
 )
 
 // Supply the reservation's stack and return address to the linked flush routine.

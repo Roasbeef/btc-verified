@@ -1,5 +1,5 @@
-import BtcVerified.Crypto.Merkle
-import BtcVerified.Transaction.Txid
+import BtcLean.Crypto.Merkle
+import BtcLean.Transaction.Txid
 import Mathlib.Data.Fintype.Pigeonhole
 import Mathlib.Data.Fintype.Vector
 /-!
@@ -26,7 +26,7 @@ import Mathlib.Data.Fintype.Vector
 
 namespace Tests.CollisionScope
 
-open BtcVerified BtcVerified.Serialize
+open BtcLean BtcLean.Serialize
 
 /-- SHA-256d has distinct finite byte-list inputs with the same digest. -/
 theorem global_collision_exists : ∃ a b, Sha256.Collision a b := by

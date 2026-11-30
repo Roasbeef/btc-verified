@@ -46,25 +46,25 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8)
-open _root_.BtcVerified.Script (Context ExecState Opcode ScriptError)
-open _root_.BtcVerified.Script.Interpreter (execute readNumber)
+open _root_.BtcLean.Script (Context ExecState Opcode ScriptError)
+open _root_.BtcLean.Script.Interpreter (execute readNumber)
 
 namespace TxscriptEngine
 
 /-- A successful read with the minimal-encoding requirement is a successful
 read without it, of the same value. -/
 theorem read_false_of_read_true {maxLength : Nat} {bytes : List UInt8} {n : Int}
-    (h : _root_.BtcVerified.Script.ScriptNum.read true maxLength bytes = some n) :
-    _root_.BtcVerified.Script.ScriptNum.read false maxLength bytes = some n := by
-  obtain ⟨hl, -, hd⟩ := (_root_.BtcVerified.Script.ScriptNum.read_eq_some_iff _ _ _ _).mp h
-  exact (_root_.BtcVerified.Script.ScriptNum.read_eq_some_iff _ _ _ _).mpr
+    (h : _root_.BtcLean.Script.ScriptNum.read true maxLength bytes = some n) :
+    _root_.BtcLean.Script.ScriptNum.read false maxLength bytes = some n := by
+  obtain ⟨hl, -, hd⟩ := (_root_.BtcLean.Script.ScriptNum.read_eq_some_iff _ _ _ _).mp h
+  exact (_root_.BtcLean.Script.ScriptNum.read_eq_some_iff _ _ _ _).mpr
     ⟨hl, fun h => absurd h (by decide), hd⟩
 
 /-- A successful read, with or without the minimal-encoding requirement, is a
 successful read without it, of the same value. -/
 theorem read_false_of_read {m : Bool} {maxLength : Nat} {bytes : List UInt8} {n : Int}
-    (h : _root_.BtcVerified.Script.ScriptNum.read m maxLength bytes = some n) :
-    _root_.BtcVerified.Script.ScriptNum.read false maxLength bytes = some n := by
+    (h : _root_.BtcLean.Script.ScriptNum.read m maxLength bytes = some n) :
+    _root_.BtcLean.Script.ScriptNum.read false maxLength bytes = some n := by
   cases m
   · exact h
   · exact read_false_of_read_true h
@@ -72,21 +72,21 @@ theorem read_false_of_read {m : Bool} {maxLength : Nat} {bytes : List UInt8} {n 
 /-- On a minimal encoding, reading with and without the minimal-encoding
 requirement gives the same result. -/
 theorem read_true_eq_of_isMinimal {maxLength : Nat} {bytes : List UInt8}
-    (h : _root_.BtcVerified.Script.ScriptNum.IsMinimal bytes = true) :
-    _root_.BtcVerified.Script.ScriptNum.read true maxLength bytes =
-      _root_.BtcVerified.Script.ScriptNum.read false maxLength bytes := by
-  simp [_root_.BtcVerified.Script.ScriptNum.read, h]
+    (h : _root_.BtcLean.Script.ScriptNum.IsMinimal bytes = true) :
+    _root_.BtcLean.Script.ScriptNum.read true maxLength bytes =
+      _root_.BtcLean.Script.ScriptNum.read false maxLength bytes := by
+  simp [_root_.BtcLean.Script.ScriptNum.read, h]
 
 /-- A value read from at most four bytes, with or without the minimal-encoding
 requirement, is below `2 ^ 31` in magnitude. -/
 theorem abs_lt_of_read_four {m : Bool} {x : List UInt8} {k : Int}
-    (h : _root_.BtcVerified.Script.ScriptNum.read m 4 x = some k) : |k| < 2 ^ 31 :=
-  _root_.BtcVerified.Script.ScriptNum.abs_lt_of_read_eq_some h
+    (h : _root_.BtcLean.Script.ScriptNum.read m 4 x = some k) : |k| < 2 ^ 31 :=
+  _root_.BtcLean.Script.ScriptNum.abs_lt_of_read_eq_some h
 
 /-- Read a 4-byte numeric operand that must be minimally encoded, as
 `MakeScriptNum(v, true, 4)` does. -/
 def readNumberMinimal (bytes : List UInt8) : Except ScriptError Int :=
-  match _root_.BtcVerified.Script.ScriptNum.read true 4 bytes with
+  match _root_.BtcLean.Script.ScriptNum.read true 4 bytes with
   | some n => .ok n
   | none => .error .invalidNumber
 
@@ -96,7 +96,7 @@ theorem readNumber_of_readNumberMinimal {x : List UInt8} {n : Int}
     (h : readNumberMinimal x = .ok n) : readNumber x = .ok n := by
   unfold readNumberMinimal at h
   unfold readNumber
-  cases hr : _root_.BtcVerified.Script.ScriptNum.read true 4 x with
+  cases hr : _root_.BtcLean.Script.ScriptNum.read true 4 x with
   | none => rw [hr] at h; cases h
   | some k =>
     rw [hr] at h
@@ -105,7 +105,7 @@ theorem readNumber_of_readNumberMinimal {x : List UInt8} {n : Int}
 
 /-- On a minimal encoding, the minimal 4-byte read is the rule's read. -/
 theorem readNumberMinimal_eq_of_isMinimal {x : List UInt8}
-    (h : _root_.BtcVerified.Script.ScriptNum.IsMinimal x = true) :
+    (h : _root_.BtcLean.Script.ScriptNum.IsMinimal x = true) :
     readNumberMinimal x = readNumber x := by
   unfold readNumberMinimal readNumber
   rw [read_true_eq_of_isMinimal h]
@@ -118,7 +118,7 @@ def unaryStackMinimal (f : Int → Int) (st : List (List UInt8)) :
   match st with
   | [] => .error .invalidStackOperation
   | x :: rest => match readNumberMinimal x with
-    | .ok n => .ok (_root_.BtcVerified.Script.ScriptNum.encode (f n) :: rest)
+    | .ok n => .ok (_root_.BtcLean.Script.ScriptNum.encode (f n) :: rest)
     | .error e => .error e
 
 /-- The stack function of a two-operand numeric opcode with the operands read
@@ -127,7 +127,7 @@ def binaryStackMinimal (f : Int → Int → Int) (st : List (List UInt8)) :
     Except ScriptError (List (List UInt8)) :=
   match st with
   | x2 :: x1 :: rest => match readNumberMinimal x1, readNumberMinimal x2 with
-    | .ok a, .ok b => .ok (_root_.BtcVerified.Script.ScriptNum.encode (f a b) :: rest)
+    | .ok a, .ok b => .ok (_root_.BtcLean.Script.ScriptNum.encode (f a b) :: rest)
     | .error e, _ => .error e
     | .ok _, .error e => .error e
   | _ => .error .invalidStackOperation
@@ -179,7 +179,7 @@ theorem binaryStackMinimal_stricter (f : Int → Int → Int) :
 /-- With a minimally encoded top item, the unary stack function with the
 minimal read is the rule's. -/
 theorem unaryStackMinimal_eq_of_isMinimal (f : Int → Int) (x : List UInt8)
-    (rest : List (List UInt8)) (hx : _root_.BtcVerified.Script.ScriptNum.IsMinimal x = true) :
+    (rest : List (List UInt8)) (hx : _root_.BtcLean.Script.ScriptNum.IsMinimal x = true) :
     unaryStackMinimal f (x :: rest) = unaryStack f (x :: rest) := by
   simp only [unaryStackMinimal, unaryStack, readNumberMinimal_eq_of_isMinimal hx]
   cases readNumber x <;> rfl
@@ -187,8 +187,8 @@ theorem unaryStackMinimal_eq_of_isMinimal (f : Int → Int) (x : List UInt8)
 /-- With two minimally encoded top items, the binary stack function with the
 minimal read is the rule's. -/
 theorem binaryStackMinimal_eq_of_isMinimal (f : Int → Int → Int) (x2 x1 : List UInt8)
-    (rest : List (List UInt8)) (h2 : _root_.BtcVerified.Script.ScriptNum.IsMinimal x2 = true)
-    (h1 : _root_.BtcVerified.Script.ScriptNum.IsMinimal x1 = true) :
+    (rest : List (List UInt8)) (h2 : _root_.BtcLean.Script.ScriptNum.IsMinimal x2 = true)
+    (h1 : _root_.BtcLean.Script.ScriptNum.IsMinimal x1 = true) :
     binaryStackMinimal f (x2 :: x1 :: rest) = binaryStack f (x2 :: x1 :: rest) := by
   simp only [binaryStackMinimal, binaryStack, readNumberMinimal_eq_of_isMinimal h1,
     readNumberMinimal_eq_of_isMinimal h2]

@@ -39,8 +39,8 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8 toU8_ofU8 ofU8_toU8)
-open _root_.BtcVerified.Script (Context ExecState Opcode ScriptError castToBool)
-open _root_.BtcVerified.Script.Interpreter (execute equal verifyTop encodeBool)
+open _root_.BtcLean.Script (Context ExecState Opcode ScriptError castToBool)
+open _root_.BtcLean.Script.Interpreter (execute equal verifyTop encodeBool)
 
 namespace TxscriptEngine
 

@@ -47,8 +47,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8)
 open TxscriptTokenizer (TokenizerState LittleEndianUint16Spec LittleEndianUint32Spec)
-open _root_.BtcVerified.Script (Context ExecState Opcode ScriptError Token SpendContext)
-open _root_.BtcVerified.Script.Interpreter (countOpcode dispatch step)
+open _root_.BtcLean.Script (Context ExecState Opcode ScriptError Token SpendContext)
+open _root_.BtcLean.Script.Interpreter (countOpcode dispatch step)
 
 namespace TxscriptEngine
 

@@ -4,7 +4,7 @@ import Txscript.Engine.Sig.Go.CheckSigAddRefines
   # `OP_CHECKMULTISIG` and `OP_CHECKMULTISIGVERIFY` in tapscripts
 
   BIP342 disables the two multisig opcodes in tapscript. The fork's
-  `opcodeCheckMultiSig` (`opcode.go`, commit `bfb9708`) tests
+  `opcodeCheckMultiSig` (`opcode.go`, commit `adf3176`) tests
   `vm.taprootCtx != nil` first and returns `ErrTapscriptCheckMultisig`;
   `opcodeCheckMultiSigVerify` returns that error unchanged. The Lean rule's
   `checkMultiSig` fails with `tapscriptCheckMultiSig` when the context's
@@ -27,8 +27,8 @@ set_option linter.unusedSectionVars false
 namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
-open _root_.BtcVerified.Script (Context ExecState Opcode)
-open _root_.BtcVerified.Script.Interpreter (execute)
+open _root_.BtcLean.Script (Context ExecState Opcode)
+open _root_.BtcLean.Script.Interpreter (execute)
 
 namespace TxscriptEngine
 namespace Sig
@@ -81,9 +81,9 @@ theorem refines_opcodeCheckMultiSig_tapscript
   have ht : ctx.sigVersion = .tapscript := by
     rw [Hrel.sigVersion, EngineMode.sigVersion_eq_tapscript_iff]
     exact hcov
-  have hrule : _root_.BtcVerified.Script.Interpreter.checkMultiSig ctx false s =
+  have hrule : _root_.BtcLean.Script.Interpreter.checkMultiSig ctx false s =
       .error .tapscriptCheckMultiSig := by
-    unfold _root_.BtcVerified.Script.Interpreter.checkMultiSig
+    unfold _root_.BtcLean.Script.Interpreter.checkMultiSig
     simp only [ht, ↓reduceIte]
   rw [hrule]
   icases ownMode_tapFields vm F.mode $$ Hm with ⟨⟨Hf, Hwp, Hwv, Htap, Hsi⟩, Hmc⟩
@@ -118,9 +118,9 @@ theorem refines_opcodeCheckMultiSigVerify_tapscript
   have ht : ctx.sigVersion = .tapscript := by
     rw [Hrel.sigVersion, EngineMode.sigVersion_eq_tapscript_iff]
     exact hcov
-  have hrule : _root_.BtcVerified.Script.Interpreter.checkMultiSig ctx true s =
+  have hrule : _root_.BtcLean.Script.Interpreter.checkMultiSig ctx true s =
       .error .tapscriptCheckMultiSig := by
-    unfold _root_.BtcVerified.Script.Interpreter.checkMultiSig
+    unfold _root_.BtcLean.Script.Interpreter.checkMultiSig
     simp only [ht, ↓reduceIte]
   rw [hrule]
   icases ownMode_tapFields vm F.mode $$ Hm with ⟨⟨Hf, Hwp, Hwv, Htap, Hsi⟩, Hmc⟩

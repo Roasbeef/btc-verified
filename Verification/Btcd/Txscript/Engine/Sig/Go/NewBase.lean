@@ -5,7 +5,7 @@ import Txscript.Engine.Sig.Go.Struct
   # The ECDSA verifier constructors
 
   `newBaseSigVerifier` and `newBaseSegwitSigVerifier` (`sigvalidate.go`,
-  commit `bfb9708`) call `parseBaseSigVerifier`, which calls
+  commit `adf3176`) call `parseBaseSigVerifier`, which calls
   `parseBaseSigAndPubkey` and then `vm.subScript()`, and wrap the result in a
   `sigVerifier` of kind `sigVerifierBase` (`1`) or `sigVerifierSegwitV0`
   (`2`). On a non-empty signature each returns, on success, a verifier whose
@@ -84,7 +84,7 @@ otherwise the parse error. -/
 theorem wpParseBaseSigVerifier
     [FuncUnfold txscript.v2.parseBaseSigVerifier [] txscript.v2.parseBaseSigVerifier.impl]
     (C : ScriptCryptoContracts GF) (ops : SigOps) (env : SigEnv)
-    (hP : ∀ pk, ops.ecdsaPubKeyParses pk = (_root_.BtcVerified.Secp256k1.parseSec1 pk).isSome)
+    (hP : ∀ pk, ops.ecdsaPubKeyParses pk = (_root_.BtcLean.Secp256k1.parseSec1 pk).isSome)
     (hS : ops.ecdsaSignatureParses = laxSignatureParses)
     (vm : Loc) (w : w32) (prog : GoSlice) (wv : w64) (hw : env.flags = w)
     (hwa : env.witnessV0Active = decide (prog ≠ slice.nil ∧ wv = W64 0))
@@ -159,7 +159,7 @@ theorem wpNewBaseSigVerifier
     [txscript.v2.sigVerifier.TypeAssumptions] [txscript.v2.sigVerifierKind.TypeAssumptions]
     [txscript.v2.taprootSigVerifier.TypeAssumptions]
     (C : ScriptCryptoContracts GF) (ops : SigOps) (env : SigEnv)
-    (hP : ∀ pk, ops.ecdsaPubKeyParses pk = (_root_.BtcVerified.Secp256k1.parseSec1 pk).isSome)
+    (hP : ∀ pk, ops.ecdsaPubKeyParses pk = (_root_.BtcLean.Secp256k1.parseSec1 pk).isSome)
     (hS : ops.ecdsaSignatureParses = laxSignatureParses)
     (vm : Loc) (w : w32) (prog : GoSlice) (wv : w64) (hw : env.flags = w)
     (hwa : env.witnessV0Active = decide (prog ≠ slice.nil ∧ wv = W64 0))
@@ -219,7 +219,7 @@ theorem wpNewBaseSegwitSigVerifier
     [txscript.v2.sigVerifier.TypeAssumptions] [txscript.v2.sigVerifierKind.TypeAssumptions]
     [txscript.v2.taprootSigVerifier.TypeAssumptions]
     (C : ScriptCryptoContracts GF) (ops : SigOps) (env : SigEnv)
-    (hP : ∀ pk, ops.ecdsaPubKeyParses pk = (_root_.BtcVerified.Secp256k1.parseSec1 pk).isSome)
+    (hP : ∀ pk, ops.ecdsaPubKeyParses pk = (_root_.BtcLean.Secp256k1.parseSec1 pk).isSome)
     (hS : ops.ecdsaSignatureParses = laxSignatureParses)
     (vm : Loc) (w : w32) (prog : GoSlice) (wv : w64) (hw : env.flags = w)
     (hwa : env.witnessV0Active = decide (prog ≠ slice.nil ∧ wv = W64 0))

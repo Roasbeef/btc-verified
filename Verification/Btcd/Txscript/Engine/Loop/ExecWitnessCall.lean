@@ -47,8 +47,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8 ScriptCryptoContracts)
 open TxscriptTokenizer (TokenizerState)
-open _root_.BtcVerified.Script (SpendContext)
-open _root_.BtcVerified.Script.Interpreter (run)
+open _root_.BtcLean.Script (SpendContext)
+open _root_.BtcLean.Script.Interpreter (run)
 
 namespace TxscriptEngine
 namespace Exec
@@ -76,7 +76,7 @@ noncomputable def callOutcome [GooseExts] (sc : SpendContext) (ops : Sig.SigOps)
   Setup.goWitnessOutcome (hasFlagBit m.flags flagTaproot) m.witnessVersion.toNat
     (toU8 m.witnessProgramBytes) m.bip16 wit st
     (fun sig => Setup.keySpendVerdict ops sc.spentOutputs sc.tx sc.index
-      (_root_.BtcVerified.Script.Taproot.annex? wit) (toU8 m.witnessProgramBytes) sig)
+      (_root_.BtcLean.Script.Taproot.annex? wit) (toU8 m.witnessProgramBytes) sig)
 
 /-- The extras after a witness v0 run: `ss` holds the scripts with `x`
 appended. -/
@@ -87,7 +87,7 @@ def runExtras [GooseExts] (ex : ExtrasState) (ss x : GoSlice) : ExtrasState :=
 annex slice and tapleaf hash in the view, the Lean annex and tapleaf hash,
 and `mustSucceed` false. -/
 def tapExtras [GooseExts] (ex : ExtrasState) (ss x a : GoSlice) (ab : List w8)
-    (l : List UInt8) (annex : Option (List UInt8)) (h : _root_.BtcVerified.Hash256) :
+    (l : List UInt8) (annex : Option (List UInt8)) (h : _root_.BtcLean.Hash256) :
     ExtrasState :=
   { ex with
     sig := { ex.sig with
@@ -99,8 +99,8 @@ def tapExtras [GooseExts] (ex : ExtrasState) (ss x a : GoSlice) (ab : List w8)
 
 /-- A witness program's version is at most 16. -/
 theorem version_le_of_witnessProgram? {s : List UInt8} {v : Nat} {p : List UInt8}
-    (h : _root_.BtcVerified.Script.witnessProgram? s = some (v, p)) : v ≤ 16 := by
-  unfold _root_.BtcVerified.Script.witnessProgram? at h
+    (h : _root_.BtcLean.Script.witnessProgram? s = some (v, p)) : v ≤ 16 := by
+  unfold _root_.BtcLean.Script.witnessProgram? at h
   rcases s with _ | ⟨op, _ | ⟨size, program⟩⟩
   · cases h
   · cases h
@@ -131,22 +131,22 @@ verdict as in `verdict_of_outcome`. -/
 theorem verdict_call [GooseExts] (P : SpendParams) (sc : SpendContext) (hsc : P.sc = sc)
     (ops : Sig.SigOps)
     (hP : ∀ pk, ops.schnorrPubKeyParses pk =
-      (_root_.BtcVerified.Secp256k1.parseXOnly pk).isSome)
-    (hS : ops.schnorrSignatureParses = _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses)
+      (_root_.BtcLean.Secp256k1.parseXOnly pk).isSome)
+    (hS : ops.schnorrSignatureParses = _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses)
     (m : EngineMode) {v : Nat} {p : List UInt8} (hfl : m.flags = P.word)
     (hwv : m.witnessVersion = W64 v) (hv16 : v ≤ 16) (hbytes : m.witnessProgramBytes = ofU8 p)
     (st : List (List UInt8))
     (hver : P.verdict =
-      okB (_root_.BtcVerified.Script.verifyWitnessProgram P.flags P.sc P.witness v p m.bip16)) :
+      okB (_root_.BtcLean.Script.verifyWitnessProgram P.flags P.sc P.witness v p m.bip16)) :
     match callOutcome sc ops m P.witness st with
     | .reject => P.verdict = false
     | .run script st' none => P.verdict = finishClean
         (run ⟨P.flags, .witnessV0, P.sc.signatureChecker none none, script⟩ script
-          (_root_.BtcVerified.Script.ExecState.initial st' 0))
+          (_root_.BtcLean.Script.ExecState.initial st' 0))
     | .run script st' (some (annex, leaf, w)) =>
-        ∃ h : _root_.BtcVerified.Hash256, h.bytes = leaf ∧ P.verdict = finishClean
+        ∃ h : _root_.BtcLean.Hash256, h.bytes = leaf ∧ P.verdict = finishClean
           (run ⟨P.flags, .tapscript, P.sc.signatureChecker annex (some h), script⟩ script
-            (_root_.BtcVerified.Script.ExecState.initial st' w))
+            (_root_.BtcLean.Script.ExecState.initial st' w))
     | _ => P.verdict = true := by
   subst hsc
   have hvn : m.witnessVersion.toNat = v := by
@@ -154,7 +154,7 @@ theorem verdict_call [GooseExts] (P : SpendParams) (sc : SpendContext) (hsc : P.
   have e : callOutcome P.sc ops m P.witness st =
       Setup.goWitnessOutcome P.flags.taproot v p m.bip16 P.witness st
         (fun sig => Setup.keySpendVerdict ops P.sc.spentOutputs P.sc.tx P.sc.index
-          (_root_.BtcVerified.Script.Taproot.annex? P.witness) p sig) := by
+          (_root_.BtcLean.Script.Taproot.annex? P.witness) p sig) := by
     unfold callOutcome
     rw [hvn, hbytes, TxscriptCrypto.toU8_ofU8, hfl]
     rfl
@@ -169,21 +169,21 @@ version is at most 16, and a successful run leaves the program on top of the
 version push, which has at most one byte and is true exactly for a version
 other than 0. -/
 theorem native_stack [GooseExts] (P : SpendParams) (F : EngineFrame TokenizerState ExtrasState)
-    (ctx : _root_.BtcVerified.Script.Context) (BL st0 : List (List UInt8))
-    (s : _root_.BtcVerified.Script.ExecState) {v : Nat} {p : List UInt8}
+    (ctx : _root_.BtcLean.Script.Context) (BL st0 : List (List UInt8))
+    (s : _root_.BtcLean.Script.ExecState) {v : Nat} {p : List UInt8}
     (hrel : StageRel P (.pk st0) F ctx BL st0 0) (hb : P.bip16 = false)
     (hw : P.wp = some (v, p))
-    (hfin : run ctx ctx.script (_root_.BtcVerified.Script.ExecState.initial st0 0) = .ok s) :
+    (hfin : run ctx ctx.script (_root_.BtcLean.Script.ExecState.initial st0 0) = .ok s) :
     st0 = [] ∧ BL = [[], P.pk] ∧ v ≤ 16 ∧ ∃ x, s.stack = [p, x] ∧ x.length ≤ 1 ∧
-      _root_.BtcVerified.Script.castToBool x = decide (v ≠ 0) := by
+      _root_.BtcLean.Script.castToBool x = decide (v ≠ 0) := by
   obtain ⟨-, -, hBL, hctx, -, -, h0⟩ := hrel.facts
   have hc := hrel.checks
   rw [hw, hb] at hc
   obtain ⟨hpk, hsig⟩ := native_of_checks hc
   have h00 : st0 = [] := by
     rw [hsig] at h0
-    simpa [runScript, _root_.BtcVerified.Script.Interpreter.run_nil,
-      _root_.BtcVerified.Script.ExecState.initial, Except.map] using h0
+    simpa [runScript, _root_.BtcLean.Script.Interpreter.run_nil,
+      _root_.BtcLean.Script.ExecState.initial, Except.map] using h0
   subst h00
   rw [hctx] at hfin
   have hr := runScript_of_run P _ _ _ hfin
@@ -198,13 +198,13 @@ program `(v, p)`, the saved stack is the redeem script alone, which is that
 witness program, the version is at most 16, and a successful run leaves the
 program on top of the version push. -/
 theorem nested_stack [GooseExts] (P : SpendParams) (F : EngineFrame TokenizerState ExtrasState)
-    (ctx : _root_.BtcVerified.Script.Context) (BL st0 rest : List (List UInt8))
-    (s : _root_.BtcVerified.Script.ExecState) {v : Nat} {p : List UInt8}
+    (ctx : _root_.BtcLean.Script.Context) (BL st0 rest : List (List UInt8))
+    (s : _root_.BtcLean.Script.ExecState) {v : Nat} {p : List UInt8}
     (hrel : StageRel P (.redeem st0) F ctx BL rest 0) (hw : P.wp = some (v, p))
-    (hfin : run ctx ctx.script (_root_.BtcVerified.Script.ExecState.initial rest 0) = .ok s) :
+    (hfin : run ctx ctx.script (_root_.BtcLean.Script.ExecState.initial rest 0) = .ok s) :
     rest = [] ∧ v ≤ 16 ∧ (∃ redeem, BL = [P.sig, P.pk, redeem]) ∧
       ∃ x, s.stack = [p, x] ∧ x.length ≤ 1 ∧
-        _root_.BtcVerified.Script.castToBool x = decide (v ≠ 0) := by
+        _root_.BtcLean.Script.castToBool x = decide (v ≠ 0) := by
   obtain ⟨-, -, hb, ⟨redeem, rest', hst0, hBL, hctx, hrest⟩, -, h0⟩ := hrel.facts
   subst hrest
   have hc := hrel.checks
@@ -309,14 +309,14 @@ def callPost (sc : SpendContext) (vm : Loc) (m : EngineMode) (j : w64) (ex : Ext
       ownTapBudget { m with taprootCtx := t } w ∗
       tapField go!"codeSepPos" t ↦ W32 0xFFFFFFFF ∗
       ⌜(if a = slice.nil then none else some (toU8 ab)) = annex⌝ ∗
-      (∀ h : _root_.BtcVerified.Hash256, ⌜h.bytes = l⌝ -∗
+      (∀ h : _root_.BtcLean.Hash256, ⌜h.bytes = l⌝ -∗
         ownExtras GF sc vm { m with scriptIdx := j, taprootCtx := t }
           (tapExtras ex ss x a ab l annex h)))
 
 /-- A hash cache field that is not `nil` holds the cache built for the
 spend. -/
-theorem ownHashCache_built (hc : Loc) (tx : _root_.BtcVerified.Tx)
-    (spent : List _root_.BtcVerified.TxOut) (h : hc ≠ null) :
+theorem ownHashCache_built (hc : Loc) (tx : _root_.BtcLean.Tx)
+    (spent : List _root_.BtcLean.TxOut) (h : hc ≠ null) :
     Sig.ownHashCache (GF := GF) hc tx spent ⊢ TxscriptSighash.ownTxSigHashes hc tx spent := by
   unfold Sig.ownHashCache
   simp only [h, ↓reduceIte]
@@ -357,14 +357,14 @@ theorem wpWitnessCall (C : ScriptCryptoContracts GF) (K : TxscriptSighash.Sighas
   obtain ⟨inp, hinp⟩ : ∃ inp, sc.tx.body.inputs.val[sc.index]? = some inp :=
     ⟨_, List.getElem?_eq_getElem hin⟩
   obtain ⟨w, hw⟩ : ∃ w, sc.tx.witnesses[sc.index]? = some w :=
-    ⟨_, List.getElem?_eq_getElem (by rw [_root_.BtcVerified.Tx.length_witnesses]; exact hin)⟩
+    ⟨_, List.getElem?_eq_getElem (by rw [_root_.BtcLean.Tx.length_witnesses]; exact hin)⟩
   have hwit' : wit = w.val.map (·.val) := by
     rw [hwit]; exact Setup.inputWitness_of_witnesses hw
   have ho : callOutcome sc W.ops m wit st =
       Setup.goWitnessOutcome (hasFlagBit m.flags flagTaproot) m.witnessVersion.toNat
         (toU8 m.witnessProgramBytes) m.bip16 wit ((st.map ofU8).map toU8)
         (fun sig => Setup.keySpendVerdict W.ops sc.spentOutputs sc.tx
-          (sint.Z ex.sig.txIdx).toNat (_root_.BtcVerified.Script.Taproot.annex? wit)
+          (sint.Z ex.sig.txIdx).toNat (_root_.BtcLean.Script.Taproot.annex? wit)
           (toU8 m.witnessProgramBytes) sig) := by
     rw [map_toU8_ofU8, hidxZ]; rfl
   rw [ho]

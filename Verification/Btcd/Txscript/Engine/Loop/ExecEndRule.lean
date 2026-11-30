@@ -26,8 +26,8 @@ set_option linter.unusedSectionVars false
 namespace Perennial
 open TxscriptCrypto (toU8 ofU8)
 open TxscriptTokenizer (TokenizerState)
-open _root_.BtcVerified.Script (Context ExecState SpendContext castToBool Token)
-open _root_.BtcVerified.Script.Interpreter (run)
+open _root_.BtcLean.Script (Context ExecState SpendContext castToBool Token)
+open _root_.BtcLean.Script.Interpreter (run)
 
 namespace TxscriptEngine
 namespace Exec
@@ -54,7 +54,7 @@ theorem checkErrorB_legacy (m : EngineMode) (n : w64) (must : Bool)
 /-- An empty script leaves its initial state. -/
 theorem run_nil_initial (ctx : Context) (st : List (List UInt8)) (w : Int) :
     run ctx [] (ExecState.initial st w) = .ok (ExecState.initial st w) := by
-  simp [_root_.BtcVerified.Script.Interpreter.run_nil, ExecState.initial]
+  simp [_root_.BtcLean.Script.Interpreter.run_nil, ExecState.initial]
 
 /-- `sint.Z (W64 k)` is `k` for small `k`. -/
 theorem sint_W64_small (k : Nat) (hk : k < 8) : sint.Z (W64 (k : Int)) = k := by
@@ -109,7 +109,7 @@ theorem between_sig (P : SpendParams) (sc : SpendContext)
     refine ⟨?_, by omega⟩
     rw [hver]
     have hb : P.bip16 = false := by
-      rw [hchecks.bip16Eq, hpk]; simp [_root_.BtcVerified.Script.isPayToScriptHash]
+      rw [hchecks.bip16Eq, hpk]; simp [_root_.BtcLean.Script.isPayToScriptHash]
     have hcl : hasFlagBit F.mode.flags flagCleanStack = false := by
       rw [hrel.word]; exact hrel.cleanOff
     have h22 : ¬ sint.Z (W64 ((2 : Nat) : Int)) < sint.Z (W64 (([P.sig, P.pk].length : Nat) :
@@ -190,12 +190,12 @@ theorem between_last (P : SpendParams) (sc : SpendContext) (m : EngineMode)
     (le_refl _)).symm
 
 /-- The scriptSig's stack has at most 1,000 elements. -/
-theorem runScript_sig_count {flags : _root_.BtcVerified.Script.Flags}
-    {checker : _root_.BtcVerified.Script.SignatureChecker} {sig : List UInt8}
+theorem runScript_sig_count {flags : _root_.BtcLean.Script.Flags}
+    {checker : _root_.BtcLean.Script.SignatureChecker} {sig : List UInt8}
     {st0 : List (List UInt8)} (hs : sig.length ≤ 10000)
     (h0 : runScript flags checker sig [] = .ok st0) : st0.length ≤ 1000 := by
   rw [← eval_eq_runScript _ _ _ hs] at h0
-  exact (_root_.BtcVerified.Script.Interpreter.eval_fits (by simp) (by simp) h0).1
+  exact (_root_.BtcLean.Script.Interpreter.eval_fits (by simp) (by simp) h0).1
 
 /-- **The end of the scriptPubKey under BIP16.** For a spend without a
 witness program, after the scriptPubKey left a true top and the redeem script

@@ -33,7 +33,7 @@ open github_com.btcsuite.btcd
 namespace TxscriptSighash
 noncomputable section
 
-open TxscriptCrypto _root_.BtcVerified _root_.BtcVerified.Serialize
+open TxscriptCrypto _root_.BtcLean _root_.BtcLean.Serialize
 
 /-- The P2PKH script code BIP143 commits to for a P2WPKH spend with key hash
 `keyHash`: `OP_DUP OP_HASH160 OP_DATA_20 <keyHash> OP_EQUALVERIFY OP_CHECKSIG`. -/

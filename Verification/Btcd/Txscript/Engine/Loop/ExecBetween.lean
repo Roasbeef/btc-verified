@@ -32,8 +32,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8)
 open TxscriptTokenizer (TokenizerState ownTokenizer isOpcodeTable)
-open _root_.BtcVerified.Script (Context ExecState SpendContext)
-open _root_.BtcVerified.Script.Interpreter (run)
+open _root_.BtcLean.Script (Context ExecState SpendContext)
+open _root_.BtcLean.Script.Interpreter (run)
 
 namespace TxscriptEngine
 namespace Exec
@@ -88,7 +88,7 @@ structure NextOK [GooseExts] (P : SpendParams) (sc : SpendContext) (m : EngineMo
   /-- The script is short. -/
   scriptShort : script.length < 2 ^ 31
   /-- The script tokenizes. -/
-  tokenizes : (_root_.BtcVerified.Script.Token.tokenize script).isSome = true
+  tokenizes : (_root_.BtcLean.Script.Token.tokenize script).isSome = true
   /-- The context's flags are the mode's. -/
   flags : ctx.flags = flagsOf m.flags
   /-- The context's signature version is the next mode's. -/

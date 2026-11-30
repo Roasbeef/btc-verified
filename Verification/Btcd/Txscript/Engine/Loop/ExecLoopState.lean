@@ -41,8 +41,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8)
 open TxscriptTokenizer (TokenizerState ownTokenizer isOpcodeTable)
-open _root_.BtcVerified.Script (Context ExecState SpendContext)
-open _root_.BtcVerified.Script.Interpreter (run)
+open _root_.BtcLean.Script (Context ExecState SpendContext)
+open _root_.BtcLean.Script.Interpreter (run)
 
 namespace TxscriptEngine
 namespace Exec
@@ -89,7 +89,7 @@ structure StageRel [GooseExts] (P : SpendParams) (stage : Stage)
   /-- A recorded program of version 0, or of version 1 with 32 bytes outside
   P2SH, reads as true. -/
   progTrue : ∀ v p, P.wp = some (v, p) → (v = 0 ∨ (v = 1 ∧ p.length = 32 ∧ P.bip16 = false)) →
-    _root_.BtcVerified.Script.castToBool p = true
+    _root_.BtcLean.Script.castToBool p = true
   /-- The witness is the spend's. -/
   witnessEq : P.witness = P.sc.tx.inputWitness P.sc.index
   /-- The clean-stack policy bit is clear. -/
@@ -139,13 +139,13 @@ structure LoopFacts [GooseExts] (P : SpendParams) (stage : Stage)
   /-- The script is shorter than `2 ^ 31` bytes. -/
   short : F.tok.script.length < 2 ^ 31
   /-- The running script tokenizes. -/
-  tokenizes : (_root_.BtcVerified.Script.Token.tokenize ctx.script).isSome = true
+  tokenizes : (_root_.BtcLean.Script.Token.tokenize ctx.script).isSome = true
   /-- The extras' signature view names the running script. -/
   viewScript : toU8 F.extra.sig.scriptBytes = ctx.script
   /-- Some bytes are left. -/
   pending : F.tok.remaining ≠ []
   /-- The bytes left tokenize. -/
-  remTok : (_root_.BtcVerified.Script.Token.tokenize (toU8 F.tok.remaining)).isSome = true
+  remTok : (_root_.BtcLean.Script.Token.tokenize (toU8 F.tok.remaining)).isSome = true
   /-- The bytes left and the script code are whole-token suffixes of the
   script. -/
   codeInv : CodeInv ctx (toU8 F.tok.remaining) s

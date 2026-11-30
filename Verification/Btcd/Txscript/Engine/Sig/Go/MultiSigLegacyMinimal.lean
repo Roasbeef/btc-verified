@@ -25,7 +25,7 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8 ScriptCryptoContracts wpECDSASignatureParses)
-open _root_.BtcVerified.Script (ExecState)
+open _root_.BtcLean.Script (ExecState)
 
 namespace TxscriptEngine
 namespace Sig
@@ -89,7 +89,7 @@ theorem wpOpcodeCheckMultiSigLegacy_minimal
     [FuncUnfold txscript.v2.opcodeCheckMultiSig [] txscript.v2.opcodeCheckMultiSig.impl]
     (D : SigDeps GF) (C : ScriptCryptoContracts GF) (ops : SigOps)
     (vm opp : Loc) (dataSl : GoSlice) (m : EngineMode) (s : ExecState) (v : SigView)
-    (tx : _root_.BtcVerified.Tx) (lcs nops : w64)
+    (tx : _root_.BtcLean.Tx) (lcs nops : w64)
     (htap : m.taprootCtx = null) (hprog : m.witnessProgram = slice.nil)
     (hpol : PolicyOffMinimal m.flags) (hsi : 0 ≤ sint.Z m.scriptIdx)
     (hlcs : sint.Z lcs = (SigEnv.lastCodeSep s : Int))
@@ -97,12 +97,12 @@ theorem wpOpcodeCheckMultiSigLegacy_minimal
     (hnops : sint.Z nops = (s.opCount : Int)) (hopc : s.opCount < 2 ^ 62)
     (hidx : 0 ≤ sint.Z v.txIdx) (hidx2 : (sint.Z v.txIdx).toNat < tx.body.inputs.val.length)
     (hsmall : s.stack.length < 2 ^ 30)
-    (hP : ∀ pk, ops.ecdsaPubKeyParses pk = (_root_.BtcVerified.Secp256k1.parseSec1 pk).isSome)
+    (hP : ∀ pk, ops.ecdsaPubKeyParses pk = (_root_.BtcLean.Secp256k1.parseSec1 pk).isSome)
     (hS : ops.ecdsaSignatureParses = laxSignatureParses)
     (hV : ∀ pk sig hash, ops.ecdsaVerify pk sig hash =
-      _root_.BtcVerified.Secp256k1.Ecdsa.verifyEncoded false pk sig hash)
+      _root_.BtcLean.Secp256k1.Ecdsa.verifyEncoded false pk sig hash)
     (hL : ∀ code ht, ops.legacySighash code ht =
-      (_root_.BtcVerified.Script.Sighash.legacy code tx (sint.Z v.txIdx).toNat ht).bytes) :
+      (_root_.BtcLean.Script.Sighash.legacy code tx (sint.Z v.txIdx).toNat ht).bytes) :
     {{ (ownMode vm m ∗ ownDStack vm m s.stack ∗ engineField go!"lastCodeSep" vm ↦ lcs ∗
         engineField go!"numOps" vm ↦ nops ∗
         ownSigView vm m v ∗ engineField go!"scripts" vm ↦ v.scripts ∗
@@ -145,7 +145,7 @@ theorem wpOpcodeCheckMultiSigLegacy_minimal
   simp only [List.map_cons, TxscriptCrypto.toU8_ofU8]
   icases Hpost with ⟨%Hres, Hd⟩
   simp only at hR
-  cases hread : _root_.BtcVerified.Script.ScriptNum.read m.dstackMinimal 4 top with
+  cases hread : _root_.BtcLean.Script.ScriptNum.read m.dstackMinimal 4 top with
   | none =>
     rw [hread] at Hres hR
     obtain ⟨rfl, Herr⟩ := Hres
@@ -160,7 +160,7 @@ theorem wpOpcodeCheckMultiSigLegacy_minimal
   | some k =>
   rw [hread] at Hres hR
   obtain ⟨rfl, Hk⟩ := Hres
-  have hk := _root_.BtcVerified.Script.ScriptNum.abs_lt_of_read_eq_some hread
+  have hk := _root_.BtcLean.Script.ScriptNum.abs_lt_of_read_eq_some hread
   simp only [clampInt32_of_abs_lt (by simpa using hk)] at hR
   wp_auto
   wp_apply wpPtrInt32 numKeys_ptr n $$ [$numKeys] as %r ⟨numKeys, %Hr⟩
@@ -313,7 +313,7 @@ theorem wpOpcodeCheckMultiSigLegacy_minimal
   simp only [List.map_cons, TxscriptCrypto.toU8_ofU8]
   icases Hpost with ⟨%Hres, Hd⟩
   simp only [hd1] at hR
-  cases hread2 : _root_.BtcVerified.Script.ScriptNum.read m.dstackMinimal 4 sc with
+  cases hread2 : _root_.BtcLean.Script.ScriptNum.read m.dstackMinimal 4 sc with
   | none =>
     rw [hread2] at Hres hR
     obtain ⟨rfl, Herr⟩ := Hres
@@ -328,7 +328,7 @@ theorem wpOpcodeCheckMultiSigLegacy_minimal
   | some ms =>
   rw [hread2] at Hres hR
   obtain ⟨rfl, Hms⟩ := Hres
-  have hm := _root_.BtcVerified.Script.ScriptNum.abs_lt_of_read_eq_some hread2
+  have hm := _root_.BtcLean.Script.ScriptNum.abs_lt_of_read_eq_some hread2
   simp only [clampInt32_of_abs_lt (by simpa using hm)] at hR
   wp_auto
   wp_apply wpPtrInt32 numSigs_ptr n2 $$ [$numSigs] as %r2 ⟨numSigs, %Hr2⟩
@@ -534,8 +534,8 @@ theorem wpOpcodeCheckMultiSigLegacy_minimal
   ihave IH : iprop(∃ (iw : w64) (j : Nat) (cur : GoSlice) (q : Loc),
       "i" ∷ i_ptr ↦ iw ∗ "script" ∷ script_ptr ↦ cur ∗
       "#Hcur" ∷ cur ↦*□ ofU8 (((tail2.take ms.toNat).take j).foldl
-        (fun code sig => _root_.BtcVerified.Script.findAndDelete code
-          (_root_.BtcVerified.Script.pushEncoding sig))
+        (fun code sig => _root_.BtcLean.Script.findAndDelete code
+          (_root_.BtcLean.Script.pushEncoding sig))
         (toU8 (v.scriptBytes.drop (sint.Z lcs).toNat))) ∗
       "sigInfo" ∷ sigInfo_ptr ↦ q ∗
       "%Hj" ∷ ⌜sint.Z iw = j ∧ j ≤ ms.toNat⌝) $$ [i script sigInfo]
@@ -597,8 +597,8 @@ theorem wpOpcodeCheckMultiSigLegacy_minimal
   simp only [legacyEnv] at hsubEq
   rw [hsubEq] at hR
   set code := (tail2.take ms.toNat).foldl
-    (fun code sig => _root_.BtcVerified.Script.findAndDelete code
-      (_root_.BtcVerified.Script.pushEncoding sig))
+    (fun code sig => _root_.BtcLean.Script.findAndDelete code
+      (_root_.BtcLean.Script.pushEncoding sig))
     (toU8 (v.scriptBytes.drop (sint.Z lcs).toNat)) with hcode
   set M0 := multiSigLoop ops (legacyEnv m v) code (tail.take k.toNat)
     ((tail2.take ms.toNat).map ParsedSigInfo.fresh) 0 ms.toNat (k.toNat + 1) with hM0
@@ -847,7 +847,7 @@ theorem wpOpcodeCheckMultiSigLegacy_minimal
     on_goal 1 => iexact Hpk
     iintro -
     rw [TxscriptCrypto.toU8_ofU8]
-    cases hk : (_root_.BtcVerified.Secp256k1.parseSec1 pk).isSome
+    cases hk : (_root_.BtcLean.Secp256k1.parseSec1 pk).isSome
     · -- The key does not parse: try the next key.
       rw [hk] at hM
       simp only [Bool.not_false, ↓reduceIte] at hM
@@ -872,7 +872,7 @@ theorem wpOpcodeCheckMultiSigLegacy_minimal
     wp_apply D.calcSignatureHash cur (ofU8 code) (W32 (uint.Z glast)) _ tx v.txIdx hidx hidx2
       as %h #Hh
     on_goal 1 => (isplitr; iexact Hcur; iexact Htx)
-    have hlen : (ofU8 (_root_.BtcVerified.Script.Sighash.legacy (toU8 (ofU8 code)) tx
+    have hlen : (ofU8 (_root_.BtcLean.Script.Sighash.legacy (toU8 (ofU8 code)) tx
         (sint.Z v.txIdx).toNat (UInt32.ofBitVec (W32 (uint.Z glast)))).bytes).length = 32 := by
       simp
     wp_apply wpCheckSignatureECDSA D C v.sigCache «$a1_ptr» _ (ofU8 pk) ginit _ rfl hlen
@@ -881,8 +881,8 @@ theorem wpOpcodeCheckMultiSigLegacy_minimal
       isplitr; iexact Hpk; isplitr; iexact Hinit; isplitr; iexact Hh; isplitr; iexact Hgo
       iexact Hsho)
     iintro -
-    have hval : _root_.BtcVerified.Secp256k1.Ecdsa.verifyEncoded false (toU8 (ofU8 pk))
-        (toU8 ginit) (toU8 (ofU8 (_root_.BtcVerified.Script.Sighash.legacy (toU8 (ofU8 code)) tx
+    have hval : _root_.BtcLean.Secp256k1.Ecdsa.verifyEncoded false (toU8 (ofU8 pk))
+        (toU8 ginit) (toU8 (ofU8 (_root_.BtcLean.Script.Sighash.legacy (toU8 (ofU8 code)) tx
           (sint.Z v.txIdx).toNat (UInt32.ofBitVec (W32 (uint.Z glast)))).bytes)) =
         ops.ecdsaVerify pk (toU8 ginit)
           (ops.legacySighash code (UInt8.ofBitVec glast).toUInt32) := by

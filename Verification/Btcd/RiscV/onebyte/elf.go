@@ -3,7 +3,7 @@ package main
 import (
 	"debug/elf"
 
-	"btc-verified/verification/btcd/riscv/internal/artifact"
+	"btclean/verification/btcd/riscv/internal/artifact"
 )
 
 type fixture struct {

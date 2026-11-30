@@ -32,7 +32,7 @@ import TxscriptScriptNum
   rejected by `dataLen < 0`; `Token.read` rejects the same lengths because
   they exceed the script. On these inputs the two agree: no finding.
 
-  Since fork commit `c0e786e` the slice bounds are `int` conversions of the
+  Since fork commit `ebf2341` the slice bounds are `int` conversions of the
   `int32` offset and length (`t.script[int(t.offset):]`, `data[:int(dataLen)]`),
   so Perennial's own slice rule steps every slice expression; the conversion
   keeps the signed value (`sint_W64_sint_w32`).
@@ -53,19 +53,19 @@ namespace Perennial.TxscriptTokenizer
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 
-open BtcVerified.Script in
+open BtcLean.Script in
 /-- With the sticky error set, `next` returns false and keeps the state. -/
 theorem next_of_failed (st : TokenizerState) (h : st.failed = true) : st.next = (false, st) := by
   simp [TokenizerState.next, h]
 
-open BtcVerified.Script in
+open BtcLean.Script in
 /-- With nothing left to read, `next` returns false and keeps the state. -/
 theorem next_of_remaining_nil (st : TokenizerState) (h : st.remaining = []) :
     st.next = (false, st) := by
   unfold TokenizerState.next
   split <;> simp [h]
 
-open BtcVerified.Script in
+open BtcLean.Script in
 /-- Without the sticky error, when the suffix is `op :: rest` and `Token.read`
 returns `(tok, rest')`, `next` returns true and moves the offset past the token
 (to `offset + tok.byteSize`), counts the opcode and records `op` with the
@@ -87,7 +87,7 @@ theorem next_of_cons_some (st : TokenizerState) (op : w8) (rest : List w8) (tok 
   congr 1
   omega
 
-open BtcVerified.Script in
+open BtcLean.Script in
 /-- Without the sticky error, when the suffix is `op :: rest` and `Token.read`
 fails, `next` returns false, counts the opcode and sets the sticky error,
 keeping the offset and the last token. -/
@@ -102,9 +102,9 @@ theorem next_of_cons_none (st : TokenizerState) (op : w8) (rest : List w8)
 /-- `next` at a nonempty suffix, phrased by the byte at the offset: a
 successful `Token.read` of the bytes after it gives the new offset as the
 script length minus the unread bytes. -/
-theorem next_of_read_some (st : TokenizerState) (b : w8) (tok : BtcVerified.Script.Token)
+theorem next_of_read_some (st : TokenizerState) (b : w8) (tok : BtcLean.Script.Token)
     (tail : List UInt8) (hf : st.failed = false) (hb : st.script[st.offset]? = some b)
-    (h : BtcVerified.Script.Token.read (UInt8.ofBitVec b)
+    (h : BtcLean.Script.Token.read (UInt8.ofBitVec b)
       ((st.script.drop (st.offset + 1)).map UInt8.ofBitVec) = some (tok, tail)) :
     st.next = (true, { st with offset := st.script.length - tail.length,
                                position := st.position + 1,
@@ -122,7 +122,7 @@ theorem next_of_read_some (st : TokenizerState) (b : w8) (tok : BtcVerified.Scri
 `Token.read` sets the sticky error. -/
 theorem next_of_read_none (st : TokenizerState) (b : w8) (hf : st.failed = false)
     (hb : st.script[st.offset]? = some b)
-    (h : BtcVerified.Script.Token.read (UInt8.ofBitVec b)
+    (h : BtcLean.Script.Token.read (UInt8.ofBitVec b)
       ((st.script.drop (st.offset + 1)).map UInt8.ofBitVec) = none) :
     st.next = (false, { st with position := st.position + 1, failed := true }) := by
   have hlt : st.offset < st.script.length := (List.getElem?_eq_some_iff.mp hb).1

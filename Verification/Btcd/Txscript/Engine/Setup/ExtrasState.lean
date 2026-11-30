@@ -34,12 +34,12 @@ structure ExtrasState where
   /-- The fields the lock-time opcodes read. -/
   lock : LockTimeView
   /-- The entries of `vm.prevOuts`, `some` where resolved. -/
-  prevOutEntries : List (Option _root_.BtcVerified.TxOut)
+  prevOutEntries : List (Option _root_.BtcLean.TxOut)
   /-- The annex the represented checker signs (`none` outside Taproot). -/
   annex : Option (List UInt8)
   /-- The tapleaf hash the represented checker signs (`none` outside
   tapscript). -/
-  leaf : Option _root_.BtcVerified.Hash256
+  leaf : Option _root_.BtcLean.Hash256
   /-- `vm.savedFirstStack`. -/
   saved : GoSlice := slice.nil
   /-- `vm.taprootCtx.mustSucceed` (meaningful with a taproot context). -/

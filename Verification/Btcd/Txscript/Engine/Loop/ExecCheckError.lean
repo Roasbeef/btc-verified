@@ -48,7 +48,7 @@ noncomputable def checkErrorB [GooseExts] (m : EngineMode) (n : w64) (must final
   else
     match stack with
     | [] => false
-    | top :: _ => _root_.BtcVerified.Script.castToBool top
+    | top :: _ => _root_.BtcLean.Script.castToBool top
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
@@ -97,7 +97,7 @@ local macro "ce_pop" : tactic => `(tactic| (
   obtain ⟨rfl, rfl⟩ := Hb
   wp_auto
   rw [show List.map UInt8.ofBitVec (ofU8 top) = top from TxscriptCrypto.toU8_ofU8 top]
-  cases hcb : _root_.BtcVerified.Script.castToBool top
+  cases hcb : _root_.BtcLean.Script.castToBool top
   · simp only [Bool.not_false]
     wp_auto
     simp only [txscript.v2.ErrEvalFalse]

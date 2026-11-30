@@ -18,7 +18,7 @@ import Txscript.Tokenizer.OpSuccess
   * `IsPushOnlyScript` returns `Token.isPushOnly` of the script.
 -/
 
-namespace BtcVerified.Script
+namespace BtcLean.Script
 
 /-- A script is push-only when it tokenizes and every token's opcode is at most
 `OP_16` (`0x60`); `OP_RESERVED` counts, as in Bitcoin Core's `IsPushOnly`. -/
@@ -27,10 +27,10 @@ def Token.isPushOnly (bytes : List UInt8) : Bool :=
   | some toks => toks.all (·.opcode.toNat ≤ 0x60)
   | none => false
 
-end BtcVerified.Script
+end BtcLean.Script
 
 namespace Perennial.TxscriptTokenizer
-open BtcVerified.Script
+open BtcLean.Script
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 

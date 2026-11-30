@@ -5,11 +5,11 @@ the same Boolean as `TxBody.isLockTimeSatisfied` on a represented transaction
 and context, whenever the call returns. Its input loop can take at most one
 backedge per slice entry. The Go proof follows the release helper and its
 `MsgTx()` accessor. The Go standard library proof follows `Time.Unix()` to the
-seconds stored in the receiver. [Original helper](https://github.com/btcsuite/btcd/blob/280d4d2db6400136f284f121189d9c2942425a78/blockchain/validate.go#L150-L183) · [Proof in Perennial](Proof.lean) · [Equality to the Bitcoin rule](../../BtcVerified/Impl/Btcd/Refinement.lean)
+seconds stored in the receiver. [Original helper](https://github.com/btcsuite/btcd/blob/280d4d2db6400136f284f121189d9c2942425a78/blockchain/validate.go#L150-L183) · [Proof in Perennial](Proof.lean) · [Equality to the Bitcoin rule](../../BtcLean/Impl/Btcd/Refinement.lean)
 
 ## Replay
 
-From the root of btc-verified, with Git, Python 3, Go and elan available,
+From the root of btclean, with Git, Python 3, Go and elan available,
 prepare a clean checkout of Perennial. Its Goose translator and Go standard
 library translation are pinned together. Go needs access to its toolchain
 and module cache. Lake needs the dependencies for both projects.
@@ -33,17 +33,17 @@ v0.26.0. Its go.mod selects the v2.0.0 wire, btcutil, chainhash and txscript
 modules. [Generator](generate.py) · [Generated declarations](BtcdGoose.lean) · [Release go.mod](https://github.com/btcsuite/btcd/blob/280d4d2db6400136f284f121189d9c2942425a78/go.mod)
 
 Two Lean environments check the same contract source, both on Lean 4.34.1.
-btc-verified’s checks equality to the consensus predicate. Perennial’s checks
+btclean’s checks equality to the consensus predicate. Perennial’s checks
 the translated program against the contract. The replay compiles the same
 `Finality.lean` file in both environments. This remains a source-level link:
 each build elaborates the file separately, against its own dependencies, and
 the link assumes both elaborate it to the same definitions. Each environment
 audits the axioms of its headline theorems. The normal root build checks
-the consensus side. Run the replay script for the Go side. [Shared contract](../../BtcVerified/Impl/Btcd/Finality.lean) · [Root audit](../../Tests/AxiomAudit.lean) · [Perennial audit](Audit.lean)
+the consensus side. Run the replay script for the Go side. [Shared contract](../../BtcLean/Impl/Btcd/Finality.lean) · [Root audit](../../Tests/AxiomAudit.lean) · [Perennial audit](Audit.lean)
 
 ## One kernel for the rule and the Go proof
 
-Perennial is now a Lake dependency of btc-verified, pinned to the same commit
+Perennial is now a Lake dependency of btclean, pinned to the same commit
 as the replay. Its batteries and Qq revisions equal mathlib's, so Lake
 resolves one copy of each and the mathlib cache stays valid. The Go proofs
 build as the `GoProof` library. It is not a default target: Perennial has no
@@ -86,7 +86,7 @@ dependency package, `Base` (names, type descriptors, constants), one module of
 function bodies per Go file, and `Types` (structures and per-type
 assumptions); `TxscriptGoose.lean` is the umbrella. [Snapshot](TxscriptGoose.lean) · [Left out](TxscriptGoose/Dropped.txt)
 
-The snapshot is of the fork at `3c13f2c`: about 26.9K lines, 251 txscript
+The snapshot is of the fork at `8d0f154`: about 26.9K lines, 251 txscript
 function bodies and 20 modules, with 38 declarations dropped by the generator
 and listed in `Dropped.txt`. Besides the spend-path files, the generator
 translates the `standard.go`, `pkscript.go`, `consensus.go` and `taproot.go`
@@ -139,7 +139,7 @@ no build was run for this documentation change.
   `VerifyNegSInvariant` and `DoubleHashHContract` no longer exist.
 * `getStack`, `wire.VarIntSerializeSize`, the null-outpoint test of
   `newTxSigHashes` and `LockTimeThreshold` are proved from the snapshot at
-  `3c13f2c` (`getStackContract_holds`, `varIntSerializeSizeContract_holds`,
+  `8d0f154` (`getStackContract_holds`, `varIntSerializeSizeContract_holds`,
   `wpNewTxSigHashes` through `bytes.Equal`, and the translated constant); the
   hypotheses `HashEqualsSemantics`, the threshold value, `GetStackContract`
   and `VarIntSerializeSizeContract` are no longer assumed by the top-level
@@ -183,7 +183,7 @@ no build was run for this documentation change.
 ## The Go-source statement
 
 `newEngine_execute_any` ([`Engine/Loop/ExecWitnessTop.lean`](Txscript/Engine/Loop/ExecWitnessTop.lean))
-states, for the fork at `3c13f2c`, that for a spend meeting the assumptions
+states, for the fork at `8d0f154`, that for a spend meeting the assumptions
 below, `NewEngine` either returns a non-nil error and the Lean rule
 `verifyScript` fails the spend, or returns `nil` and an engine on which
 `vm.Execute()` returns `nil` exactly when `verifyScript` accepts it. The spend
@@ -260,20 +260,20 @@ Not proved:
   lifted to them.
 * **The assumptions above.** Each is a hypothesis; the stretch goals that
   would discharge them are in
-  [issue #10](https://github.com/Roasbeef/btc-verified/issues/10): the
+  [issue #10](https://github.com/Roasbeef/btclean/issues/10): the
   cryptographic leaves, the standard-library facts, the caller obligations,
   the flag conditions, MINIMALDATA on in the loop, the standing hypotheses
   (package initialisation, the signature cache), and dropping the unused
   `ScriptBuilderContract` parameter.
 * **The binary.** Nothing here concerns a compiled executable
-  ([issue #7](https://github.com/Roasbeef/btc-verified/issues/7)).
+  ([issue #7](https://github.com/Roasbeef/btclean/issues/7)).
 
 `OP_0` on non-empty data and the opcode tables, which the handler theorems
 take as hypotheses, are handled in the loop by `lastData_of_zero` and
 `CountedNoData`, and by the opcode-table assumption above. The register lists
 each precondition ([findings](findings.md)). The full `lake lint` runs out of
 memory on the shared machine and passes module by module
-([issue #9](https://github.com/Roasbeef/btc-verified/issues/9)).
+([issue #9](https://github.com/Roasbeef/btclean/issues/9)).
 
 `TxscriptAsBool.lean` is the first triple about the fork's Script engine.
 Given ownership of a byte slice holding `bs`, the translated `asBool` returns
@@ -284,7 +284,7 @@ the slice length decreases on each backedge. The translation is the
 nested `txscript/` module at the commit recorded there; the generator reads
 that commit with `git archive`, so the fork checkout's own HEAD does not
 matter. `TxscriptGooseProof.lean` holds the `Error` struct's points-to
-instances, copied from Goose's `proofgen` output by the same script. [Script Boolean triple](TxscriptAsBool.lean) · [Generator](generate_txscript.py) · [Lean rule](../../BtcVerified/Script/Bool.lean)
+instances, copied from Goose's `proofgen` output by the same script. [Script Boolean triple](TxscriptAsBool.lean) · [Generator](generate_txscript.py) · [Lean rule](../../BtcLean/Script/Bool.lean)
 
 `TxscriptScriptNum.lean` proves the fork's number decoding. The translated
 `checkMinimalDataEncoding` returns nil exactly when `ScriptNum.IsMinimal`
@@ -295,7 +295,7 @@ eight bytes, which covers consensus's four and five; above eight Go's shifts
 wrap and the `int64` accumulator no longer holds the Lean integer. The decode
 loop's invariant is the little-endian value of the bytes read so far. The
 error's code is not part of the claim. The calls to `scriptError` and
-`checkMinimalDataEncoding` resolve through explicit `FuncUnfold` parameters. [Script number triple](TxscriptScriptNum.lean) · [Lean rule](../../BtcVerified/Script/Num.lean)
+`checkMinimalDataEncoding` resolve through explicit `FuncUnfold` parameters. [Script number triple](TxscriptScriptNum.lean) · [Lean rule](../../BtcLean/Script/Num.lean)
 
 `TxscriptStack.lean` defines the representation predicate the engine proof
 will reuse. `ownStack s minimal items` says the Go `stack` at `s` holds the
@@ -346,7 +346,7 @@ Start with a second ordinary Go function that iterates over a slice or uses
 a standard-library time. Reuse the Unix lemmas and signed range measure,
 then write the new function’s input ownership and return predicate. A shared
 Go proof repository would own those reusable lemmas, a pinned Goose replay
-and axiom checks. btc-verified would continue to own the Bitcoin rule and
+and axiom checks. btclean would continue to own the Bitcoin rule and
 its representation relation. A second consumer tells us which interfaces
 deserve a package of their own. Perennial’s distributed and crash logics
 are available for callers that actually need them.

@@ -3,7 +3,7 @@ import Txscript.Crypto.LaxDer
 /-!
   # `ECDSASignatureParses` and `ECDSAVerify`
 
-  Since fork commit `d423ffd` both ECDSA entry points of the spend path are
+  Since fork commit `da6e196` both ECDSA entry points of the spend path are
   plain Go over the proved parser `parseDERLax` (`LaxDer.lean`):
 
   * `ECDSASignatureParses(sig)` is `p.parsed && ScalarInRange(p.r[:]) &&
@@ -31,9 +31,9 @@ import Txscript.Crypto.LaxDer
     `Ecdsa.verifyEncoded false pubKey sig hash` and gives the slices back.
 -/
 
-namespace BtcVerified.Btcd.ScriptCrypto
+namespace BtcLean.Btcd.ScriptCrypto
 
-open BtcVerified.Secp256k1
+open BtcLean.Secp256k1
 
 /-- `ecdsaSignatureParses` is the parsed flag and both range checks on the
 32-byte encodings of the lax parse's fields. -/
@@ -58,7 +58,7 @@ theorem laxSignatureBytes_length (o : Option (Nat × Nat)) :
   | none => exact ⟨bytesOfNat_length _ _, bytesOfNat_length _ _⟩
   | some rs => exact ⟨bytesOfNat_length _ _, bytesOfNat_length _ _⟩
 
-end BtcVerified.Btcd.ScriptCrypto
+end BtcLean.Btcd.ScriptCrypto
 
 namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
@@ -66,7 +66,7 @@ open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 
 namespace TxscriptCrypto
 
-open _root_.BtcVerified _root_.BtcVerified.Secp256k1 _root_.BtcVerified.Btcd.ScriptCrypto
+open _root_.BtcLean _root_.BtcLean.Secp256k1 _root_.BtcLean.Btcd.ScriptCrypto
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]

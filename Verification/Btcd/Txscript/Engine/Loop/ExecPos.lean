@@ -18,8 +18,8 @@ namespace Perennial
 namespace TxscriptEngine
 namespace Exec
 
-open _root_.BtcVerified.Script
-open _root_.BtcVerified.Script.Interpreter
+open _root_.BtcLean.Script
+open _root_.BtcLean.Script.Interpreter
 
 /-- The opcode position is kept from `s` to `s'`. -/
 abbrev PosKept (s s' : ExecState) : Prop := s'.opcodePosition = s.opcodePosition

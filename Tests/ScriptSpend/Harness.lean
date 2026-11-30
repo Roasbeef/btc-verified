@@ -1,6 +1,6 @@
-import BtcVerified.Script.Spend
+import BtcLean.Script.Spend
 import Tests.ScriptInterpreter.CoreHarness
-import BtcVerified.Transaction.Txid
+import BtcLean.Transaction.Txid
 
 /-!
   # Shared test-side plumbing for spend verification
@@ -14,7 +14,7 @@ import BtcVerified.Transaction.Txid
 
 namespace Tests.ScriptSpend
 
-open BtcVerified BtcVerified.Script Tests.ScriptInterpreter
+open BtcLean BtcLean.Script Tests.ScriptInterpreter
 
 /-! ## Bytes -/
 

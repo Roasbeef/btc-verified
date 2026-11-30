@@ -1,5 +1,5 @@
 import Lean
-import BtcVerified
+import BtcLean
 import ModuleAudit
 /-!
   # The module-discipline audit executable
@@ -9,7 +9,7 @@ import ModuleAudit
   `ModuleAudit.lean`. Violations print with their module and the executable
   exits nonzero, failing CI alongside `lake build`/`lake test`/`lake lint`.
 
-  The static `import BtcVerified` makes the built library a compile-time
+  The static `import BtcLean` makes the built library a compile-time
   prerequisite of this executable, so `lake exe module-audit` rebuilds stale
   `.olean`s before loading them into a runtime environment. The checker in
   `ModuleAudit` is independent of the audited library.
@@ -21,8 +21,8 @@ open Lean Meta
 unsafe def main (_ : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
   enableInitializersExecution
-  let env ← importModules #[{ module := ModuleAudit.btcVerifiedPolicy.libraryPrefix }] {}
+  let env ← importModules #[{ module := ModuleAudit.btcLeanPolicy.libraryPrefix }] {}
     (trustLevel := 1024) (loadExts := true)
-  let (code, _) ← (ModuleAudit.run ModuleAudit.btcVerifiedPolicy env).toIO
+  let (code, _) ← (ModuleAudit.run ModuleAudit.btcLeanPolicy env).toIO
     { fileName := "<module-audit>", fileMap := default } { env }
   return code

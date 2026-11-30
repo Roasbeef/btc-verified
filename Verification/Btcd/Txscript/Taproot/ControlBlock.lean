@@ -42,9 +42,9 @@ open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 
 namespace TxscriptTaproot
 
-open TxscriptCrypto _root_.BtcVerified _root_.BtcVerified.Secp256k1
-open _root_.BtcVerified.Btcd.ScriptCrypto
-open _root_.BtcVerified.Script.Taproot (ControlBlock)
+open TxscriptCrypto _root_.BtcLean _root_.BtcLean.Secp256k1
+open _root_.BtcLean.Btcd.ScriptCrypto
+open _root_.BtcLean.Script.Taproot (ControlBlock)
 
 /-- The Lean control-block parse followed by the check that the internal key
 lifts to a curve point: what `parseControlBlockFields` accepts. -/

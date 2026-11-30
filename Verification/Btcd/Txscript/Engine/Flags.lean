@@ -1,10 +1,10 @@
-import BtcVerified.Script.Interpreter.Step
+import BtcLean.Script.Interpreter.Step
 
 /-!
   # btcd's `ScriptFlags` word as the interpreter's consensus flags
 
   btcd passes the engine one `uint32` of flag bits (`ScriptFlags`,
-  `engine.go:23-123`, fork commit f437783); `Engine.hasFlag(f)` is
+  `engine.go:23-123`, fork commit 51ba396); `Engine.hasFlag(f)` is
   `vm.flags & f == f`. The Lean rule's `Flags` structure keeps only the seven
   consensus bits. This module fixes the correspondence once, as plain Lean,
   so every engine proof states its flag assumptions the same way.
@@ -55,7 +55,7 @@ import BtcVerified.Script.Interpreter.Step
 namespace Perennial
 namespace TxscriptEngine
 
-open _root_.BtcVerified.Script (Flags)
+open _root_.BtcLean.Script (Flags)
 
 /-- btcd's `hasFlag` test `w & f == f`, as a Boolean. -/
 def hasFlagBit (w f : BitVec 32) : Bool := decide (w &&& f = f)

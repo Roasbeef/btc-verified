@@ -50,7 +50,7 @@ run_cmd do
       ``Perennial.TxscriptTaproot.TaprootVerifyContracts.ofSnapshot,
       ``Perennial.TxscriptTaproot.ofSnapshot_leafByte] do
     let axioms ← liftCoreM (collectAxioms name)
-    -- The repository's codec laws (`BtcVerified.CompactSize`) carry
+    -- The repository's codec laws (`BtcLean.CompactSize`) carry
     -- `bv_decide` certificates; they reach these theorems through the `Codec`
     -- instances the statements mention and are on the repository allowlist.
     let extra := axioms.filter fun ax =>

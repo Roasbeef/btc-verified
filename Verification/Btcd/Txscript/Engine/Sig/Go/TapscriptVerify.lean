@@ -5,7 +5,7 @@ import Txscript.Engine.Sig.Go.TapscriptDeps
   # `Verify` of the tapscript verifier
 
   The call chain of `sigVerifier.Verify()` on a verifier of kind
-  `sigVerifierTapscript` (`sigvalidate.go`, commit `bfb9708`):
+  `sigVerifierTapscript` (`sigvalidate.go`, commit `adf3176`):
 
   * `verifySigCheck(c)` on a Schnorr check returns `SchnorrVerify(pubKey, sig,
     sigHash)`, the Lean `Schnorr.verify` on a 32-byte hash (the contract);
@@ -108,7 +108,7 @@ theorem wpVerifySigCheckSchnorr
     (hk : chk.kind' = W8 1) (hlen : hash.length = 32) :
     {{ (c ↦ chk ∗ chk.pubKey' ↦*□ pk ∗ chk.sig' ↦*□ sig ∗ chk.sigHash' ↦*□ hash : IProp GF) }}
       (App (Val #(functions txscript.v2.verifySigCheck [])) (Val #c))
-    {{ RET #(_root_.BtcVerified.Secp256k1.Schnorr.verify (toU8 pk) (toU8 hash) (toU8 sig));
+    {{ RET #(_root_.BtcLean.Secp256k1.Schnorr.verify (toU8 pk) (toU8 hash) (toU8 sig));
         c ↦ chk }} := by
   wp_start as ⟨Hc, #Hpk, #Hsig, #Hh⟩
   wp_auto
@@ -141,7 +141,7 @@ theorem wpCheckSignatureSchnorr
     (pk sig hash : List w8) (hk : chk.kind' = W8 1) (hlen : hash.length = 32) :
     {{ (c ↦ chk ∗ chk.pubKey' ↦*□ pk ∗ chk.sig' ↦*□ sig ∗ chk.sigHash' ↦*□ hash : IProp GF) }}
       (App (App (Val #(functions txscript.v2.checkSignature [])) (Val #sc)) (Val #c))
-    {{ RET #(_root_.BtcVerified.Secp256k1.Schnorr.verify (toU8 pk) (toU8 hash) (toU8 sig));
+    {{ RET #(_root_.BtcLean.Secp256k1.Schnorr.verify (toU8 pk) (toU8 hash) (toU8 sig));
         c ↦ chk }} := by
   iintro %Φ Hpre HΦ
   iapply (D.checkSignature sc c Φ)
@@ -158,7 +158,7 @@ theorem wpTapVerifySig [txscript.v2.taprootSigVerifier.TypeAssumptions]
     {{ (tp ↦ t ∗ t.pkBytes' ↦*□ pk ∗ t.sigBytes' ↦*□ sig ∗ hsl ↦*□ hash : IProp GF) }}
       (App (Val (tp @!! go.GoType.PointerType txscript.v2.taprootSigVerifier.ty @!!
         go!"verifySig")) (Val #hsl))
-    {{ RET #(_root_.BtcVerified.Secp256k1.Schnorr.verify (toU8 pk) (toU8 hash) (toU8 sig));
+    {{ RET #(_root_.BtcLean.Secp256k1.Schnorr.verify (toU8 pk) (toU8 hash) (toU8 sig));
         tp ↦ t }} := by
   wp_start as ⟨Ht, #Hpk, #Hsig, #Hh⟩
   wp_auto
@@ -206,19 +206,19 @@ theorem wpVerifyTapscript (D : SigDeps GF) (T : TapSigDeps GF D) (C : ScriptCryp
     (K : TxscriptSighash.SighashContracts GF) (ops : SigOps)
     (l : Loc) (v : txscript.v2.sigVerifier) (vm tc : Loc) (hvm : v.vm' = vm)
     (pkSl sigSl : GoSlice) (pk : List w8) (c : TapCtx) (sig : List UInt8) (ht : UInt8)
-    (posw : w32) (leafArr : GoArray w8 32) (leaf : _root_.BtcVerified.Hash256)
+    (posw : w32) (leafArr : GoArray w8 32) (leaf : _root_.BtcLean.Hash256)
     (hleaf : toU8 leafArr.arr = leaf.bytes) (annexBytes : List w8)
-    (tx : _root_.BtcVerified.Tx) (spent : List _root_.BtcVerified.TxOut)
-    (outs : List (Option _root_.BtcVerified.TxOut))
+    (tx : _root_.BtcLean.Tx) (spent : List _root_.BtcLean.TxOut)
+    (outs : List (Option _root_.BtcLean.TxOut))
     (hidx : 0 ≤ sint.Z c.idx) (hspent : spent.length = tx.body.inputs.val.length)
     (hprev : ∀ o, spent[(sint.Z c.idx).toNat]? = some o →
       outs[(sint.Z c.idx).toNat]? = some (some o))
     (hT : ∀ h pos, ops.tapscriptSighash h pos =
-      (_root_.BtcVerified.Script.Sighash.taproot spent tx (sint.Z c.idx).toNat h
+      (_root_.BtcLean.Script.Sighash.taproot spent tx (sint.Z c.idx).toNat h
         (if c.annex = slice.nil then Option.none else some (toU8 annexBytes))
         (some { tapleafHash := leaf, codeSeparatorPosition := pos })).map (·.bytes))
     (hV : ∀ pk sig hash, ops.schnorrVerify pk sig hash =
-      _root_.BtcVerified.Secp256k1.Schnorr.verify pk hash sig) :
+      _root_.BtcLean.Secp256k1.Schnorr.verify pk hash sig) :
     {{ (l ↦ v ∗ TapRep pkSl sigSl c v.taproot' sig ht ∗ pkSl ↦*□ pk ∗
         engineField go!"taprootCtx" vm ↦ tc ∗ tapField go!"codeSepPos" tc ↦ posw ∗
         tapField go!"tapLeafHash" tc ↦□ leafArr ∗ tapField go!"annex" tc ↦□ c.annex ∗
@@ -318,7 +318,7 @@ theorem wpVerifyTapscript (D : SigDeps GF) (T : TapSigDeps GF D) (C : ScriptCryp
     iexact Htags)
   simp only [BitVec.toNat_ofFin, UInt8.ofNat_toNat, Hfa]
   have hTs := hT ht (UInt32.ofBitVec posw)
-  rcases hres : _root_.BtcVerified.Script.Sighash.taproot spent tx (sint.Z c.idx).toNat ht
+  rcases hres : _root_.BtcLean.Script.Sighash.taproot spent tx (sint.Z c.idx).toNat ht
     (if c.annex = slice.nil then Option.none else some (toU8 annexBytes))
     (some { tapleafHash := leaf, codeSeparatorPosition := UInt32.ofBitVec posw }) with _ | h
   · simp only
@@ -351,7 +351,7 @@ theorem wpVerifyTapscript (D : SigDeps GF) (T : TapSigDeps GF D) (C : ScriptCryp
     wp_apply wpTapVerifySig D C _ v.taproot' r pk (ofU8 sig) (ofU8 h.bytes) hlen $$ [$Ht] as Ht
     on_goal 1 => (rw [hpkf]; isplitr; iexact Hpk; isplitr; iexact Hsb; iexact Hr)
     have hres' : tapscriptResult ops (UInt32.ofBitVec posw) (toU8 pk) sig ht =
-        ⟨_root_.BtcVerified.Secp256k1.Schnorr.verify (toU8 pk) (toU8 (ofU8 h.bytes))
+        ⟨_root_.BtcLean.Secp256k1.Schnorr.verify (toU8 pk) (toU8 (ofU8 h.bytes))
           (toU8 (ofU8 sig)), false⟩ := by
       simp only [tapscriptResult, hTs, hres, Option.map_some, hV, TxscriptCrypto.toU8_ofU8]
     rw [hres']
@@ -369,19 +369,19 @@ theorem wpVerifyTapscriptKind (D : SigDeps GF) (T : TapSigDeps GF D)
     (l : Loc) (v : txscript.v2.sigVerifier) (hk : v.kind' = W8 3) (vm tc : Loc)
     (hvm : v.vm' = vm)
     (pkSl sigSl : GoSlice) (pk : List w8) (c : TapCtx) (sig : List UInt8) (ht : UInt8)
-    (posw : w32) (leafArr : GoArray w8 32) (leaf : _root_.BtcVerified.Hash256)
+    (posw : w32) (leafArr : GoArray w8 32) (leaf : _root_.BtcLean.Hash256)
     (hleaf : toU8 leafArr.arr = leaf.bytes) (annexBytes : List w8)
-    (tx : _root_.BtcVerified.Tx) (spent : List _root_.BtcVerified.TxOut)
-    (outs : List (Option _root_.BtcVerified.TxOut))
+    (tx : _root_.BtcLean.Tx) (spent : List _root_.BtcLean.TxOut)
+    (outs : List (Option _root_.BtcLean.TxOut))
     (hidx : 0 ≤ sint.Z c.idx) (hspent : spent.length = tx.body.inputs.val.length)
     (hprev : ∀ o, spent[(sint.Z c.idx).toNat]? = some o →
       outs[(sint.Z c.idx).toNat]? = some (some o))
     (hT : ∀ h pos, ops.tapscriptSighash h pos =
-      (_root_.BtcVerified.Script.Sighash.taproot spent tx (sint.Z c.idx).toNat h
+      (_root_.BtcLean.Script.Sighash.taproot spent tx (sint.Z c.idx).toNat h
         (if c.annex = slice.nil then Option.none else some (toU8 annexBytes))
         (some { tapleafHash := leaf, codeSeparatorPosition := pos })).map (·.bytes))
     (hV : ∀ pk sig hash, ops.schnorrVerify pk sig hash =
-      _root_.BtcVerified.Secp256k1.Schnorr.verify pk hash sig) :
+      _root_.BtcLean.Secp256k1.Schnorr.verify pk hash sig) :
     {{ (l ↦ v ∗ TapRep pkSl sigSl c v.taproot' sig ht ∗ pkSl ↦*□ pk ∗
         engineField go!"taprootCtx" vm ↦ tc ∗ tapField go!"codeSepPos" tc ↦ posw ∗
         tapField go!"tapLeafHash" tc ↦□ leafArr ∗ tapField go!"annex" tc ↦□ c.annex ∗

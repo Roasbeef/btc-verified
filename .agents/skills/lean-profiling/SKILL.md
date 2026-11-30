@@ -1,6 +1,6 @@
 ---
 name: lean-profiling
-description: Locate expensive Lean declarations or tactics in a btc-verified proof leaf and measure a proposed improvement using the pinned toolchain.
+description: Locate expensive Lean declarations or tactics in a btclean proof leaf and measure a proposed improvement using the pinned toolchain.
 ---
 
 # Profile a proof leaf
@@ -8,9 +8,9 @@ description: Locate expensive Lean declarations or tactics in a btc-verified pro
 Build the leaf once to prepare its dependencies. From the repository root, run the file directly under Lean so a warm Lake cache cannot skip elaboration. Replace the example module and path with the leaf under investigation.
 
 ```sh
-lake build BtcVerified.Serialize.Codec
+lake build BtcLean.Serialize.Codec
 lake env lean -DElab.async=false -Dtrace.profiler=true -Dtrace.profiler.threshold=20 \
-  BtcVerified/Serialize/Codec.lean
+  BtcLean/Serialize/Codec.lean
 ```
 
 The trace names declarations and nested elaboration steps. Start with the largest span, then inspect the tactic or definition inside it. A large simplifier span can indicate repeated unfolding. Kernel checking time can come from a large proof term or reduction of generated data. Lower the threshold to see shorter spans.

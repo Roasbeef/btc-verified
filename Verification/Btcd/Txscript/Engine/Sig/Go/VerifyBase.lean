@@ -4,7 +4,7 @@ import Txscript.Engine.Sig.Go.Deps
   # `Verify` of the legacy ECDSA verifier
 
   The call chain of `sigVerifier.Verify()` on a verifier of kind
-  `sigVerifierBase` (`sigvalidate.go`, commit `bfb9708`):
+  `sigVerifierBase` (`sigvalidate.go`, commit `adf3176`):
 
   * `verifySigCheck(c)` on an ECDSA check returns `ECDSAVerify(pubKey, sig,
     sigHash)`, the Lean `Ecdsa.verifyEncoded false` (`wpECDSAVerify`) on a
@@ -32,7 +32,7 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8 ScriptCryptoContracts wpECDSAVerify)
-open _root_.BtcVerified.Btcd.ScriptCrypto (halfOrderBytes groupOrderBytes)
+open _root_.BtcLean.Btcd.ScriptCrypto (halfOrderBytes groupOrderBytes)
 
 namespace TxscriptEngine
 namespace Sig
@@ -61,7 +61,7 @@ theorem wpVerifySigCheckECDSA
         globalAddr scriptcrypto.halfOrder ↦□
           (array.mk 32 (ofU8 halfOrderBytes) : GoArray w8 32) : IProp GF) }}
       (App (Val #(functions txscript.v2.verifySigCheck [])) (Val #c))
-    {{ RET #(_root_.BtcVerified.Secp256k1.Ecdsa.verifyEncoded false (toU8 pk) (toU8 sig)
+    {{ RET #(_root_.BtcLean.Secp256k1.Ecdsa.verifyEncoded false (toU8 pk) (toU8 sig)
         (toU8 hash)); c ↦ chk }} := by
   wp_start as ⟨Hc, #Hpk, #Hsig, #Hh, #Hg, #Hho⟩
   wp_auto
@@ -99,7 +99,7 @@ theorem wpCheckSignatureECDSA
         globalAddr scriptcrypto.halfOrder ↦□
           (array.mk 32 (ofU8 halfOrderBytes) : GoArray w8 32) : IProp GF) }}
       (App (App (Val #(functions txscript.v2.checkSignature [])) (Val #sc)) (Val #c))
-    {{ RET #(_root_.BtcVerified.Secp256k1.Ecdsa.verifyEncoded false (toU8 pk) (toU8 sig)
+    {{ RET #(_root_.BtcLean.Secp256k1.Ecdsa.verifyEncoded false (toU8 pk) (toU8 sig)
         (toU8 hash)); c ↦ chk }} := by
   iintro %Φ Hpre HΦ
   iapply (D.checkSignature sc c Φ)
@@ -119,7 +119,7 @@ theorem wpBaseVerifySig [txscript.v2.baseSigVerifier.TypeAssumptions]
         hsl ↦*□ hash ∗ ownSigGlobals GF D.ecdsaErr D.le D.errIdx : IProp GF) }}
       (App (Val (bp @!! go.GoType.PointerType txscript.v2.baseSigVerifier.ty @!! go!"verifySig"))
         (Val #hsl))
-    {{ RET #(_root_.BtcVerified.Secp256k1.Ecdsa.verifyEncoded false (toU8 pk) (toU8 sig)
+    {{ RET #(_root_.BtcLean.Secp256k1.Ecdsa.verifyEncoded false (toU8 pk) (toU8 sig)
         (toU8 hash)); bp ↦ b }} := by
   wp_start as ⟨Hb, #Hsc, #Hpk, #Hsig, #Hh, #Hg⟩
   unfold ownSigGlobals ownParseGlobals
@@ -137,12 +137,12 @@ theorem wpBaseVerifySig [txscript.v2.baseSigVerifier.TypeAssumptions]
 /-- The Lean result of the legacy verifier: ECDSA over the legacy sighash of
 the script code with the signature removed, and whether anything was
 removed. -/
-noncomputable def baseResult (pk sig full sub : List w8) (tx : _root_.BtcVerified.Tx) (idx : Nat)
+noncomputable def baseResult (pk sig full sub : List w8) (tx : _root_.BtcLean.Tx) (idx : Nat)
     (ht : UInt32) : txscript.v2.verifyResult :=
   let rs := Sig.removeSignature (toU8 sub) (toU8 full)
   txscript.v2.verifyResult.mk
-    (_root_.BtcVerified.Secp256k1.Ecdsa.verifyEncoded false (toU8 pk) (toU8 sig)
-      (_root_.BtcVerified.Script.Sighash.legacy rs.1 tx idx ht).bytes) rs.2
+    (_root_.BtcLean.Secp256k1.Ecdsa.verifyEncoded false (toU8 pk) (toU8 sig)
+      (_root_.BtcLean.Script.Sighash.legacy rs.1 tx idx ht).bytes) rs.2
 
 /-- `b.Verify()` on a represented base verifier returns `baseResult` for the
 represented transaction and an input index naming one of its inputs. -/
@@ -152,7 +152,7 @@ theorem wpBaseVerify [txscript.v2.baseSigVerifier.TypeAssumptions]
     [FuncUnfold txscript.v2.verifySigCheck [] txscript.v2.verifySigCheck.impl]
     (D : SigDeps GF) (C : ScriptCryptoContracts GF) (bp : Loc) (b : txscript.v2.baseSigVerifier)
     (vm : Loc) (pkSl sigSl : GoSlice) (ht : UInt32) (pk sig full sub : List w8)
-    (tx : _root_.BtcVerified.Tx) (idx : w64) (sc : Loc)
+    (tx : _root_.BtcLean.Tx) (idx : w64) (sc : Loc)
     (hidx : 0 ≤ sint.Z idx) (hidx2 : (sint.Z idx).toNat < tx.body.inputs.val.length) :
     {{ (bp ↦ b ∗ BaseRep vm pkSl sigSl b ht sig sub ∗ pkSl ↦*□ pk ∗ sigSl ↦*□ full ∗
         TxscriptSighash.ownMsgTx (structFieldRef txscript.v2.Engine go!"tx" vm) tx ∗
@@ -174,7 +174,7 @@ theorem wpBaseVerify [txscript.v2.baseSigVerifier.TypeAssumptions]
   wp_apply D.calcSignatureHash r _ (ht.toBitVec) _ tx idx hidx hidx2 as %h #Hh
   on_goal 1 => (isplitr; iexact Hr; iexact Htx)
   wp_auto
-  have hlen : (ofU8 (_root_.BtcVerified.Script.Sighash.legacy
+  have hlen : (ofU8 (_root_.BtcLean.Script.Sighash.legacy
       (toU8 (ofU8 (Sig.removeSignature (toU8 sub) (toU8 full)).1)) tx (sint.Z idx).toNat
       (UInt32.ofBitVec ht.toBitVec)).bytes).length = 32 := by
     simp
@@ -202,7 +202,7 @@ theorem wpVerifyBase [txscript.v2.baseSigVerifier.TypeAssumptions]
     (D : SigDeps GF) (C : ScriptCryptoContracts GF) (l : Loc) (v : txscript.v2.sigVerifier)
     (hk : v.kind' = W8 1)
     (vm : Loc) (pkSl sigSl : GoSlice) (ht : UInt32) (pk sig full sub : List w8)
-    (tx : _root_.BtcVerified.Tx) (idx : w64) (sc : Loc)
+    (tx : _root_.BtcLean.Tx) (idx : w64) (sc : Loc)
     (hidx : 0 ≤ sint.Z idx) (hidx2 : (sint.Z idx).toNat < tx.body.inputs.val.length) :
     {{ (l ↦ v ∗ BaseRep vm pkSl sigSl v.base' ht sig sub ∗ pkSl ↦*□ pk ∗ sigSl ↦*□ full ∗
         TxscriptSighash.ownMsgTx (structFieldRef txscript.v2.Engine go!"tx" vm) tx ∗

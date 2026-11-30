@@ -34,13 +34,13 @@ To our knowledge, and with the same caveat that no literature search was done:
 
 **The target.** Earlier formalisations of Script model the language. They do not prove that a node people run implements it. Here the claim is about btcd's engine, translated from its Go source, against a rule written independently of it. [Go proofs](../Verification/Btcd/README.md)
 
-**The independent rule and how it was checked.** The Lean `scriptCheck` was written from the BIPs and from Bitcoin Core's behaviour, not derived from btcd, and it agrees with every Bitcoin Core vector it was run against, including the Taproot script-path set. [Rule and vector results](../BtcVerified/Script/README.md)
+**The independent rule and how it was checked.** The Lean `scriptCheck` was written from the BIPs and from Bitcoin Core's behaviour, not derived from btcd, and it agrees with every Bitcoin Core vector it was run against, including the Taproot script-path set. [Rule and vector results](../BtcLean/Script/README.md)
 
 **Conformance checks as a by-product of stating contracts.** Stating that a Go function equals a Lean function written from the specification is itself a test of the implementation against that specification, and it needs neither fuzzing nor a second client. Where the statement could not be made as intended, the proof gained a stated precondition or the fork was aligned with the specification. [Register of preconditions and alignments](../Verification/Btcd/findings.md)
 
 **One kernel for both sides.** The Bitcoin rule uses mathlib and the Go proofs use Perennial and Iris. Both are checked in one Lean workspace, so the theorem that connects them is a single checked statement and not two proofs joined by a shared source file. [Decision D15](../Verification/Btcd/decisions.md)
 
-**Who wrote the proofs.** The rule, the fork refactors and the triples so far were written by coding agents working in parallel against frozen interfaces, with a person choosing the direction and deciding each open question. The Perennial systems above were multi-year efforts by research groups. That difference says as much about the tools maturing as about the method. [Parallel-work experiment](https://github.com/Roasbeef/btc-verified/issues/3)
+**Who wrote the proofs.** The rule, the fork refactors and the triples so far were written by coding agents working in parallel against frozen interfaces, with a person choosing the direction and deciding each open question. The Perennial systems above were multi-year efforts by research groups. That difference says as much about the tools maturing as about the method. [Parallel-work experiment](https://github.com/Roasbeef/btclean/issues/3)
 
 ## Why the same method is not applied to Bitcoin Core
 
@@ -48,4 +48,4 @@ The method does exist for C++. BRiCk describes itself as "a program logic for ve
 
 Writing the equivalent in Lean is a much larger job than Goose was, because Go avoids what makes C++ hard to model. Every Go program has a defined meaning; C++ has undefined behaviour, so the semantics must say exactly when a program has none. Go's garbage collector means a proof never reasons about freeing memory; C++ needs lifetimes and destructors. And the language is far larger: exceptions, templates, inheritance, references and move semantics each need rules, where Goose handles only a subset of Go.
 
-That is why the ladder takes Bitcoin Core from the Lean rule straight to its compiled binary. At the instruction level the C++ has already been compiled away, and one machine model serves both clients. [Bitcoin Core and C++](verification-ladder.md#bitcoin-core-and-c) · [LLVM IR as a middle layer, issue #6](https://github.com/Roasbeef/btc-verified/issues/6)
+That is why the ladder takes Bitcoin Core from the Lean rule straight to its compiled binary. At the instruction level the C++ has already been compiled away, and one machine model serves both clients. [Bitcoin Core and C++](verification-ladder.md#bitcoin-core-and-c) · [LLVM IR as a middle layer, issue #6](https://github.com/Roasbeef/btclean/issues/6)

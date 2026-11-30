@@ -28,8 +28,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8 ScriptCryptoContracts)
 open TxscriptTokenizer (TokenizerState ownTokenizer isOpcodeTable)
-open _root_.BtcVerified.Script (Context ExecState SpendContext castToBool)
-open _root_.BtcVerified.Script.Interpreter (run)
+open _root_.BtcLean.Script (Context ExecState SpendContext castToBool)
+open _root_.BtcLean.Script.Interpreter (run)
 
 namespace TxscriptEngine
 namespace Exec
@@ -38,14 +38,14 @@ open Setup (ExtrasState ownExtras extrasChecker ownExtrasRest ownElements)
 
 /-- After a witness v0 run, the represented checker is unchanged. -/
 theorem extrasChecker_run [GooseExts] (sc : SpendContext) (ex : ExtrasState)
-    (c : _root_.BtcVerified.Script.SignatureChecker) (ss x : GoSlice)
+    (c : _root_.BtcLean.Script.SignatureChecker) (ss x : GoSlice)
     (h : extrasChecker sc ex c) : extrasChecker sc (runExtras ex ss x) c := h
 
 /-- After a tapscript run, the represented checker is the spend's with the
 outcome's annex and a tapleaf hash with the outcome's bytes. -/
 theorem extrasChecker_tap [GooseExts] (sc : SpendContext) (ex : ExtrasState)
-    (c : _root_.BtcVerified.Script.SignatureChecker) (ss x a : GoSlice) (ab : List w8)
-    (l : List UInt8) (annex : Option (List UInt8)) (h : _root_.BtcVerified.Hash256)
+    (c : _root_.BtcLean.Script.SignatureChecker) (ss x a : GoSlice) (ab : List w8)
+    (l : List UInt8) (annex : Option (List UInt8)) (h : _root_.BtcLean.Hash256)
     (hc : extrasChecker sc ex c) (ha : (if a = slice.nil then none else some (toU8 ab)) = annex)
     (hb : h.bytes = l) :
     extrasChecker sc (tapExtras ex ss x a ab l annex h) (sc.signatureChecker annex (some h)) := by
@@ -125,7 +125,7 @@ local notation "engineField" => structFieldRef txscript.v2.Engine
 local notation "tapField" => structFieldRef txscript.v2.taprootExecutionCtx
 
 /-- The code separator with any value in `lastCodeSep` (module header). -/
-def ownCodeSepW (vm : Loc) (m : EngineMode) (cs : Option _root_.BtcVerified.Script.CodeSeparator) :
+def ownCodeSepW (vm : Loc) (m : EngineMode) (cs : Option _root_.BtcLean.Script.CodeSeparator) :
     IProp GF :=
   iprop((∃ w : w64, engineField go!"lastCodeSep" vm ↦ w) ∗
     (if m.taprootCtx = null then True
@@ -133,7 +133,7 @@ def ownCodeSepW (vm : Loc) (m : EngineMode) (cs : Option _root_.BtcVerified.Scri
 
 /-- The code separator's ownership gives the relaxed one. -/
 theorem ownCodeSep_W (vm : Loc) (m : EngineMode)
-    (cs : Option _root_.BtcVerified.Script.CodeSeparator) :
+    (cs : Option _root_.BtcLean.Script.CodeSeparator) :
     ownCodeSep (GF := GF) vm m cs ⊢ ownCodeSepW vm m cs := by
   unfold ownCodeSep ownCodeSepW
   iintro ⟨⟨%w, Hw, -⟩, Hp⟩
@@ -191,8 +191,8 @@ error with a false verdict, or `nil` with the engine between two scripts
 (`Between`) or past the last script (`ownDoneAt`). -/
 theorem witness_join (ops : Sig.SigOps)
     (hP : ∀ pk, ops.schnorrPubKeyParses pk =
-      (_root_.BtcVerified.Secp256k1.parseXOnly pk).isSome)
-    (hS : ops.schnorrSignatureParses = _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses)
+      (_root_.BtcLean.Secp256k1.parseXOnly pk).isSome)
+    (hS : ops.schnorrSignatureParses = _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses)
     (P : SpendParams) (sc : SpendContext) (hsc : P.sc = sc)
     (F : EngineFrame TokenizerState ExtrasState) (stage0 : Stage) (ctx0 : Context)
     (BL0 stI0 : List (List UInt8)) (wI0 : Int) (hrel : StageRel P stage0 F ctx0 BL0 stI0 wI0)
@@ -205,7 +205,7 @@ theorem witness_join (ops : Sig.SigOps)
     (hxb : castToBool x = decide (pv ≠ 0)) (hv16 : pv ≤ 16)
     (hwl : pv = 0 → P.witness.length ≤ 1000) (hsize : Setup.goWitnessSize P.witness + 50 < 2 ^ 31)
     (hverW : P.verdict = (topTrue s1.stack &&
-      okB (_root_.BtcVerified.Script.verifyWitnessProgram P.flags P.sc P.witness pv pp P.bip16)))
+      okB (_root_.BtcLean.Script.verifyWitnessProgram P.flags P.sc P.witness pv pp P.bip16)))
     (hchk : extrasChecker sc F.extra (P.sc.signatureChecker none none)) (err : GoInterface) :
     (callPost sc vm { F.mode with scriptIdx := W64 (k : Int) } F.mode.scriptIdx F.extra s1.stack
         (callOutcome sc ops { F.mode with scriptIdx := W64 (k : Int) } P.witness s1.stack) err ∗
@@ -250,7 +250,7 @@ theorem witness_join (ops : Sig.SigOps)
     rw [hverW, hst]
     simp [topTrue, hp]
   have hverW' : P.verdict =
-      okB (_root_.BtcVerified.Script.verifyWitnessProgram P.flags P.sc P.witness pv pp
+      okB (_root_.BtcLean.Script.verifyWitnessProgram P.flags P.sc P.witness pv pp
         P.bip16) := by
     rw [hverW, hst]; simp [topTrue, hp]
   have hvc := verdict_call P P.sc rfl ops hP hS { F.mode with scriptIdx := W64 (k : Int) }
@@ -258,7 +258,7 @@ theorem witness_join (ops : Sig.SigOps)
   have hO0 : callOutcome P.sc ops { F.mode with scriptIdx := W64 (k : Int) } P.witness s1.stack =
       Setup.goWitnessOutcome (hasFlagBit F.mode.flags flagTaproot) pv pp F.mode.bip16 P.witness
         [pp, x] (fun sig => Setup.keySpendVerdict ops P.sc.spentOutputs P.sc.tx
-          P.sc.index (_root_.BtcVerified.Script.Taproot.annex? P.witness) pp sig) := by
+          P.sc.index (_root_.BtcLean.Script.Taproot.annex? P.witness) pp sig) := by
     unfold callOutcome
     simp only
     rw [hwv, hvn, hbytes, TxscriptCrypto.toU8_ofU8, hst]

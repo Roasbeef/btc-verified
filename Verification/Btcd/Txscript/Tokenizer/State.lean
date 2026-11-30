@@ -173,7 +173,7 @@ def TokenizerState.next (st : TokenizerState) : Bool × TokenizerState :=
   match st.remaining with
   | [] => (false, st)
   | op :: rest =>
-    match BtcVerified.Script.Token.read (UInt8.ofBitVec op) (rest.map UInt8.ofBitVec) with
+    match BtcLean.Script.Token.read (UInt8.ofBitVec op) (rest.map UInt8.ofBitVec) with
     | some (tok, rest') =>
       (true, { st with offset := st.script.length - rest'.length, position := st.position + 1,
                        last := some (op, tok.data.map UInt8.toBitVec) })

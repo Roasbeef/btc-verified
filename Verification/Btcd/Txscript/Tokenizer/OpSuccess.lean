@@ -29,7 +29,7 @@ import Txscript.Tokenizer.Accessors
 -/
 
 namespace Perennial.TxscriptTokenizer
-open BtcVerified.Script
+open BtcLean.Script
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 

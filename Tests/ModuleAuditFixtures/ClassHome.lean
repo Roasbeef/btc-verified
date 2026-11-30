@@ -3,7 +3,7 @@
 
   A minimal library-defined class with two dependency instances beside it.
   Neither needs an allowlist. These declarations are imported only by the audit's
-  regression test, never by `BtcVerified`.
+  regression test, never by `BtcLean`.
 -/
 
 namespace Tests.ModuleAuditFixtures

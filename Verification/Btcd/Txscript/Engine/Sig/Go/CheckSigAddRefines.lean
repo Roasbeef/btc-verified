@@ -31,8 +31,8 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8 ScriptCryptoContracts)
-open _root_.BtcVerified.Script (Context ExecState Opcode)
-open _root_.BtcVerified.Script.Interpreter (execute)
+open _root_.BtcLean.Script (Context ExecState Opcode)
+open _root_.BtcLean.Script.Interpreter (execute)
 
 namespace TxscriptEngine
 namespace Sig
@@ -47,7 +47,7 @@ theorem checkSigAdd_frame (ops : SigOps) (env : SigEnv) (s s' : ExecState)
     simp only [checkSigAdd, ht, Bool.not_true, Bool.false_eq_true, ↓reduceIte, popByteArray,
       popInt, bind, Except.bind, reduceCtorEq] at h
   all_goals
-    cases hr : _root_.BtcVerified.Script.ScriptNum.read env.dstackMinimal 4 num <;>
+    cases hr : _root_.BtcLean.Script.ScriptNum.read env.dstackMinimal 4 num <;>
       simp only [hr, reduceCtorEq] at h
   by_cases hs : sig = []
   · subst hs
@@ -202,10 +202,10 @@ theorem refines_opcodeCheckSigAdd
     s = res
   intro hagree
   rcases res with e | s'
-  · obtain ⟨e', he'⟩ : ∃ e', _root_.BtcVerified.Script.Interpreter.checkSigAdd ctx s =
+  · obtain ⟨e', he'⟩ : ∃ e', _root_.BtcLean.Script.Interpreter.checkSigAdd ctx s =
         .error e' := by
       revert hagree
-      cases _root_.BtcVerified.Script.Interpreter.checkSigAdd ctx s with
+      cases _root_.BtcLean.Script.Interpreter.checkSigAdd ctx s with
       | error e' => intro _; exact ⟨e', rfl⟩
       | ok a => intro h; exact h.elim
     rw [he', handlerPost_error]
@@ -218,9 +218,9 @@ theorem refines_opcodeCheckSigAdd
     unfold ownEngine
     iframe
     ipureintro; exact Hrel
-  · have hrule : _root_.BtcVerified.Script.Interpreter.checkSigAdd ctx s = .ok s' := by
+  · have hrule : _root_.BtcLean.Script.Interpreter.checkSigAdd ctx s = .ok s' := by
       revert hagree
-      cases _root_.BtcVerified.Script.Interpreter.checkSigAdd ctx s with
+      cases _root_.BtcLean.Script.Interpreter.checkSigAdd ctx s with
       | error e' => intro h; exact h.elim
       | ok a => intro h; exact congrArg _ h.symm
     have hfr := checkSigAdd_frame (SigOps.ofSpend sc annex leaf)
@@ -282,8 +282,8 @@ theorem refines_opcodeCheckSigAdd_noTaproot
   have hnt : ctx.sigVersion ≠ .tapscript := by
     rw [Hrel.sigVersion, Ne, EngineMode.sigVersion_eq_tapscript_iff]
     exact fun h => h hcov
-  have hrule : _root_.BtcVerified.Script.Interpreter.checkSigAdd ctx s = .error .badOpcode := by
-    unfold _root_.BtcVerified.Script.Interpreter.checkSigAdd
+  have hrule : _root_.BtcLean.Script.Interpreter.checkSigAdd ctx s = .error .badOpcode := by
+    unfold _root_.BtcLean.Script.Interpreter.checkSigAdd
     simp only [ne_eq, hnt, not_false_eq_true, ↓reduceIte]
   rw [hrule]
   icases ownMode_tapFields vm F.mode $$ Hm with ⟨⟨Hf, Hwp, Hwv, Htap, Hsi⟩, Hmc⟩

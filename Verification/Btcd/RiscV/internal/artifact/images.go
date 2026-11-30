@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-const namespace = "BtcVerified.Impl.Btcd.RiscV"
+const namespace = "BtcLean.Impl.Btcd.RiscV"
 
 // Root locates the proof tree above the current directory. In particular,
 // go -C Verification/Btcd/RiscV run starts inside the fixture module.
@@ -24,7 +24,7 @@ func Root() string {
 			return dir
 		}
 		parent := filepath.Dir(dir)
-		require(parent != dir, "could not find the btc-verified repository root")
+		require(parent != dir, "could not find the btclean repository root")
 		dir = parent
 	}
 }
@@ -33,7 +33,7 @@ func Root() string {
 // sources. With write enabled, it regenerates those files from the pinned ELF.
 func CheckImages(root, path string, write bool) {
 	a := Read(path)
-	target := filepath.Join(root, "BtcVerified", "Impl", "Btcd", "RiscV")
+	target := filepath.Join(root, "BtcLean", "Impl", "Btcd", "RiscV")
 	for _, symbol := range []struct {
 		name, digest, file, suffix, title string
 	}{
@@ -85,7 +85,7 @@ func (a *Artifact) checkSuccessKeys(dir string, write bool) {
 	keys := a.ReadOnly(base, size).Bytes
 	require(fmt.Sprintf("%x", sha256.Sum256(keys)) == "32f2178a0d4d2601e050cb6e610dab0ffd6c510d66c7b4c8e6d9f4c6104338df",
 		"unexpected successOpcodes initializer literal")
-	source := fmt.Sprintf(`import BtcVerified.Impl.Btcd.RiscV.Machine
+	source := fmt.Sprintf(`import BtcLean.Impl.Btcd.RiscV.Machine
 
 /-!
   # Tapscript opcode keys in the linked package initializer
@@ -120,7 +120,7 @@ func (a *Artifact) checkSuccessMap(dir string, write bool) {
 	target := a.Code(Hash8Name, Hash8Digest)
 	assign := a.Code(MapAssignName, MapAssignDigest)
 	require(a.ReadOnlyWord(descriptor) == target.Address, "unexpected one-byte Go map hasher")
-	source := fmt.Sprintf(`import BtcVerified.Impl.Btcd.RiscV.SuccessMapLookupImage
+	source := fmt.Sprintf(`import BtcLean.Impl.Btcd.RiscV.SuccessMapLookupImage
 
 /-!
   # Linked addresses used by the success-opcode map lookup
@@ -163,7 +163,7 @@ end %s.SuccessScan
 // The runtime saves a PC inside its stack marker and reads the live iscgo byte.
 func (a *Artifact) checkStackGlobals(dir string, write bool) {
 	marker := a.Code(stackMarkerName, stackMarkerDigest)
-	source := fmt.Sprintf(`import BtcVerified.Impl.Btcd.RiscV.Machine
+	source := fmt.Sprintf(`import BtcLean.Impl.Btcd.RiscV.Machine
 
 /-!
   # Linked Go stack-switch globals
@@ -200,7 +200,7 @@ func (a *Artifact) FlushClosure() (Image, uint64) {
 func (a *Artifact) checkFlushTargets(dir string, write bool) {
 	stack := a.Code(SystemStackName, SystemStackDigest)
 	descriptor, target := a.FlushClosure()
-	source := fmt.Sprintf(`import BtcVerified.Impl.Btcd.RiscV.Machine
+	source := fmt.Sprintf(`import BtcLean.Impl.Btcd.RiscV.Machine
 
 /-!
   # Linked targets of the normal Go buffer flush
@@ -291,7 +291,7 @@ func byteRows(data []byte) string {
 }
 
 func renderImage(code Image, scope, title string) string {
-	return fmt.Sprintf(`import BtcVerified.Impl.Btcd.RiscV.Machine
+	return fmt.Sprintf(`import BtcLean.Impl.Btcd.RiscV.Machine
 
 /-!
   # %s
@@ -314,7 +314,7 @@ end %s
 }
 
 func renderOpcodeTable(address uint64, widths []string) string {
-	return fmt.Sprintf(`import BtcVerified.Impl.Btcd.RiscV.Machine
+	return fmt.Sprintf(`import BtcLean.Impl.Btcd.RiscV.Machine
 
 /-!
   # Linked btcd opcode lengths
@@ -323,7 +323,7 @@ func renderOpcodeTable(address uint64, widths []string) string {
   authenticated ELF data segment by Verification/Btcd/RiscV/artifact/main.go.
 -/
 
-namespace BtcVerified.Impl.Btcd.RiscV.OpcodeTable
+namespace BtcLean.Impl.Btcd.RiscV.OpcodeTable
 
 /-- Address of the first Go opcode record in the pinned ELF. -/
 def base : Word := %#x
@@ -332,7 +332,7 @@ def base : Word := %#x
 def widths : Array Word := #[
     %s]
 
-end BtcVerified.Impl.Btcd.RiscV.OpcodeTable
+end BtcLean.Impl.Btcd.RiscV.OpcodeTable
 `, address, rows(widths, 16))
 }
 
@@ -345,7 +345,7 @@ func (a *Artifact) checkProbeData(dir string, mapType uint64, write bool) {
 		"unexpected equality function for successOpcodes")
 	table := a.DeBruijnTable()
 	var out strings.Builder
-	out.WriteString(`import BtcVerified.Impl.Btcd.RiscV.Machine
+	out.WriteString(`import BtcLean.Impl.Btcd.RiscV.Machine
 
 /-!
   # Linked data for probing the success-opcode map
@@ -354,7 +354,7 @@ func (a *Artifact) checkProbeData(dir string, mapType uint64, write bool) {
   load segment. The trailing-zero table has initial contents in writable data.
 -/
 
-namespace BtcVerified.Impl.Btcd.RiscV.SuccessScan.ProbeData
+namespace BtcLean.Impl.Btcd.RiscV.SuccessScan.ProbeData
 `)
 	word := func(name, doc string, value uint64) {
 		fmt.Fprintf(&out, "\n/-- %s -/\ndef %s : Word := %#x\n", doc, name, value)
@@ -380,6 +380,6 @@ namespace BtcVerified.Impl.Btcd.RiscV.SuccessScan.ProbeData
 	word("tableAddr", "Linked address of Go's trailing-zero lookup table.", table.Address)
 	word("zeroVal", "Address of Go's zero value returned on a lookup miss.", a.zeroGlobal("runtime.zeroVal", 1024))
 	fmt.Fprintf(&out, "\n/-- Initial contents of the writable trailing-zero lookup table. -/\ndef table : Array (BitVec 8) := #[\n    %s]\n", byteRows(table.Bytes))
-	out.WriteString("\nend BtcVerified.Impl.Btcd.RiscV.SuccessScan.ProbeData\n")
+	out.WriteString("\nend BtcLean.Impl.Btcd.RiscV.SuccessScan.ProbeData\n")
 	checkFile(filepath.Join(dir, "SuccessProbeData.lean"), out.String(), write)
 }

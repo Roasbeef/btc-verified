@@ -4,7 +4,7 @@
 
 ## 2026-11-28 — unchanged btcd v0.26.0 finality helper
 
-The experiment started from btc-verified `d16a5c3`, which already contained
+The experiment started from btclean `d16a5c3`, which already contained
 `TxBody.isLockTimeSatisfied`. The word-level contract compiles under both
 repositories’ Lean pins. The larger Go semantics lives in the separate replay
 target. [Proof guide and pins](README.md)
@@ -26,7 +26,7 @@ contract plus the public constructor theorem. [Existing Unix spec](https://githu
 The input proof uses a prefix invariant because btcd returns on the first
 nonfinal sequence. The signed counter lemma discharges the increment in the
 translated loop. Its well-founded relation separately records why the loop
-cannot take infinitely many backedges. [Input proof](Proof.lean) · [Counter lemmas](../../BtcVerified/Impl/Btcd/Finality.lean)
+cannot take infinitely many backedges. [Input proof](Proof.lean) · [Counter lemmas](../../BtcLean/Impl/Btcd/Finality.lean)
 
 An independent in-workspace review traced both return paths, the Unix call, the range increment and the release pins. It found no blocking issues.
 
@@ -64,7 +64,7 @@ then rejected the verdict proof at the signed comparison. The final theorem
 records a fetched RET instruction and its immediate successor for every exit.
 `Time.unixSeconds_eq_words` ties the binary’s raw wall/extended register
 formula to the exact Goose `Time.Unix` result across both representations.
-[Shared clock definition](../../BtcVerified/Impl/Btcd/Finality.lean) · [Go clock theorem](Unix.lean)
+[Shared clock definition](../../BtcLean/Impl/Btcd/Finality.lean) · [Go clock theorem](Unix.lean)
 
 The full ELF replay, the Goose clock replay, `lake build`, the block 481824
 fixture, module discipline and lint all passed. The two binary headline
@@ -168,10 +168,10 @@ slots. Insufficient room branches to a call of `runtime.wbBufFlush.abi0`.
 The fast and flush paths have different frame obligations. These are
 disassembly observations for the next proof.
 
-Three Verified Garbage guides now have btc-verified versions on the fork.
+Three Verified Garbage guides now have btclean versions on the fork.
 They cover linking a proof to an executable, controlling symbolic-execution cost,
 and profiling Lean. Their provenance and BSD terms are in the skills directory.
-[Skills at the published commit](https://github.com/Roasbeef/btc-verified/tree/32bd5c7221d978fc3ab8ef3394fffa4fc8f1e0dc/.agents/skills)
+[Skills at the published commit](https://github.com/Roasbeef/btclean/tree/32bd5c7221d978fc3ab8ef3394fffa4fc8f1e0dc/.agents/skills)
 
 ## 2026-11-28 — One-byte returns and the Go runtime
 
@@ -212,7 +212,7 @@ At `4958e92` the pinned btcd ELF still hashes to `58bdb794f95c2457032324fda5c4a9
 
 | Experiment | Observed result |
 | --- | --- |
-| Short reservation | From the reservation entry the machine follows the capacity branch, saves 23 registers and reaches the flush body with the reload PC in x1. Starting separately at flush entry, the seven-instruction prologue reads the runtime thread's signed dying field and selects the discard or system-stack path. Both theorems passed the transitive axiom audit. [Proof](../../BtcVerified/Impl/Btcd/RiscV/BarrierFlush.lean) |
+| Short reservation | From the reservation entry the machine follows the capacity branch, saves 23 registers and reaches the flush body with the reload PC in x1. Starting separately at flush entry, the seven-instruction prologue reads the runtime thread's signed dying field and selects the discard or system-stack path. Both theorems passed the transitive axiom audit. [Proof](../../BtcLean/Impl/Btcd/RiscV/BarrierFlush.lean) |
 | Clean replay | A source archive of `4958e92` rebuilt the same executable with a new Go build cache and no project Lean outputs. It checked all eight linked code symbols, the opcode table and the axiom audit. This run reused the installed compilers, Go module cache and pinned Lake dependency packages. |
 | Native Unicorn 2.1.4 | The Go runners reproduced the Python baseline for 15 finality cases, four separator cases, six tokenizer cases, 256 opcode lookups and 534 one-byte returns. The short and exact-fit mutation cases also checked the 23 spills and all registers at the flush entry. New cases checked the branch PC, saved return address and all registers for dying values of 1, 0 and −1. [Worked one-byte fixture](RiscV/onebyte/main.go) · [Signed branch](RiscV/onebyte/flush.go) |
 | Negative controls | Six controls changed an actual instruction or the Lean parser and failed at the intended semantic check. A trimmed Go build reproduced the six failures. The finality equality case changed the verdict from 0 to 1 in the independent emulator. [Controls](RiscV/negative/) · [Verdict case](RiscV/finality/) |
@@ -224,7 +224,7 @@ The [code tour](../../docs/code-tour.md) traces one spend and one finality decis
 
 ## 2026-11-28 — Discard return and normal flush call
 
-Starting at the actual flush entry, the positive dying path resets `p.wbBuf.next` to the first buffer word, preserves the end, restores the stack pointer and retires RET. For a nonpositive dying field the linked instructions pass a function value at stack offset 8 and call `runtime.systemstack.abi0`. The artifact reader authenticates the callee and callback symbols and follows the eight-byte read-only descriptor. The checked theorem specifies the stack argument, its readable callback entry, x1 and the rest of the registers and memory. Execution on the system stack, processing the GC work and the outer retry remain open. [Discard return](../../BtcVerified/Impl/Btcd/RiscV/FlushDiscard.lean#L87) · [Normal call](../../BtcVerified/Impl/Btcd/RiscV/FlushSystemStack.lean#L49)
+Starting at the actual flush entry, the positive dying path resets `p.wbBuf.next` to the first buffer word, preserves the end, restores the stack pointer and retires RET. For a nonpositive dying field the linked instructions pass a function value at stack offset 8 and call `runtime.systemstack.abi0`. The artifact reader authenticates the callee and callback symbols and follows the eight-byte read-only descriptor. The checked theorem specifies the stack argument, its readable callback entry, x1 and the rest of the registers and memory. Execution on the system stack, processing the GC work and the outer retry remain open. [Discard return](../../BtcLean/Impl/Btcd/RiscV/FlushDiscard.lean#L87) · [Normal call](../../BtcLean/Impl/Btcd/RiscV/FlushSystemStack.lean#L49)
 
 The positive Unicorn case observed exactly the reset and the two writes of the saved return address. It also checked that the separate queued pointers and script bytes stayed intact. The zero and negative cases reached the real linked callee and checked every register and store. A review found that an initial emulator fixture mapped only the stack argument. The replay now maps the authenticated read-only descriptor and reads its target back through the outgoing guest stack slot. [Independent emulator](RiscV/onebyte/flush.go) · [ELF checks](RiscV/internal/artifact/images.go)
 
@@ -245,13 +245,13 @@ A clean archive of `94a0fc6` rebuilt btcd with a fresh Go build cache and empty 
 
 ## 2026-11-29 — Complete empty scan and opcode map hashing
 
-`SuccessScan.returns_false_of_empty` starts at the linked `ScriptHasOpSuccess` entry. For any zero-length slice, it follows the constructor, the inline 88-byte copy, the stopping `Next` call and the scanner's own RET. The result is zero. The proof restores the stack pointer, return address and Go's goroutine register. Its memory guarantee covers every read outside the 416-byte range from entry `sp − 400` through `sp + 15`, inclusive. The stack guard comparison requires more than 272 bytes of slack. As elsewhere, the model assumes successful accesses to the represented RAM. [Return and hypotheses](../../BtcVerified/Impl/Btcd/RiscV/SuccessScanEmpty.lean) · [Copy and field widths](../../BtcVerified/Impl/Btcd/RiscV/SuccessScanCopy.lean)
+`SuccessScan.returns_false_of_empty` starts at the linked `ScriptHasOpSuccess` entry. For any zero-length slice, it follows the constructor, the inline 88-byte copy, the stopping `Next` call and the scanner's own RET. The result is zero. The proof restores the stack pointer, return address and Go's goroutine register. Its memory guarantee covers every read outside the 416-byte range from entry `sp − 400` through `sp + 15`, inclusive. The stack guard comparison requires more than 272 bytes of slack. As elsewhere, the model assumes successful accesses to the represented RAM. [Return and hypotheses](../../BtcLean/Impl/Btcd/RiscV/SuccessScanEmpty.lean) · [Copy and field widths](../../BtcLean/Impl/Btcd/RiscV/SuccessScanCopy.lean)
 
 | Experiment | Observation |
 | --- | --- |
 | Mutate the complete empty call | The authentic zero-length scanner returned false for a nil slice and for a nonnil slice whose backing array contained a success opcode. Replacing `C.LI x10,0` at +244 with `C.LI x10,1` made the complete nonnil call return true from the same entry state. The updated decode annotation passed and the original false-return proof failed. [Emulator](RiscV/successscan/) · [Lean control](RiscV/negative/) |
-| Read the initializer’s keys | The read-only key literal is 87 bytes at `0x670cb0`. Lean checks every possible opcode against BIP342. At each index the real package initializer passes the corresponding address to `runtime.mapassign`. On return from assignment, indices 0 through 85 advance to the next iteration and index 86 reaches publication. A separate theorem follows the barrier-disabled store to the package global. Proving what the assignments write remains open. [Key equality](../../BtcVerified/Impl/Btcd/RiscV/SuccessMapKeys.lean) · [Initializer](../../BtcVerified/Impl/Btcd/RiscV/SuccessMapInit.lean) |
-| Compute a lookup hash | From `runtime.mapaccess2` entry on a represented nonempty idle map, Lean follows the indirect call to `memhash8`, the fallback and both returns to lookup +102. Its result uses the original key byte, map seed, and process hash key. Unicorn reached the same PC and matched Go's independent full-width multiplication for all 256 opcodes under four seed/key profiles. [Machine theorem](../../BtcVerified/Impl/Btcd/RiscV/SuccessMapHashReturn.lean) · [Go replay](RiscV/successscan/hash.go) |
+| Read the initializer’s keys | The read-only key literal is 87 bytes at `0x670cb0`. Lean checks every possible opcode against BIP342. At each index the real package initializer passes the corresponding address to `runtime.mapassign`. On return from assignment, indices 0 through 85 advance to the next iteration and index 86 reaches publication. A separate theorem follows the barrier-disabled store to the package global. Proving what the assignments write remains open. [Key equality](../../BtcLean/Impl/Btcd/RiscV/SuccessMapKeys.lean) · [Initializer](../../BtcLean/Impl/Btcd/RiscV/SuccessMapInit.lean) |
+| Compute a lookup hash | From `runtime.mapaccess2` entry on a represented nonempty idle map, Lean follows the indirect call to `memhash8`, the fallback and both returns to lookup +102. Its result uses the original key byte, map seed, and process hash key. Unicorn reached the same PC and matched Go's independent full-width multiplication for all 256 opcodes under four seed/key profiles. [Machine theorem](../../BtcLean/Impl/Btcd/RiscV/SuccessMapHashReturn.lean) · [Go replay](RiscV/successscan/hash.go) |
 
 For the next nonempty call, the proof must connect runtime insertion, the probe sequence and equality at the chosen table slot. The byte hash selects candidate slots. The comparison with the stored key determines membership. [Current handoff](../../docs/next.md)
 
@@ -259,18 +259,18 @@ A clean archive of `39809d2` rebuilt the Linux/riscv64 executable with a fresh G
 
 ## 2026-11-29 — Probing the opcode map
 
-At the hash return, `mapaccess2+102`, the runtime has a 64-bit hash. Its high bits choose a directory entry when there is more than one. Bits above the low seven select the first group under the table mask. The low seven bits form the tag for the eight control bytes. Subtraction can set an extra candidate bit when it borrows across lanes. Two different full keys can also have the same tag. Both cases require comparing the full key. [Directory](../../BtcVerified/Impl/Btcd/RiscV/SuccessDirectory.lean) · [Control-byte arithmetic](../../BtcVerified/Impl/Btcd/RiscV/SuccessGroupMatch.lean)
+At the hash return, `mapaccess2+102`, the runtime has a 64-bit hash. Its high bits choose a directory entry when there is more than one. Bits above the low seven select the first group under the table mask. The low seven bits form the tag for the eight control bytes. Subtraction can set an extra candidate bit when it borrows across lanes. Two different full keys can also have the same tag. Both cases require comparing the full key. [Directory](../../BtcLean/Impl/Btcd/RiscV/SuccessDirectory.lean) · [Control-byte arithmetic](../../BtcLean/Impl/Btcd/RiscV/SuccessGroupMatch.lean)
 
 | Experiment | Observation |
 | --- | --- |
-| Select a candidate | The linked code isolates the lowest marked bit and uses a 64-byte trailing-zero table to find a lane. The table lives in writable data, so the theorem requires its pinned bytes to remain present. The map type specifies a 24-byte group, two-byte slots and an element offset of one. [Pinned data](../../BtcVerified/Impl/Btcd/RiscV/SuccessProbeData.lean) · [Candidate proof](../../BtcVerified/Impl/Btcd/RiscV/SuccessProbeKey.lean) |
-| Exhaust a group | A vacancy ends lookup. A group of occupied and deleted lanes advances the probe sequence. Every group in a 128-slot table occurs exactly once in the first sixteen visits. The first-group hit and miss proofs identify every write from the hash return through RET. [Miss instructions](../../BtcVerified/Impl/Btcd/RiscV/SuccessProbeMiss.lean) · [Probe order](../../BtcVerified/Impl/Btcd/RiscV/SuccessProbeSequence.lean) |
+| Select a candidate | The linked code isolates the lowest marked bit and uses a 64-byte trailing-zero table to find a lane. The table lives in writable data, so the theorem requires its pinned bytes to remain present. The map type specifies a 24-byte group, two-byte slots and an element offset of one. [Pinned data](../../BtcLean/Impl/Btcd/RiscV/SuccessProbeData.lean) · [Candidate proof](../../BtcLean/Impl/Btcd/RiscV/SuccessProbeKey.lean) |
+| Exhaust a group | A vacancy ends lookup. A group of occupied and deleted lanes advances the probe sequence. Every group in a 128-slot table occurs exactly once in the first sixteen visits. The first-group hit and miss proofs identify every write from the hash return through RET. [Miss instructions](../../BtcLean/Impl/Btcd/RiscV/SuccessProbeMiss.lean) · [Probe order](../../BtcLean/Impl/Btcd/RiscV/SuccessProbeSequence.lean) |
 | Populate the live table | The driver starts at the package initializer's first instruction after `makemap` with an empty, preallocated 128-slot map, fixed seed and process keys. Each of the 87 linked assignments copies the expected one-byte key from the authenticated literal. The global stays clear until the publication store. The resulting controls and keys match an independent Go placement calculation. All 178 complete one-byte scripts return the expected scanner Boolean on this heap. The other 78 single-byte inputs are incomplete pushes. [Initializer](RiscV/successscan/initialize.go) · [Scanner replay](RiscV/successscan/nonempty.go) |
 | Force a false positive | Both `0x89` and `0x54` reach resident key `0x89` with tag `0x49`. The genuine scanner returns true and false respectively. Replacing the four bytes at `memequal8+12`, `13 b5 12 00`, with `13 05 10 00` changes only equality's Boolean. The same scanner now returns true for `0x54`. Lean decodes the replacement and rejects the byte-equality claim. [Executable mutation](RiscV/successscan/nonempty.go) · [Proof mutation](RiscV/negative/) |
 
 The initializer replay uses sufficient stack and a disabled write barrier. The machine proof of general membership still needs to cover insertion, arbitrary retries and the initialized table supplied by the production caller. The scanner Boolean answers only whether a success opcode occurs. [Spend verification boundary](ScriptVM/README.md#the-tapscript-success-scan)
 
-The entry-to-RET hit and miss theorems compose the hasher, directory and first group using the original caller registers and memory. They restore the stack, return address and goroutine, identify the returned element or zero-value address, and preserve every read outside the combined 168-byte range. Repeated tag collisions and later groups still require a loop invariant. [Complete lookup returns](../../BtcVerified/Impl/Btcd/RiscV/SuccessLookupReturn.lean)
+The entry-to-RET hit and miss theorems compose the hasher, directory and first group using the original caller registers and memory. They restore the stack, return address and goroutine, identify the returned element or zero-value address, and preserve every read outside the combined 168-byte range. Repeated tag collisions and later groups still require a loop invariant. [Complete lookup returns](../../BtcLean/Impl/Btcd/RiscV/SuccessLookupReturn.lean)
 
 For a case where the suffix matters to spending, the genuine scanner continues past `54` in `54 6a` and returns false. The same equality mutation makes it stop and return true. Independently, unmodified btcd and Bitcoin Core both reject a spend committed to `54 6a` at OP_RETURN and accept one committed to `89 6a`. Those two complete spends used the original engines. [Committed spends](ScriptVM/opsuccess/cmd/spends/)
 
@@ -278,25 +278,25 @@ A clean archive of `3f0473d` reproduced the complete ELF hash, `58bdb794f95c2457
 
 ## 2026-11-29 — Scanner entry to lookup and collision return
 
-Lean now carries an arbitrary represented first byte through the real scanner constructor, its tokenizer copy, `Next`, and the map trampoline. The generated opcode table was checked to have `record[0]` equal to its index for all 256 entries. The machine theorem reads that byte from the scanner's own stack slot rather than assuming it at the map boundary. [Token handoff](../../BtcVerified/Impl/Btcd/RiscV/SuccessScanTokenCall.lean) · [ELF record check](RiscV/internal/artifact/images.go)
+Lean now carries an arbitrary represented first byte through the real scanner constructor, its tokenizer copy, `Next`, and the map trampoline. The generated opcode table was checked to have `record[0]` equal to its index for all 256 entries. The machine theorem reads that byte from the scanner's own stack slot rather than assuming it at the map boundary. [Token handoff](../../BtcLean/Impl/Btcd/RiscV/SuccessScanTokenCall.lean) · [ELF record check](RiscV/internal/artifact/images.go)
 
-A first matching map slot holding a success byte returns true from the scanner's original entry through RET and agrees with the independent `.found` result for any represented suffix. For the pinned seed and process keys, `0x54` has the same seven-bit tag as resident `0x89`. The real `memequal8` call rejects it, the map lookup returns false, and a second `Next` reaches exhaustion for the singleton script. That scanner theorem returns false and agrees with `.exhausted`. Both paths restore the original link, stack, and goroutine and preserve reads outside their combined frames. [Success return](../../BtcVerified/Impl/Btcd/RiscV/SuccessScanOneHit.lean) · [Collision return](../../BtcVerified/Impl/Btcd/RiscV/SuccessScanCollision.lean)
+A first matching map slot holding a success byte returns true from the scanner's original entry through RET and agrees with the independent `.found` result for any represented suffix. For the pinned seed and process keys, `0x54` has the same seven-bit tag as resident `0x89`. The real `memequal8` call rejects it, the map lookup returns false, and a second `Next` reaches exhaustion for the singleton script. That scanner theorem returns false and agrees with `.exhausted`. Both paths restore the original link, stack, and goroutine and preserve reads outside their combined frames. [Success return](../../BtcLean/Impl/Btcd/RiscV/SuccessScanOneHit.lean) · [Collision return](../../BtcLean/Impl/Btcd/RiscV/SuccessScanCollision.lean)
 
 A clean archive of `a29ad4d` rebuilt the pinned ELF with SHA-256 `58bdb794f95c2457032324fda5c4a92ee9740222de6a2e687c39bdb4d0c4eaa5`. The root Lean build, headline axiom audit, block 481824 fixture, lint and module audit passed. Nine negative controls failed at their intended checks. The linked initializer inserted all 87 keys, and the scanner agreed on all 178 complete one-byte tokens on that guest-built table. The equality mutation changed the scanner answer for both `54` and `54 6a`. The default btcd/Lean comparison matched 535 cases, and the native Bitcoin Core/btcd comparison passed nine committed spends. The later insertion-to-hasher theorem at `f124ff0` passed its targeted build, axiom audit and lint. [Replay instructions](RiscV/README.md#rebuild-and-verify)
 
-The linked `runtime.mapassign` proof follows the idle nonnil map path from entry through the indirect `runtime.memhash8` call. It accounts for four frame writes and passes the key pointer and live map seed. The independent Unicorn replay executes all 87 actual insertions after a represented allocator return. Connecting the insertion machine to a general map invariant remains open. [Insertion hash call](../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignHash.lean) · [Executable initializer](RiscV/successscan/initialize.go)
+The linked `runtime.mapassign` proof follows the idle nonnil map path from entry through the indirect `runtime.memhash8` call. It accounts for four frame writes and passes the key pointer and live map seed. The independent Unicorn replay executes all 87 actual insertions after a represented allocator return. Connecting the insertion machine to a general map invariant remains open. [Insertion hash call](../../BtcLean/Impl/Btcd/RiscV/SuccessAssignHash.lean) · [Executable initializer](RiscV/successscan/initialize.go)
 
-The linked byte hasher, ABI thunk and fallback now return to `runtime.mapassign +96`. The entry-to-return theorem gives the exact 64-bit hash from the original byte, map seed and two live process-key words, plus the saved frame memory and preserved link, stack and goroutine. It includes a zero-used map because the insertion path has no used-count premise. [Insertion hash return](../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignHashReturn.lean)
+The linked byte hasher, ABI thunk and fallback now return to `runtime.mapassign +96`. The entry-to-return theorem gives the exact 64-bit hash from the original byte, map seed and two live process-key words, plus the saved frame memory and preserved link, stack and goroutine. It includes a zero-used map because the insertion path has no used-count premise. [Insertion hash return](../../BtcLean/Impl/Btcd/RiscV/SuccessAssignHashReturn.lean)
 
-The next local theorem executes the linked continuation from `runtime.mapassign +96` to +282. It stores the hash at `sp+88`, changes the map's writing byte at `owner+34` from zero to one, reads the nonnil one-entry directory and loads its first table into `x5`. Its final memory is exactly those two stores. The pre-toggle read and the later directory reads have separate disjointness premises: requiring the writing byte to be disjoint from its own store would make the theorem vacuous. The fixture supplies the stated map header and directory values. The proof does not yet reach the empty control group, `typedmemmove`, publication, or the 87-key invariant. [Table selection](../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignTableEntry.lean) · [Guest initializer replay](RiscV/successscan/initialize.go)
+The next local theorem executes the linked continuation from `runtime.mapassign +96` to +282. It stores the hash at `sp+88`, changes the map's writing byte at `owner+34` from zero to one, reads the nonnil one-entry directory and loads its first table into `x5`. Its final memory is exactly those two stores. The pre-toggle read and the later directory reads have separate disjointness premises: requiring the writing byte to be disjoint from its own store would make the theorem vacuous. The fixture supplies the stated map header and directory values. The proof does not yet reach the empty control group, `typedmemmove`, publication, or the 87-key invariant. [Table selection](../../BtcLean/Impl/Btcd/RiscV/SuccessAssignTableEntry.lean) · [Guest initializer replay](RiscV/successscan/initialize.go)
 
 The root Lean build, block 481824 fixture, lint, module audit and Go vet passed with the new leaf. Artifact replay checked the unchanged pinned ELF and included the new theorem in its module list. The Unicorn scanner replay passed outside the macOS sandbox: it ran all 87 linked insertions, checked all 178 complete one-byte scripts, and observed the equality mutation. Inside the sandbox, the same host library raised SIGILL in `uc_mem_map` before executing guest code. The host restriction did not affect the Lean or artifact checks.
 
 The initializer replay now stops at both `mapassign +96` and +282 for every inserted key. It checks the live hash against the independent byte hash, then checks the selected table, writing flag and the exact two stores from +96 to +282. It resumes the same guest VM for the key copy and publication checks. The updated replay and Go vet passed outside the sandbox. [Checkpoint code](RiscV/successscan/initialize.go)
 
-For the first key, the selected group is empty. A new local machine theorem follows `runtime.mapassign +282` to +604. It reads the table's 16-group mask, the map type's 24-byte group stride and the selected eight-byte control word. The linked word-at-a-time computation produces zero occupied-key candidates and branches to vacancy search. The postcondition records eight exact stack stores and no heap store. Root build, block fixture, lint, module audit, Go vet and artifact replay passed. Unicorn stopped at +604 on the first insertion, checked the mask, group pointer, register values and eight writes, then resumed the same VM through the remaining 87 insertions. The proof has explicit all-empty-control and frame-separation premises; later occupied groups still need a separate path. [Empty-group theorem](../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignEmptyGroup.lean) · [Replay checkpoint](RiscV/successscan/initialize.go)
+For the first key, the selected group is empty. A new local machine theorem follows `runtime.mapassign +282` to +604. It reads the table's 16-group mask, the map type's 24-byte group stride and the selected eight-byte control word. The linked word-at-a-time computation produces zero occupied-key candidates and branches to vacancy search. The postcondition records eight exact stack stores and no heap store. Root build, block fixture, lint, module audit, Go vet and artifact replay passed. Unicorn stopped at +604 on the first insertion, checked the mask, group pointer, register values and eight writes, then resumed the same VM through the remaining 87 insertions. The proof has explicit all-empty-control and frame-separation premises; later occupied groups still need a separate path. [Empty-group theorem](../../BtcLean/Impl/Btcd/RiscV/SuccessAssignEmptyGroup.lean) · [Replay checkpoint](RiscV/successscan/initialize.go)
 
-The +604 postcondition now also records `x13 = 0`, which the linked instruction set at +312 and the next vacancy path reads at +742. The pinned guest replay checks the same register. The targeted Lean build, Go vet and Unicorn replay passed after this strengthening; the entire root gate was last run before it. [Proof boundary](../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignEmptyGroup.lean)
+The +604 postcondition now also records `x13 = 0`, which the linked instruction set at +312 and the next vacancy path reads at +742. The pinned guest replay checks the same register. The targeted Lean build, Go vet and Unicorn replay passed after this strengthening; the entire root gate was last run before it. [Proof boundary](../../BtcLean/Impl/Btcd/RiscV/SuccessAssignEmptyGroup.lean)
 
 The direct-push path exposed a decoder gap in the local ISA model. Its linked parcels at `Next +222`, +224 and +226 are `C.SRAI`, `C.AND` and `C.SUB`. The model now decodes the first and third and executes arithmetic right shift with `BitVec.sshiftRight`; the existing AND case covers the middle parcel. A named theorem checks all three exact decodings, and the targeted machine build passed. The direct-push path proof and its combined gates are still in progress. [ISA comparison](../../wiki/isa-models.md) · [Official compressed ISA](https://docs.riscv.org/reference/isa/v20260120/unpriv/c-st-ext.html)
 
@@ -309,7 +309,7 @@ payload publication or cursor mutation. The processor theorem executes
 `runtime.wbBufFlush1` from entry to its computed-word-count capacity branch
 with threshold 512, including
 its 96-byte frame, P cursor read and exact return-address spill; neither
-successor's heap work nor the reservation retry is included. [Direct push](../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectPush.lean) · [Processor](../../BtcVerified/Impl/Btcd/RiscV/FlushWorkPrefix.lean)
+successor's heap work nor the reservation retry is included. [Direct push](../../BtcLean/Impl/Btcd/RiscV/TokenizerDirectPush.lean) · [Processor](../../BtcLean/Impl/Btcd/RiscV/FlushWorkPrefix.lean)
 
 The first empty map group continues from `runtime.mapassign+604` to +820.
 The linked de Bruijn table selects lane zero and leaves 112 growth slots in
@@ -318,7 +318,7 @@ leaf now states `x13=0` explicitly at +604. The guest initializer checks both
 boundaries on its first key, then executes all 87 insertions; the complete
 one-byte scanner checks still pass on the resulting heap. These local
 theorems do not yet establish the inserted table invariant or compose a
-single assignment entry theorem. [Vacancy proof](../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignVacancy.lean) · [Guest checkpoint](RiscV/successscan/initialize.go)
+single assignment entry theorem. [Vacancy proof](../../BtcLean/Impl/Btcd/RiscV/SuccessAssignVacancy.lean) · [Guest checkpoint](RiscV/successscan/initialize.go)
 
 ## 2026-11-29 — Cursor, copy-call and buffer-reset continuations
 
@@ -329,7 +329,7 @@ publication. The pinned guest replay checks the two prior frame stores, the
 cursor store, full register file, unchanged script bytes and no published
 token. A legal mutation replaces `C.ADD x6,x12` at +238 with `C.ADD x6,x11`;
 the altered decode compiles but the unchanged cursor theorem fails at its
-postcondition. [Cursor theorem](../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectPayload.lean) · [Replay](RiscV/tokenizer/direct_push.go) · [Negative control](RiscV/negative/main.go)
+postcondition. [Cursor theorem](../../BtcLean/Impl/Btcd/RiscV/TokenizerDirectPayload.lean) · [Replay](RiscV/tokenizer/direct_push.go) · [Negative control](RiscV/negative/main.go)
 
 The first empty map insertion now has a composed +604-to-`typedmemmove` theorem.
 The linked suffix chooses lane zero and passes the key type, inline destination
@@ -337,7 +337,7 @@ and original key pointer to the callee. It records two ordered stack writes
 and stops before copy effects. The guest replay snapshots the map heap before
 that call, checks its registers and writes, then resumes all 87 insertions and
 complete scanner cases. The earlier assignment prefix and later insertion
-invariant remain separate obligations. [Composed call](../../BtcVerified/Impl/Btcd/RiscV/SuccessAssignFirstCopyCall.lean) · [Guest checkpoint](RiscV/successscan/initialize.go)
+invariant remain separate obligations. [Composed call](../../BtcLean/Impl/Btcd/RiscV/SuccessAssignFirstCopyCall.lean) · [Guest checkpoint](RiscV/successscan/initialize.go)
 
 The ordinary GC processor suffix saves two registers and resets `P.wbBuf.next`.
 A composed theorem reaches this reset at `wbBufFlush1+78` from entry for a
@@ -345,7 +345,7 @@ computed count at most 512, with explicit text, stack and P cursor separation.
 The guest replay checks the reset after three supplied words; 513 words take
 the other branch. A caller still must prove cursor validity before interpreting
 the computed count as occupancy. The shading check, buffered-pointer scan and
-reservation retry remain open. [Composed processor](../../BtcVerified/Impl/Btcd/RiscV/FlushWorkThroughReset.lean) · [Guest checkpoint](RiscV/onebyte/flush.go)
+reservation retry remain open. [Composed processor](../../BtcLean/Impl/Btcd/RiscV/FlushWorkThroughReset.lean) · [Guest checkpoint](RiscV/onebyte/flush.go)
 
 The integrated second tranche passed `lake build` (1,095 jobs), `lake test`
 (block 481824), `lake lint`, `lake exe module-audit`, Go vet, and the
@@ -368,7 +368,7 @@ characterizes these as the only false encodings; six build-time vectors
 separate `00 80` from `80 00`. Bitcoin Core's `CastToBool` and its script-test
 corpus were inspected as external references; no native Core differential run
 was made for this new leaf, and the complete conditional and spend verdict are
-not claimed. [Lean rule](../../BtcVerified/Script/Bool.lean) · [Core source](https://github.com/bitcoin/bitcoin/blob/v28.0/src/script/interpreter.cpp#L46-L63) · [Core script vectors](https://github.com/bitcoin/bitcoin/blob/v28.0/src/test/data/script_tests.json)
+not claimed. [Lean rule](../../BtcLean/Script/Bool.lean) · [Core source](https://github.com/bitcoin/bitcoin/blob/v28.0/src/script/interpreter.cpp#L46-L63) · [Core script vectors](https://github.com/bitcoin/bitcoin/blob/v28.0/src/test/data/script_tests.json)
 
 ## 2026-11-29 — Typed-copy, shading and direct-push branch boundaries
 
@@ -379,7 +379,7 @@ Its normal-stack theorem checks the goroutine guard, the 32-byte frame, both
 return-address stores and intact key-type, destination and source arguments
 at `runtime.typedmemmove` entry `0x7a928`. The pinned guest's first insertion
 reaches that same endpoint with an unchanged map heap, then resumes all 87
-inserts. The copy body and map invariant remain open. [Wrapper proof](../../BtcVerified/Impl/Btcd/RiscV/SuccessTypedCopy.lean) · [Guest replay](RiscV/successscan/initialize.go)
+inserts. The copy body and map invariant remain open. [Wrapper proof](../../BtcLean/Impl/Btcd/RiscV/SuccessTypedCopy.lean) · [Guest replay](RiscV/successscan/initialize.go)
 
 From `wbBufFlush1+78`, a local theorem reads the global shading flag and
 reaches +100 for zero or +124 for nonzero, without writes. The guest replay
@@ -388,7 +388,7 @@ checks both values after the ordinary P cursor reset. From the concrete
 the disabled successor +272 or the linked `gcWriteBarrier2` trampoline
 `0x282080`, retaining the old opcode pointer and return PC. The guest replay
 checks both flags and no further writes. The shading scan, direct-push token
-publication and both eventual returns remain open. [Shading proof](../../BtcVerified/Impl/Btcd/RiscV/FlushWorkShadeBranch.lean) · [Direct-push proof](../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectBarrierChoice.lean)
+publication and both eventual returns remain open. [Shading proof](../../BtcLean/Impl/Btcd/RiscV/FlushWorkShadeBranch.lean) · [Direct-push proof](../../BtcLean/Impl/Btcd/RiscV/TokenizerDirectBarrierChoice.lean)
 
 The integrated third tranche passed `lake build` (1,100 jobs), `lake test`
 (block 481824), `lake lint`, `lake exe module-audit`, Go vet and artifact
@@ -409,7 +409,7 @@ key type's size one and reaches `runtime.memmove` at `0x81c60` with exact
 destination, source, length and 40-byte frame. The first-insertion guest
 checks the same endpoint, two ordered return-address stores and unchanged
 map heap, then resumes all 87 insertions. The byte copy and its return are
-still open. [Runtime prefix](../../BtcVerified/Impl/Btcd/RiscV/SuccessRuntimeTypedCopyPrefix.lean) · [Guest checkpoint](RiscV/successscan/initialize.go)
+still open. [Runtime prefix](../../BtcLean/Impl/Btcd/RiscV/SuccessRuntimeTypedCopyPrefix.lean) · [Guest checkpoint](RiscV/successscan/initialize.go)
 
 With the global shading byte zero, the linked processor continues from
 `wbBufFlush1+100` to its common scan header at +184. It saves two words on
@@ -419,7 +419,7 @@ The guest checks those exact stores and registers. For the concrete
 record, payload length, capacity and pointer, then returns true through the
 linked epilogue. Lean proves three local segments; their representation
 premises remain to be composed from the width branch. The guest executes
-the full continuation on one VM and checks the return frame. [Zero-shading proof](../../BtcVerified/Impl/Btcd/RiscV/FlushWorkZeroShade.lean) · [Push publication](../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectPublishPrefix.lean)
+the full continuation on one VM and checks the return frame. [Zero-shading proof](../../BtcLean/Impl/Btcd/RiscV/FlushWorkZeroShade.lean) · [Push publication](../../BtcLean/Impl/Btcd/RiscV/TokenizerDirectPublishPrefix.lean)
 
 The fourth tranche passed `lake build` (1,104 jobs), `lake test` (block
 481824), `lake lint`, `lake exe module-audit`, Go vet and artifact replay
@@ -439,14 +439,14 @@ insertion has destination `1,081,688` below source `6,753,456`, so its guest
 execution takes the forward path, increments both pointers and returns with
 zero remaining length. The backward-order theorem covers a separate path.
 The typed-copy callers' returns, remaining assignment writes and 87-key table
-invariant are still open. [Copy proof](../../BtcVerified/Impl/Btcd/RiscV/SuccessMemmoveOneByte.lean) · [Guest checkpoint](RiscV/successscan/initialize.go)
+invariant are still open. [Copy proof](../../BtcLean/Impl/Btcd/RiscV/SuccessMemmoveOneByte.lean) · [Guest checkpoint](RiscV/successscan/initialize.go)
 
 From `wbBufFlush1+184`, a local theorem skips three represented zero buffered
 words in finite iterations, leaving memory unchanged and reaching the exit
 branch at +648. The guest checks the first iteration and then the remaining
 two against exact registers, PC and stores. The caller still owes a valid P
 cursor; nonzero pointer processing, flush return and reservation retry are
-open. [Scan proof](../../BtcVerified/Impl/Btcd/RiscV/FlushWorkScanFirst.lean) · [Guest checkpoint](RiscV/onebyte/flush.go)
+open. [Scan proof](../../BtcLean/Impl/Btcd/RiscV/FlushWorkScanFirst.lean) · [Guest checkpoint](RiscV/onebyte/flush.go)
 
 For the concrete `02 aa bb` direct push, a composed theorem follows the
 represented width branch through disabled-barrier publication and RET. It
@@ -454,7 +454,7 @@ states a true return, restored stack and exact final memory under explicit
 post-store flag, record-width and saved-return readbacks. The independent
 `Token.read` literal result is checked separately. The production-entry
 readbacks, final heap-to-token bridge, enabled barrier and malformed pushes
-remain open. [Composed proof](../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectComplete.lean)
+remain open. [Composed proof](../../BtcLean/Impl/Btcd/RiscV/TokenizerDirectComplete.lean)
 
 The integrated tranche passed `lake build` (1,108 jobs), `lake test` (block
 481824), `lake lint`, `lake exe module-audit`, Go vet and artifact replay
@@ -476,7 +476,7 @@ retires RET without a further store. The composed theorem carries the one
 destination-byte write from the runtime entry to that return. The guest
 checks the same return registers and zero new writes before resuming the
 initializer. The wrapper and `mapassign` return paths remain open.
-[Typed-copy return](../../BtcVerified/Impl/Btcd/RiscV/SuccessTypedCopyReturn.lean) · [Guest checkpoint](RiscV/successscan/initialize.go)
+[Typed-copy return](../../BtcLean/Impl/Btcd/RiscV/SuccessTypedCopyReturn.lean) · [Guest checkpoint](RiscV/successscan/initialize.go)
 
 With three zero buffered words and x9 zero, the linked scan exit at
 `wbBufFlush1+648` passes its saved bounds to
@@ -485,7 +485,7 @@ complete call registers, link address, unchanged memory and readable frame
 words. The guest maps the 340-byte target from the pinned ELF using symbol
 SHA-256 `0125aebc7d2eae974e23c6274610bf70fd0bc6791a6e9b5c954da7c33acbe542`
 and stops before executing the callee. Its body, nonzero pointers and the
-reservation retry remain open. [Exit proof](../../BtcVerified/Impl/Btcd/RiscV/FlushWorkZeroExit.lean) · [Guest checkpoint](RiscV/onebyte/flush.go)
+reservation retry remain open. [Exit proof](../../BtcLean/Impl/Btcd/RiscV/FlushWorkZeroExit.lean) · [Guest checkpoint](RiscV/onebyte/flush.go)
 
 The concrete disabled-barrier `02 aa bb` direct-push proof no longer needs
 post-store flag, opcode-width or saved-return values as unrelated caller
@@ -493,7 +493,7 @@ assertions. A new entry theorem derives each readback from initial memory
 and separation of the frame, cursor and publication stores. The caller still
 owes those entry and separation premises, plus the represented width-branch
 state. Reading the final heap back into the independent `Token.read` result
-remains open. [Entry readbacks](../../BtcVerified/Impl/Btcd/RiscV/TokenizerDirectReadbacks.lean)
+remains open. [Entry readbacks](../../BtcLean/Impl/Btcd/RiscV/TokenizerDirectReadbacks.lean)
 
 The integrated tranche passed `lake build` (1,111 jobs), `lake test` (block
 481824), `lake lint`, `lake exe module-audit`, Go vet, and artifact replay
@@ -508,8 +508,8 @@ no remaining actionable defect.
 
 ## 2026-11-29: Parallel proof issues and static-allocation scope
 
-The [Loom pilot](https://github.com/Roasbeef/btc-verified/issues/3) and
-[two-track Script spend plan](https://github.com/Roasbeef/btc-verified/issues/4)
+The [Loom pilot](https://github.com/Roasbeef/btclean/issues/3) and
+[two-track Script spend plan](https://github.com/Roasbeef/btclean/issues/4)
 are filed. The pilot measures accepted proof packets from disjoint worktrees;
 the two tracks build an independent executable `ScriptCheck` and a theorem
 about the authenticated btcd instructions. Neither issue changes the full
@@ -522,7 +522,7 @@ particular map initialization and lookup from a rebuilt executable. The same
 source still stores pointer-bearing tokenizer fields, appends to Script stacks,
 dispatches through prevout and signature-verifier interfaces, and uses maps
 for signature and sighash caches. These are source observations, not a measured
-before/after call graph. [Static pilot](https://github.com/Roasbeef/btc-verified/issues/2) ·
+before/after call graph. [Static pilot](https://github.com/Roasbeef/btclean/issues/2) ·
 [Go runtime write barrier](https://github.com/golang/go/blob/go1.26.11/src/runtime/mwbbuf.go)
 
 The recommended first experiment is the static success lookup, followed by an
@@ -567,8 +567,8 @@ against external vectors. All 19 official BIP340 vectors pass for Schnorr
 verification. All 500 rows of Bitcoin Core's `sighash.json` and every worked
 BIP143 example agree with the legacy and BIP143 sighash definitions. The
 interpreter core, ECDSA with strict and lax DER and BIP341 are in progress and
-have no results yet. Fork refactors 1 to 4 are pushed (`d5bdddc`, `a638321`,
-`b981b8c`, `45c8ec0`); 5 to 10 are in progress.
+have no results yet. Fork refactors 1 to 4 are pushed (`5400f8d`, `361fa54`,
+`ccb51f1`, `2f9b9f6`); 5 to 10 are in progress.
 
 The strategy changed: write the independent `ScriptCheck` first, move the
 primary btcd claim to Go source of the fork, and treat the binary proofs as
@@ -596,7 +596,7 @@ merge, `lake build` (1,494 jobs, with the axiom audit), `lake exe module-audit`
 (66 types, no violations) and `lake test` passed on Lean 4.34.1.
 
 **Fork corpus.** The fork's ten refactors and two specification alignments
-are twelve commits ending at `f437783`. A verdict corpus test records the exact verdict of all
+are twelve commits ending at `51ba396`. A verdict corpus test records the exact verdict of all
 6,735 spends in `script_tests.json`, `tx_valid.json`, `tx_invalid.json` and the
 Taproot reference tests, against a golden file generated from untouched
 v0.26.0. Every commit matches it, and txscript's own tests stayed green at each
@@ -605,8 +605,8 @@ step. Goose still translates the package with zero errors.
 **Specification alignment at the boundary.** Exact accept and reject
 contracts for the crypto boundary were tested against an independent reading
 of BIP340 and BIP341. Where the library and the specification differed, the
-fork follows the specification: `8bd1354`, range check on Schnorr `s` at the
-boundary, per BIP340; `f437783`, TapTweak range check at the boundary, per
+fork follows the specification: `b981380`, range check on Schnorr `s` at the
+boundary, per BIP340; `51ba396`, TapTweak range check at the boundary, per
 BIP341. Behaviour is aligned with the specification; see the fork commits. The
 decision is
 [D14](decisions.md#d14--align-the-fork-with-the-bips-where-the-library-differs).
@@ -617,7 +617,7 @@ decision is
 The Perennial subset of `lake build GoProof` took 1,503 jobs in about 9.3
 minutes on 4 cores, with about 4.2 GB peak memory.
 
-**Snapshot.** The Goose snapshot of the spend path at `f437783` has about 25.3K
+**Snapshot.** The Goose snapshot of the spend path at `51ba396` has about 25.3K
 lines, 235 txscript function bodies and 18 modules. The generator drops 40
 declarations (`TxscriptGoose/Dropped.txt`). Goose rejected nothing. Ten
 boundary function bodies are absent because they call btcec, secp256k1 or
@@ -633,7 +633,7 @@ build was run in the documentation change that wrote it; the build and axiom
 status of each module is whatever its own commit recorded.
 
 **Snapshot.** `Verification/Btcd/TxscriptGoose/` is the Goose translation of
-the fork at `bfb9708`: about 26.3K lines, 238 txscript function bodies, 19
+the fork at `adf3176`: about 26.3K lines, 238 txscript function bodies, 19
 modules, 38 declarations dropped (`Dropped.txt`, 40 lines). Eight boundary
 function bodies are absent (`Ripemd160`, `ECDSAPubKeyParses`,
 `ECDSAVerifyRS`, `SchnorrPubKeyParse`, `SchnorrSignatureParse`,
@@ -671,7 +671,7 @@ the one leaf contract `ECDSAVerifyRSContract`. The hypotheses
 `SliceInt32Semantics`, `SliceInt32LowSemantics`, `VerifyNegSInvariant` and
 `DoubleHashHContract` no longer exist; `OP_HASH256` goes through the
 translated `chainhash.DoubleHashH` (`wpDoubleHashH`). The fork follows Core's
-lax DER parser (`d423ffd`) and Core's `FindAndDelete` (`bfb9708`).
+lax DER parser (`da6e196`) and Core's `FindAndDelete` (`adf3176`).
 
 **Later landings.** The `FindAndDelete/` triples: `wpPushEncoding`,
 `wpScriptOpEnd`, `wpFindAndDelete`, `wpRemoveSignature` and
@@ -703,15 +703,15 @@ the documentation change; the statements are in the tree, and each directory's
 (64 of the 69 handlers with a `HandlerRefines` or `HandlerRefinesOn` theorem)
 was not recounted.
 
-**Fork commits.** `520cb47`: `NewEngine` builds the sighash cache when none is
-supplied. `7cf78ff`: the spend path builds the canonical push of a nested
-witness program and the P2PKH template directly. `c4632ee`: witness programs
+**Fork commits.** `b544d11`: `NewEngine` builds the sighash cache when none is
+supplied. `4b87887`: the spend path builds the canonical push of a nested
+witness program and the P2PKH template directly. `aa707e2`: witness programs
 are recognised byte by byte. With the last two, the `standard.go` and
 `taproot.go` declarations the spend path calls are translated with their
 bodies.
 
-**Snapshot.** The Goose snapshot was regenerated at `520cb47` and again at
-`c4632ee`: about 26.8K lines, 251 txscript function bodies and 20 modules, with
+**Snapshot.** The Goose snapshot was regenerated at `b544d11` and again at
+`aa707e2`: about 26.8K lines, 251 txscript function bodies and 20 modules, with
 38 declarations dropped and listed in `TxscriptGoose/Dropped.txt`. Goose
 rejected nothing. The `standard.go` contracts and the control-block constants
 and leaf-version byte of `taproot.go` are proved from the translated bodies
@@ -785,17 +785,17 @@ the [register](findings.md). The statements are partial correctness.
 **Open.** The assumptions of the theorem (cryptographic contracts,
 standard-library and package-state facts, caller facts, flag conditions, size
 bounds, the recorded-program condition), MINIMALDATA on in the loop, and the
-binary rung. [Issue #10](https://github.com/Roasbeef/btc-verified/issues/10) ·
-[Issue #7](https://github.com/Roasbeef/btc-verified/issues/7)
+binary rung. [Issue #10](https://github.com/Roasbeef/btclean/issues/10) ·
+[Issue #7](https://github.com/Roasbeef/btclean/issues/7)
 
-## 2026-11-30 — Four assumptions proved at `3c13f2c`
+## 2026-11-30 — Four assumptions proved at `8d0f154`
 
-**Fork commit.** `3c13f2c` writes `LockTimeThreshold` as the integer
+**Fork commit.** `8d0f154` writes `LockTimeThreshold` as the integer
 `500000000`, tests the null outpoint's hash in `newTxSigHashes` with
 `bytes.Equal(outpoint.Hash[:], zeroHash[:])`, and converts `Depth()` to `int`
 before `make` in `getStack`.
 
-**Snapshot.** Regenerated at `3c13f2c`: about 26.9K lines, 251 txscript
+**Snapshot.** Regenerated at `8d0f154`: about 26.9K lines, 251 txscript
 function bodies and 20 modules, 38 declarations dropped. The generator now
 also translates `LockTimeThreshold` (`consensus.go`) and the body of
 `wire.VarIntSerializeSize`.

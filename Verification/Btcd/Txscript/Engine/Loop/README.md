@@ -2,7 +2,7 @@
 
 This directory composes the opcode-handler theorems of `Engine/` into the
 fork's per-opcode execution (`opcode_dispatch.go` and `engine.go` at fork
-commit `520cb47`). `dispatchOpcode` is the 256-way switch from an opcode byte
+commit `b544d11`). `dispatchOpcode` is the 256-way switch from an opcode byte
 to its handler; `executeOpcode` applies the checks every opcode is subject to
 and then dispatches. Both are proved against the Lean rule: `dispatchOpcode`
 against `runOpcode` (what the rule's `dispatch` does once the generic checks

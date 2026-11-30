@@ -19,7 +19,7 @@ namespace Perennial
 
 namespace TxscriptTaproot
 
-open TxscriptCrypto _root_.BtcVerified
+open TxscriptCrypto _root_.BtcLean
 
 /-- `bytesLe` of two Go byte strings holds exactly when the first is below
 the second in Go's lexicographic order, or equal to it. -/

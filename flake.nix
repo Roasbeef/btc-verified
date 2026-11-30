@@ -1,5 +1,5 @@
 {
-  description = "Development shell for btc-verified";
+  description = "Development shell for btclean";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -59,7 +59,7 @@
               # Print the repository-pinned Lean toolchain and the usual build
               # command when entering the shell from the project root.
               if [ -f lean-toolchain ]; then
-                echo "btc-verified dev shell"
+                echo "btclean dev shell"
                 echo "Lean toolchain: $(cat lean-toolchain)"
                 echo "Run: lake exe cache get && lake build"
               fi

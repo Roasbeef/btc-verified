@@ -62,7 +62,7 @@ lake exe module-audit  # one type per module and instance ownership
 
 A new proof leaf should:
 
-1. live in its own module, imported from `BtcVerified.lean`;
+1. live in its own module, imported from `BtcLean.lean`;
 2. register its headline theorems in `Tests/AxiomAudit.lean`;
 3. add a golden vector if it decodes real wire bytes — inline in
    `Tests/GoldenVectors.lean`, or as a fetched fixture in

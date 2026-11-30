@@ -1,6 +1,6 @@
-import BtcVerified.Script.Sighash.Taproot
-import BtcVerified.Script.Taproot
-import BtcVerified.Crypto.Secp256k1.Schnorr
+import BtcLean.Script.Sighash.Taproot
+import BtcLean.Script.Taproot
+import BtcLean.Crypto.Secp256k1.Schnorr
 /-!
   # BIP341 wallet vectors
 
@@ -39,8 +39,8 @@ import BtcVerified.Crypto.Secp256k1.Schnorr
 
 namespace Tests.Taproot
 
-open BtcVerified BtcVerified.Serialize BtcVerified.Script BtcVerified.Script.Taproot
-open BtcVerified.Secp256k1
+open BtcLean BtcLean.Serialize BtcLean.Script BtcLean.Script.Taproot
+open BtcLean.Secp256k1
 
 set_option linter.hashCommand false
 set_option linter.style.longLine false

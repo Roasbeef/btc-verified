@@ -22,7 +22,7 @@ Here is the one for `asBool`, with the notation removed:
 
 The first line says we have a byte slice and know its contents. The code is the Go function as Goose translated it. The last line says the return value is what the Lean rule gives for those bytes, and the slice comes back unchanged. That last line is the point of the whole exercise: it ties a Go function to a Lean definition.
 
-The checked statement reads the same way. `sl ↦* bs` is "the slice `sl` holds `bs`", and `RET` introduces the return value. [Theorem `wpAsBool`](../Verification/Btcd/TxscriptAsBool.lean) · [Lean rule `castToBool`](../BtcVerified/Script/Bool.lean)
+The checked statement reads the same way. `sl ↦* bs` is "the slice `sl` holds `bs`", and `RET` introduces the return value. [Theorem `wpAsBool`](../Verification/Btcd/TxscriptAsBool.lean) · [Lean rule `castToBool`](../BtcLean/Script/Bool.lean)
 
 ```lean
 theorem wpAsBool (sl : GoSlice) (bs : List w8) (dq : DFrac) :
@@ -58,7 +58,7 @@ Both outcomes are in the `after` part. A triple that covered only the success ca
 
 ## Assumed triples
 
-The cryptographic functions that call btcec are not proved. Each has a triple that is taken as a hypothesis: `SchnorrVerify` returns what the Lean `Schnorr.verify` returns, and so on. They are collected in one structure, `ScriptCryptoContracts`, which every theorem that depends on them takes as a parameter. A reader can see the full trusted set in one file, and Lean's axiom audit shows none of it has been smuggled in as an axiom. [Contracts](../Verification/Btcd/Txscript/Crypto/Contracts.lean) · [What is trusted](../Verification/Btcd/Txscript/Crypto/README.md) · [Issue #5](https://github.com/Roasbeef/btc-verified/issues/5)
+The cryptographic functions that call btcec are not proved. Each has a triple that is taken as a hypothesis: `SchnorrVerify` returns what the Lean `Schnorr.verify` returns, and so on. They are collected in one structure, `ScriptCryptoContracts`, which every theorem that depends on them takes as a parameter. A reader can see the full trusted set in one file, and Lean's axiom audit shows none of it has been smuggled in as an axiom. [Contracts](../Verification/Btcd/Txscript/Crypto/Contracts.lean) · [What is trusted](../Verification/Btcd/Txscript/Crypto/README.md) · [Issue #5](https://github.com/Roasbeef/btclean/issues/5)
 
 Writing such a triple is itself a test of the implementation against the rule. It states that a Go function equals a Lean function for every input, so it cannot be proved where they differ; the proof then needs a precondition, or the implementation is aligned with the specification. The [register](../Verification/Btcd/findings.md) records the preconditions, assumptions and specification alignments that came from writing triples.
 
@@ -78,4 +78,4 @@ The goal of the Go-source rung is one triple at the top:
 { returns success exactly when the Lean scriptCheck accepts the spend }
 ```
 
-Every triple proved so far is a step its proof will apply: the stack methods, number decoding, the tokenizer, the hashes, the lax DER parser, the BIP143 sighash, and 64 of the 69 opcode handlers ([engine guide](../Verification/Btcd/Txscript/Engine/README.md)). They compose, through the signature handlers, Taproot verification, `NewEngine`, the dispatch and execution loop, into the top-level theorem `newEngine_execute_any`, which holds under the assumptions listed in the [proof guide](../Verification/Btcd/README.md#the-go-source-statement). Next is discharging those assumptions ([issue #10](https://github.com/Roasbeef/btc-verified/issues/10)). [Current handoff](../docs/next.md) · [Go proofs and how to build them](../Verification/Btcd/README.md)
+Every triple proved so far is a step its proof will apply: the stack methods, number decoding, the tokenizer, the hashes, the lax DER parser, the BIP143 sighash, and 64 of the 69 opcode handlers ([engine guide](../Verification/Btcd/Txscript/Engine/README.md)). They compose, through the signature handlers, Taproot verification, `NewEngine`, the dispatch and execution loop, into the top-level theorem `newEngine_execute_any`, which holds under the assumptions listed in the [proof guide](../Verification/Btcd/README.md#the-go-source-statement). Next is discharging those assumptions ([issue #10](https://github.com/Roasbeef/btclean/issues/10)). [Current handoff](../docs/next.md) · [Go proofs and how to build them](../Verification/Btcd/README.md)

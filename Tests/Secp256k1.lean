@@ -1,4 +1,4 @@
-import BtcVerified.Crypto.Secp256k1
+import BtcLean.Crypto.Secp256k1
 /-!
   # secp256k1 and BIP340 vectors
 
@@ -18,13 +18,13 @@ import BtcVerified.Crypto.Secp256k1
 
   Each `#guard` runs at build time, so `lake build Tests` fails if the
   specification stops matching the published vectors. The file imports only
-  the secp256k1 modules (not the `BtcVerified` root), so it builds and runs on
+  the secp256k1 modules (not the `BtcLean` root), so it builds and runs on
   its own; it therefore carries its own small hex reader.
 -/
 
 namespace Tests.Secp256k1
 
-open BtcVerified.Secp256k1 BtcVerified.Secp256k1.Point
+open BtcLean.Secp256k1 BtcLean.Secp256k1.Point
 
 set_option linter.hashCommand false
 

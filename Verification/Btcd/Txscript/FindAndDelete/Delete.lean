@@ -16,7 +16,7 @@ import Txscript.Tokenizer.State
   `result` with the unscanned tail `script[pc2:]` appended.
 
   The loop invariant `DeleteInv` relates the bytes kept to the Lean rule
-  (`BtcVerified/Script/Interpreter/FindAndDelete.lean`): the kept bytes
+  (`BtcLean/Script/Interpreter/FindAndDelete.lean`): the kept bytes
   followed by `findAndDeleteFrom` run from `pc` are `findAndDeleteFrom` run on
   the whole script; before any removal the kept bytes are the script's first
   `pc` bytes, after one they are shorter than `pc`. Skipping a copy leaves the
@@ -57,7 +57,7 @@ open github_com.btcsuite.btcd
 
 namespace TxscriptFindAndDelete
 
-open TxscriptCrypto _root_.BtcVerified.Script
+open TxscriptCrypto _root_.BtcLean.Script
 
 /-- The loop invariant of the fork's `findAndDelete` at offset `p`, with the
 bytes `bs` kept so far: `bs` followed by the rule run from `p` is the rule run

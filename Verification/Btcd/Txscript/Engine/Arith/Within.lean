@@ -23,15 +23,15 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8 toU8_ofU8)
-open _root_.BtcVerified.Script (Context ExecState Opcode ScriptError)
-open _root_.BtcVerified.Script.Interpreter (execute within readNumber encodeBool)
+open _root_.BtcLean.Script (Context ExecState Opcode ScriptError)
+open _root_.BtcLean.Script.Interpreter (execute within readNumber encodeBool)
 
 namespace TxscriptEngine
 
 /-- The Script number `1` encodes as the Boolean `true`'s byte string. -/
-theorem encode_one_eq : _root_.BtcVerified.Script.ScriptNum.encode 1 = encodeBool true := by
-  simp [_root_.BtcVerified.Script.ScriptNum.encode,
-    _root_.BtcVerified.Script.ScriptNum.magnitudeBytes, encodeBool]
+theorem encode_one_eq : _root_.BtcLean.Script.ScriptNum.encode 1 = encodeBool true := by
+  simp [_root_.BtcLean.Script.ScriptNum.encode,
+    _root_.BtcLean.Script.ScriptNum.magnitudeBytes, encodeBool]
 
 /-- The stack function of `OP_WITHIN`. -/
 def withinStack (st : List (List UInt8)) : Except ScriptError (List (List UInt8)) :=
@@ -138,7 +138,7 @@ theorem stackHandler_opcodeWithin
     icases Hpost with ⟨%Hres, Hd⟩
     simp only [toU8_ofU8] at Hres
     have hsmall' : rest.length < 2 ^ 30 := by simp at hsmall; omega
-    cases hreadh : _root_.BtcVerified.Script.ScriptNum.read false 4 h with
+    cases hreadh : _root_.BtcLean.Script.ScriptNum.read false 4 h with
     | none =>
       rw [hreadh] at Hres
       obtain ⟨rfl, Herr⟩ := Hres
@@ -177,7 +177,7 @@ theorem stackHandler_opcodeWithin
         icases Hpost with ⟨%Hres, Hd⟩
         simp only [toU8_ofU8] at Hres
         have hsmall2 : rest2.length < 2 ^ 30 := by simp at hsmall'; omega
-        cases hreadl : _root_.BtcVerified.Script.ScriptNum.read false 4 l with
+        cases hreadl : _root_.BtcLean.Script.ScriptNum.read false 4 l with
         | none =>
           rw [hreadl] at Hres
           obtain ⟨rfl, Herr⟩ := Hres
@@ -215,7 +215,7 @@ theorem stackHandler_opcodeWithin
             simp only [List.map_cons]
             icases Hpost with ⟨%Hres, Hd⟩
             simp only [toU8_ofU8] at Hres
-            cases hreadx : _root_.BtcVerified.Script.ScriptNum.read false 4 x with
+            cases hreadx : _root_.BtcLean.Script.ScriptNum.read false 4 x with
             | none =>
               rw [hreadx] at Hres
               obtain ⟨rfl, Herr⟩ := Hres
@@ -246,7 +246,7 @@ theorem stackHandler_opcodeWithin
                   · ipureintro; rfl
                   · iExactEq Hd
                     have h1 : sint.Z (W64 1) = 1 := by word
-                    have e1 : _root_.BtcVerified.Script.ScriptNum.encode 1 = encodeBool true :=
+                    have e1 : _root_.BtcLean.Script.ScriptNum.encode 1 = encodeBool true :=
     encode_one_eq
                     rw [h1, e1] at Hbs
                     rw [decide_eq_true hc]
@@ -259,7 +259,7 @@ theorem stackHandler_opcodeWithin
                   · ipureintro; rfl
                   · iExactEq Hd
                     have h1 : sint.Z (W64 0) = 0 := by word
-                    have e1 : _root_.BtcVerified.Script.ScriptNum.encode 0 = encodeBool false := by
+                    have e1 : _root_.BtcLean.Script.ScriptNum.encode 0 = encodeBool false := by
                       simp [encodeBool]
                     rw [h1, e1] at Hbs
                     rw [decide_eq_false hc]
@@ -272,7 +272,7 @@ theorem stackHandler_opcodeWithin
                 · ipureintro; rfl
                 · iExactEq Hd
                   have h1 : sint.Z (W64 0) = 0 := by word
-                  have e1 : _root_.BtcVerified.Script.ScriptNum.encode 0 = encodeBool false := by
+                  have e1 : _root_.BtcLean.Script.ScriptNum.encode 0 = encodeBool false := by
                     simp [encodeBool]
                   rw [h1, e1] at Hbs
                   rw [decide_eq_false hc]

@@ -59,9 +59,9 @@ structure WitnessProgramDeps (T : TxscriptTaproot.TaprootVerifyContracts GF) whe
   ops : Sig.SigOps
   /-- The x-only key parse check is the rule's. -/
   schnorrPubKey : ∀ pk, ops.schnorrPubKeyParses pk =
-    (_root_.BtcVerified.Secp256k1.parseXOnly pk).isSome
+    (_root_.BtcLean.Secp256k1.parseXOnly pk).isSome
   /-- The signature parse check is the rule's. -/
-  schnorrSig : ops.schnorrSignatureParses = _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses
+  schnorrSig : ops.schnorrSignatureParses = _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses
 
 variable [wire.v2.TxWitness.TypeAssumptions]
 variable [FuncUnfold txscript.v2.isAnnexedWitness [] txscript.v2.isAnnexedWitness.impl]
@@ -76,9 +76,9 @@ def WitnessProgramDeps.ofSnapshot (T : TxscriptTaproot.TaprootVerifyContracts GF
     (bytesEqual : BytesEqualContract (GF := GF)) (getStack : GetStackContract (GF := GF))
     (varIntSize : VarIntSerializeSizeContract (GF := GF)) (ops : Sig.SigOps)
     (schnorrPubKey : ∀ pk, ops.schnorrPubKeyParses pk =
-      (_root_.BtcVerified.Secp256k1.parseXOnly pk).isSome)
+      (_root_.BtcLean.Secp256k1.parseXOnly pk).isSome)
     (schnorrSig : ops.schnorrSignatureParses =
-      _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses) :
+      _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses) :
     WitnessProgramDeps T where
   le16 := le16
   le32 := le32

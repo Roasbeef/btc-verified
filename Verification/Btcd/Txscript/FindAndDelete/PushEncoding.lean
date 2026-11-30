@@ -9,7 +9,7 @@ import Perennial.Golang.Theory
   `make([]byte, 0, k+n)` for the header width `k` of `n = len(data)`, appends
   the header (`byte(n)`, or `OP_PUSHDATA1/2/4` with `byte(n >> 8j)` for the
   length's little-endian bytes) and then the data. The Lean rule's
-  `pushEncoding` (`BtcVerified/Script/Interpreter/FindAndDelete.lean`) writes
+  `pushEncoding` (`BtcLean/Script/Interpreter/FindAndDelete.lean`) writes
   the same header with `UInt8.ofNat (n / 256 ^ j)`; `ofU8_pushEncoding` puts it
   in Go bytes, and `sint_sshiftRight` identifies Go's arithmetic shift of the
   nonnegative length with that division.
@@ -35,7 +35,7 @@ open github_com.btcsuite.btcd
 
 namespace TxscriptFindAndDelete
 
-open TxscriptCrypto _root_.BtcVerified.Script
+open TxscriptCrypto _root_.BtcLean.Script
 
 /-- A nonnegative word shifted arithmetically right by `k` is its value
 divided by `2 ^ k`. -/

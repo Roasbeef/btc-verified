@@ -45,8 +45,8 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8 toU8_ofU8 ofU8_toU8)
-open _root_.BtcVerified.Script (Context ExecState Opcode ScriptError SignatureChecker SpendContext)
-open _root_.BtcVerified.Script.Interpreter (execute checkLockTimeVerify)
+open _root_.BtcLean.Script (Context ExecState Opcode ScriptError SignatureChecker SpendContext)
+open _root_.BtcLean.Script.Interpreter (execute checkLockTimeVerify)
 
 namespace TxscriptEngine
 
@@ -157,7 +157,7 @@ theorem refines_opcodeCheckLockTimeVerify
         show List.map UInt8.ofBitVec (ofU8 top) = top from toU8_ofU8 top] at Hn
       unfold ownLockTimeView
       icases Hview with ⟨#Hlt, #Hver, #Hidx, #Htxin, #Hins, #Hseq, %Hvalid⟩
-      rcases hread : _root_.BtcVerified.Script.ScriptNum.read false 5 top with _ | k
+      rcases hread : _root_.BtcLean.Script.ScriptNum.read false 5 top with _ | k
       · rw [hread] at Hn
         obtain ⟨rfl, Herr⟩ := Hn
         cases err2
@@ -170,7 +170,7 @@ theorem refines_opcodeCheckLockTimeVerify
         · iexists _; iapply Hclose; iExactEq Hd; rfl
       · rw [hread] at Hn
         obtain ⟨rfl, Hnk⟩ := Hn
-        have hk := _root_.BtcVerified.Script.ScriptNum.abs_lt_of_read_eq_some hread
+        have hk := _root_.BtcLean.Script.ScriptNum.abs_lt_of_read_eq_some hread
         rw [show (8 * 5 - 1 : Nat) = 39 from rfl] at hk
         simp only [txscript.v2.LockTimeThreshold]
         wp_auto

@@ -1,4 +1,4 @@
-import BtcVerified.Script.Interpreter.FindAndDelete
+import BtcLean.Script.Interpreter.FindAndDelete
 import Txscript.Tokenizer.Table
 import Txscript.Crypto.Contracts
 
@@ -8,7 +8,7 @@ import Txscript.Crypto.Contracts
   The fork's `findAndDelete` (`txscript/findanddelete.go`) walks the script
   with two integer indices, `pc` and `pc2`, and asks `scriptOpEnd(script, pc)`
   for the end of the token at `pc`. The Lean rule
-  (`BtcVerified/Script/Interpreter/FindAndDelete.lean`) is a recursion on the
+  (`BtcLean/Script/Interpreter/FindAndDelete.lean`) is a recursion on the
   unconsumed suffix. This module restates the rule at a suffix `S.drop pc`:
 
   * `opEnd S pc` is the offset just past the token at `pc` that `Token.read`
@@ -39,7 +39,7 @@ import Txscript.Crypto.Contracts
 
 namespace Perennial.TxscriptFindAndDelete
 
-open BtcVerified.Script BtcVerified.Serialize TxscriptCrypto
+open BtcLean.Script BtcLean.Serialize TxscriptCrypto
 
 /-- One more copy of a nonempty pattern is dropped when it is a prefix. -/
 theorem dropRepeatedPrefix_of_isPrefixOf (P b : List UInt8) (hP : P ≠ [])

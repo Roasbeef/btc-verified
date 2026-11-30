@@ -29,8 +29,8 @@ namespace Perennial
 namespace TxscriptEngine
 namespace Exec
 
-open _root_.BtcVerified.Script
-open _root_.BtcVerified.Script.Interpreter
+open _root_.BtcLean.Script
+open _root_.BtcLean.Script.Interpreter
 
 /-- The spend whose scripts the engine runs (module header). -/
 structure SpendParams where

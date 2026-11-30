@@ -98,7 +98,7 @@ open github_com.btcsuite.btcd
 namespace TxscriptSighash
 noncomputable section
 
-open TxscriptCrypto _root_.BtcVerified _root_.BtcVerified.Serialize
+open TxscriptCrypto _root_.BtcLean _root_.BtcLean.Serialize
 
 /-- Which fixed-size values the sighash code passes to `binary.Write`, and the
 bytes Go writes for each: the little-endian encoding of the 32 or 64 bits. -/
@@ -277,7 +277,7 @@ variable [wire.v2.MsgTx.TypeAssumptions]
 writes the wire encoding of the output `to` points to and returns `nil`. -/
 def WriteTxOutBufContract : Prop :=
   ∀ (ii : GoInterfaceOk) (S : List w8 → IProp GF) (bs : List w8) (pver : w32) (ver : w32)
-    (pto : Loc) (out : _root_.BtcVerified.TxOut) (q : DFrac) (buf : GoSlice) (scratch : List w8),
+    (pto : Loc) (out : _root_.BtcLean.TxOut) (q : DFrac) (buf : GoSlice) (scratch : List w8),
     scratch.length = 8 →
     {{ writeSpec GF ii S ∗ S bs ∗ txOutAt (GF := GF) q pto out ∗ buf ↦* scratch }}
       (App (App (App (App (App (Val #(functions wire.v2.WriteTxOutBuf []))
@@ -289,7 +289,7 @@ def WriteTxOutBufContract : Prop :=
 writes the wire encoding of the outpoint `op` points to and returns `nil`. -/
 def WriteOutPointBufContract : Prop :=
   ∀ (ii : GoInterfaceOk) (S : List w8 → IProp GF) (bs : List w8) (pver : w32) (ver : w32)
-    (op : Loc) (v : wire.v2.OutPoint) (lop : _root_.BtcVerified.OutPoint) (q : DFrac)
+    (op : Loc) (v : wire.v2.OutPoint) (lop : _root_.BtcLean.OutPoint) (q : DFrac)
     (buf : GoSlice) (scratch : List w8),
     scratch.length = 8 → OutPointRel v lop →
     {{ writeSpec GF ii S ∗ S bs ∗ op ↦{q} v ∗ buf ↦* scratch }}
@@ -307,7 +307,7 @@ def WriteVarBytesBufContract : Prop :=
     {{ writeSpec GF ii S ∗ S bs ∗ sl ↦*{dq} d ∗ buf ↦* scratch }}
       (App (App (App (App (Val #(functions wire.v2.WriteVarBytesBuf []))
         (Val #(interface.ok ii))) (Val #pver)) (Val #sl)) (Val #buf))
-    {{ RET #interface.nil; S (bs ++ ofU8 (_root_.BtcVerified.Script.Sighash.serializeScriptCode
+    {{ RET #interface.nil; S (bs ++ ofU8 (_root_.BtcLean.Script.Sighash.serializeScriptCode
           (toU8 d))) ∗ sl ↦*{dq} d ∗
         ∃ scratch' : List w8, buf ↦* scratch' ∗ ⌜scratch'.length = 8⌝ }}
 
@@ -317,7 +317,7 @@ returns `nil`. Stated for the method itself: its translated body passes the
 opaque constant `wire.BaseEncoding`, which the WP tactics cannot step. -/
 def SerializeNoWitnessContract : Prop :=
   ∀ (ii : GoInterfaceOk) (S : List w8 → IProp GF) (bs : List w8)
-    (m : Loc) (body : _root_.BtcVerified.TxBody) (q : DFrac),
+    (m : Loc) (body : _root_.BtcLean.TxBody) (q : DFrac),
     {{ writeSpec GF ii S ∗ S bs ∗ msgTxBodyAt (GF := GF) q m body }}
       (App (Val (m @!! go.GoType.PointerType wire.v2.MsgTx.ty @!! go!"SerializeNoWitness"))
         (Val #(interface.ok ii)))
@@ -328,9 +328,9 @@ def SerializeNoWitnessContract : Prop :=
 The script template matchers of `standard.go` that `script.go`
 (`IsPayToTaproot`) and `sighash.go` call. They are byte comparisons, stated
 here against `isP2WPKHProgram` and `isP2TRProgram`. The snapshot translates
-them from fork commit `c4632ee` on, and `ContractsProved.lean` proves the
+them from fork commit `aa707e2` on, and `ContractsProved.lean` proves the
 three contracts from the bodies (`SighashContracts.ofSnapshot`).
-Go (`standard.go`, fork f437783):
+Go (`standard.go`, fork 51ba396):
 `extractWitnessPubKeyHash(s)` is `s[2:22]` when `len(s) == 22 && s[0] == OP_0
 && s[1] == OP_DATA_20`, else `nil`; `isWitnessPubKeyHashScript(s)` is
 `extractWitnessPubKeyHash(s) != nil`; `isWitnessTaprootScript(s)` is

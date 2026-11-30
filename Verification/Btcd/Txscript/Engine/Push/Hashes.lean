@@ -43,8 +43,8 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8 toU8_ofU8 ofU8_toU8 ScriptCryptoContracts)
-open _root_.BtcVerified.Script (Context ExecState Opcode ScriptError)
-open _root_.BtcVerified.Script.Interpreter (execute hashTop)
+open _root_.BtcLean.Script (Context ExecState Opcode ScriptError)
+open _root_.BtcLean.Script.Interpreter (execute hashTop)
 
 namespace TxscriptEngine
 
@@ -62,7 +62,7 @@ attribute [-instance] go.SliceSemantics.composite_literal_slice
 theorem stackHandler_opcodeRipemd160 (C : ScriptCryptoContracts GF)
     [FuncUnfold txscript.v2.opcodeRipemd160 [] txscript.v2.opcodeRipemd160.impl] :
     StackHandler (GF := GF) (fun _ => True) txscript.v2.opcodeRipemd160
-      (hashStack _root_.BtcVerified.Ripemd160.ripemd160) := by
+      (hashStack _root_.BtcLean.Ripemd160.ripemd160) := by
   intro vm opp dataSl minimal st value name data _ hsmall
   wp_start as ⟨Hd, #Hop, #Hdata⟩
   wp_auto
@@ -89,7 +89,7 @@ theorem stackHandler_opcodeRipemd160 (C : ScriptCryptoContracts GF)
     · iexact Hbuf
     rw [toU8_ofU8]
     ihave Hsl := slice_array (GF := GF) hash_ptr _ _
-      (by simp [_root_.BtcVerified.Ripemd160.ripemd160_length]) $$ hash
+      (by simp [_root_.BtcLean.Ripemd160.ripemd160_length]) $$ hash
     rw [show slice.mk (arrayIndexRef w8 (sint.Z (W64 0)) hash_ptr) (W64 20 - W64 0)
         (W64 20 - W64 0) = slice.mk hash_ptr (W64 20) (W64 20) by
       rw [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0]; rfl]
@@ -115,7 +115,7 @@ theorem stackHandler_opcodeSha1 (C : ScriptCryptoContracts GF)
     [FuncUnfold scriptcrypto.Sha1 [] scriptcrypto.Sha1.impl]
     [FuncUnfold txscript.v2.opcodeSha1 [] txscript.v2.opcodeSha1.impl] :
     StackHandler (GF := GF) (fun _ => True) txscript.v2.opcodeSha1
-      (hashStack _root_.BtcVerified.Sha1.sha1) := by
+      (hashStack _root_.BtcLean.Sha1.sha1) := by
   intro vm opp dataSl minimal st value name data _ hsmall
   wp_start as ⟨Hd, #Hop, #Hdata⟩
   wp_auto
@@ -141,7 +141,7 @@ theorem stackHandler_opcodeSha1 (C : ScriptCryptoContracts GF)
     wp_apply TxscriptCrypto.wpSha1 C buf (ofU8 x) DFrac.discard $$ [$Hbuf] as -
     rw [toU8_ofU8]
     ihave Hsl := slice_array (GF := GF) hash_ptr _ _
-      (by simp [_root_.BtcVerified.Sha1.sha1_length]) $$ hash
+      (by simp [_root_.BtcLean.Sha1.sha1_length]) $$ hash
     rw [show slice.mk (arrayIndexRef w8 (sint.Z (W64 0)) hash_ptr) (W64 20 - W64 0)
         (W64 20 - W64 0) = slice.mk hash_ptr (W64 20) (W64 20) by
       rw [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0]; rfl]
@@ -168,7 +168,7 @@ theorem stackHandler_opcodeHash160 (C : ScriptCryptoContracts GF)
     [FuncUnfold scriptcrypto.Hash160 [] scriptcrypto.Hash160.impl]
     [FuncUnfold txscript.v2.opcodeHash160 [] txscript.v2.opcodeHash160.impl] :
     StackHandler (GF := GF) (fun _ => True) txscript.v2.opcodeHash160
-      (hashStack _root_.BtcVerified.Hash160.hash160) := by
+      (hashStack _root_.BtcLean.Hash160.hash160) := by
   intro vm opp dataSl minimal st value name data _ hsmall
   wp_start as ⟨Hd, #Hop, #Hdata⟩
   wp_auto
@@ -194,7 +194,7 @@ theorem stackHandler_opcodeHash160 (C : ScriptCryptoContracts GF)
     wp_apply TxscriptCrypto.wpHash160 C buf (ofU8 x) DFrac.discard $$ [$Hbuf] as -
     rw [toU8_ofU8]
     ihave Hsl := slice_array (GF := GF) hash_ptr _ _
-      (by simp [_root_.BtcVerified.Hash160.hash160_length]) $$ hash
+      (by simp [_root_.BtcLean.Hash160.hash160_length]) $$ hash
     rw [show slice.mk (arrayIndexRef w8 (sint.Z (W64 0)) hash_ptr) (W64 20 - W64 0)
         (W64 20 - W64 0) = slice.mk hash_ptr (W64 20) (W64 20) by
       rw [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0]; rfl]
@@ -223,7 +223,7 @@ theorem stackHandler_opcodeHash256 (C : ScriptCryptoContracts GF)
     [chainhash.v2.Hash.TypeAssumptions]
     [FuncUnfold txscript.v2.opcodeHash256 [] txscript.v2.opcodeHash256.impl] :
     StackHandler (GF := GF) (fun _ => True) txscript.v2.opcodeHash256
-      (hashStack _root_.BtcVerified.Sha256.sha256d) := by
+      (hashStack _root_.BtcLean.Sha256.sha256d) := by
   intro vm opp dataSl minimal st value name data _ hsmall
   wp_start as ⟨Hd, #Hop, #Hdata⟩
   wp_auto
@@ -249,7 +249,7 @@ theorem stackHandler_opcodeHash256 (C : ScriptCryptoContracts GF)
     wp_apply TxscriptCrypto.wpHash256 C buf (ofU8 x) DFrac.discard $$ [$Hbuf] as -
     rw [toU8_ofU8]
     ihave Hsl := slice_array (GF := GF) hash_ptr _ _
-      (by simp [_root_.BtcVerified.Sha256.sha256d_length]) $$ hash
+      (by simp [_root_.BtcLean.Sha256.sha256d_length]) $$ hash
     rw [show slice.mk (arrayIndexRef w8 (sint.Z (W64 0)) hash_ptr) (W64 32 - W64 0)
         (W64 32 - W64 0) = slice.mk hash_ptr (W64 32) (W64 32) by
       rw [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0]; rfl]

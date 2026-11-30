@@ -10,7 +10,7 @@ import Txscript.Engine.Setup.WitnessProgramTaproot
   `WitnessProgramTaproot.lean`; every other program,
   `WitnessProgramOther.lean`) into one triple for the fork's
   `Engine.verifyWitnessProgram(witness)` (`engine.go`, fork commit
-  `520cb47`): from the fields it touches, the data stack, the input's own
+  `b544d11`): from the fields it touches, the data stack, the input's own
   witness, the globals and the key path's inputs, it returns an error and
   leaves the engine as `witnessPost` of `goWitnessOutcome` says.
   `witnessOutcome_rule` restates `verifyWitnessProgram_of_outcome` for the
@@ -53,24 +53,24 @@ failure, a run is `runWitnessScript` under witness v0 or tapscript, every
 other outcome is a success. -/
 theorem witnessOutcome_rule (ops : Sig.SigOps)
     (hP : ∀ pk, ops.schnorrPubKeyParses pk =
-      (_root_.BtcVerified.Secp256k1.parseXOnly pk).isSome)
-    (hS : ops.schnorrSignatureParses = _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses)
-    (sc : _root_.BtcVerified.Script.SpendContext) (fl : BitVec 32) (v : Nat)
+      (_root_.BtcLean.Secp256k1.parseXOnly pk).isSome)
+    (hS : ops.schnorrSignatureParses = _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses)
+    (sc : _root_.BtcLean.Script.SpendContext) (fl : BitVec 32) (v : Nat)
     (p : List UInt8) (b16 : Bool) (wit stack : List (List UInt8)) :
     match goWitnessOutcome (hasFlagBit fl flagTaproot) v p b16 wit stack
         (fun sig => keySpendVerdict ops sc.spentOutputs sc.tx sc.index
-          (_root_.BtcVerified.Script.Taproot.annex? wit) p sig) with
-    | .reject => ∃ e, _root_.BtcVerified.Script.verifyWitnessProgram (flagsOf fl) sc wit v p
+          (_root_.BtcLean.Script.Taproot.annex? wit) p sig) with
+    | .reject => ∃ e, _root_.BtcLean.Script.verifyWitnessProgram (flagsOf fl) sc wit v p
         b16 = .error e
     | .run script st none =>
-        _root_.BtcVerified.Script.verifyWitnessProgram (flagsOf fl) sc wit v p b16 =
+        _root_.BtcLean.Script.verifyWitnessProgram (flagsOf fl) sc wit v p b16 =
           runWitnessScript (flagsOf fl) .witnessV0 (sc.signatureChecker none none) 0 script st
     | .run script st (some (annex, leaf, w)) =>
-        ∃ h : _root_.BtcVerified.Hash256, h.bytes = leaf ∧
-          _root_.BtcVerified.Script.verifyWitnessProgram (flagsOf fl) sc wit v p b16 =
+        ∃ h : _root_.BtcLean.Hash256, h.bytes = leaf ∧
+          _root_.BtcLean.Script.verifyWitnessProgram (flagsOf fl) sc wit v p b16 =
             runWitnessScript (flagsOf fl) .tapscript (sc.signatureChecker annex (some h)) w
               script st
-    | _ => _root_.BtcVerified.Script.verifyWitnessProgram (flagsOf fl) sc wit v p b16 = .ok () :=
+    | _ => _root_.BtcLean.Script.verifyWitnessProgram (flagsOf fl) sc wit v p b16 = .ok () :=
   verifyWitnessProgram_of_outcome (flagsOf fl) sc wit stack v p b16 _
     (fun sig => keySpendVerdict_eq ops hP hS sc _ p sig)
 
@@ -148,10 +148,10 @@ theorem wpVerifyWitnessProgram (C : ScriptCryptoContracts GF)
     (TD : Sig.TapSigDeps GF D) (W : WitnessProgramDeps T)
     (vm : Loc) (wsl : GoSlice) (wit : List (List UInt8)) (wp : GoSlice) (prog : List w8)
     (wv : w64) (fl : w32) (b16 : Bool) (ss : GoSlice) (sl : List GoSlice) (minimal : Bool)
-    (stack : List (List w8)) (tbl : Loc) (stagL stagB : GoSlice) (tx : _root_.BtcVerified.Tx)
-    (idx : w64) (po : GoSlice) (outs : List (Option _root_.BtcVerified.TxOut)) (hc sigc : Loc)
-    (spent : List _root_.BtcVerified.TxOut)
-    (inp : _root_.BtcVerified.TxIn) (w : _root_.BtcVerified.WitnessStack)
+    (stack : List (List w8)) (tbl : Loc) (stagL stagB : GoSlice) (tx : _root_.BtcLean.Tx)
+    (idx : w64) (po : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) (hc sigc : Loc)
+    (spent : List _root_.BtcLean.TxOut)
+    (inp : _root_.BtcLean.TxIn) (w : _root_.BtcLean.WitnessStack)
     (hpolW : hasFlagBit fl flagDiscourageUpgradeableWitnessProgram = false)
     (hpolS : hasFlagBit fl flagDiscourageOpSuccess = false)
     (hpolV : hasFlagBit fl flagDiscourageUpgradeableTaprootVersion = false)

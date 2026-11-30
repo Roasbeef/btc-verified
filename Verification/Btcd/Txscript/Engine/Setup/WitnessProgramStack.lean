@@ -224,7 +224,7 @@ theorem wpSerializeSize (V : VarIntSerializeSizeContract (GF := GF)) (wp : Loc) 
 def topTrue (items : List (List w8)) : Bool :=
   match items with
   | [] => false
-  | top :: _ => _root_.BtcVerified.Script.castToBool (top.map UInt8.ofBitVec)
+  | top :: _ => _root_.BtcLean.Script.castToBool (top.map UInt8.ofBitVec)
 
 variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
 variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]
@@ -297,7 +297,7 @@ theorem wpWitnessProgramAcceptStack [FuncUnfold txscript.v2.asBool [] txscript.v
     · iframe; ipureintro; simpa using hslot
     rw [FuncUnfold.func_unfold (f := txscript.v2.asBool) (type_args := [])]
     wp_apply wpAsBool slot top DFrac.discard $$ [$Hslot] as -
-    cases hb : _root_.BtcVerified.Script.castToBool (top.map UInt8.ofBitVec)
+    cases hb : _root_.BtcLean.Script.castToBool (top.map UInt8.ofBitVec)
     · wp_auto
       simp only [txscript.v2.ErrEvalFalse]
       wp_apply wpScriptError

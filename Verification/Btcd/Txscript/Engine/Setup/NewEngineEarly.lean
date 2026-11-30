@@ -1,6 +1,6 @@
 import Txscript.Engine.Setup.Fetch
 import TxscriptScriptNum
-import BtcVerified.Script.Spend.ScriptCheck
+import BtcLean.Script.Spend.ScriptCheck
 
 /-!
   # `NewEngine`: the two checks before the engine is allocated
@@ -41,12 +41,12 @@ namespace Setup
 
 /-- The Lean rule fails a spend whose scriptSig and scriptPubKey are both
 empty with `evalFalse`, under every flag set, spend and witness. -/
-theorem verifyScript_nil_nil (flags : _root_.BtcVerified.Script.Flags)
-    (ctx : _root_.BtcVerified.Script.SpendContext) (witness : List (List UInt8)) :
-    _root_.BtcVerified.Script.verifyScript flags ctx [] [] witness =
+theorem verifyScript_nil_nil (flags : _root_.BtcLean.Script.Flags)
+    (ctx : _root_.BtcLean.Script.SpendContext) (witness : List (List UInt8)) :
+    _root_.BtcLean.Script.verifyScript flags ctx [] [] witness =
       .error .evalFalse := by
-  simp [_root_.BtcVerified.Script.verifyScript, _root_.BtcVerified.Script.verifyLegacyStacks,
-    _root_.BtcVerified.Script.Interpreter.eval_nil]
+  simp [_root_.BtcLean.Script.verifyScript, _root_.BtcLean.Script.verifyLegacyStacks,
+    _root_.BtcLean.Script.Interpreter.eval_nil]
   rfl
 
 section
@@ -77,7 +77,7 @@ variable [FuncUnfold txscript.v2.NewEngine [] txscript.v2.NewEngine.impl]
 
 /-- For an index outside the inputs of a represented transaction,
 `NewEngine` returns a `nil` engine and a non-`nil` error. -/
-theorem wpNewEngine_invalidIndex (pk : GoSlice) (m : Loc) (tx : _root_.BtcVerified.Tx)
+theorem wpNewEngine_invalidIndex (pk : GoSlice) (m : Loc) (tx : _root_.BtcLean.Tx)
     (idx : w64) (flags : w32) (sigCache hashCache : Loc) (amount : w64) (fetcher : GoInterface)
     (hidx : sint.Z idx < 0 ∨ tx.body.inputs.val.length ≤ sint.Z idx) :
     {{ (ownMsgTx m tx : IProp GF) }}
@@ -112,9 +112,9 @@ theorem wpNewEngine_invalidIndex (pk : GoSlice) (m : Loc) (tx : _root_.BtcVerifi
 
 /-- For a valid index whose input has an empty scriptSig, and an empty
 scriptPubKey, `NewEngine` returns a `nil` engine and a non-`nil` error. -/
-theorem wpNewEngine_emptyScripts (pk : GoSlice) (m : Loc) (tx : _root_.BtcVerified.Tx)
+theorem wpNewEngine_emptyScripts (pk : GoSlice) (m : Loc) (tx : _root_.BtcLean.Tx)
     (idx : w64) (flags : w32) (sigCache hashCache : Loc) (amount : w64) (fetcher : GoInterface)
-    (inp : _root_.BtcVerified.TxIn) (hpos : 0 ≤ sint.Z idx)
+    (inp : _root_.BtcLean.TxIn) (hpos : 0 ≤ sint.Z idx)
     (hinp : tx.body.inputs.val[(sint.Z idx).toNat]? = some inp)
     (hsig : inp.scriptSig.code.val = []) :
     {{ (ownMsgTx m tx ∗ pk ↦*□ ([] : List w8) : IProp GF) }}
@@ -132,7 +132,7 @@ theorem wpNewEngine_emptyScripts (pk : GoSlice) (m : Loc) (tx : _root_.BtcVerifi
   have hk : (sint.Z idx).toNat < ins.length := by omega
   obtain ⟨p, hp⟩ : ∃ p, ins[(sint.Z idx).toNat]? = some p := ⟨_, List.getElem?_eq_getElem hk⟩
   obtain ⟨w, hw⟩ : ∃ w, tx.witnesses[(sint.Z idx).toNat]? = some w :=
-    ⟨_, List.getElem?_eq_getElem (by rw [BtcVerified.Tx.length_witnesses]; exact hk')⟩
+    ⟨_, List.getElem?_eq_getElem (by rw [BtcLean.Tx.length_witnesses]; exact hk')⟩
   ihave Hinp := BigSepL.bigSepL_lookup (Φ := fun _ x => (ownTxIn (GF := GF) x.1 x.2.1 x.2.2))
     (i := (sint.Z idx).toNat) (x := (p, inp, w))
     (by simp [List.getElem?_zip_eq_some, hp, hinp, hw]) $$ Hinputs

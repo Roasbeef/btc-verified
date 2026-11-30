@@ -37,8 +37,8 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8 ScriptCryptoContracts)
-open _root_.BtcVerified.Script (Context ExecState Opcode)
-open _root_.BtcVerified.Script.Interpreter (execute)
+open _root_.BtcLean.Script (Context ExecState Opcode)
+open _root_.BtcLean.Script.Interpreter (execute)
 
 namespace TxscriptEngine
 namespace Sig
@@ -110,7 +110,7 @@ variable [txscript.v2.taprootExecutionCtx.TypeAssumptions] in
 /-- With a taproot context, the code-separator ownership is `lastCodeSep` and
 the taproot context's `codeSepPos`. -/
 theorem ownCodeSep_tap_open (vm : Loc) (m : EngineMode)
-    (cs : Option _root_.BtcVerified.Script.CodeSeparator) (h : m.taprootCtx ≠ null) :
+    (cs : Option _root_.BtcLean.Script.CodeSeparator) (h : m.taprootCtx ≠ null) :
     ownCodeSep (GF := GF) vm m cs ⊢
       (∃ w : w64, engineField go!"lastCodeSep" vm ↦ w ∗
         ⌜sint.Z w = ((cs.map (·.byteAfter)).getD 0 : Nat)⌝) ∗
@@ -122,7 +122,7 @@ theorem ownCodeSep_tap_open (vm : Loc) (m : EngineMode)
 variable [txscript.v2.taprootExecutionCtx.TypeAssumptions] in
 /-- The converse of `ownCodeSep_tap_open`. -/
 theorem ownCodeSep_tap_close (vm : Loc) (m : EngineMode)
-    (cs : Option _root_.BtcVerified.Script.CodeSeparator) (h : m.taprootCtx ≠ null) :
+    (cs : Option _root_.BtcLean.Script.CodeSeparator) (h : m.taprootCtx ≠ null) :
     (∃ w : w64, engineField go!"lastCodeSep" vm ↦ w ∗
         ⌜sint.Z w = ((cs.map (·.byteAfter)).getD 0 : Nat)⌝) ∗
       tapField go!"codeSepPos" m.taprootCtx ↦ tapCodeSepPos cs ⊢ ownCodeSep (GF := GF) vm m cs := by
@@ -239,10 +239,10 @@ theorem refines_opcodeCheckSig_tapscript
     s = res
   intro hagree
   rcases res with e | s'
-  · obtain ⟨e', he'⟩ : ∃ e', _root_.BtcVerified.Script.Interpreter.checkSig ctx false s =
+  · obtain ⟨e', he'⟩ : ∃ e', _root_.BtcLean.Script.Interpreter.checkSig ctx false s =
         .error e' := by
       revert hagree
-      cases _root_.BtcVerified.Script.Interpreter.checkSig ctx false s with
+      cases _root_.BtcLean.Script.Interpreter.checkSig ctx false s with
       | error e' => intro _; exact ⟨e', rfl⟩
       | ok a => intro h; exact h.elim
     rw [he', handlerPost_error]
@@ -255,9 +255,9 @@ theorem refines_opcodeCheckSig_tapscript
     unfold ownEngine
     iframe
     ipureintro; exact Hrel
-  · have hrule : _root_.BtcVerified.Script.Interpreter.checkSig ctx false s = .ok s' := by
+  · have hrule : _root_.BtcLean.Script.Interpreter.checkSig ctx false s = .ok s' := by
       revert hagree
-      cases _root_.BtcVerified.Script.Interpreter.checkSig ctx false s with
+      cases _root_.BtcLean.Script.Interpreter.checkSig ctx false s with
       | error e' => intro h; exact h.elim
       | ok a => intro h; exact congrArg _ h.symm
     have hfr := (checkSig_tap_frame (SigOps.ofSpend sc annex leaf)
@@ -345,10 +345,10 @@ theorem refines_opcodeCheckSigVerify_tapscript
   ihave Hcs := ownCodeSep_tap_close vm F.mode s.codeSeparator hcov.taproot $$ [$Hlcs $Htcs]
   rcases res with e | s'
   · -- `OP_CHECKSIG` fails: so does the rule.
-    obtain ⟨e', he'⟩ : ∃ e', _root_.BtcVerified.Script.Interpreter.checkSig ctx true s =
+    obtain ⟨e', he'⟩ : ∃ e', _root_.BtcLean.Script.Interpreter.checkSig ctx true s =
         .error e' := by
       revert hagree
-      cases _root_.BtcVerified.Script.Interpreter.checkSig ctx true s with
+      cases _root_.BtcLean.Script.Interpreter.checkSig ctx true s with
       | error e' => intro _; exact ⟨e', rfl⟩
       | ok a => intro h; exact h.elim
     dsimp only
@@ -383,14 +383,14 @@ theorem refines_opcodeCheckSigVerify_tapscript
     dsimp only at hagree
     obtain ⟨st', a', c', o', p', cs', w'⟩ := s'
     have hfr1 := hfr.1
-    simp only [_root_.BtcVerified.Script.ExecState.mk.injEq] at hfr1
+    simp only [_root_.BtcLean.Script.ExecState.mk.injEq] at hfr1
     obtain ⟨-, ha, hc, ho, hp, hcs', -⟩ := hfr1
     subst ha hc ho hp hcs'
     rcases st' with _ | ⟨x, rest⟩
-    · obtain ⟨e', he'⟩ : ∃ e', _root_.BtcVerified.Script.Interpreter.checkSig ctx true s =
+    · obtain ⟨e', he'⟩ : ∃ e', _root_.BtcLean.Script.Interpreter.checkSig ctx true s =
           .error e' := by
         revert hagree
-        cases _root_.BtcVerified.Script.Interpreter.checkSig ctx true s with
+        cases _root_.BtcLean.Script.Interpreter.checkSig ctx true s with
         | error e' => intro _; exact ⟨e', rfl⟩
         | ok a => intro h; exact h.elim
       rw [he', handlerPost_error]
@@ -407,15 +407,15 @@ theorem refines_opcodeCheckSigVerify_tapscript
       · ipureintro; exact Hrel
     · simp only [List.map_cons, TxscriptCrypto.toU8_ofU8]
       icases Hpost2 with ⟨Herr2, Hd⟩
-      cases hb : _root_.BtcVerified.Script.castToBool x
+      cases hb : _root_.BtcLean.Script.castToBool x
       · simp only [Bool.false_eq_true, ↓reduceIte]
         icases Herr2 with %Hne
-        obtain ⟨e', he'⟩ : ∃ e', _root_.BtcVerified.Script.Interpreter.checkSig ctx true s =
+        obtain ⟨e', he'⟩ : ∃ e', _root_.BtcLean.Script.Interpreter.checkSig ctx true s =
             .error e' := by
           revert hagree
           simp only [abstractVerify, popBool, popByteArray, bind, Except.bind, hb, Bool.not_false,
             ↓reduceIte]
-          cases _root_.BtcVerified.Script.Interpreter.checkSig ctx true s with
+          cases _root_.BtcLean.Script.Interpreter.checkSig ctx true s with
           | error e' => intro _; exact ⟨e', rfl⟩
           | ok a => intro h; exact h.elim
         rw [he', handlerPost_error]
@@ -427,12 +427,12 @@ theorem refines_opcodeCheckSigVerify_tapscript
         ipureintro; exact Hrel
       · simp only [↓reduceIte]
         icases Herr2 with %Heq2
-        have hrule : _root_.BtcVerified.Script.Interpreter.checkSig ctx true s =
+        have hrule : _root_.BtcLean.Script.Interpreter.checkSig ctx true s =
             .ok { s with stack := rest, validationWeight := w' } := by
           revert hagree
           simp only [abstractVerify, popBool, popByteArray, bind, Except.bind, hb, Bool.not_true,
             Bool.false_eq_true, ↓reduceIte]
-          cases _root_.BtcVerified.Script.Interpreter.checkSig ctx true s with
+          cases _root_.BtcLean.Script.Interpreter.checkSig ctx true s with
           | error e' => intro h; exact h.elim
           | ok a => intro h; exact congrArg _ h.symm
         rw [hrule, handlerPost_ok]

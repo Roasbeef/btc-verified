@@ -1,7 +1,7 @@
 import BtcdGoose
 import Unix
 import Perennial.Golang.Theory.IfJoin
-import BtcVerified.Impl.Btcd.Finality
+import BtcLean.Impl.Btcd.Finality
 
 /-!
   # Absolute finality in the translated btcd helper
@@ -62,18 +62,18 @@ theorem wpIsFinalizedTransaction (tx msg : Loc) (lock height : w32) (t : time.Ti
         inputSequences dq ps sequence : IProp GF) }}
       (App (App (App (Val blockchain.IsFinalizedTransaction.impl) (Val #tx)) (Val #height))
         (Val #t))
-    {{ RET #(_root_.BtcVerified.Impl.Btcd.finality lock height t.unixSeconds (ps.map sequence));
+    {{ RET #(_root_.BtcLean.Impl.Btcd.finality lock height t.unixSeconds (ps.map sequence));
        wrapperField go!"msgTx" tx ↦ msg ∗ messageField go!"LockTime" msg ↦ lock ∗
        messageField go!"TxIn" msg ↦ sl ∗ sl ↦* ps ∗ inputSequences dq ps sequence }} := by
   wp_start as ⟨Hmsg, Hlock, Hinputs, Hsl, Hslots⟩
   wp_auto
   wp_apply (wpMsgTx tx msg) $$ [$Hmsg] as Hmsg
   wp_if_destruct
-  · simp [_root_.BtcVerified.Impl.Btcd.finality]
+  · simp [_root_.BtcLean.Impl.Btcd.finality]
     iapply HΦ
     iframe
   have nz : lock ≠ 0 := ‹_›
-  simp only [_root_.BtcVerified.Impl.Btcd.finality, _root_.BtcVerified.Impl.Btcd.scanSequences_result, ite_eq_right nz]
+  simp only [_root_.BtcLean.Impl.Btcd.finality, _root_.BtcLean.Impl.Btcd.scanSequences_result, ite_eq_right nz]
   let cutoff : w64 := if (lock.toNat : Int) < 500000000 then W64 height.toInt else t.unixSeconds
   wp_if_join (fun v => iprop(⌜v = executeVal⌝ ∗ blockTimeOrHeight_ptr ↦ cutoff))
     with [blockTimeOrHeight blockHeight blockTime]
@@ -125,7 +125,7 @@ theorem wpIsFinalizedTransaction (tx msg : Loc) (lock height : w32) (t : time.Ti
     rw [restored]
     wp_if_destruct
     · have advance : sint.Z (i + W64 1) = sint.Z i + 1 :=
-        (_root_.BtcVerified.Impl.Btcd.rangeIndex_progress i sl.len Hindex.1 live).1
+        (_root_.BtcLean.Impl.Btcd.rangeIndex_progress i sl.len Hindex.1 live).1
       wp_for_post
       iframe
       iexists _, _

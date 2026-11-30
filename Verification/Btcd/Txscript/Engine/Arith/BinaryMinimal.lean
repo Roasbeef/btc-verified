@@ -27,8 +27,8 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8 toU8_ofU8)
-open _root_.BtcVerified.Script (Context ExecState Opcode ScriptError)
-open _root_.BtcVerified.Script.Interpreter (execute unary binary readNumber boolNumber)
+open _root_.BtcLean.Script (Context ExecState Opcode ScriptError)
+open _root_.BtcLean.Script.Interpreter (execute unary binary readNumber boolNumber)
 
 namespace TxscriptEngine
 
@@ -73,7 +73,7 @@ theorem stackHandler_opcodeSub_minimal
     icases Hpost with ⟨%Hres, Hd⟩
     simp only [toU8_ofU8] at Hres
     have hsmall' : rest.length < 2 ^ 30 := by simp at hsmall; omega
-    cases hread2 : _root_.BtcVerified.Script.ScriptNum.read true 4 x2 with
+    cases hread2 : _root_.BtcLean.Script.ScriptNum.read true 4 x2 with
     | none =>
       rw [hread2] at Hres
       obtain ⟨rfl, Herr⟩ := Hres
@@ -123,7 +123,7 @@ theorem stackHandler_opcodeSub_minimal
         have hr2 : readNumberMinimal x2 = .ok b := by simp [readNumberMinimal, hread2]
         simp only [hr2]
         unfold readNumberMinimal
-        cases hread1 : _root_.BtcVerified.Script.ScriptNum.read true 4 x1 with
+        cases hread1 : _root_.BtcLean.Script.ScriptNum.read true 4 x1 with
         | none =>
           rw [hread1] at Hres
           obtain ⟨rfl, Herr⟩ := Hres
@@ -184,7 +184,7 @@ theorem stackHandler_opcodeLessThan_minimal
     icases Hpost with ⟨%Hres, Hd⟩
     simp only [toU8_ofU8] at Hres
     have hsmall' : rest.length < 2 ^ 30 := by simp at hsmall; omega
-    cases hread2 : _root_.BtcVerified.Script.ScriptNum.read true 4 x2 with
+    cases hread2 : _root_.BtcLean.Script.ScriptNum.read true 4 x2 with
     | none =>
       rw [hread2] at Hres
       obtain ⟨rfl, Herr⟩ := Hres
@@ -234,7 +234,7 @@ theorem stackHandler_opcodeLessThan_minimal
         have hr2 : readNumberMinimal x2 = .ok b := by simp [readNumberMinimal, hread2]
         simp only [hr2]
         unfold readNumberMinimal
-        cases hread1 : _root_.BtcVerified.Script.ScriptNum.read true 4 x1 with
+        cases hread1 : _root_.BtcLean.Script.ScriptNum.read true 4 x1 with
         | none =>
           rw [hread1] at Hres
           obtain ⟨rfl, Herr⟩ := Hres
@@ -310,7 +310,7 @@ theorem stackHandler_opcodeGreaterThan_minimal
     icases Hpost with ⟨%Hres, Hd⟩
     simp only [toU8_ofU8] at Hres
     have hsmall' : rest.length < 2 ^ 30 := by simp at hsmall; omega
-    cases hread2 : _root_.BtcVerified.Script.ScriptNum.read true 4 x2 with
+    cases hread2 : _root_.BtcLean.Script.ScriptNum.read true 4 x2 with
     | none =>
       rw [hread2] at Hres
       obtain ⟨rfl, Herr⟩ := Hres
@@ -360,7 +360,7 @@ theorem stackHandler_opcodeGreaterThan_minimal
         have hr2 : readNumberMinimal x2 = .ok b := by simp [readNumberMinimal, hread2]
         simp only [hr2]
         unfold readNumberMinimal
-        cases hread1 : _root_.BtcVerified.Script.ScriptNum.read true 4 x1 with
+        cases hread1 : _root_.BtcLean.Script.ScriptNum.read true 4 x1 with
         | none =>
           rw [hread1] at Hres
           obtain ⟨rfl, Herr⟩ := Hres
@@ -436,7 +436,7 @@ theorem stackHandler_opcodeLessThanOrEqual_minimal
     icases Hpost with ⟨%Hres, Hd⟩
     simp only [toU8_ofU8] at Hres
     have hsmall' : rest.length < 2 ^ 30 := by simp at hsmall; omega
-    cases hread2 : _root_.BtcVerified.Script.ScriptNum.read true 4 x2 with
+    cases hread2 : _root_.BtcLean.Script.ScriptNum.read true 4 x2 with
     | none =>
       rw [hread2] at Hres
       obtain ⟨rfl, Herr⟩ := Hres
@@ -486,7 +486,7 @@ theorem stackHandler_opcodeLessThanOrEqual_minimal
         have hr2 : readNumberMinimal x2 = .ok b := by simp [readNumberMinimal, hread2]
         simp only [hr2]
         unfold readNumberMinimal
-        cases hread1 : _root_.BtcVerified.Script.ScriptNum.read true 4 x1 with
+        cases hread1 : _root_.BtcLean.Script.ScriptNum.read true 4 x1 with
         | none =>
           rw [hread1] at Hres
           obtain ⟨rfl, Herr⟩ := Hres
@@ -562,7 +562,7 @@ theorem stackHandler_opcodeGreaterThanOrEqual_minimal
     icases Hpost with ⟨%Hres, Hd⟩
     simp only [toU8_ofU8] at Hres
     have hsmall' : rest.length < 2 ^ 30 := by simp at hsmall; omega
-    cases hread2 : _root_.BtcVerified.Script.ScriptNum.read true 4 x2 with
+    cases hread2 : _root_.BtcLean.Script.ScriptNum.read true 4 x2 with
     | none =>
       rw [hread2] at Hres
       obtain ⟨rfl, Herr⟩ := Hres
@@ -612,7 +612,7 @@ theorem stackHandler_opcodeGreaterThanOrEqual_minimal
         have hr2 : readNumberMinimal x2 = .ok b := by simp [readNumberMinimal, hread2]
         simp only [hr2]
         unfold readNumberMinimal
-        cases hread1 : _root_.BtcVerified.Script.ScriptNum.read true 4 x1 with
+        cases hread1 : _root_.BtcLean.Script.ScriptNum.read true 4 x1 with
         | none =>
           rw [hread1] at Hres
           obtain ⟨rfl, Herr⟩ := Hres
@@ -688,7 +688,7 @@ theorem stackHandler_opcodeNumEqual_minimal
     icases Hpost with ⟨%Hres, Hd⟩
     simp only [toU8_ofU8] at Hres
     have hsmall' : rest.length < 2 ^ 30 := by simp at hsmall; omega
-    cases hread2 : _root_.BtcVerified.Script.ScriptNum.read true 4 x2 with
+    cases hread2 : _root_.BtcLean.Script.ScriptNum.read true 4 x2 with
     | none =>
       rw [hread2] at Hres
       obtain ⟨rfl, Herr⟩ := Hres
@@ -738,7 +738,7 @@ theorem stackHandler_opcodeNumEqual_minimal
         have hr2 : readNumberMinimal x2 = .ok b := by simp [readNumberMinimal, hread2]
         simp only [hr2]
         unfold readNumberMinimal
-        cases hread1 : _root_.BtcVerified.Script.ScriptNum.read true 4 x1 with
+        cases hread1 : _root_.BtcLean.Script.ScriptNum.read true 4 x1 with
         | none =>
           rw [hread1] at Hres
           obtain ⟨rfl, Herr⟩ := Hres
@@ -814,7 +814,7 @@ theorem stackHandler_opcodeNumNotEqual_minimal
     icases Hpost with ⟨%Hres, Hd⟩
     simp only [toU8_ofU8] at Hres
     have hsmall' : rest.length < 2 ^ 30 := by simp at hsmall; omega
-    cases hread2 : _root_.BtcVerified.Script.ScriptNum.read true 4 x2 with
+    cases hread2 : _root_.BtcLean.Script.ScriptNum.read true 4 x2 with
     | none =>
       rw [hread2] at Hres
       obtain ⟨rfl, Herr⟩ := Hres
@@ -864,7 +864,7 @@ theorem stackHandler_opcodeNumNotEqual_minimal
         have hr2 : readNumberMinimal x2 = .ok b := by simp [readNumberMinimal, hread2]
         simp only [hr2]
         unfold readNumberMinimal
-        cases hread1 : _root_.BtcVerified.Script.ScriptNum.read true 4 x1 with
+        cases hread1 : _root_.BtcLean.Script.ScriptNum.read true 4 x1 with
         | none =>
           rw [hread1] at Hres
           obtain ⟨rfl, Herr⟩ := Hres
@@ -940,7 +940,7 @@ theorem stackHandler_opcodeBoolAnd_minimal
     icases Hpost with ⟨%Hres, Hd⟩
     simp only [toU8_ofU8] at Hres
     have hsmall' : rest.length < 2 ^ 30 := by simp at hsmall; omega
-    cases hread2 : _root_.BtcVerified.Script.ScriptNum.read true 4 x2 with
+    cases hread2 : _root_.BtcLean.Script.ScriptNum.read true 4 x2 with
     | none =>
       rw [hread2] at Hres
       obtain ⟨rfl, Herr⟩ := Hres
@@ -990,7 +990,7 @@ theorem stackHandler_opcodeBoolAnd_minimal
         have hr2 : readNumberMinimal x2 = .ok b := by simp [readNumberMinimal, hread2]
         simp only [hr2]
         unfold readNumberMinimal
-        cases hread1 : _root_.BtcVerified.Script.ScriptNum.read true 4 x1 with
+        cases hread1 : _root_.BtcLean.Script.ScriptNum.read true 4 x1 with
         | none =>
           rw [hread1] at Hres
           obtain ⟨rfl, Herr⟩ := Hres
@@ -1081,7 +1081,7 @@ theorem stackHandler_opcodeBoolOr_minimal
     icases Hpost with ⟨%Hres, Hd⟩
     simp only [toU8_ofU8] at Hres
     have hsmall' : rest.length < 2 ^ 30 := by simp at hsmall; omega
-    cases hread2 : _root_.BtcVerified.Script.ScriptNum.read true 4 x2 with
+    cases hread2 : _root_.BtcLean.Script.ScriptNum.read true 4 x2 with
     | none =>
       rw [hread2] at Hres
       obtain ⟨rfl, Herr⟩ := Hres
@@ -1131,7 +1131,7 @@ theorem stackHandler_opcodeBoolOr_minimal
         have hr2 : readNumberMinimal x2 = .ok b := by simp [readNumberMinimal, hread2]
         simp only [hr2]
         unfold readNumberMinimal
-        cases hread1 : _root_.BtcVerified.Script.ScriptNum.read true 4 x1 with
+        cases hread1 : _root_.BtcLean.Script.ScriptNum.read true 4 x1 with
         | none =>
           rw [hread1] at Hres
           obtain ⟨rfl, Herr⟩ := Hres
@@ -1222,7 +1222,7 @@ theorem stackHandler_opcodeMin_minimal
     icases Hpost with ⟨%Hres, Hd⟩
     simp only [toU8_ofU8] at Hres
     have hsmall' : rest.length < 2 ^ 30 := by simp at hsmall; omega
-    cases hread2 : _root_.BtcVerified.Script.ScriptNum.read true 4 x2 with
+    cases hread2 : _root_.BtcLean.Script.ScriptNum.read true 4 x2 with
     | none =>
       rw [hread2] at Hres
       obtain ⟨rfl, Herr⟩ := Hres
@@ -1272,7 +1272,7 @@ theorem stackHandler_opcodeMin_minimal
         have hr2 : readNumberMinimal x2 = .ok b := by simp [readNumberMinimal, hread2]
         simp only [hr2]
         unfold readNumberMinimal
-        cases hread1 : _root_.BtcVerified.Script.ScriptNum.read true 4 x1 with
+        cases hread1 : _root_.BtcLean.Script.ScriptNum.read true 4 x1 with
         | none =>
           rw [hread1] at Hres
           obtain ⟨rfl, Herr⟩ := Hres
@@ -1346,7 +1346,7 @@ theorem stackHandler_opcodeMax_minimal
     icases Hpost with ⟨%Hres, Hd⟩
     simp only [toU8_ofU8] at Hres
     have hsmall' : rest.length < 2 ^ 30 := by simp at hsmall; omega
-    cases hread2 : _root_.BtcVerified.Script.ScriptNum.read true 4 x2 with
+    cases hread2 : _root_.BtcLean.Script.ScriptNum.read true 4 x2 with
     | none =>
       rw [hread2] at Hres
       obtain ⟨rfl, Herr⟩ := Hres
@@ -1396,7 +1396,7 @@ theorem stackHandler_opcodeMax_minimal
         have hr2 : readNumberMinimal x2 = .ok b := by simp [readNumberMinimal, hread2]
         simp only [hr2]
         unfold readNumberMinimal
-        cases hread1 : _root_.BtcVerified.Script.ScriptNum.read true 4 x1 with
+        cases hread1 : _root_.BtcLean.Script.ScriptNum.read true 4 x1 with
         | none =>
           rw [hread1] at Hres
           obtain ⟨rfl, Herr⟩ := Hres

@@ -45,8 +45,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8)
 open TxscriptTokenizer (TokenizerState isOpcodeTable)
-open _root_.BtcVerified.Script (Context ExecState SpendContext Token)
-open _root_.BtcVerified.Script.Interpreter (run)
+open _root_.BtcLean.Script (Context ExecState SpendContext Token)
+open _root_.BtcLean.Script.Interpreter (run)
 
 namespace TxscriptEngine
 namespace Exec
@@ -63,7 +63,7 @@ def spendParamsOf (flags : BitVec 32) (sc : SpendContext) (sig pk : List UInt8) 
   sig := sig
   pk := pk
   witness := sc.tx.inputWitness sc.index
-  bip16 := hasFlagBit flags flagBip16 && _root_.BtcVerified.Script.isPayToScriptHash pk
+  bip16 := hasFlagBit flags flagBip16 && _root_.BtcLean.Script.isPayToScriptHash pk
   wp := Setup.recordedProgram flags sig pk (!(sc.tx.inputWitness sc.index).isEmpty)
 
 /-- The first stage: the scriptPubKey's on an empty stack for an empty
@@ -77,7 +77,7 @@ theorem newEngineContext_eq (flags : BitVec 32) (sc : SpendContext) (sig pk : Li
 
 /-- With a recorded program, the first script is `Tame`: a push-only scriptSig,
 a P2SH scriptPubKey, or a witness program scriptPubKey. -/
-theorem tame_first {flags : _root_.BtcVerified.Script.Flags} {sig pk : List UInt8}
+theorem tame_first {flags : _root_.BtcLean.Script.Flags} {sig pk : List UInt8}
     {witness : List (List UInt8)} {bip16 : Bool} {wp : Option (Nat × List UInt8)}
     (hc : NewEngineChecks flags sig pk witness bip16 wp) (hwn : wp ≠ none) :
     Tame (Setup.firstScript sig pk) := by
@@ -103,15 +103,15 @@ is not `nil` and the signed input's entry holds its spent output, the loop
 facts of the first stage hold in the rule's initial state. -/
 theorem loopFacts_initial_any [GooseExts] {flags : BitVec 32} {sc : SpendContext}
     {sig : List UInt8} {pkBytes : List w8} {sigCache hashCache : Loc} {idx amount : w64}
-    {lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut}
-    {inp : _root_.BtcVerified.TxIn} {F : EngineFrame TokenizerState ExtrasState}
+    {lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut}
+    {inp : _root_.BtcLean.TxIn} {F : EngineFrame TokenizerState ExtrasState}
     (hfr : Setup.NewEngineFrame flags sig pkBytes (!(sc.tx.inputWitness sc.index).isEmpty)
       sigCache hashCache idx amount lookup sc.tx inp F)
     (hpol : PolicyOff flags)
     (hprog : ∀ v p, (spendParamsOf flags sc sig (toU8 pkBytes)).wp = some (v, p) →
       (v = 0 ∨ (v = 1 ∧ p.length = 32 ∧
         (spendParamsOf flags sc sig (toU8 pkBytes)).bip16 = false)) →
-      _root_.BtcVerified.Script.castToBool p = true)
+      _root_.BtcLean.Script.castToBool p = true)
     (hready : (spendParamsOf flags sc sig (toU8 pkBytes)).wp ≠ none →
       F.extra.sig.hashCache ≠ null ∧ ∀ o, sc.spentOutputs[sc.index]? = some o →
         F.extra.prevOutEntries[sc.index]? = some (some o)) :
@@ -150,7 +150,7 @@ theorem loopFacts_initial_any [GooseExts] {flags : BitVec 32} {sc : SpendContext
       simp only [firstStage, ↓reduceIte] at hidx ⊢
       refine ⟨hidx, hfr.taprootCtx, rfl, ?_, rfl, rfl, ?_⟩
       · rw [newEngineContext_eq]; simp [Setup.firstScript, hP, spendParamsOf]
-      · simp [hP, spendParamsOf, runScript, _root_.BtcVerified.Script.Interpreter.run_nil,
+      · simp [hP, spendParamsOf, runScript, _root_.BtcLean.Script.Interpreter.run_nil,
           ExecState.initial, Except.map]
     · simp only [firstStage, hs, ↓reduceIte] at hidx ⊢
       refine ⟨hidx, hfr.taprootCtx, hs, rfl, ?_, rfl, rfl⟩
@@ -197,8 +197,8 @@ theorem loopFacts_initial_any [GooseExts] {flags : BitVec 32} {sc : SpendContext
 loop facts of the first stage hold in the rule's initial state. -/
 theorem loopFacts_initial [GooseExts] {flags : BitVec 32} {sc : SpendContext}
     {sig : List UInt8} {pkBytes : List w8} {sigCache hashCache : Loc} {idx amount : w64}
-    {lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut}
-    {inp : _root_.BtcVerified.TxIn} {F : EngineFrame TokenizerState ExtrasState}
+    {lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut}
+    {inp : _root_.BtcLean.TxIn} {F : EngineFrame TokenizerState ExtrasState}
     (hfr : Setup.NewEngineFrame flags sig pkBytes (!(sc.tx.inputWitness sc.index).isEmpty)
       sigCache hashCache idx amount lookup sc.tx inp F)
     (hpol : PolicyOff flags)
@@ -435,8 +435,8 @@ the loop facts, and the opcode table, `ownReady` holds for the spend's
 parameters. -/
 theorem ownReady_of_started_any {flags : BitVec 32} {sc : SpendContext}
     {sig : List UInt8} {pkBytes : List w8} {sigCache hashCache : Loc} {idx amount : w64}
-    {lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut}
-    {inp : _root_.BtcVerified.TxIn} {F : EngineFrame TokenizerState ExtrasState} (vm tbl : Loc)
+    {lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut}
+    {inp : _root_.BtcLean.TxIn} {F : EngineFrame TokenizerState ExtrasState} (vm tbl : Loc)
     (hfr : Setup.NewEngineFrame flags sig pkBytes (!(sc.tx.inputWitness sc.index).isEmpty)
       sigCache hashCache idx amount lookup sc.tx inp F)
     (hf : LoopFacts (spendParamsOf flags sc sig (toU8 pkBytes)) (firstStage sig) F
@@ -502,8 +502,8 @@ frame with `NewEngineFrame`'s facts, every policy bit clear and no recorded
 program, and the opcode table, `ownReady` holds for the spend's parameters. -/
 theorem ownReady_of_started {flags : BitVec 32} {sc : SpendContext}
     {sig : List UInt8} {pkBytes : List w8} {sigCache hashCache : Loc} {idx amount : w64}
-    {lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut}
-    {inp : _root_.BtcVerified.TxIn} {F : EngineFrame TokenizerState ExtrasState} (vm tbl : Loc)
+    {lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut}
+    {inp : _root_.BtcLean.TxIn} {F : EngineFrame TokenizerState ExtrasState} (vm tbl : Loc)
     (hfr : Setup.NewEngineFrame flags sig pkBytes (!(sc.tx.inputWitness sc.index).isEmpty)
       sigCache hashCache idx amount lookup sc.tx inp F)
     (hpol : PolicyOff flags)
@@ -522,13 +522,13 @@ theorem verdict_iff_any {flags : BitVec 32} {sc : SpendContext}
       (Setup.newEngineContext flags sc sig (toU8 pkBytes)) (ExecState.initial [] 0)
       [sig, toU8 pkBytes] [] 0) :
     (spendParamsOf flags sc sig (toU8 pkBytes)).verdict = true ↔
-      _root_.BtcVerified.Script.verifyScript (flagsOf flags) sc sig (toU8 pkBytes)
+      _root_.BtcLean.Script.verifyScript (flagsOf flags) sc sig (toU8 pkBytes)
         (sc.tx.inputWitness sc.index) = .ok () := by
   unfold SpendParams.verdict
   rw [goVerify_eq _ _ _ _ _ _ _ hf.rel.checks]
-  change okB (_root_.BtcVerified.Script.verifyScript (flagsOf flags) sc sig (toU8 pkBytes)
+  change okB (_root_.BtcLean.Script.verifyScript (flagsOf flags) sc sig (toU8 pkBytes)
     (sc.tx.inputWitness sc.index)) = true ↔ _
-  cases _root_.BtcVerified.Script.verifyScript (flagsOf flags) sc sig (toU8 pkBytes)
+  cases _root_.BtcLean.Script.verifyScript (flagsOf flags) sc sig (toU8 pkBytes)
     (sc.tx.inputWitness sc.index) <;> simp [okB]
 
 /-- **The engine-order verdict against the rule.** For a frame with
@@ -536,21 +536,21 @@ theorem verdict_iff_any {flags : BitVec 32} {sc : SpendContext}
 verdict is true exactly when `verifyScript` succeeds. -/
 theorem verdict_iff {flags : BitVec 32} {sc : SpendContext}
     {sig : List UInt8} {pkBytes : List w8} {sigCache hashCache : Loc} {idx amount : w64}
-    {lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut}
-    {inp : _root_.BtcVerified.TxIn} {F : EngineFrame TokenizerState ExtrasState}
+    {lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut}
+    {inp : _root_.BtcLean.TxIn} {F : EngineFrame TokenizerState ExtrasState}
     (hfr : Setup.NewEngineFrame flags sig pkBytes (!(sc.tx.inputWitness sc.index).isEmpty)
       sigCache hashCache idx amount lookup sc.tx inp F)
     (hpol : PolicyOff flags)
     (hnw : (spendParamsOf flags sc sig (toU8 pkBytes)).wp = none) :
     (spendParamsOf flags sc sig (toU8 pkBytes)).verdict = true ↔
-      _root_.BtcVerified.Script.verifyScript (flagsOf flags) sc sig (toU8 pkBytes)
+      _root_.BtcLean.Script.verifyScript (flagsOf flags) sc sig (toU8 pkBytes)
         (sc.tx.inputWitness sc.index) = .ok () := by
   have hf := loopFacts_initial hfr hpol hnw
   unfold SpendParams.verdict
   rw [goVerify_eq _ _ _ _ _ _ _ hf.rel.checks]
-  change okB (_root_.BtcVerified.Script.verifyScript (flagsOf flags) sc sig (toU8 pkBytes)
+  change okB (_root_.BtcLean.Script.verifyScript (flagsOf flags) sc sig (toU8 pkBytes)
     (sc.tx.inputWitness sc.index)) = true ↔ _
-  cases _root_.BtcVerified.Script.verifyScript (flagsOf flags) sc sig (toU8 pkBytes)
+  cases _root_.BtcLean.Script.verifyScript (flagsOf flags) sc sig (toU8 pkBytes)
     (sc.tx.inputWitness sc.index) <;> simp [okB]
 
 /-- **`NewEngine` then `Execute`, without a witness program.** Under the
@@ -561,10 +561,10 @@ which `vm.Execute()` returns an error value that is `nil` exactly when
 `verifyScript` succeeds. -/
 theorem newEngine_execute (H : ExecHyps GF)
     (pk : GoSlice) (pkBytes : List w8) (m tbl : Loc)
-    (tx : _root_.BtcVerified.Tx) (idx : w64) (flags : w32) (sigCache hashCache : Loc)
+    (tx : _root_.BtcLean.Tx) (idx : w64) (flags : w32) (sigCache hashCache : Loc)
     (amount : w64) (ii : GoInterfaceOk)
-    (lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut)
-    (inp : _root_.BtcVerified.TxIn) (spent : List _root_.BtcVerified.TxOut)
+    (lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut)
+    (inp : _root_.BtcLean.TxIn) (spent : List _root_.BtcLean.TxOut)
     (hspent : spent.length = tx.body.inputs.val.length)
     (hagree : Setup.FetcherAgrees lookup tx spent)
     (hpos : 0 ≤ sint.Z idx) (hinp : tx.body.inputs.val[(sint.Z idx).toNat]? = some inp)
@@ -578,13 +578,13 @@ theorem newEngine_execute (H : ExecHyps GF)
         Setup.FetcherSpec ii lookup ∗ Sig.ownHashCache hashCache tx spent : IProp GF) }}
       (Setup.newEngineCall pk m idx flags sigCache hashCache amount (interface.ok ii))
     {{ (vm : Loc) (err : GoInterface), RET (PairV #vm #err);
-        ⌜err ≠ interface.nil ∧ ∃ e, _root_.BtcVerified.Script.verifyScript (flagsOf flags)
+        ⌜err ≠ interface.nil ∧ ∃ e, _root_.BtcLean.Script.verifyScript (flagsOf flags)
           ⟨spent, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val (toU8 pkBytes)
           (tx.inputWitness (sint.Z idx).toNat) = .error e⌝ ∨
         ⌜err = interface.nil⌝ ∗
           WP (App (Val (vm @!! go.GoType.PointerType txscript.v2.Engine.ty @!! go!"Execute"))
             (Val #())) {{ v, ∃ e : GoInterface, ⌜v = #e ∧ (e = interface.nil ↔
-              _root_.BtcVerified.Script.verifyScript (flagsOf flags)
+              _root_.BtcLean.Script.verifyScript (flagsOf flags)
                 ⟨spent, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val (toU8 pkBytes)
                 (tx.inputWitness (sint.Z idx).toNat) = .ok ())⌝ }} }} := by
   have le16 := H.deps.littleEndianUint16Spec
@@ -628,17 +628,17 @@ returns a non-`nil` error, and then `scriptCheck` fails input `i`; or returns
 `nil` and an engine on which `vm.Execute()` returns `nil` exactly when
 `scriptCheck` accepts input `i`. -/
 theorem newEngine_execute_scriptCheck (H : ExecHyps GF)
-    (pk : GoSlice) (m tbl : Loc) (coins : List _root_.BtcVerified.Coin)
-    (tx : _root_.BtcVerified.Tx) (idx : w64) (flags : w32) (sigCache hashCache : Loc)
+    (pk : GoSlice) (m tbl : Loc) (coins : List _root_.BtcLean.Coin)
+    (tx : _root_.BtcLean.Tx) (idx : w64) (flags : w32) (sigCache hashCache : Loc)
     (amount : w64) (ii : GoInterfaceOk)
-    (lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut)
-    (inp : _root_.BtcVerified.TxIn) (coin : _root_.BtcVerified.Coin)
+    (lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut)
+    (inp : _root_.BtcLean.TxIn) (coin : _root_.BtcLean.Coin)
     (hlen : coins.length = tx.body.inputs.val.length)
     (hcoin : coins[(sint.Z idx).toNat]? = some coin)
-    (hagree : Setup.FetcherAgrees lookup tx (coins.map _root_.BtcVerified.Coin.output))
+    (hagree : Setup.FetcherAgrees lookup tx (coins.map _root_.BtcLean.Coin.output))
     (hpos : 0 ≤ sint.Z idx) (hinp : tx.body.inputs.val[(sint.Z idx).toNat]? = some inp)
     (hsiglen : inp.scriptSig.code.val.length < 2 ^ 31)
-    (hamount : amount = (⟨coins.map _root_.BtcVerified.Coin.output, (sint.Z idx).toNat, tx⟩ :
+    (hamount : amount = (⟨coins.map _root_.BtcLean.Coin.output, (sint.Z idx).toNat, tx⟩ :
       SpendContext).amount.toBitVec)
     (hpol : PolicyOff flags)
     (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
@@ -646,20 +646,20 @@ theorem newEngine_execute_scriptCheck (H : ExecHyps GF)
       coin.output.scriptPubKey.code.val (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) = none) :
     {{ (TxscriptSighash.ownMsgTx m tx ∗ pk ↦*□ ofU8 coin.output.scriptPubKey.code.val ∗
         isOpcodeTable tbl ∗ Setup.FetcherSpec ii lookup ∗
-        Sig.ownHashCache hashCache tx (coins.map _root_.BtcVerified.Coin.output) : IProp GF) }}
+        Sig.ownHashCache hashCache tx (coins.map _root_.BtcLean.Coin.output) : IProp GF) }}
       (Setup.newEngineCall pk m idx flags sigCache hashCache amount (interface.ok ii))
     {{ (vm : Loc) (err : GoInterface), RET (PairV #vm #err);
         ⌜err ≠ interface.nil ∧
-          _root_.BtcVerified.Script.scriptCheck (flagsOf flags) coins (sint.Z idx).toNat tx =
+          _root_.BtcLean.Script.scriptCheck (flagsOf flags) coins (sint.Z idx).toNat tx =
             false⌝ ∨
         ⌜err = interface.nil⌝ ∗
           WP (App (Val (vm @!! go.GoType.PointerType txscript.v2.Engine.ty @!! go!"Execute"))
             (Val #())) {{ v, ∃ e : GoInterface, ⌜v = #e ∧ (e = interface.nil ↔
-              _root_.BtcVerified.Script.scriptCheck (flagsOf flags) coins (sint.Z idx).toNat tx =
+              _root_.BtcLean.Script.scriptCheck (flagsOf flags) coins (sint.Z idx).toNat tx =
                 true)⌝ }} }} := by
-  have hspent : (coins.map _root_.BtcVerified.Coin.output).length =
+  have hspent : (coins.map _root_.BtcLean.Coin.output).length =
       tx.body.inputs.val.length := by rw [List.length_map, hlen]
-  have hsc := _root_.BtcVerified.Script.scriptCheck_eq (flagsOf flags) hlen hinp hcoin
+  have hsc := _root_.BtcLean.Script.scriptCheck_eq (flagsOf flags) hlen hinp hcoin
   have hpkU : toU8 (ofU8 coin.output.scriptPubKey.code.val) = coin.output.scriptPubKey.code.val :=
     TxscriptCrypto.toU8_ofU8 _
   iintro %Φ Hpre HΦ
@@ -687,10 +687,10 @@ theorem newEngine_execute_scriptCheck (H : ExecHyps GF)
   ipureintro
   refine ⟨hv1, hv2.trans ?_⟩
   rw [hsc]
-  cases _root_.BtcVerified.Script.verifyScript (flagsOf flags)
-    ⟨coins.map _root_.BtcVerified.Coin.output, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val
+  cases _root_.BtcLean.Script.verifyScript (flagsOf flags)
+    ⟨coins.map _root_.BtcLean.Coin.output, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val
     coin.output.scriptPubKey.code.val (tx.inputWitness (sint.Z idx).toNat) <;>
-    simp [_root_.BtcVerified.Script.spendVerdict]
+    simp [_root_.BtcLean.Script.spendVerdict]
 
 end
 

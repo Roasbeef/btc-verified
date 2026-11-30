@@ -41,7 +41,7 @@ theorem wpPeekBool (s : Loc) (minimal : Bool) (items : List (List w8)) (idx : w3
         (Val #idx))
     {{ (b : Bool) (err : GoInterface), RET (PairV #b #err); ownStack s minimal items ∗
        ⌜match stackItem items idx with
-         | some item => b = _root_.BtcVerified.Script.castToBool (item.map UInt8.ofBitVec) ∧
+         | some item => b = _root_.BtcLean.Script.castToBool (item.map UInt8.ofBitVec) ∧
              err = interface.nil
          | none => b = false ∧ err = stackError go!"index is invalid for stack size"⌝ }} := by
   wp_start as Hstack
@@ -87,7 +87,7 @@ theorem wpPeekInt (s : Loc) (minimal : Bool) (items : List (List w8)) (idx : w32
     {{ (n : w64) (err : GoInterface), RET (PairV #n #err); ownStack s minimal items ∗
        ⌜match stackItem items idx with
          | some item =>
-             match _root_.BtcVerified.Script.ScriptNum.read minimal 4 (item.map UInt8.ofBitVec) with
+             match _root_.BtcLean.Script.ScriptNum.read minimal 4 (item.map UInt8.ofBitVec) with
              | some k => err = interface.nil ∧ sint.Z n = k
              | none => n = 0 ∧ err ≠ interface.nil
          | none => n = 0 ∧ err = stackError go!"index is invalid for stack size"⌝ }} := by

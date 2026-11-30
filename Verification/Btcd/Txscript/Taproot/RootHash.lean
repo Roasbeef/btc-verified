@@ -34,8 +34,8 @@ open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 
 namespace TxscriptTaproot
 
-open TxscriptCrypto TxscriptSighash _root_.BtcVerified _root_.BtcVerified.Secp256k1
-open _root_.BtcVerified.Btcd.ScriptCrypto
+open TxscriptCrypto TxscriptSighash _root_.BtcLean _root_.BtcLean.Secp256k1
+open _root_.BtcLean.Btcd.ScriptCrypto
 
 /-- The 32-byte nodes `p[32i : 32i+32]`, for `i < len(p) / 32`, of a byte
 string, in order. -/

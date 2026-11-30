@@ -22,7 +22,7 @@ import Tests.ScriptSpend.Harness
 
 namespace Tests.ScriptSpend
 
-open BtcVerified BtcVerified.Script Tests.ScriptInterpreter
+open BtcLean BtcLean.Script Tests.ScriptInterpreter
 
 /-- One entry: index, transaction hex, prevout hexes, input index, flags,
 final, success scriptSig/witness, failure scriptSig/witness, comment. -/

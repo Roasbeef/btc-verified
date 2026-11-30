@@ -31,9 +31,9 @@ import Txscript.Crypto.Contracts
     than 32 significant bytes exceed `⌊n / 2⌋`, fewer than 32 do not.
 -/
 
-namespace BtcVerified.Btcd.ScriptCrypto
+namespace BtcLean.Btcd.ScriptCrypto
 
-open BtcVerified.Secp256k1
+open BtcLean.Secp256k1
 
 /-- `⌊n / 2⌋` as 32 big-endian bytes (the engine's `halfOrder` array). -/
 def halfOrderBytes : List UInt8 := bytesOfNat 32 (groupOrder / 2)
@@ -87,7 +87,7 @@ theorem le_halfOrder_of_length {c : List UInt8} (hlen : c.length < 32) :
   have hn : 256 ^ 31 ≤ groupOrder / 2 := by decide
   omega
 
-end BtcVerified.Btcd.ScriptCrypto
+end BtcLean.Btcd.ScriptCrypto
 
 namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
@@ -95,7 +95,7 @@ open github_com.btcsuite.btcd
 
 namespace TxscriptCrypto
 
-open _root_.BtcVerified _root_.BtcVerified.Secp256k1 _root_.BtcVerified.Btcd.ScriptCrypto
+open _root_.BtcLean _root_.BtcLean.Secp256k1 _root_.BtcLean.Btcd.ScriptCrypto
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]

@@ -28,8 +28,8 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8 ScriptCryptoContracts)
-open _root_.BtcVerified.Script (Context ExecState Opcode)
-open _root_.BtcVerified.Script.Interpreter (execute)
+open _root_.BtcLean.Script (Context ExecState Opcode)
+open _root_.BtcLean.Script.Interpreter (execute)
 
 namespace TxscriptEngine
 namespace Sig
@@ -166,9 +166,9 @@ theorem refines_opcodeCheckSigAdd_minimal
     unfold ownEngine
     iframe
     ipureintro; exact Hrel
-  · have hrule : _root_.BtcVerified.Script.Interpreter.checkSigAdd ctx s = .ok s' := by
+  · have hrule : _root_.BtcLean.Script.Interpreter.checkSigAdd ctx s = .ok s' := by
       revert hagree
-      cases _root_.BtcVerified.Script.Interpreter.checkSigAdd ctx s with
+      cases _root_.BtcLean.Script.Interpreter.checkSigAdd ctx s with
       | error e' => intro h; exact h.elim
       | ok a => intro h; exact congrArg _ h.symm
     have hfr := checkSigAdd_frame (SigOps.ofSpend sc annex leaf)

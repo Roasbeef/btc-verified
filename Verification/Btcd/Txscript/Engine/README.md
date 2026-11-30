@@ -2,7 +2,7 @@
 
 This directory relates the fork's `Engine` (Goose snapshot of
 `txscript/engine.go`, `opcode.go`, `opcode_dispatch.go` at fork commit
-`3c13f2c`) to the Lean interpreter (`BtcVerified/Script/Interpreter/`). It
+`8d0f154`) to the Lean interpreter (`BtcLean/Script/Interpreter/`). It
 fixes the contract every handler proof codes against, `ownEngine`, and the
 statement every handler proves, `HandlerRefines`. 64 of the 69 handlers have a
 `refines_opcode…` theorem against the rule (count: the distinct
@@ -438,7 +438,7 @@ contract as a hypothesis.
 
 ## Lean-rule lemmas added here
 
-None in `BtcVerified/`. Local facts: `CondRel` and its lemmas, the
+None in `BtcLean/`. Local facts: `CondRel` and its lemmas, the
 `liftStack` equations (`Lift.lean`, `Compare.lean`), `abs_lt_of_readNumber`,
 `ofU8_injective`, `boolBytes_eq_ofU8`, `castToBool_encodeBool`,
 `W32_natCast_eq_toBitVec`, `map_reverse_eq_getLast_cons`,
@@ -463,7 +463,7 @@ Not proved:
 * the assumptions of the top-level theorems: the cryptographic contracts, the
   standard-library and package-state facts and the signature cache
   behaviour, which
-  [issue #10](https://github.com/Roasbeef/btc-verified/issues/10) tracks.
+  [issue #10](https://github.com/Roasbeef/btclean/issues/10) tracks.
 
 ## Snapshot bodies each proof unfolds
 

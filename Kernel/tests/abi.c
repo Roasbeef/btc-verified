@@ -84,6 +84,6 @@ int main(void)
     btck_transaction_destroy(copy);
     btck_transaction_destroy(tx);
     btck_tx_validation_state_destroy(state);
-    puts("btc-verified transaction C ABI smoke test passed");
+    puts("btclean transaction C ABI smoke test passed");
     return 0;
 }

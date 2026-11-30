@@ -46,8 +46,8 @@ namespace Perennial
 namespace TxscriptEngine
 namespace Sig
 
-open _root_.BtcVerified.Script (ExecState castToBool)
-open _root_.BtcVerified.Script.Interpreter (encodeBool)
+open _root_.BtcLean.Script (ExecState castToBool)
+open _root_.BtcLean.Script.Interpreter (encodeBool)
 
 /-- The verdict comparison: both sides fail, or both succeed with the same
 value. -/
@@ -81,7 +81,7 @@ def popByteArray (s : ExecState) : Except SigError (List UInt8 × ExecState) :=
 minimally encoded when `minimal`. -/
 def popInt (minimal : Bool) (s : ExecState) : Except SigError (Int × ExecState) := do
   let (bytes, s) ← popByteArray s
-  match _root_.BtcVerified.Script.ScriptNum.read minimal 4 bytes with
+  match _root_.BtcLean.Script.ScriptNum.read minimal 4 bytes with
   | some n => .ok (n, s)
   | none => .error .invalidNumber
 
@@ -99,7 +99,7 @@ def pushBool (b : Bool) (s : ExecState) : ExecState := pushByteArray (encodeBool
 
 /-- `stack.PushInt`: push the minimal encoding of the number. -/
 def pushInt (n : Int) (s : ExecState) : ExecState :=
-  pushByteArray (_root_.BtcVerified.Script.ScriptNum.encode n) s
+  pushByteArray (_root_.BtcLean.Script.ScriptNum.encode n) s
 
 /-- The handlers' pop loops: pop `n` items, first popped first. -/
 def popN : Nat → ExecState → Except SigError (List (List UInt8) × ExecState)

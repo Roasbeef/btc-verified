@@ -1,6 +1,6 @@
 import Tests.GoldenVectors
-import BtcVerified.Script.Sighash.Legacy
-import BtcVerified.Script.Sighash.WitnessV0
+import BtcLean.Script.Sighash.Legacy
+import BtcLean.Script.Sighash.WitnessV0
 /-!
   # Signature-hash vectors
 
@@ -33,7 +33,7 @@ import BtcVerified.Script.Sighash.WitnessV0
 
 namespace Tests.Sighash
 
-open BtcVerified BtcVerified.Serialize BtcVerified.Script
+open BtcLean BtcLean.Serialize BtcLean.Script
 open Tests.GoldenVectors (hexBytes?)
 
 set_option linter.hashCommand false

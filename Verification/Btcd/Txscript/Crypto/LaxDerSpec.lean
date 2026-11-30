@@ -31,9 +31,9 @@ import Txscript.Crypto.HighS
     two windows.
 -/
 
-namespace BtcVerified.Btcd.ScriptCrypto
+namespace BtcLean.Btcd.ScriptCrypto
 
-open BtcVerified.Secp256k1
+open BtcLean.Secp256k1
 
 /-! ### `Der.parseLax` read at positions of the input
 
@@ -314,4 +314,4 @@ theorem laxValues_eq_of_digits {rBytes sBytes dR dS : List UInt8}
     · rw [ite_eq_left h1, ite_eq_right (fun h2 => h ⟨h1.1, h2.1, h1.2, h2.2⟩)]
     · rw [ite_eq_right h1]
 
-end BtcVerified.Btcd.ScriptCrypto
+end BtcLean.Btcd.ScriptCrypto

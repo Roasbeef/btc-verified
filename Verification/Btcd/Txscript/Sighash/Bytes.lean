@@ -1,7 +1,7 @@
 import Txscript.Crypto.Contracts
-import BtcVerified.Script.Sighash.Legacy
-import BtcVerified.Script.Sighash.WitnessV0
-import BtcVerified.Script.Sighash.Taproot
+import BtcLean.Script.Sighash.Legacy
+import BtcLean.Script.Sighash.WitnessV0
+import BtcLean.Script.Sighash.Taproot
 
 /-!
   # Go words as Lean codec bytes
@@ -21,7 +21,7 @@ import BtcVerified.Script.Sighash.Taproot
 namespace Perennial
 namespace TxscriptSighash
 
-open TxscriptCrypto _root_.BtcVerified _root_.BtcVerified.Serialize
+open TxscriptCrypto _root_.BtcLean _root_.BtcLean.Serialize
 
 /-- The Lean codec's four bytes of a 32-bit word, as Go bytes, are the bytes
 `byte(v)`, `byte(v >> 8)`, `byte(v >> 16)`, `byte(v >> 24)`. -/

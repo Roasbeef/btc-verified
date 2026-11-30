@@ -5,7 +5,7 @@
   `Except SigError _`. `SigError` names the error values the fork's
   `opcodeCheckSig`, `opcodeCheckSigVerify`, `opcodeCheckSigAdd`,
   `opcodeCheckMultiSig` and `opcodeCheckMultiSigVerify` (`txscript/opcode.go`,
-  fork commit `bfb9708`) and the functions they call (`sigvalidate.go`,
+  fork commit `adf3176`) and the functions they call (`sigvalidate.go`,
   `engine.go`, `stack.go`) can produce, one constructor per Go error code or
   non-script error value. The handler template (`HandlerRefines`) only asks
   whether the error is nil, so the theorems compare verdicts; the names are

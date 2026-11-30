@@ -33,7 +33,7 @@ run_cmd do
       ``Perennial.TxscriptSighash.bufferWriteByteContract_proved,
       ``Perennial.TxscriptSighash.SighashContracts.ofStd] do
     let axioms ← liftCoreM (collectAxioms name)
-    -- The repository's codec laws (`BtcVerified.CompactSize`) carry
+    -- The repository's codec laws (`BtcLean.CompactSize`) carry
     -- `bv_decide` certificates; they reach `SighashContracts.ofStd` through the
     -- `Codec` instances the contract statements mention and are on the
     -- repository allowlist.

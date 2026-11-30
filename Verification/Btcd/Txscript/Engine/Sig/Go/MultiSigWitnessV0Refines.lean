@@ -40,8 +40,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8 ScriptCryptoContracts)
 open TxscriptSighash (SighashContracts)
-open _root_.BtcVerified.Script (Context ExecState Opcode)
-open _root_.BtcVerified.Script.Interpreter (execute)
+open _root_.BtcLean.Script (Context ExecState Opcode)
+open _root_.BtcLean.Script.Interpreter (execute)
 
 namespace TxscriptEngine
 namespace Sig
@@ -195,10 +195,10 @@ theorem refines_opcodeCheckMultiSig_witnessV0
   intro hagree
   rcases res with e | s'
   · -- The model fails: so does the rule.
-    obtain ⟨e', he'⟩ : ∃ e', _root_.BtcVerified.Script.Interpreter.checkMultiSig ctx false s =
+    obtain ⟨e', he'⟩ : ∃ e', _root_.BtcLean.Script.Interpreter.checkMultiSig ctx false s =
         .error e' := by
       revert hagree
-      cases _root_.BtcVerified.Script.Interpreter.checkMultiSig ctx false s with
+      cases _root_.BtcLean.Script.Interpreter.checkMultiSig ctx false s with
       | error e' => intro _; exact ⟨e', rfl⟩
       | ok a => intro h; exact h.elim
     rw [he', handlerPost_error]
@@ -213,9 +213,9 @@ theorem refines_opcodeCheckMultiSig_witnessV0
     · ipureintro; exact Hlcsv
     · ipureintro; exact Hrel
   · -- The model succeeds: the rule gives the same state.
-    have hrule : _root_.BtcVerified.Script.Interpreter.checkMultiSig ctx false s = .ok s' := by
+    have hrule : _root_.BtcLean.Script.Interpreter.checkMultiSig ctx false s = .ok s' := by
       revert hagree
-      cases _root_.BtcVerified.Script.Interpreter.checkMultiSig ctx false s with
+      cases _root_.BtcLean.Script.Interpreter.checkMultiSig ctx false s with
       | error e' => intro h; exact h.elim
       | ok a => intro h; exact congrArg _ h.symm
     obtain ⟨b, rest, n, rfl, -⟩ := checkMultiSig_ok_shape _ _ s s' rfl hres
@@ -302,10 +302,10 @@ theorem refines_opcodeCheckMultiSigVerify_witnessV0
   intro hagree
   rcases res with e | s'
   · -- `OP_CHECKMULTISIG` fails: so does the rule.
-    obtain ⟨e', he'⟩ : ∃ e', _root_.BtcVerified.Script.Interpreter.checkMultiSig ctx true s =
+    obtain ⟨e', he'⟩ : ∃ e', _root_.BtcLean.Script.Interpreter.checkMultiSig ctx true s =
         .error e' := by
       revert hagree
-      cases _root_.BtcVerified.Script.Interpreter.checkMultiSig ctx true s with
+      cases _root_.BtcLean.Script.Interpreter.checkMultiSig ctx true s with
       | error e' => intro _; exact ⟨e', rfl⟩
       | ok a => intro h; exact h.elim
     dsimp only
@@ -332,7 +332,7 @@ theorem refines_opcodeCheckMultiSigVerify_witnessV0
     simp only [txscript.v2.ErrCheckMultiSigVerify]
     simp only [pushBool, pushByteArray]
     wp_apply wpAbstractVerify vm opp (W8 0xaf) name F.mode.dstackMinimal
-      ((_root_.BtcVerified.Script.Interpreter.encodeBool b :: rest).map ofU8) _ (by
+      ((_root_.BtcLean.Script.Interpreter.encodeBool b :: rest).map ofU8) _ (by
         have := hpre.small
         simp only [List.length_cons, List.length_map]; omega) $$ [$Hd] as %err2 Hpost2
     on_goal 1 => iexact Hop
@@ -346,11 +346,11 @@ theorem refines_opcodeCheckMultiSigVerify_witnessV0
       simp only [castToBool_encodeBool, Bool.false_eq_true, ↓reduceIte]
       icases Herr2 with %Hne
       obtain ⟨e', he'⟩ :
-          ∃ e', _root_.BtcVerified.Script.Interpreter.checkMultiSig ctx true s =
+          ∃ e', _root_.BtcLean.Script.Interpreter.checkMultiSig ctx true s =
           .error e' := by
         revert hagree
         simp only [Bool.false_eq_true, ↓reduceIte]
-        cases _root_.BtcVerified.Script.Interpreter.checkMultiSig ctx true s with
+        cases _root_.BtcLean.Script.Interpreter.checkMultiSig ctx true s with
         | error e' => intro _; exact ⟨e', rfl⟩
         | ok a => intro h; exact h.elim
       rw [he', handlerPost_error]
@@ -364,11 +364,11 @@ theorem refines_opcodeCheckMultiSigVerify_witnessV0
       · ipureintro; exact Hrel
     · simp only [castToBool_encodeBool, ↓reduceIte]
       icases Herr2 with %Heq2
-      have hrule : _root_.BtcVerified.Script.Interpreter.checkMultiSig ctx true s =
+      have hrule : _root_.BtcLean.Script.Interpreter.checkMultiSig ctx true s =
           .ok { s with stack := rest, opCount := s.opCount + n } := by
         revert hagree
         simp only [↓reduceIte]
-        cases _root_.BtcVerified.Script.Interpreter.checkMultiSig ctx true s with
+        cases _root_.BtcLean.Script.Interpreter.checkMultiSig ctx true s with
         | error e' => intro h; exact h.elim
         | ok a => intro h; exact congrArg _ h.symm
       rw [hrule, handlerPost_ok]

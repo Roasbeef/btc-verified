@@ -41,16 +41,16 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8 toU8_ofU8)
-open _root_.BtcVerified.Script (Context ExecState Opcode ScriptError)
-open _root_.BtcVerified.Script.Interpreter (execute unary binary readNumber)
+open _root_.BtcLean.Script (Context ExecState Opcode ScriptError)
+open _root_.BtcLean.Script.Interpreter (execute unary binary readNumber)
 
 namespace TxscriptEngine
 
 /-- An operand `ScriptNum.read false 4` decodes is below `2 ^ 31` in
 magnitude. -/
 theorem abs_lt_of_readNumber {x : List UInt8} {k : Int}
-    (h : _root_.BtcVerified.Script.ScriptNum.read false 4 x = some k) : |k| < 2 ^ 31 :=
-  _root_.BtcVerified.Script.ScriptNum.abs_lt_of_read_eq_some h
+    (h : _root_.BtcLean.Script.ScriptNum.read false 4 x = some k) : |k| < 2 ^ 31 :=
+  _root_.BtcLean.Script.ScriptNum.abs_lt_of_read_eq_some h
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
@@ -91,7 +91,7 @@ theorem stackHandler_opcode1Add [FuncUnfold txscript.v2.opcode1Add [] txscript.v
     icases Hpost with ⟨%Hres, Hd⟩
     simp only [toU8_ofU8] at Hres
     unfold readNumber
-    cases hread : _root_.BtcVerified.Script.ScriptNum.read false 4 x with
+    cases hread : _root_.BtcLean.Script.ScriptNum.read false 4 x with
     | none =>
       rw [hread] at Hres
       obtain ⟨rfl, Herr⟩ := Hres
@@ -153,7 +153,7 @@ theorem stackHandler_opcodeAdd [FuncUnfold txscript.v2.opcodeAdd [] txscript.v2.
     icases Hpost with ⟨%Hres, Hd⟩
     simp only [toU8_ofU8] at Hres
     have hsmall' : rest.length < 2 ^ 30 := by simp at hsmall; omega
-    cases hread2 : _root_.BtcVerified.Script.ScriptNum.read false 4 x2 with
+    cases hread2 : _root_.BtcLean.Script.ScriptNum.read false 4 x2 with
     | none =>
       rw [hread2] at Hres
       obtain ⟨rfl, Herr⟩ := Hres
@@ -202,7 +202,7 @@ theorem stackHandler_opcodeAdd [FuncUnfold txscript.v2.opcodeAdd [] txscript.v2.
         have hr2 : readNumber x2 = .ok b := by simp [readNumber, hread2]
         simp only [hr2]
         unfold readNumber
-        cases hread1 : _root_.BtcVerified.Script.ScriptNum.read false 4 x1 with
+        cases hread1 : _root_.BtcLean.Script.ScriptNum.read false 4 x1 with
         | none =>
           rw [hread1] at Hres
           obtain ⟨rfl, Herr⟩ := Hres

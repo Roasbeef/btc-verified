@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"slices"
 
-	"btc-verified/verification/btcd/riscv/internal/unicorn"
+	"btclean/verification/btcd/riscv/internal/unicorn"
 )
 
 // Start at the linked ABI entry with the frame produced by wbBufFlush.

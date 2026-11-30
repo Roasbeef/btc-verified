@@ -48,8 +48,8 @@ open Iris
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8)
 open TxscriptSighash (isP2WPKHProgram)
-open _root_.BtcVerified.Script (Context ExecState Token pushEncoding findAndDelete)
-open _root_.BtcVerified.Script.Interpreter (countOpcode ElementsFit)
+open _root_.BtcLean.Script (Context ExecState Token pushEncoding findAndDelete)
+open _root_.BtcLean.Script.Interpreter (countOpcode ElementsFit)
 
 namespace TxscriptEngine
 
@@ -58,7 +58,7 @@ at most `0xffff` bytes fit `RemovalFits`. -/
 theorem removalFits_of_tokenize {code sig : List UInt8} (htok : (Token.tokenize code).isSome)
     (hlen : code.length < 2 ^ 31) (hsig : sig.length ≤ 0xffff) : Sig.RemovalFits code sig := by
   refine ⟨by omega, ?_, ?_⟩
-  · have := _root_.BtcVerified.Script.findAndDelete_length_le code (pushEncoding sig)
+  · have := _root_.BtcLean.Script.findAndDelete_length_le code (pushEncoding sig)
     simp only [Sig.removeSignature]
     omega
   · simp only [Sig.removeSignature]

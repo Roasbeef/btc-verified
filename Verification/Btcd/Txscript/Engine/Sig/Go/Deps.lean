@@ -29,7 +29,7 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8)
-open _root_.BtcVerified.Btcd.ScriptCrypto (halfOrderBytes groupOrderBytes)
+open _root_.BtcLean.Btcd.ScriptCrypto (halfOrderBytes groupOrderBytes)
 
 namespace TxscriptEngine
 namespace Sig
@@ -86,12 +86,12 @@ structure SigDeps where
   /-- `calcSignatureHash(script, hashType, tx, idx)`, for an index naming an
   input of the represented transaction, returns the legacy sighash. -/
   calcSignatureHash : ∀ (sub : GoSlice) (code : List w8) (ht : w32) (txl : Loc)
-    (tx : _root_.BtcVerified.Tx) (idx : w64),
+    (tx : _root_.BtcLean.Tx) (idx : w64),
     0 ≤ sint.Z idx → (sint.Z idx).toNat < tx.body.inputs.val.length →
     {{ (sub ↦*□ code ∗ TxscriptSighash.ownMsgTx txl tx : IProp GF) }}
       (App (App (App (App (Val #(functions txscript.v2.calcSignatureHash [])) (Val #sub))
         (Val #ht)) (Val #txl)) (Val #idx))
-    {{ (h : GoSlice), RET #h; h ↦*□ ofU8 (_root_.BtcVerified.Script.Sighash.legacy (toU8 code) tx
+    {{ (h : GoSlice), RET #h; h ↦*□ ofU8 (_root_.BtcLean.Script.Sighash.legacy (toU8 code) tx
         (sint.Z idx).toNat (UInt32.ofBitVec ht)).bytes }}
   /-- `errors.As(err, &scriptErr)` on a script `Error` value returns true
   (Perennial's `errors.As.spec`, first-match case). -/

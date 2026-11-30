@@ -14,12 +14,12 @@ import (
 	"strconv"
 	"strings"
 
-	"btc-verified/verification/btcd/riscv/internal/artifact"
+	"btclean/verification/btcd/riscv/internal/artifact"
 )
 
-const riscv = "BtcVerified/Impl/Btcd/RiscV"
-const script = "BtcVerified/Script"
-const namespace = "BtcVerified.Impl.Btcd.RiscV"
+const riscv = "BtcLean/Impl/Btcd/RiscV"
+const script = "BtcLean/Script"
+const namespace = "BtcLean.Impl.Btcd.RiscV"
 
 type edit struct {
 	old, new string
@@ -185,7 +185,7 @@ func (m instruction) apply(body []byte) ([]byte, error) {
 
 func renderImage(address uint64, body []byte, namespace string) string {
 	var source strings.Builder
-	fmt.Fprintf(&source, "import BtcVerified.Impl.Btcd.RiscV.Machine\n\nnamespace %s\n\n", namespace)
+	fmt.Fprintf(&source, "import BtcLean.Impl.Btcd.RiscV.Machine\n\nnamespace %s\n\n", namespace)
 	fmt.Fprintf(&source, "def entry : Word := 0x%x\n\ndef image : Array (BitVec 8) := #[\n    ", address)
 	for i, b := range body {
 		if i > 0 {
@@ -333,7 +333,7 @@ func run(elf *artifact.Artifact, repo string) error {
 	if err != nil {
 		return fmt.Errorf("getting Lake's Lean path: %w", err)
 	}
-	root, err := os.MkdirTemp("", "btc-verified-negative-")
+	root, err := os.MkdirTemp("", "btclean-negative-")
 	if err != nil {
 		return err
 	}
@@ -341,8 +341,8 @@ func run(elf *artifact.Artifact, repo string) error {
 
 	// Lean resolves a top-level package from one directory. Copy the build
 	// before replacing images and recompiling their immediate dependents.
-	build := filepath.Join(repo, ".lake", "build", "lib", "lean", "BtcVerified")
-	if err := copyPackage(build, filepath.Join(root, "BtcVerified")); err != nil {
+	build := filepath.Join(repo, ".lake", "build", "lib", "lean", "BtcLean")
+	if err := copyPackage(build, filepath.Join(root, "BtcLean")); err != nil {
 		return err
 	}
 	w := workspace{repo: repo, root: root,

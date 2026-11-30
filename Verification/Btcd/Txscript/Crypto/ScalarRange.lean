@@ -4,7 +4,7 @@ import Txscript.Crypto.HighS
 /-!
   # `ScalarInRange` is the 32-byte range check `[1, n - 1]`
 
-  The fork's `ScalarInRange(b)` (`ecdsalax.go`, commit d423ffd) returns false
+  The fork's `ScalarInRange(b)` (`ecdsalax.go`, commit da6e196) returns false
   unless `ScalarBelowOrder(b)` holds (32 bytes, below `n`), then scans `b` for
   a nonzero byte: the first one returns true, and a scan that finds none
   returns false. It is the range check Core's `secp256k1_ecdsa_verify`
@@ -25,9 +25,9 @@ import Txscript.Crypto.HighS
     as at least 1.
 -/
 
-namespace BtcVerified.Btcd.ScriptCrypto
+namespace BtcLean.Btcd.ScriptCrypto
 
-open BtcVerified.Secp256k1
+open BtcLean.Secp256k1
 
 /-- A byte string with a nonzero byte anywhere reads as at least 1. -/
 theorem one_le_natOfBytes_of_getElem? {b : List UInt8} {i : Nat} {x : UInt8}
@@ -44,7 +44,7 @@ theorem one_le_natOfBytes_of_getElem? {b : List UInt8} {i : Nat} {x : UInt8}
   have := Nat.mul_le_mul h1 h2
   omega
 
-end BtcVerified.Btcd.ScriptCrypto
+end BtcLean.Btcd.ScriptCrypto
 
 namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
@@ -52,7 +52,7 @@ open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 
 namespace TxscriptCrypto
 
-open _root_.BtcVerified _root_.BtcVerified.Secp256k1 _root_.BtcVerified.Btcd.ScriptCrypto
+open _root_.BtcLean _root_.BtcLean.Secp256k1 _root_.BtcLean.Btcd.ScriptCrypto
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]

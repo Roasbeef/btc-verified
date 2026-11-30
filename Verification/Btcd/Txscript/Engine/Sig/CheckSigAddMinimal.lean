@@ -27,8 +27,8 @@ namespace Perennial
 namespace TxscriptEngine
 namespace Sig
 
-open _root_.BtcVerified.Script (Context ExecState SigVersion)
-open _root_.BtcVerified.Script.Interpreter (readNumber)
+open _root_.BtcLean.Script (Context ExecState SigVersion)
+open _root_.BtcLean.Script.Interpreter (readNumber)
 
 /-- With every policy bit but MINIMALDATA clear and either value of the data
 stack's minimal flag, `opcodeCheckSigAdd` agrees accept-only with the rule's
@@ -39,9 +39,9 @@ theorem checkSigAdd_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Context)
     (hpol : PolicyOffMinimal env.flags)
     (hmode : env.ModeAgrees ctx.sigVersion) (hlink : SigLink ops ctx.checker ctx.sigVersion) :
     AgreesStrict (checkSigAdd ops env s)
-        (_root_.BtcVerified.Script.Interpreter.checkSigAdd ctx s) := by
+        (_root_.BtcLean.Script.Interpreter.checkSigAdd ctx s) := by
   have hdisc' : env.hasFlag 524288#32 = false := hpol _ (by decide)
-  unfold _root_.BtcVerified.Script.Interpreter.checkSigAdd
+  unfold _root_.BtcLean.Script.Interpreter.checkSigAdd
   by_cases htap : ctx.sigVersion = .tapscript
   · rw [htap] at hmode
     obtain ⟨_, _, h3⟩ := hmode
@@ -53,15 +53,15 @@ theorem checkSigAdd_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Context)
     | [] => simp [AgreesStrict]
     | [_] => simp [AgreesStrict]
     | [_, num] =>
-      cases hr : _root_.BtcVerified.Script.ScriptNum.read env.dstackMinimal 4 num <;>
+      cases hr : _root_.BtcLean.Script.ScriptNum.read env.dstackMinimal 4 num <;>
         simp [hr, AgreesStrict]
     | pk :: num :: sig :: rest =>
       simp only [readNumber]
-      cases hr : _root_.BtcVerified.Script.ScriptNum.read env.dstackMinimal 4 num with
+      cases hr : _root_.BtcLean.Script.ScriptNum.read env.dstackMinimal 4 num with
       | none => simp [AgreesStrict]
       | some n =>
         simp only [read_false_of_read hr]
-        simp only [_root_.BtcVerified.Script.Interpreter.checkSignature, htap]
+        simp only [_root_.BtcLean.Script.Interpreter.checkSignature, htap]
         by_cases hs : sig = []
         · subst hs
           by_cases hp : pk = []
@@ -84,7 +84,7 @@ theorem checkSigAdd_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Context)
               simp only [hpl, hpe, ↓reduceIte, Bool.false_eq_true, newBaseTapscriptSigVerifier]
               by_cases h32 : pk.length = 32
               · have hsch := hlink.schnorr htap sig pk
-                  (_root_.BtcVerified.Script.Interpreter.codeSeparatorPosition
+                  (_root_.BtcLean.Script.Interpreter.codeSeparatorPosition
                     ⟨pk :: num :: sig :: rest, a, c, o, p, cs, w - 50⟩) hs h32
                 simp only [h32, ↓reduceIte, decide_true, Bool.true_and, hsch, SigOps.schnorrOutcome]
                 cases hpar : parseTaprootSigAndPubKey ops pk sig with
@@ -92,10 +92,10 @@ theorem checkSigAdd_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Context)
                 | ok r =>
                   obtain ⟨body, ht⟩ := r
                   have hpos : SigEnv.codeSepPos ⟨rest, a, c, o, p, cs, w - 50⟩ =
-                      _root_.BtcVerified.Script.Interpreter.codeSeparatorPosition
+                      _root_.BtcLean.Script.Interpreter.codeSeparatorPosition
                         ⟨pk :: num :: sig :: rest, a, c, o, p, cs, w - 50⟩ := rfl
                   cases hT : ops.tapscriptSighash ht
-                      (_root_.BtcVerified.Script.Interpreter.codeSeparatorPosition
+                      (_root_.BtcLean.Script.Interpreter.codeSeparatorPosition
                         ⟨pk :: num :: sig :: rest, a, c, o, p, cs, w - 50⟩) with
                   | none =>
                     simp [SigVerifier.verify, hpos, hT, AgreesStrict, bind, Except.bind]

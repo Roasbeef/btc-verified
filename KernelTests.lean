@@ -18,7 +18,7 @@ import Tests.GoldenVectors
 
 namespace KernelTests
 
-open BtcVerified
+open BtcLean
 
 set_option linter.hashCommand false
 

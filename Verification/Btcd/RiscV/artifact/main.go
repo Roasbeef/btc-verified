@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"btc-verified/verification/btcd/riscv/internal/artifact"
+	"btclean/verification/btcd/riscv/internal/artifact"
 )
 
 func main() {

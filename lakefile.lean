@@ -10,7 +10,7 @@ open Lake DSL System Lean
   Core's pinned public header; it never builds or executes Core.
 -/
 
-package «btc-verified» where
+package «btclean» where
   version := v!"0.1.0"
   license := "Apache-2.0"
   testDriver := "tests"
@@ -42,12 +42,12 @@ private def transactionCoverageArgs : Array String :=
   if transactionCoverage then
     -- This inert define makes the selected compiler binary part of Lake's trace.
     #["-O1", "-g", "-fno-omit-frame-pointer", "-fsanitize=fuzzer-no-link",
-      s!"-DBTC_VERIFIED_COVERAGE_COMPILER={
+      s!"-DBTCLEAN_COVERAGE_COMPILER={
         (get_config? transactionCoverageCompiler).getD "unrecorded"}"]
   else
     #[]
 
-@[default_target] lean_lib BtcVerified where
+@[default_target] lean_lib BtcLean where
   moreLeancArgs := transactionCoverageArgs
 @[default_target] lean_lib ModuleAudit
 @[default_target] lean_lib Tests
@@ -191,7 +191,7 @@ private def authenticateHeader (root : FilePath) : IO FilePath := do
   ensure (headerPath == "src/kernel/bitcoinkernel.h") "Unexpected Core header path"
   ensure (hexOfLength 64 digest) "Header SHA-256 must contain 64 hexadecimal characters"
   let destination := root / ".lake/build/kernel/include/bitcoinkernel.h"
-  if let some source ← IO.getEnv "BTC_VERIFIED_KERNEL_CORE_SOURCE" then
+  if let some source ← IO.getEnv "BTCLEAN_KERNEL_CORE_SOURCE" then
     let head := (← run "git" #["-C", source, "rev-parse", "HEAD"]).trimAscii.toString
     ensure (head.toLower == revision) "Core checkout HEAD differs from Kernel/abi.toml"
     let committed ← run "git" #["-C", source, "show", s!"{revision}:{headerPath}"]
@@ -258,7 +258,7 @@ private def linkKernel (root buildDir libDir : FilePath) (lean : LeanInstall) (c
   let response := dir / "lean-objects.rsp"
   writeChanged response (String.intercalate "\n"
     (objects.toList.map fun path => (toJson path.toString).compress) ++ "\n").toUTF8
-  let library := s!"libbtc_verified_kernel.{sharedLibExt}"
+  let library := s!"libbtclean_kernel.{sharedLibExt}"
   let output := libDir / library
   let platformFlags := if Platform.isOSX then
     #["-dynamiclib", s!"-Wl,-install_name,@rpath/{library}",
@@ -370,7 +370,7 @@ script «kernel-check» args do
   let compileArgs := #["-std=c11", "-Wall", "-Wextra", "-Werror",
     "-I", (dir / "include").toString]
   let linkArgs := #["-L", (root / ".lake/build/lib").toString,
-    "-lbtc_verified_kernel", s!"-Wl,-rpath,{root / ".lake/build/lib"}"]
+    "-lbtclean_kernel", s!"-Wl,-rpath,{root / ".lake/build/lib"}"]
   let client := dir / "abi-test"
   discard <| execute cc (compileArgs ++ #[(root / "Kernel/tests/abi.c").toString] ++
     linkArgs ++ #["-o", client.toString])

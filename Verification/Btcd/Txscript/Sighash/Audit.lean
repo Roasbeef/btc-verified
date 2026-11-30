@@ -46,7 +46,7 @@ run_cmd do
       ``Perennial.TxscriptSighash.isSingle_ofBitVec,
       ``Perennial.TxscriptSighash.isNone_ofBitVec,
       ``Perennial.TxscriptSighash.ofU8_serializeScriptCode_p2wpkh,
-      ``BtcVerified.Tx.length_witnesses,
+      ``BtcLean.Tx.length_witnesses,
       ``Perennial.TxscriptSighash.isNullOutPoint_eq,
       ``Perennial.TxscriptSighash.ownTxSigHashes_sigHashesV0,
       ``Perennial.TxscriptSighash.ownTxSigHashes_sigHashesV1,
@@ -92,7 +92,7 @@ run_cmd do
       ``Perennial.TxscriptSighash.wpCalcSignatureHash,
       ``Perennial.TxscriptSighash.SighashContracts.ofSnapshot] do
     let axioms ← liftCoreM (collectAxioms name)
-    -- The repository's codec laws (`BtcVerified.CompactSize`) carry
+    -- The repository's codec laws (`BtcLean.CompactSize`) carry
     -- `bv_decide` certificates; they reach these theorems through the `Codec`
     -- instances the statements mention and are on the repository allowlist.
     let extra := axioms.filter fun ax =>

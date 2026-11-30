@@ -1,4 +1,4 @@
-import BtcVerified.Consensus.CoinbaseStateless
+import BtcLean.Consensus.CoinbaseStateless
 import Tests.TransactionFixtures
 /-!
   # Transaction-local specification examples
@@ -18,7 +18,7 @@ import Tests.TransactionFixtures
 
 namespace Tests.TransactionRules
 
-open BtcVerified Tests.TransactionFixtures
+open BtcLean Tests.TransactionFixtures
 
 set_option linter.hashCommand false
 

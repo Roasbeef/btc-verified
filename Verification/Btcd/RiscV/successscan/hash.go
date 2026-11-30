@@ -6,8 +6,8 @@ import (
 	"math/bits"
 	"slices"
 
-	"btc-verified/verification/btcd/riscv/internal/artifact"
-	"btc-verified/verification/btcd/riscv/internal/unicorn"
+	"btclean/verification/btcd/riscv/internal/artifact"
+	"btclean/verification/btcd/riscv/internal/unicorn"
 )
 
 // Go 1.26.11's runtime/hash64.go repeats a one-byte input in three byte

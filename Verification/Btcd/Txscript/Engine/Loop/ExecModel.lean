@@ -41,8 +41,8 @@ namespace Perennial
 namespace TxscriptEngine
 namespace Exec
 
-open _root_.BtcVerified.Script
-open _root_.BtcVerified.Script.Interpreter
+open _root_.BtcLean.Script
+open _root_.BtcLean.Script.Interpreter
 open Setup (buildOutcome)
 
 /-- One legacy script run from its start on a stack, as the engine's loop
@@ -129,7 +129,7 @@ than zero reads no data and consumes only itself. -/
 theorem read_noData {op : UInt8} (tail : List UInt8) (hfield : Token.lengthFieldSize op = 0)
     (hpush : op.toNat ≤ 75 → op.toNat = 0) :
     Token.read op tail = some (⟨op, []⟩, tail) := by
-  have field : _root_.BtcVerified.Serialize.decodeBitVecLE (Token.lengthFieldSize op) tail =
+  have field : _root_.BtcLean.Serialize.decodeBitVecLE (Token.lengthFieldSize op) tail =
       some (0, tail) := by
     rw [hfield]; rfl
   by_cases h : op.toNat ≤ 75
@@ -193,7 +193,7 @@ theorem runScript_witnessProgram (flags : Flags) (checker : SignatureChecker)
         simp [Token.lengthFieldSize, ne 0x4c (by decide), ne 0x4d (by decide),
           ne 0x4e (by decide)]
       have field :
-          _root_.BtcVerified.Serialize.decodeBitVecLE (Token.lengthFieldSize size) program =
+          _root_.BtcLean.Serialize.decodeBitVecLE (Token.lengthFieldSize size) program =
           some (0, program) := by
         rw [hfield]; rfl
       simp [Token.read, field, Token.directPushLength, hsz, show program.length ≤ 75 by omega]

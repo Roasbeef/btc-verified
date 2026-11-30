@@ -1,6 +1,6 @@
 import TxscriptGoose
 import Perennial.Golang.Theory
-import BtcVerified.Script.Bool
+import BtcLean.Script.Bool
 
 /-!
   # btcd's `asBool` computes the Script Boolean value
@@ -15,7 +15,7 @@ import BtcVerified.Script.Bool
   before the loop counter is zero. The counter starts at zero, is guarded by
   the signed comparison with the slice length, and is incremented by one, so
   the measure `(len - i).toNat` strictly decreases on each backedge
-  (`BtcVerified.Impl.Btcd.rangeIndex_wellFounded`, which the finality proof
+  (`BtcLean.Impl.Btcd.rangeIndex_wellFounded`, which the finality proof
   uses for the same loop shape).
 
   Checked claims:
@@ -25,7 +25,7 @@ import BtcVerified.Script.Bool
     returns `castToBool` of those bytes and returns the ownership unchanged.
 -/
 
-namespace BtcVerified.Script
+namespace BtcLean.Script
 
 /-- When every byte before position `i` is zero and the byte at `i` is
 nonzero, `castToBool` is false exactly when `i` is the last position and that
@@ -89,7 +89,7 @@ theorem castToBool_ofBitVec_of_zero_prefix (bytes : List (BitVec 8)) (i : Nat) (
       simp
   · simp [last]
 
-end BtcVerified.Script
+end BtcLean.Script
 
 namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
@@ -109,7 +109,7 @@ bytes and gives the ownership back unchanged. -/
 theorem wpAsBool (sl : GoSlice) (bs : List w8) (dq : DFrac) :
     {{ (sl ↦*{dq} bs : IProp GF) }}
       (App (Val txscript.v2.asBool.impl) (Val #sl))
-    {{ RET #(_root_.BtcVerified.Script.castToBool (bs.map UInt8.ofBitVec)); sl ↦*{dq} bs }} := by
+    {{ RET #(_root_.BtcLean.Script.castToBool (bs.map UInt8.ofBitVec)); sl ↦*{dq} bs }} := by
   wp_start as Hs
   wp_auto
   ihave %Hlen := ownSlice_len $$ Hs
@@ -158,7 +158,7 @@ theorem wpAsBool (sl : GoSlice) (bs : List w8) (dq : DFrac) :
         subst this
         exact Hb
     · -- The first nonzero byte decides the result.
-      have Hvalue := _root_.BtcVerified.Script.castToBool_ofBitVec_of_zero_prefix bs
+      have Hvalue := _root_.BtcLean.Script.castToBool_ofBitVec_of_zero_prefix bs
         (sint.Z n).toNat b (fun j hj => Hzero j hj) Hb (by simpa using Hif)
       have last_iff : n = sl.len - W64 1 ↔ (sint.Z n).toNat + 1 = bs.length := by
         constructor <;> intro h <;> word
@@ -177,8 +177,8 @@ theorem wpAsBool (sl : GoSlice) (bs : List w8) (dq : DFrac) :
         rw [Hvalue, decide_eq_false (fun h => Hif (last_iff.mpr h.1)), Bool.not_false]
         iapply HΦ $$ Hs
   · have Hend : (sint.Z n).toNat = bs.length := by word
-    have Hfalse : _root_.BtcVerified.Script.castToBool (bs.map UInt8.ofBitVec) = false := by
-      apply _root_.BtcVerified.Script.castToBool_of_all_zero
+    have Hfalse : _root_.BtcLean.Script.castToBool (bs.map UInt8.ofBitVec) = false := by
+      apply _root_.BtcLean.Script.castToBool_of_all_zero
       intro byte hbyte
       obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hbyte
       rw [List.length_map] at hj

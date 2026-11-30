@@ -3,7 +3,7 @@ import Txscript.Engine.Handler
 /-!
   # The handler each opcode byte dispatches to
 
-  The fork's `dispatchOpcode` (`opcode_dispatch.go`, commit `520cb47`) is a
+  The fork's `dispatchOpcode` (`opcode_dispatch.go`, commit `b544d11`) is a
   256-way `switch op.value` with one `case` per handler; every byte is listed
   in exactly one case, and the `default` clause calls `opcodeInvalid`.
   `handlerOf n` transcribes that table: the name of the Go function the

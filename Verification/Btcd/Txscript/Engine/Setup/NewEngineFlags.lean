@@ -49,8 +49,8 @@ variable [FuncUnfold txscript.v2.NewEngine [] txscript.v2.NewEngine.impl]
 and a flag word with the clean-stack bit set and both the P2SH and witness
 bits clear, `NewEngine` returns a `nil` engine and a non-`nil` error. -/
 theorem wpNewEngine_invalidFlags (pk : GoSlice) (pkBytes : List w8) (m : Loc)
-    (tx : _root_.BtcVerified.Tx) (idx : w64) (flags : w32) (sigCache hashCache : Loc)
-    (amount : w64) (fetcher : GoInterface) (inp : _root_.BtcVerified.TxIn)
+    (tx : _root_.BtcLean.Tx) (idx : w64) (flags : w32) (sigCache hashCache : Loc)
+    (amount : w64) (fetcher : GoInterface) (inp : _root_.BtcLean.TxIn)
     (hpos : 0 ≤ sint.Z idx) (hinp : tx.body.inputs.val[(sint.Z idx).toNat]? = some inp)
     (hne : inp.scriptSig.code.val ≠ [] ∨ pkBytes ≠ [])
     (hclean : hasFlagBit flags flagCleanStack = true)
@@ -71,7 +71,7 @@ theorem wpNewEngine_invalidFlags (pk : GoSlice) (pkBytes : List w8) (m : Loc)
   have hk : (sint.Z idx).toNat < ins.length := by omega
   obtain ⟨p, hp⟩ : ∃ p, ins[(sint.Z idx).toNat]? = some p := ⟨_, List.getElem?_eq_getElem hk⟩
   obtain ⟨w, hw⟩ : ∃ w, tx.witnesses[(sint.Z idx).toNat]? = some w :=
-    ⟨_, List.getElem?_eq_getElem (by rw [BtcVerified.Tx.length_witnesses]; exact hk')⟩
+    ⟨_, List.getElem?_eq_getElem (by rw [BtcLean.Tx.length_witnesses]; exact hk')⟩
   ihave Hinp := BigSepL.bigSepL_lookup (Φ := fun _ x => (ownTxIn (GF := GF) x.1 x.2.1 x.2.2))
     (i := (sint.Z idx).toNat) (x := (p, inp, w))
     (by simp [List.getElem?_zip_eq_some, hp, hinp, hw]) $$ Hinputs

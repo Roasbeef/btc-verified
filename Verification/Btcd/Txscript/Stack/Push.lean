@@ -1,5 +1,5 @@
 import Txscript.Stack.Peek
-import BtcVerified.Script.Interpreter.Operations
+import BtcLean.Script.Interpreter.Operations
 
 /-!
   # Pushing Booleans and numbers
@@ -44,7 +44,7 @@ def boolBytes (b : Bool) : List w8 := if b then [W8 1] else []
 
 /-- As interpreter bytes, `boolBytes` is the interpreter's `encodeBool`. -/
 theorem boolBytes_map (b : Bool) :
-    (boolBytes b).map UInt8.ofBitVec = _root_.BtcVerified.Script.Interpreter.encodeBool b := by
+    (boolBytes b).map UInt8.ofBitVec = _root_.BtcLean.Script.Interpreter.encodeBool b := by
   cases b <;> rfl
 
 section
@@ -96,7 +96,7 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 namespace TxscriptBytes
-open _root_.BtcVerified.Script.ScriptNum
+open _root_.BtcLean.Script.ScriptNum
 
 /-- An `int64` byte value converted to a Go byte, as a Script byte. -/
 theorem ofBitVec_W8 (x : Int) (h : 0 ≤ x) : UInt8.ofBitVec (W8 x) = UInt8.ofNat x.toNat := by
@@ -180,7 +180,7 @@ theorem wpBytes (n : w64) (notMin : sint.Z n ≠ -2 ^ 63) :
       (App (Val #(methods txscript.v2.scriptNum.ty go!"Bytes" #n))
         (Val #()))
     {{ (sl : GoSlice), RET #sl; ∃ bs : List w8, sl ↦* bs ∗
-        ⌜bs.map UInt8.ofBitVec = _root_.BtcVerified.Script.ScriptNum.encode (sint.Z n)⌝ }} := by
+        ⌜bs.map UInt8.ofBitVec = _root_.BtcLean.Script.ScriptNum.encode (sint.Z n)⌝ }} := by
   wp_start as -
   wp_auto
   wp_if_destruct
@@ -190,7 +190,7 @@ theorem wpBytes (n : w64) (notMin : sint.Z n ≠ -2 ^ 63) :
     · iapply ownSlice_nil
     · ipureintro
       rw [show sint.Z (W64 0) = 0 from rfl]
-      simp [_root_.BtcVerified.Script.ScriptNum.encode]
+      simp [_root_.BtcLean.Script.ScriptNum.encode]
   have Hne : sint.Z n ≠ 0 := fun h => Hif (by word)
   -- The magnitude `a` the loop encodes, as an `int64` word.
   have Hb : -2 ^ 63 ≤ sint.Z n ∧ sint.Z n < 2 ^ 63 := by constructor <;> word
@@ -206,8 +206,8 @@ theorem wpBytes (n : w64) (notMin : sint.Z n ≠ -2 ^ 63) :
         "n" ∷ n_ptr ↦ c ∗ "result" ∷ result_ptr ↦ rs ∗ "Hsl" ∷ rs ↦* bs ∗
         "Hcap" ∷ ownSliceCap w8 rs (DFrac.own 1) ∗
         "%Hc" ∷ ⌜0 ≤ sint.Z c ∧ bs.map UInt8.ofBitVec ++
-          _root_.BtcVerified.Script.ScriptNum.magnitudeBytes (sint.Z c).toNat =
-          _root_.BtcVerified.Script.ScriptNum.magnitudeBytes (sint.Z n).natAbs⌝)
+          _root_.BtcLean.Script.ScriptNum.magnitudeBytes (sint.Z c).toNat =
+          _root_.BtcLean.Script.ScriptNum.magnitudeBytes (sint.Z n).natAbs⌝)
       $$ [n result Hsl Hcap]
     · iexists -n, [], sl
       iframe
@@ -240,12 +240,12 @@ theorem wpBytes (n : w64) (notMin : sint.Z n ≠ -2 ^ 63) :
         have : sint.Z (W64 0) = 0 := rfl
         omega
       have Hmag : bs.map UInt8.ofBitVec =
-          _root_.BtcVerified.Script.ScriptNum.magnitudeBytes (sint.Z n).natAbs := by
+          _root_.BtcLean.Script.ScriptNum.magnitudeBytes (sint.Z n).natAbs := by
         rw [← Hc.2, Hc0]; simp
       have Hnonempty : bs ≠ [] := by
         intro h
         rw [h, List.map_nil, eq_comm,
-          _root_.BtcVerified.Script.ScriptNum.magnitudeBytes_of_ne_zero (by omega)] at Hmag
+          _root_.BtcLean.Script.ScriptNum.magnitudeBytes_of_ne_zero (by omega)] at Hmag
         cases Hmag
       ihave %Hlen := ownSlice_len $$ Hsl
       have HlenZ : (bs.length : Int) = sint.Z rs.len := by
@@ -268,7 +268,7 @@ theorem wpBytes (n : w64) (notMin : sint.Z n ≠ -2 ^ 63) :
       have Henc := TxscriptBytes.encode_of_magnitudeBytes (sint.Z n)
         (bs.dropLast.map UInt8.ofBitVec) (UInt8.ofBitVec (bs.getLast Hnonempty))
         (by rw [← Hmag, ← List.map_singleton, ← List.map_append, Hsplit])
-      have Htop := _root_.BtcVerified.Script.ScriptNum.and_128_eq_zero_iff (bs.getLast Hnonempty)
+      have Htop := _root_.BtcLean.Script.ScriptNum.and_128_eq_zero_iff (bs.getLast Hnonempty)
       wp_if_destruct
       · have Hlow : (UInt8.ofBitVec (bs.getLast Hnonempty)).toNat < 128 := by
           rw [UInt8.toNat_ofBitVec]; rw [← Htop]; simpa using Hif
@@ -318,8 +318,8 @@ theorem wpBytes (n : w64) (notMin : sint.Z n ≠ -2 ^ 63) :
         "n" ∷ n_ptr ↦ c ∗ "result" ∷ result_ptr ↦ rs ∗ "Hsl" ∷ rs ↦* bs ∗
         "Hcap" ∷ ownSliceCap w8 rs (DFrac.own 1) ∗
         "%Hc" ∷ ⌜0 ≤ sint.Z c ∧ bs.map UInt8.ofBitVec ++
-          _root_.BtcVerified.Script.ScriptNum.magnitudeBytes (sint.Z c).toNat =
-          _root_.BtcVerified.Script.ScriptNum.magnitudeBytes (sint.Z n).natAbs⌝)
+          _root_.BtcLean.Script.ScriptNum.magnitudeBytes (sint.Z c).toNat =
+          _root_.BtcLean.Script.ScriptNum.magnitudeBytes (sint.Z n).natAbs⌝)
       $$ [n result Hsl Hcap]
     · iexists n, [], sl
       iframe
@@ -352,12 +352,12 @@ theorem wpBytes (n : w64) (notMin : sint.Z n ≠ -2 ^ 63) :
         have : sint.Z (W64 0) = 0 := rfl
         omega
       have Hmag : bs.map UInt8.ofBitVec =
-          _root_.BtcVerified.Script.ScriptNum.magnitudeBytes (sint.Z n).natAbs := by
+          _root_.BtcLean.Script.ScriptNum.magnitudeBytes (sint.Z n).natAbs := by
         rw [← Hc.2, Hc0]; simp
       have Hnonempty : bs ≠ [] := by
         intro h
         rw [h, List.map_nil, eq_comm,
-          _root_.BtcVerified.Script.ScriptNum.magnitudeBytes_of_ne_zero (by omega)] at Hmag
+          _root_.BtcLean.Script.ScriptNum.magnitudeBytes_of_ne_zero (by omega)] at Hmag
         cases Hmag
       ihave %Hlen := ownSlice_len $$ Hsl
       have HlenZ : (bs.length : Int) = sint.Z rs.len := by
@@ -380,7 +380,7 @@ theorem wpBytes (n : w64) (notMin : sint.Z n ≠ -2 ^ 63) :
       have Henc := TxscriptBytes.encode_of_magnitudeBytes (sint.Z n)
         (bs.dropLast.map UInt8.ofBitVec) (UInt8.ofBitVec (bs.getLast Hnonempty))
         (by rw [← Hmag, ← List.map_singleton, ← List.map_append, Hsplit])
-      have Htop := _root_.BtcVerified.Script.ScriptNum.and_128_eq_zero_iff (bs.getLast Hnonempty)
+      have Htop := _root_.BtcLean.Script.ScriptNum.and_128_eq_zero_iff (bs.getLast Hnonempty)
       have Hnonneg : ¬ sint.Z n < 0 := by
         have : sint.Z (W64 0) = 0 := rfl
         omega
@@ -427,7 +427,7 @@ theorem wpPtrBytes (p : Loc) (n : w64) (notMin : sint.Z n ≠ -2 ^ 63) :
       (App (Val #(methods (go.GoType.PointerType txscript.v2.scriptNum.ty) go!"Bytes" #p))
         (Val #()))
     {{ (sl : GoSlice), RET #sl; p ↦ n ∗ ∃ bs : List w8, sl ↦* bs ∗
-        ⌜bs.map UInt8.ofBitVec = _root_.BtcVerified.Script.ScriptNum.encode (sint.Z n)⌝ }} := by
+        ⌜bs.map UInt8.ofBitVec = _root_.BtcLean.Script.ScriptNum.encode (sint.Z n)⌝ }} := by
   wp_start as Hp
   wp_auto
   wp_apply wpBytes n notMin as %sl Hsl
@@ -442,7 +442,7 @@ theorem wpPushInt (s : Loc) (minimal : Bool) (items : List (List w8)) (n : w64)
       (App (Val (s @!! go.GoType.PointerType txscript.v2.stack.ty @!! go!"PushInt"))
         (Val #n))
     {{ RET #(); ∃ bs : List w8,
-        ⌜bs.map UInt8.ofBitVec = _root_.BtcVerified.Script.ScriptNum.encode (sint.Z n)⌝ ∗
+        ⌜bs.map UInt8.ofBitVec = _root_.BtcLean.Script.ScriptNum.encode (sint.Z n)⌝ ∗
         ownStack s minimal (bs :: items) }} := by
   wp_start as Hstack
   wp_auto

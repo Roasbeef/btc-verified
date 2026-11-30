@@ -58,8 +58,8 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8)
-open _root_.BtcVerified.Script (Context ExecState Opcode ScriptError Token)
-open _root_.BtcVerified.Script.Interpreter (countOpcode dispatch)
+open _root_.BtcLean.Script (Context ExecState Opcode ScriptError Token)
+open _root_.BtcLean.Script.Interpreter (countOpcode dispatch)
 
 namespace TxscriptEngine
 
@@ -93,7 +93,7 @@ theorem isPreTapscript_eq (I : TokenizerRep GF) (X : ExtrasRep GF)
     ctx.sigVersion.isPreTapscript = decide (F.mode.taprootCtx = null) := by
   rw [hrel.sigVersion]
   have h := F.mode.sigVersion_eq_tapscript_iff
-  cases hs : F.mode.sigVersion <;> simp_all [_root_.BtcVerified.Script.SigVersion.isPreTapscript]
+  cases hs : F.mode.sigVersion <;> simp_all [_root_.BtcLean.Script.SigVersion.isPreTapscript]
 
 omit [txscript.v2.Engine.TypeAssumptions] [txscript.v2.opcode.TypeAssumptions]
   [txscript.v2.ScriptFlags.TypeAssumptions] [txscript.v2.stack.TypeAssumptions]

@@ -6,7 +6,7 @@ import Txscript.Engine.Sig.Link
   ## The Go-order model
 
   `checkSigAdd ops env s` is `opcodeCheckSigAdd` (`txscript/opcode.go`, fork
-  revision `bfb9708`) statement by statement:
+  revision `adf3176`) statement by statement:
 
   1. outside tapscript (no taproot context) fail with `ErrReservedOpcode`;
   2. pop the public key, `PopInt` the accumulator, pop the signature;
@@ -42,8 +42,8 @@ namespace Perennial
 namespace TxscriptEngine
 namespace Sig
 
-open _root_.BtcVerified.Script (Context ExecState SigVersion)
-open _root_.BtcVerified.Script.Interpreter (readNumber)
+open _root_.BtcLean.Script (Context ExecState SigVersion)
+open _root_.BtcLean.Script.Interpreter (readNumber)
 
 /-- `opcodeCheckSigAdd` (module header). -/
 def checkSigAdd (ops : SigOps) (env : SigEnv) (s : ExecState) : Except SigError ExecState := do
@@ -66,9 +66,9 @@ data stack, the mode correspondence and the checker link. -/
 theorem checkSigAdd_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecState)
     (hpol : PolicyOff env.flags) (hmin : env.dstackMinimal = false)
     (hmode : env.ModeAgrees ctx.sigVersion) (hlink : SigLink ops ctx.checker ctx.sigVersion) :
-    Agrees (checkSigAdd ops env s) (_root_.BtcVerified.Script.Interpreter.checkSigAdd ctx s) := by
+    Agrees (checkSigAdd ops env s) (_root_.BtcLean.Script.Interpreter.checkSigAdd ctx s) := by
   have hdisc' : env.hasFlag 524288#32 = false := hpol _ (by decide)
-  unfold _root_.BtcVerified.Script.Interpreter.checkSigAdd
+  unfold _root_.BtcLean.Script.Interpreter.checkSigAdd
   by_cases htap : ctx.sigVersion = .tapscript
   · rw [htap] at hmode
     obtain ⟨_, _, h3⟩ := hmode
@@ -80,13 +80,13 @@ theorem checkSigAdd_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : Ex
     | [] => simp [Agrees]
     | [_] => simp [Agrees]
     | [_, num] =>
-      cases hr : _root_.BtcVerified.Script.ScriptNum.read false 4 num <;> simp [hr, Agrees]
+      cases hr : _root_.BtcLean.Script.ScriptNum.read false 4 num <;> simp [hr, Agrees]
     | pk :: num :: sig :: rest =>
       simp only [readNumber]
-      cases hr : _root_.BtcVerified.Script.ScriptNum.read false 4 num with
+      cases hr : _root_.BtcLean.Script.ScriptNum.read false 4 num with
       | none => simp [Agrees]
       | some n =>
-        simp only [_root_.BtcVerified.Script.Interpreter.checkSignature, htap]
+        simp only [_root_.BtcLean.Script.Interpreter.checkSignature, htap]
         by_cases hs : sig = []
         · subst hs
           by_cases hp : pk = []
@@ -109,7 +109,7 @@ theorem checkSigAdd_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : Ex
               simp only [hpl, hpe, ↓reduceIte, Bool.false_eq_true, newBaseTapscriptSigVerifier]
               by_cases h32 : pk.length = 32
               · have hsch := hlink.schnorr htap sig pk
-                  (_root_.BtcVerified.Script.Interpreter.codeSeparatorPosition
+                  (_root_.BtcLean.Script.Interpreter.codeSeparatorPosition
                     ⟨pk :: num :: sig :: rest, a, c, o, p, cs, w - 50⟩) hs h32
                 simp only [h32, ↓reduceIte, decide_true, Bool.true_and, hsch, SigOps.schnorrOutcome]
                 cases hpar : parseTaprootSigAndPubKey ops pk sig with
@@ -117,10 +117,10 @@ theorem checkSigAdd_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : Ex
                 | ok r =>
                   obtain ⟨body, ht⟩ := r
                   have hpos : SigEnv.codeSepPos ⟨rest, a, c, o, p, cs, w - 50⟩ =
-                      _root_.BtcVerified.Script.Interpreter.codeSeparatorPosition
+                      _root_.BtcLean.Script.Interpreter.codeSeparatorPosition
                         ⟨pk :: num :: sig :: rest, a, c, o, p, cs, w - 50⟩ := rfl
                   cases hT : ops.tapscriptSighash ht
-                      (_root_.BtcVerified.Script.Interpreter.codeSeparatorPosition
+                      (_root_.BtcLean.Script.Interpreter.codeSeparatorPosition
                         ⟨pk :: num :: sig :: rest, a, c, o, p, cs, w - 50⟩) with
                   | none =>
                     simp [SigVerifier.verify, hpos, hT, Agrees, bind, Except.bind]

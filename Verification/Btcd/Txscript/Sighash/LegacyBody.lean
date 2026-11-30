@@ -1,4 +1,4 @@
-import BtcVerified.Script.Sighash.Legacy
+import BtcLean.Script.Sighash.Legacy
 
 /-!
   # The transaction copy the legacy signature hash serializes
@@ -32,7 +32,7 @@ import BtcVerified.Script.Sighash.Legacy
 
 namespace Perennial.TxscriptSighash
 
-open BtcVerified BtcVerified.Script BtcVerified.Script.Sighash BtcVerified.Serialize
+open BtcLean BtcLean.Script BtcLean.Script.Sighash BtcLean.Serialize
 
 /-- `OP_CODESEPARATOR` reads as a one-byte token with no data. -/
 theorem read_codeSeparator (rest : List UInt8) :

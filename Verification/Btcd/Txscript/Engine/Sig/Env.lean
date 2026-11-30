@@ -45,7 +45,7 @@ namespace Perennial
 namespace TxscriptEngine
 namespace Sig
 
-open _root_.BtcVerified.Script (Context ExecState SigVersion)
+open _root_.BtcLean.Script (Context ExecState SigVersion)
 
 /-- The engine fields the signature opcodes read and never write (module
 header). -/
@@ -111,13 +111,13 @@ end SigEnv
 whenever the running script is the context's. -/
 theorem subScript_eq_scriptCode (env : SigEnv) (ctx : Context) (s : ExecState)
     (h : env.script = ctx.script) :
-    env.subScript s = _root_.BtcVerified.Script.Interpreter.scriptCode ctx s := by
-  simp [SigEnv.subScript, SigEnv.lastCodeSep, _root_.BtcVerified.Script.Interpreter.scriptCode, h]
+    env.subScript s = _root_.BtcLean.Script.Interpreter.scriptCode ctx s := by
+  simp [SigEnv.subScript, SigEnv.lastCodeSep, _root_.BtcLean.Script.Interpreter.scriptCode, h]
 
 /-- The taproot context's `codeSepPos` read through `ownCodeSep` is the Lean
 rule's code-separator position. -/
 theorem codeSepPos_eq_codeSeparatorPosition (s : ExecState) :
-    SigEnv.codeSepPos s = _root_.BtcVerified.Script.Interpreter.codeSeparatorPosition s := rfl
+    SigEnv.codeSepPos s = _root_.BtcLean.Script.Interpreter.codeSeparatorPosition s := rfl
 
 end Sig
 end TxscriptEngine

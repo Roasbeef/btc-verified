@@ -9,9 +9,9 @@ import Txscript.Engine.CondStack
   # The Engine representation predicate `ownEngine`
 
   This module is the contract every opcode-handler proof codes against. It
-  relates the fork's `Engine` struct (`engine.go:255-339`, commit f437783)
+  relates the fork's `Engine` struct (`engine.go:255-339`, commit 51ba396)
   to the Lean interpreter's fixed `Context` and mutable `ExecState`
-  (`BtcVerified/Script/Interpreter/{Context,ExecState}.lean`).
+  (`BtcLean/Script/Interpreter/{Context,ExecState}.lean`).
 
   ## Shape
 
@@ -123,7 +123,7 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8)
-open _root_.BtcVerified.Script (Context ExecState SigVersion CodeSeparator SignatureChecker)
+open _root_.BtcLean.Script (Context ExecState SigVersion CodeSeparator SignatureChecker)
 
 namespace TxscriptEngine
 

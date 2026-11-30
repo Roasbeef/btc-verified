@@ -26,7 +26,7 @@ open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8 ScriptCryptoContracts wpECDSASignatureParses)
 open TxscriptSighash (ownPrevOuts allPrevOuts ownTxSigHashes hasV0Inputs isP2WPKHProgram
   witnessScriptCode SighashContracts)
-open _root_.BtcVerified.Script (ExecState)
+open _root_.BtcLean.Script (ExecState)
 
 namespace TxscriptEngine
 namespace Sig
@@ -108,7 +108,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0_minimal
     [FuncUnfold bytes.Equal [] bytes.Equal.impl] (D : SigDeps GF) (C : ScriptCryptoContracts GF)
     (K : SighashContracts GF) (ops : SigOps)
     (vm opp : Loc) (dataSl : GoSlice) (m : EngineMode) (s : ExecState) (v : SigView)
-    (tx : _root_.BtcVerified.Tx) (spent : List _root_.BtcVerified.TxOut) (lcs nops : w64)
+    (tx : _root_.BtcLean.Tx) (spent : List _root_.BtcLean.TxOut) (lcs nops : w64)
     (htap : m.taprootCtx = null) (hprog : m.witnessProgram ≠ slice.nil)
     (hwv : m.witnessVersion = W64 0)
     (hpol : PolicyOffMinimal m.flags) (hsi : 0 ≤ sint.Z m.scriptIdx)
@@ -117,17 +117,17 @@ theorem wpOpcodeCheckMultiSigWitnessV0_minimal
     (hp2wpkh : isP2WPKHProgram (v.scriptBytes.drop (SigEnv.lastCodeSep s)) = false)
     (hnops : sint.Z nops = (s.opCount : Int)) (hopc : s.opCount < 2 ^ 62)
     (hidx : 0 ≤ sint.Z v.txIdx) (hidx2 : (sint.Z v.txIdx).toNat < tx.body.inputs.val.length)
-    (outs : List (Option _root_.BtcVerified.TxOut))
+    (outs : List (Option _root_.BtcLean.TxOut))
     (houts : v.hashCache = null → outs = allPrevOuts spent)
     (hspent : spent.length = tx.body.inputs.val.length)
     (hv0in : hasV0Inputs tx.body spent = true)
     (hsmall : s.stack.length < 2 ^ 30)
-    (hP : ∀ pk, ops.ecdsaPubKeyParses pk = (_root_.BtcVerified.Secp256k1.parseSec1 pk).isSome)
+    (hP : ∀ pk, ops.ecdsaPubKeyParses pk = (_root_.BtcLean.Secp256k1.parseSec1 pk).isSome)
     (hS : ops.ecdsaSignatureParses = laxSignatureParses)
     (hV : ∀ pk sig hash, ops.ecdsaVerify pk sig hash =
-      _root_.BtcVerified.Secp256k1.Ecdsa.verifyEncoded false pk sig hash)
+      _root_.BtcLean.Secp256k1.Ecdsa.verifyEncoded false pk sig hash)
     (hW : ∀ code ht, ops.witnessV0Sighash code ht =
-      some (_root_.BtcVerified.Script.Sighash.witnessV0 code (UInt64.ofBitVec v.inputAmount) tx
+      some (_root_.BtcLean.Script.Sighash.witnessV0 code (UInt64.ofBitVec v.inputAmount) tx
         (sint.Z v.txIdx).toNat ht).bytes) :
     {{ (ownMode vm m ∗ ownDStack vm m s.stack ∗ engineField go!"lastCodeSep" vm ↦ lcs ∗
         engineField go!"numOps" vm ↦ nops ∗
@@ -172,7 +172,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0_minimal
   simp only [List.map_cons, TxscriptCrypto.toU8_ofU8]
   icases Hpost with ⟨%Hres, Hd⟩
   simp only at hR
-  cases hread : _root_.BtcVerified.Script.ScriptNum.read m.dstackMinimal 4 top with
+  cases hread : _root_.BtcLean.Script.ScriptNum.read m.dstackMinimal 4 top with
   | none =>
     rw [hread] at Hres hR
     obtain ⟨rfl, Herr⟩ := Hres
@@ -187,7 +187,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0_minimal
   | some k =>
   rw [hread] at Hres hR
   obtain ⟨rfl, Hk⟩ := Hres
-  have hk := _root_.BtcVerified.Script.ScriptNum.abs_lt_of_read_eq_some hread
+  have hk := _root_.BtcLean.Script.ScriptNum.abs_lt_of_read_eq_some hread
   simp only [clampInt32_of_abs_lt (by simpa using hk)] at hR
   wp_auto
   wp_apply wpPtrInt32 numKeys_ptr n $$ [$numKeys] as %r ⟨numKeys, %Hr⟩
@@ -340,7 +340,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0_minimal
   simp only [List.map_cons, TxscriptCrypto.toU8_ofU8]
   icases Hpost with ⟨%Hres, Hd⟩
   simp only [hd1] at hR
-  cases hread2 : _root_.BtcVerified.Script.ScriptNum.read m.dstackMinimal 4 sc with
+  cases hread2 : _root_.BtcLean.Script.ScriptNum.read m.dstackMinimal 4 sc with
   | none =>
     rw [hread2] at Hres hR
     obtain ⟨rfl, Herr⟩ := Hres
@@ -355,7 +355,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0_minimal
   | some ms =>
   rw [hread2] at Hres hR
   obtain ⟨rfl, Hms⟩ := Hres
-  have hm := _root_.BtcVerified.Script.ScriptNum.abs_lt_of_read_eq_some hread2
+  have hm := _root_.BtcLean.Script.ScriptNum.abs_lt_of_read_eq_some hread2
   simp only [clampInt32_of_abs_lt (by simpa using hm)] at hR
   wp_auto
   wp_apply wpPtrInt32 numSigs_ptr n2 $$ [$numSigs] as %r2 ⟨numSigs, %Hr2⟩
@@ -816,7 +816,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0_minimal
     on_goal 1 => iexact Hpk
     iintro -
     rw [TxscriptCrypto.toU8_ofU8]
-    cases hk : (_root_.BtcVerified.Secp256k1.parseSec1 pk).isSome
+    cases hk : (_root_.BtcLean.Secp256k1.parseSec1 pk).isSome
     · -- The key does not parse: try the next key.
       rw [hk] at hM
       simp only [Bool.not_false, ↓reduceIte] at hM
@@ -867,7 +867,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0_minimal
     imod ownSlice_persist $$ Hh with #Hh
     wp_auto
     rw [hwcode]
-    have hlen : (ofU8 (_root_.BtcVerified.Script.Sighash.witnessV0 code
+    have hlen : (ofU8 (_root_.BtcLean.Script.Sighash.witnessV0 code
         (UInt64.ofBitVec v.inputAmount) tx (sint.Z v.txIdx).toNat
         (UInt32.ofBitVec (W32 (uint.Z glast)))).bytes).length = 32 := by
       simp
@@ -879,17 +879,17 @@ theorem wpOpcodeCheckMultiSigWitnessV0_minimal
     iintro -
     rw [hW] at hM
     simp only at hM
-    have hval : _root_.BtcVerified.Secp256k1.Ecdsa.verifyEncoded false (toU8 (ofU8 pk))
-        (toU8 ginit) (toU8 (ofU8 (_root_.BtcVerified.Script.Sighash.witnessV0 code
+    have hval : _root_.BtcLean.Secp256k1.Ecdsa.verifyEncoded false (toU8 (ofU8 pk))
+        (toU8 ginit) (toU8 (ofU8 (_root_.BtcLean.Script.Sighash.witnessV0 code
           (UInt64.ofBitVec v.inputAmount) tx (sint.Z v.txIdx).toNat
           (UInt32.ofBitVec (W32 (uint.Z glast)))).bytes)) =
         ops.ecdsaVerify pk (toU8 ginit)
-          (_root_.BtcVerified.Script.Sighash.witnessV0 code (UInt64.ofBitVec v.inputAmount) tx
+          (_root_.BtcLean.Script.Sighash.witnessV0 code (UInt64.ofBitVec v.inputAmount) tx
             (sint.Z v.txIdx).toNat (UInt8.ofBitVec glast).toUInt32).bytes := by
       rw [hV, ofBitVec_W32_uint]; simp only [TxscriptCrypto.toU8_ofU8]
     rw [hval]
     cases hvv : ops.ecdsaVerify pk (toU8 ginit)
-        (_root_.BtcVerified.Script.Sighash.witnessV0 code (UInt64.ofBitVec v.inputAmount) tx
+        (_root_.BtcLean.Script.Sighash.witnessV0 code (UInt64.ofBitVec v.inputAmount) tx
           (sint.Z v.txIdx).toNat (UInt8.ofBitVec glast).toUInt32).bytes
     · -- No match: the next key, same signature.
       rw [hvv] at hM

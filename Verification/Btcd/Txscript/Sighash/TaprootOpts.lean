@@ -45,7 +45,7 @@ open github_com.btcsuite.btcd
 namespace TxscriptSighash
 noncomputable section
 
-open TxscriptCrypto _root_.BtcVerified _root_.BtcVerified.Serialize
+open TxscriptCrypto _root_.BtcLean _root_.BtcLean.Serialize
 
 /-- The Lean view of the Taproot signature-hash options: the annex, with its
 leading `0x50`, if the input has one, and the BIP342 extension for a

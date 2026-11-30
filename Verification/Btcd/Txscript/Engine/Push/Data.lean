@@ -43,8 +43,8 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8 toU8_ofU8 ofU8_toU8)
-open _root_.BtcVerified.Script (Context ExecState Opcode ScriptError)
-open _root_.BtcVerified.Script.Interpreter (execute push)
+open _root_.BtcLean.Script (Context ExecState Opcode ScriptError)
+open _root_.BtcLean.Script.Interpreter (execute push)
 
 namespace TxscriptEngine
 
@@ -147,7 +147,7 @@ variable [txscript.v2.scriptNum.TypeAssumptions]
 theorem stackHandler_opcode1Negate
     [FuncUnfold txscript.v2.opcode1Negate [] txscript.v2.opcode1Negate.impl] :
     StackHandlerData (GF := GF) (fun _ => True) txscript.v2.opcode1Negate (fun _ _ => True)
-      (fun _ _ => pushStack (_root_.BtcVerified.Script.ScriptNum.encode (-1))) := by
+      (fun _ _ => pushStack (_root_.BtcLean.Script.ScriptNum.encode (-1))) := by
   intro vm opp dataSl minimal st value name data _ _ _
   wp_start as ⟨Hd, #Hop, #Hdata⟩
   wp_auto
@@ -182,7 +182,7 @@ theorem stackHandler_opcodeN [FuncUnfold txscript.v2.opcodeN [] txscript.v2.opco
     StackHandlerData (GF := GF) (fun _ => True) txscript.v2.opcodeN
       (fun v _ => 0x51 ≤ v.toNat ∧ v.toNat ≤ 0x60)
       (fun v _ =>
-        pushStack (_root_.BtcVerified.Script.ScriptNum.encode ((v.toNat : Int) - 0x50))) := by
+        pushStack (_root_.BtcLean.Script.ScriptNum.encode ((v.toNat : Int) - 0x50))) := by
   intro vm opp dataSl minimal st value name data _ hv _
   wp_start as ⟨Hd, #Hop, #Hdata⟩
   unfold ownOpcode

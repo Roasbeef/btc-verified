@@ -3,7 +3,7 @@ import Tests.ScriptInterpreter.CoreHarness
 /-!
   # Script interpreter tests
 
-  Two kinds of checks on `BtcVerified.Script.eval`, all run at build time:
+  Two kinds of checks on `BtcLean.Script.eval`, all run at build time:
 
   1. Hand-written cases for each opcode family and each resource limit,
      including the signature opcodes through small test checkers, the
@@ -22,7 +22,7 @@ import Tests.ScriptInterpreter.CoreHarness
 
 namespace Tests.ScriptInterpreter
 
-open BtcVerified.Script
+open BtcLean.Script
 
 set_option linter.hashCommand false
 

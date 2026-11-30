@@ -1,4 +1,4 @@
-import BtcVerified.Script.OpSuccess
+import BtcLean.Script.OpSuccess
 import Lean.Data.Json
 
 /-!
@@ -8,7 +8,7 @@ import Lean.Data.Json
   btcd implementation. Evaluate the actual Lean scanner on each script.
 -/
 
-open BtcVerified.Script
+open BtcLean.Script
 
 private structure Comparison where
   name : String

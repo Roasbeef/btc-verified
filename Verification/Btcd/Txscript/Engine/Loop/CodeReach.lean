@@ -1,4 +1,4 @@
-import BtcVerified.Script.Interpreter.FindAndDelete
+import BtcLean.Script.Interpreter.FindAndDelete
 import Txscript.Engine.Loop.RuleBounds
 import Txscript.Tokenizer.Iterate
 import Mathlib.Logic.Relation
@@ -47,9 +47,9 @@ import Mathlib.Logic.Relation
 -/
 
 namespace Perennial.TxscriptEngine
-open BtcVerified.Script
-open BtcVerified.Script.Interpreter
-open BtcVerified.Serialize
+open BtcLean.Script
+open BtcLean.Script.Interpreter
+open BtcLean.Serialize
 
 /-- `y` is what `Token.read` leaves after one token of `x`. -/
 def ReadStep (x y : List UInt8) : Prop :=

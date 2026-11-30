@@ -1,3 +1,3 @@
-module btc-verified/verification/btcd/riscv
+module btclean/verification/btcd/riscv
 
 go 1.22

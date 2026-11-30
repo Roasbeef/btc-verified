@@ -21,7 +21,7 @@ import Txscript.Tokenizer.Next
     truncated push.
 -/
 
-namespace BtcVerified.Script
+namespace BtcLean.Script
 
 /-- Read a whole script as tokens, or `none` at the first truncated push. -/
 def Token.tokenize : List UInt8 → Option (List Token)
@@ -42,10 +42,10 @@ theorem Token.tokenize_cons (op : UInt8) (tail : List UInt8) :
   rw [Token.tokenize]
   split <;> simp_all
 
-end BtcVerified.Script
+end BtcLean.Script
 
 namespace Perennial.TxscriptTokenizer
-open BtcVerified.Script
+open BtcLean.Script
 
 /-- The tokenizer's unconsumed suffix as Lean bytes. -/
 def TokenizerState.rest (st : TokenizerState) : List UInt8 := st.remaining.map UInt8.ofBitVec

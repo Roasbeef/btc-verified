@@ -5,7 +5,7 @@ import Txscript.Sighash.NewTxSigHashes
   # `Verify` of the witness v0 ECDSA verifier
 
   The call chain of `sigVerifier.Verify()` on a verifier of kind
-  `sigVerifierSegwitV0` (`2`, `sigvalidate.go`, commit `bfb9708`):
+  `sigVerifierSegwitV0` (`2`, `sigvalidate.go`, commit `adf3176`):
 
   * `baseSigVerifier.verifySegwitV0()` takes the hash cache `vm.hashCache`
     when it is set and builds one with `newTxSigHashes(&vm.tx, vm.prevOuts)`
@@ -39,11 +39,11 @@ namespace Sig
 
 /-- The Lean result of the witness v0 verifier: ECDSA over the BIP143 sighash
 of `witnessScriptCode` of the script code, and no signature match. -/
-noncomputable def segwitResult [GooseExts] (pk sig sub : List w8) (tx : _root_.BtcVerified.Tx)
+noncomputable def segwitResult [GooseExts] (pk sig sub : List w8) (tx : _root_.BtcLean.Tx)
     (idx : Nat) (amt : UInt64) (ht : UInt32) : txscript.v2.verifyResult :=
   txscript.v2.verifyResult.mk
-    (_root_.BtcVerified.Secp256k1.Ecdsa.verifyEncoded false (toU8 pk) (toU8 sig)
-      (_root_.BtcVerified.Script.Sighash.witnessV0 (witnessScriptCode sub) amt tx idx ht).bytes)
+    (_root_.BtcLean.Secp256k1.Ecdsa.verifyEncoded false (toU8 pk) (toU8 sig)
+      (_root_.BtcLean.Script.Sighash.witnessV0 (witnessScriptCode sub) amt tx idx ht).bytes)
     false
 
 section
@@ -88,13 +88,13 @@ local notation "engineField" => structFieldRef txscript.v2.Engine
 
 /-- The hash cache field read by `verifySegwitV0`: `nil`, or a cache built for
 the represented transaction and spent outputs. -/
-noncomputable def ownHashCache (hc : Loc) (tx : _root_.BtcVerified.Tx)
-    (spent : List _root_.BtcVerified.TxOut) : IProp GF :=
+noncomputable def ownHashCache (hc : Loc) (tx : _root_.BtcLean.Tx)
+    (spent : List _root_.BtcLean.TxOut) : IProp GF :=
   iprop(if hc = null then True else ownTxSigHashes hc tx spent)
 
 /-- `ownHashCache` is persistent. -/
-instance ownHashCache_persistent (hc : Loc) (tx : _root_.BtcVerified.Tx)
-    (spent : List _root_.BtcVerified.TxOut) : Persistent (ownHashCache (GF := GF) hc tx spent) := by
+instance ownHashCache_persistent (hc : Loc) (tx : _root_.BtcLean.Tx)
+    (spent : List _root_.BtcLean.TxOut) : Persistent (ownHashCache (GF := GF) hc tx spent) := by
   unfold ownHashCache
   by_cases h : hc = null <;> simp only [h, ↓reduceIte] <;> infer_instance
 
@@ -107,8 +107,8 @@ theorem wpVerifySegwitV0
     [FuncUnfold bytes.Equal [] bytes.Equal.impl] (D : SigDeps GF) (C : ScriptCryptoContracts GF)
     (K : SighashContracts GF) (bp : Loc) (b : txscript.v2.baseSigVerifier)
     (vm : Loc) (pkSl sigSl : GoSlice) (ht : UInt32) (pk sig sub : List w8)
-    (tx : _root_.BtcVerified.Tx) (spent : List _root_.BtcVerified.TxOut) (idx amt : w64)
-    (sc hc : Loc) (po : GoSlice) (outs : List (Option _root_.BtcVerified.TxOut))
+    (tx : _root_.BtcLean.Tx) (spent : List _root_.BtcLean.TxOut) (idx amt : w64)
+    (sc hc : Loc) (po : GoSlice) (outs : List (Option _root_.BtcLean.TxOut))
     (houts : hc = null → outs = allPrevOuts spent)
     (hspent : spent.length = tx.body.inputs.val.length)
     (hv0 : hasV0Inputs tx.body spent = true)
@@ -158,7 +158,7 @@ theorem wpVerifySegwitV0
   subst Herr0
   imod ownSlice_persist $$ Hr with #Hr
   wp_auto
-  have hlen : (ofU8 (_root_.BtcVerified.Script.Sighash.witnessV0 (witnessScriptCode sub)
+  have hlen : (ofU8 (_root_.BtcLean.Script.Sighash.witnessV0 (witnessScriptCode sub)
       (UInt64.ofBitVec amt) tx (sint.Z idx).toNat (UInt32.ofBitVec b.hashType')).bytes).length =
       32 := by
     simp
@@ -183,8 +183,8 @@ theorem wpVerifyWitnessV0 [txscript.v2.sigVerifier.TypeAssumptions]
     [FuncUnfold bytes.Equal [] bytes.Equal.impl] (D : SigDeps GF) (C : ScriptCryptoContracts GF)
     (K : SighashContracts GF) (l : Loc) (v : txscript.v2.sigVerifier) (hk : v.kind' = W8 2)
     (vm : Loc) (pkSl sigSl : GoSlice) (ht : UInt32) (pk sig sub : List w8)
-    (tx : _root_.BtcVerified.Tx) (spent : List _root_.BtcVerified.TxOut) (idx amt : w64)
-    (sc hc : Loc) (po : GoSlice) (outs : List (Option _root_.BtcVerified.TxOut))
+    (tx : _root_.BtcLean.Tx) (spent : List _root_.BtcLean.TxOut) (idx amt : w64)
+    (sc hc : Loc) (po : GoSlice) (outs : List (Option _root_.BtcLean.TxOut))
     (houts : hc = null → outs = allPrevOuts spent)
     (hspent : spent.length = tx.body.inputs.val.length)
     (hv0 : hasV0Inputs tx.body spent = true)

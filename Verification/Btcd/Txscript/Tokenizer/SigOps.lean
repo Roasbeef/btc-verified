@@ -20,7 +20,7 @@ import Txscript.Tokenizer.OpSuccess
     script.
 -/
 
-namespace BtcVerified.Script
+namespace BtcLean.Script
 
 /-- The signature operations one opcode counts, given the opcode before it:
 one for `OP_CHECKSIG(VERIFY)`; for `OP_CHECKMULTISIG(VERIFY)` the key count of
@@ -58,10 +58,10 @@ theorem Token.sigOpsFrom_cons (precise : Bool) (prev : UInt8) (acc : Nat) (op : 
   rw [Token.sigOpsFrom]
   split <;> simp_all
 
-end BtcVerified.Script
+end BtcLean.Script
 
 namespace Perennial.TxscriptTokenizer
-open BtcVerified.Script
+open BtcLean.Script
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 

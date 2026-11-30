@@ -1,11 +1,11 @@
-import BtcVerified.Script.OpSuccess
+import BtcLean.Script.OpSuccess
 import Perennial.Std.LittleEndian
 
 /-!
   # The fork's opcode tables against the Lean tokenizer
 
   The fork's tokenizer looks up each opcode byte in two fixed 256-entry
-  tables of `txscript/opcode.go` at f437783:
+  tables of `txscript/opcode.go` at 51ba396:
 
   * `opcodeArray[b].length` is the opcode's encoded length metadata: `1` for
     an opcode without a payload, `n + 1` for `OP_DATA_n` (`n` from 1 to 75),
@@ -37,7 +37,7 @@ import Perennial.Std.LittleEndian
 namespace Perennial.TxscriptTokenizer
 
 /-- `opcodeArray[b].length` for `b` from 0 to 255, transcribed from the
-fork's `txscript/opcode.go` (f437783, lines 304-581). -/
+fork's `txscript/opcode.go` (51ba396, lines 304-581). -/
 def opcodeLengths : List Int := [
   1, 2, 3, 4, 5, 6, 7, 8,
   9, 10, 11, 12, 13, 14, 15, 16,
@@ -74,7 +74,7 @@ def opcodeLengths : List Int := [
 ]
 
 /-- `successOpcodes[b]` for `b` from 0 to 255, transcribed from the fork's
-`txscript/opcode.go` (f437783, lines 613-702). -/
+`txscript/opcode.go` (51ba396, lines 613-702). -/
 def successOpcodeTable : List Bool := [
   false, false, false, false, false, false, false, false,
   false, false, false, false, false, false, false, false,
@@ -132,10 +132,10 @@ theorem opcodeLength_cases :
 set_option maxRecDepth 100000 in
 /-- The fork's `successOpcodes` table is the BIP342 OP_SUCCESSx set. -/
 theorem successOpcodeTable_eq : ∀ i, i < 256 →
-    successOpcodeTable.getD i false = BtcVerified.Script.isOpSuccess (UInt8.ofNat i) := by
+    successOpcodeTable.getD i false = BtcLean.Script.isOpSuccess (UInt8.ofNat i) := by
   decide +kernel
 
-open BtcVerified.Script in
+open BtcLean.Script in
 /-- For every opcode byte, the table's `length` metadata determines the Lean
 rule's two length functions: a negative `length` is minus the width of the
 length field and leaves no direct push length; otherwise there is no length
@@ -165,7 +165,7 @@ theorem opcodeLength_token (b : UInt8) :
     have : b = UInt8.ofNat b.toNat := by simp
     rw [this, h0]; decide
 
-open BtcVerified.Script BtcVerified.Serialize
+open BtcLean.Script BtcLean.Serialize
 
 /-- Decoding a `k`-byte little-endian field from machine bytes fails exactly
 when fewer than `k` bytes remain, and otherwise yields the value

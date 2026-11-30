@@ -33,7 +33,7 @@ private def largeTransaction (totalSize : Nat) : ByteArray :=
     ++ ByteArray.mk #[0, 0, 0, 0, 0]            -- output index 0; empty scriptSig
     ++ ByteArray.mk #[0xff, 0xff, 0xff, 0xff, 1] -- final sequence; one output
     ++ ByteArray.mk #[1, 0, 0, 0, 0, 0, 0, 0]   -- one satoshi
-    ++ BtcVerified.Packed.pushCompactSize (UInt64.ofNat scriptSize) ByteArray.empty
+    ++ BtcLean.Packed.pushCompactSize (UInt64.ofNat scriptSize) ByteArray.empty
     ++ filled scriptSize 0                      -- scriptPubKey bytes
     ++ ByteArray.mk #[0, 0, 0, 0]               -- locktime 0
 

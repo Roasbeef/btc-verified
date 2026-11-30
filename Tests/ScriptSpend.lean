@@ -39,7 +39,7 @@ import Tests.ScriptSpend.AssetVectors
 
 namespace Tests.ScriptSpend
 
-open BtcVerified BtcVerified.Script Tests.ScriptInterpreter
+open BtcLean BtcLean.Script Tests.ScriptInterpreter
 
 set_option linter.hashCommand false
 

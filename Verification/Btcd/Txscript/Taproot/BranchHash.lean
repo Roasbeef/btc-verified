@@ -27,8 +27,8 @@ open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 
 namespace TxscriptTaproot
 
-open TxscriptCrypto _root_.BtcVerified _root_.BtcVerified.Secp256k1
-open _root_.BtcVerified.Btcd.ScriptCrypto
+open TxscriptCrypto _root_.BtcLean _root_.BtcLean.Secp256k1
+open _root_.BtcLean.Btcd.ScriptCrypto
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]

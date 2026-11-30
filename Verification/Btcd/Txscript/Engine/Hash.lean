@@ -30,8 +30,8 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8 toU8_ofU8 ofU8_toU8 ScriptCryptoContracts)
-open _root_.BtcVerified.Script (Context ExecState Opcode ScriptError)
-open _root_.BtcVerified.Script.Interpreter (execute hashTop)
+open _root_.BtcLean.Script (Context ExecState Opcode ScriptError)
+open _root_.BtcLean.Script.Interpreter (execute hashTop)
 
 namespace TxscriptEngine
 
@@ -50,7 +50,7 @@ attribute [-instance] go.SliceSemantics.composite_literal_slice
 theorem stackHandler_opcodeSha256 (C : ScriptCryptoContracts GF)
     [FuncUnfold txscript.v2.opcodeSha256 [] txscript.v2.opcodeSha256.impl] :
     StackHandler (GF := GF) (fun _ => True) txscript.v2.opcodeSha256
-      (hashStack _root_.BtcVerified.Sha256.sha256) := by
+      (hashStack _root_.BtcLean.Sha256.sha256) := by
   intro vm opp dataSl minimal st value name data _ hsmall
   wp_start as ⟨Hd, #Hop, #Hdata⟩
   wp_auto
@@ -77,7 +77,7 @@ theorem stackHandler_opcodeSha256 (C : ScriptCryptoContracts GF)
     rw [toU8_ofU8]
     -- `hash[:]` is a slice over the local array holding the digest.
     ihave Hsl := slice_array (GF := GF) hash_ptr _ _
-      (by simp [_root_.BtcVerified.Sha256.sha256_length]) $$ hash
+      (by simp [_root_.BtcLean.Sha256.sha256_length]) $$ hash
     rw [show slice.mk (arrayIndexRef w8 (sint.Z (W64 0)) hash_ptr) (W64 32 - W64 0)
         (W64 32 - W64 0) = slice.mk hash_ptr (W64 32) (W64 32) by
       rw [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0]; rfl]

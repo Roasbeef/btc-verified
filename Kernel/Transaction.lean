@@ -1,5 +1,5 @@
-import BtcVerified.Consensus.CoinbaseStateless
-import BtcVerified.Transaction.Txid
+import BtcLean.Consensus.CoinbaseStateless
+import BtcLean.Transaction.Txid
 /-!
   # Lean transaction kernel boundary
 
@@ -51,9 +51,9 @@ import BtcVerified.Transaction.Txid
     raw bytes.
 -/
 
-namespace BtcVerified.Kernel
+namespace BtcLean.Kernel
 
-open BtcVerified.Packed BtcVerified.Serialize
+open BtcLean.Packed BtcLean.Serialize
 
 /-- Core's inclusive bound on a CompactSize-encoded container length:
 `0x02000000` (33,554,432), counted in bytes for byte strings or elements for
@@ -341,4 +341,4 @@ theorem txid_eq_txid (tx : Tx) :
   simp only [txid, hash, encodeStripped, Tx.txid, TxBody.txid,
     PackedCodec.toList_encode]
 
-end BtcVerified.Kernel
+end BtcLean.Kernel

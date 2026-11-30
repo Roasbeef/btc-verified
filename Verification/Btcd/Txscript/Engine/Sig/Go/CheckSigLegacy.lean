@@ -7,7 +7,7 @@ import Txscript.Engine.Compare
   # `opcodeCheckSig` in a legacy script returns the Go-order model
 
   `wpOpcodeCheckSigLegacy`: with no witness program and no taproot context,
-  the translated `opcodeCheckSig` (`opcode.go`, commit `bfb9708`) on a data
+  the translated `opcodeCheckSig` (`opcode.go`, commit `adf3176`) on a data
   stack holding `s.stack` returns nil exactly when the Go-order model
   `Sig.checkSig ops env s` succeeds, and then the data stack holds the model's
   new stack; otherwise a non-nil error. `ops` is any instantiation whose
@@ -31,7 +31,7 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8 ScriptCryptoContracts)
-open _root_.BtcVerified.Script (ExecState)
+open _root_.BtcLean.Script (ExecState)
 
 namespace TxscriptEngine
 namespace Sig
@@ -126,19 +126,19 @@ theorem wpOpcodeCheckSigLegacy
     [FuncUnfold txscript.v2.opcodeCheckSig [] txscript.v2.opcodeCheckSig.impl]
     (D : SigDeps GF) (C : ScriptCryptoContracts GF) (ops : SigOps)
     (vm opp : Loc) (dataSl : GoSlice) (m : EngineMode) (s : ExecState) (v : SigView)
-    (tx : _root_.BtcVerified.Tx) (lcs : w64)
+    (tx : _root_.BtcLean.Tx) (lcs : w64)
     (htap : m.taprootCtx = null) (hprog : m.witnessProgram = slice.nil)
     (hpol : PolicyOff m.flags) (hsi : 0 ≤ sint.Z m.scriptIdx)
     (hlcs : sint.Z lcs = (SigEnv.lastCodeSep s : Int))
     (hlcs2 : SigEnv.lastCodeSep s ≤ v.scriptBytes.length)
     (hidx : 0 ≤ sint.Z v.txIdx) (hidx2 : (sint.Z v.txIdx).toNat < tx.body.inputs.val.length)
     (hsmall : s.stack.length < 2 ^ 30)
-    (hP : ∀ pk, ops.ecdsaPubKeyParses pk = (_root_.BtcVerified.Secp256k1.parseSec1 pk).isSome)
+    (hP : ∀ pk, ops.ecdsaPubKeyParses pk = (_root_.BtcLean.Secp256k1.parseSec1 pk).isSome)
     (hS : ops.ecdsaSignatureParses = laxSignatureParses)
     (hV : ∀ pk sig hash, ops.ecdsaVerify pk sig hash =
-      _root_.BtcVerified.Secp256k1.Ecdsa.verifyEncoded false pk sig hash)
+      _root_.BtcLean.Secp256k1.Ecdsa.verifyEncoded false pk sig hash)
     (hL : ∀ code ht, ops.legacySighash code ht =
-      (_root_.BtcVerified.Script.Sighash.legacy code tx (sint.Z v.txIdx).toNat ht).bytes) :
+      (_root_.BtcLean.Script.Sighash.legacy code tx (sint.Z v.txIdx).toNat ht).bytes) :
     {{ (ownMode vm m ∗ ownDStack vm m s.stack ∗ engineField go!"lastCodeSep" vm ↦ lcs ∗
         ownSigView vm m v ∗ engineField go!"scripts" vm ↦ v.scripts ∗
         TxscriptSighash.ownMsgTx (structFieldRef txscript.v2.Engine go!"tx" vm) tx ∗
@@ -316,11 +316,11 @@ theorem wpOpcodeCheckSigLegacy
       wp_apply wpHasFlag vm m.flags (W32 1048576) $$ [$Hf] as Hf
       rw [hcsc]
       wp_auto
-      generalize hval : _root_.BtcVerified.Secp256k1.Ecdsa.verifyEncoded false (toU8 (ofU8 pk))
+      generalize hval : _root_.BtcLean.Secp256k1.Ecdsa.verifyEncoded false (toU8 (ofU8 pk))
         (toU8 (ofU8 (b0 :: sigt)).dropLast)
-        (_root_.BtcVerified.Script.Sighash.legacy
-          (_root_.BtcVerified.Script.findAndDelete (toU8 (List.drop (sint.Z lcs).toNat v.scriptBytes))
-            (_root_.BtcVerified.Script.pushEncoding (toU8 (ofU8 (b0 :: sigt)))))
+        (_root_.BtcLean.Script.Sighash.legacy
+          (_root_.BtcLean.Script.findAndDelete (toU8 (List.drop (sint.Z lcs).toNat v.scriptBytes))
+            (_root_.BtcLean.Script.pushEncoding (toU8 (ofU8 (b0 :: sigt)))))
           tx (sint.Z v.txIdx).toNat h).bytes = val
       have hvalid : ops.ecdsaVerify pk (b0 :: sigt).dropLast
           (ops.legacySighash (removeSignature (env.subScript

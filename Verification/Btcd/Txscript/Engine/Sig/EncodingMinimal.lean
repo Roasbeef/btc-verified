@@ -26,7 +26,7 @@ theorem checkSignatureEncoding_of_policyOffMinimal {flags : BitVec 32}
     (hpol : PolicyOffMinimal flags) (sig : List UInt8) (h : UInt8) :
     checkSignatureEncoding flags sig =
       if hasFlagBit flags flagDERSignatures &&
-          !_root_.BtcVerified.Script.isValidSignatureEncoding (sig ++ [h]) then .error .sigDer
+          !_root_.BtcLean.Script.isValidSignatureEncoding (sig ++ [h]) then .error .sigDer
       else .ok () := by
   have hlow : hasFlagBit flags flagLowS = false := hpol _ (by decide)
   have hstrict : hasFlagBit flags flagStrictEncoding = false := hpol _ (by decide)
@@ -34,7 +34,7 @@ theorem checkSignatureEncoding_of_policyOffMinimal {flags : BitVec 32}
   · rw [checkSignatureEncoding_of_gate_off sig hder hlow hstrict]
     rfl
   · rw [checkSignatureEncoding_eq flags sig h hlow (.inl hder)]
-    cases _root_.BtcVerified.Script.isValidSignatureEncoding (sig ++ [h]) <;> rfl
+    cases _root_.BtcLean.Script.isValidSignatureEncoding (sig ++ [h]) <;> rfl
 
 /-- Under `PolicyOffMinimal`, `checkHashTypeEncoding` succeeds. -/
 theorem checkHashTypeEncoding_of_policyOffMinimal {flags : BitVec 32}

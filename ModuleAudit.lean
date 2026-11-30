@@ -7,7 +7,7 @@ import Lean
   *live*. It walks `Lean.Environment` and enforces the module discipline
   AGENTS.md states in prose:
 
-  1. **One type per module** — a `BtcVerified` module declares at most one
+  1. **One type per module** — a `BtcLean` module declares at most one
      `structure`/`inductive`. Sum-type arm-record clusters may be
      allowlisted in `armRecordClusters` (none today).
   2. **Instances live with their type** — an `instance` of a class this
@@ -38,7 +38,7 @@ structure Policy where
   armRecordClusters : List Name := []
 
 /-- The library the production audit applies to. -/
-def libraryPrefix : Name := `BtcVerified
+def libraryPrefix : Name := `BtcLean
 
 /-- Rule-1 allowlist: modules permitted more than one type because they
 hold a sum type's arm records that never appear in an outside signature.
@@ -46,8 +46,8 @@ Empty today — `SegwitInput` appears in `Tx`'s signature, so it earns its
 own module rather than an entry here. -/
 def armRecordClusters : List Name := []
 
-/-- The production policy for `btc-verified`. -/
-def btcVerifiedPolicy : Policy where
+/-- The production policy for `btclean`. -/
+def btcLeanPolicy : Policy where
   libraryPrefix := libraryPrefix
   armRecordClusters := armRecordClusters
 

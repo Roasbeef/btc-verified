@@ -12,7 +12,7 @@ nix develop -c lake run kernel-conformance
 ```
 
 The build command fetches the required caches, builds the pinned Core and current
-btc-verified sources, and prepares the comparison harness. The first build needs
+btclean sources, and prepares the comparison harness. The first build needs
 network access for Nix, Lean caches, and pinned Core. Later builds reuse matching
 dependencies and build output.
 
@@ -136,7 +136,7 @@ These do not receive the harness's semantic-mismatch label. Logs identify the
 failing phase. The negative control's expected failures live separately under
 `negative*`, not in the ordinary failure directory.
 
-Coverage feedback comes from Core, the C driver and boundary, and btc-verified's
+Coverage feedback comes from Core, the C driver and boundary, and btclean's
 generated C. Lake compiles the latter into a separate instrumented build, leaving
 ordinary objects and dependency/runtime code untouched; the harness rejects a
 verified model object, boundary object, or library without SanitizerCoverage
@@ -159,6 +159,6 @@ paths. Repeating a matching build is an up-to-date check. Logs and the identity
 are in `.lake/conformance/build-logs/`.
 
 An existing clean pinned checkout may be supplied with
-`BTC_VERIFIED_CORE_SOURCE=/absolute/path`. It is never modified. Outside Nix,
+`BTCLEAN_CORE_SOURCE=/absolute/path`. It is never modified. Outside Nix,
 provide CMake, Ninja, Boost, and a Clang toolchain with libFuzzer;
 `FUZZ_CC` and `FUZZ_CXX` select its compilers. macOS additionally needs its SDK.

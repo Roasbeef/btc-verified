@@ -269,9 +269,9 @@ structure ExecHyps where
   ops : Sig.SigOps
   /-- The x-only key parse check is the rule's. -/
   schnorrPubKey : ∀ pk, ops.schnorrPubKeyParses pk =
-    (_root_.BtcVerified.Secp256k1.parseXOnly pk).isSome
+    (_root_.BtcLean.Secp256k1.parseXOnly pk).isSome
   /-- The signature parse check is the rule's. -/
-  schnorrSig : ops.schnorrSignatureParses = _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses
+  schnorrSig : ops.schnorrSignatureParses = _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses
 
 end
 

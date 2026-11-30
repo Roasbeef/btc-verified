@@ -1,4 +1,4 @@
-import BtcVerified.Script.Interpreter
+import BtcLean.Script.Interpreter
 import Tests.ScriptInterpreter.Assembler
 import Tests.ScriptInterpreter.CoreVectors
 
@@ -34,7 +34,7 @@ import Tests.ScriptInterpreter.CoreVectors
 
 namespace Tests.ScriptInterpreter
 
-open BtcVerified.Script
+open BtcLean.Script
 
 /-- Core's name for each interpreter error (`script_error.cpp`). -/
 def coreErrorName : ScriptError → String

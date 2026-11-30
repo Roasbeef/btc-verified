@@ -38,19 +38,19 @@ run_cmd do
       ``Perennial.TxscriptCrypto.tweakOutcome_iff_tweakPubKey,
       ``Perennial.TxscriptCrypto.sint_shiftLeft_8_add,
       ``Perennial.TxscriptCrypto.and_128_eq_zero_iff,
-      ``BtcVerified.Btcd.ScriptCrypto.verifyEncoded_false_eq,
-      ``BtcVerified.Btcd.ScriptCrypto.ecdsaSignatureParses_eq,
-      ``BtcVerified.Btcd.ScriptCrypto.scalarInRange_bytesOfNat,
-      ``BtcVerified.Btcd.ScriptCrypto.normalizeS_mem,
-      ``BtcVerified.Btcd.ScriptCrypto.laxValues_eq_of_digits,
-      ``BtcVerified.Btcd.ScriptCrypto.dropWhile_window_of_zeros,
-      ``BtcVerified.Btcd.ScriptCrypto.subtract_step,
-      ``BtcVerified.Btcd.ScriptCrypto.bytesOfNat_natOfBytes,
-      ``BtcVerified.Btcd.ScriptCrypto.tweakPubKey_eq_some_iff,
-      ``BtcVerified.Btcd.ScriptCrypto.schnorrSigParses_of_verify,
-      ``BtcVerified.Btcd.ScriptCrypto.parseXOnly_isSome_of_verify,
-      ``BtcVerified.Btcd.ScriptCrypto.groupOrderBytes_eq,
-      ``BtcVerified.Btcd.ScriptCrypto.halfOrderBytes_eq] do
+      ``BtcLean.Btcd.ScriptCrypto.verifyEncoded_false_eq,
+      ``BtcLean.Btcd.ScriptCrypto.ecdsaSignatureParses_eq,
+      ``BtcLean.Btcd.ScriptCrypto.scalarInRange_bytesOfNat,
+      ``BtcLean.Btcd.ScriptCrypto.normalizeS_mem,
+      ``BtcLean.Btcd.ScriptCrypto.laxValues_eq_of_digits,
+      ``BtcLean.Btcd.ScriptCrypto.dropWhile_window_of_zeros,
+      ``BtcLean.Btcd.ScriptCrypto.subtract_step,
+      ``BtcLean.Btcd.ScriptCrypto.bytesOfNat_natOfBytes,
+      ``BtcLean.Btcd.ScriptCrypto.tweakPubKey_eq_some_iff,
+      ``BtcLean.Btcd.ScriptCrypto.schnorrSigParses_of_verify,
+      ``BtcLean.Btcd.ScriptCrypto.parseXOnly_isSome_of_verify,
+      ``BtcLean.Btcd.ScriptCrypto.groupOrderBytes_eq,
+      ``BtcLean.Btcd.ScriptCrypto.halfOrderBytes_eq] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax => !allowed.contains ax
     unless extra.isEmpty do

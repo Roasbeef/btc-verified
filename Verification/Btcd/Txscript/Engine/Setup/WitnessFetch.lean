@@ -35,17 +35,17 @@ namespace Setup
 noncomputable section
 
 /-- `n` unresolved previous-output entries, with entry `k` replaced by `o`. -/
-def onlyLookup (n k : Nat) (o : Option _root_.BtcVerified.TxOut) :
-    List (Option _root_.BtcVerified.TxOut) :=
+def onlyLookup (n k : Nat) (o : Option _root_.BtcLean.TxOut) :
+    List (Option _root_.BtcLean.TxOut) :=
   (List.replicate n none).set k o
 
 /-- `onlyLookup n k o` has `n` entries. -/
-theorem onlyLookup_length (n k : Nat) (o : Option _root_.BtcVerified.TxOut) :
+theorem onlyLookup_length (n k : Nat) (o : Option _root_.BtcLean.TxOut) :
     (onlyLookup n k o).length = n := by
   simp [onlyLookup]
 
 /-- For `k < n`, entry `k` of `onlyLookup n k o` is `o`. -/
-theorem onlyLookup_getElem?_self {n k : Nat} (h : k < n) (o : Option _root_.BtcVerified.TxOut) :
+theorem onlyLookup_getElem?_self {n k : Nat} (h : k < n) (o : Option _root_.BtcLean.TxOut) :
     (onlyLookup n k o)[k]? = some o := by
   simp [onlyLookup, h]
 
@@ -73,10 +73,10 @@ variable [FuncUnfold txscript.v2.fetchInputPrevOut [] txscript.v2.fetchInputPrev
 non-`nil` fetcher meeting `FetcherSpec`, `fetchInputPrevOut` returns a slice
 holding the fetched entries `onlyLookup` of `lookup inp.prevout` at the
 index. -/
-theorem wpFetchInputPrevOut (m : Loc) (tx : _root_.BtcVerified.Tx) (idx : w64)
+theorem wpFetchInputPrevOut (m : Loc) (tx : _root_.BtcLean.Tx) (idx : w64)
     (ii : GoInterfaceOk)
-    (lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut)
-    (inp : _root_.BtcVerified.TxIn) (hpos : 0 ≤ sint.Z idx)
+    (lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut)
+    (inp : _root_.BtcLean.TxIn) (hpos : 0 ≤ sint.Z idx)
     (hinp : tx.body.inputs.val[(sint.Z idx).toNat]? = some inp) :
     {{ (ownMsgTx m tx ∗ FetcherSpec ii lookup : IProp GF) }}
       (fetchInputPrevOutCall m idx (interface.ok ii))
@@ -94,7 +94,7 @@ theorem wpFetchInputPrevOut (m : Loc) (tx : _root_.BtcVerified.Tx) (idx : w64)
   obtain ⟨p, hp⟩ : ∃ p, ins[(sint.Z idx).toNat]? = some p :=
     ⟨_, List.getElem?_eq_getElem hk⟩
   obtain ⟨w, hw⟩ : ∃ w, tx.witnesses[(sint.Z idx).toNat]? = some w :=
-    ⟨_, List.getElem?_eq_getElem (by rw [BtcVerified.Tx.length_witnesses]; exact hk')⟩
+    ⟨_, List.getElem?_eq_getElem (by rw [BtcLean.Tx.length_witnesses]; exact hk')⟩
   ihave Hinp := BigSepL.bigSepL_lookup (Φ := fun _ x => (ownTxIn (GF := GF) x.1 x.2.1 x.2.2))
     (i := (sint.Z idx).toNat) (x := (p, inp, w))
     (by simp [List.getElem?_zip_eq_some, hp, hinp, hw]) $$ Hinputs

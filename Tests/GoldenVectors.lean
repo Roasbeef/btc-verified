@@ -1,4 +1,4 @@
-import BtcVerified
+import BtcLean
 /-!
   # Golden vectors
 
@@ -14,7 +14,7 @@ import BtcVerified
 
 namespace Tests.GoldenVectors
 
-open BtcVerified BtcVerified.Serialize
+open BtcLean BtcLean.Serialize
 
 set_option linter.hashCommand false
 

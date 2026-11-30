@@ -19,7 +19,7 @@ import Txscript.Tokenizer.OpSuccess
     otherwise.
 -/
 
-namespace BtcVerified.Script
+namespace BtcLean.Script
 
 /-- The payload of the last token of a script that tokenizes, `acc` when it
 has no tokens; `none` when tokenizing fails. -/
@@ -30,10 +30,10 @@ def Token.finalDataFrom (acc : List UInt8) (bytes : List UInt8) : Option (List U
 when the script does not tokenize. -/
 def Token.finalData (bytes : List UInt8) : Option (List UInt8) := Token.finalDataFrom [] bytes
 
-end BtcVerified.Script
+end BtcLean.Script
 
 namespace Perennial.TxscriptTokenizer
-open BtcVerified.Script
+open BtcLean.Script
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 

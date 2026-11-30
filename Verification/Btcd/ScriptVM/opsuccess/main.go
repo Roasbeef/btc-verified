@@ -134,7 +134,7 @@ func main() {
 			log.Fatalf("lake %v: %v", args, err)
 		}
 	}
-	run(nil, "build", "BtcVerified.Script.OpSuccess")
+	run(nil, "build", "BtcLean.Script.OpSuccess")
 	input, err := json.Marshal(checks)
 	check(err)
 	run(input, "env", "lean", "--run", driver)

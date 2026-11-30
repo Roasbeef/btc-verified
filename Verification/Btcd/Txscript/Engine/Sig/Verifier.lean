@@ -7,7 +7,7 @@ import Txscript.Engine.Sig.VerifyResult
   # The signature verifiers
 
   The fork's concrete verifier `sigVerifier` (`txscript/sigvalidate.go`,
-  commit `bfb9708`): a kind and the fields that kind uses. `SigVerifier` has
+  commit `adf3176`): a kind and the fields that kind uses. `SigVerifier` has
   one constructor per kind, carrying exactly those fields:
 
   * `base`: ECDSA over the legacy sighash, after removing the signature from
@@ -48,7 +48,7 @@ namespace Perennial
 namespace TxscriptEngine
 namespace Sig
 
-open _root_.BtcVerified.Script (ExecState findAndDelete pushEncoding)
+open _root_.BtcLean.Script (ExecState findAndDelete pushEncoding)
 
 /-- The fork's `sigVerifier`, one constructor per kind (module header). -/
 inductive SigVerifier where

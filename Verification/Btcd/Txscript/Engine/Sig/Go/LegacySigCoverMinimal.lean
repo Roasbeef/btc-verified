@@ -18,7 +18,7 @@ namespace Perennial
 open Iris
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8)
-open _root_.BtcVerified.Script (Context)
+open _root_.BtcLean.Script (Context)
 
 namespace TxscriptEngine
 namespace Sig

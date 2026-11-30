@@ -58,11 +58,11 @@ variable [wire.v2.MsgTx.TypeAssumptions] [txscript.v2.PrevOutputFetcher.TypeAssu
 
 /-- A pointer the fetcher returned for an outpoint whose lookup is `o`: `nil`
 for `none`, a non-`nil` pointer to the represented output for `some`. -/
-def fetchedEntry (p : Loc) : Option _root_.BtcVerified.TxOut → IProp GF
+def fetchedEntry (p : Loc) : Option _root_.BtcLean.TxOut → IProp GF
   | none => iprop(⌜p = null⌝)
   | some out => iprop(⌜p ≠ null⌝ ∗ ownTxOut p out)
 
-instance fetchedEntry_persistent (p : Loc) (o : Option _root_.BtcVerified.TxOut) :
+instance fetchedEntry_persistent (p : Loc) (o : Option _root_.BtcLean.TxOut) :
     Persistent (fetchedEntry (GF := GF) p o) := by
   cases o <;> unfold fetchedEntry <;> infer_instance
 
@@ -70,21 +70,21 @@ instance fetchedEntry_persistent (p : Loc) (o : Option _root_.BtcVerified.TxOut)
 Go outpoint representing `op`, returns a pointer that is the fetched entry of
 `lookup op`. -/
 def FetcherSpec (ii : GoInterfaceOk)
-    (lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut) : IProp GF :=
-  iprop(□ ∀ (v : wire.v2.OutPoint) (op : _root_.BtcVerified.OutPoint) (Φ : val → IProp GF),
+    (lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut) : IProp GF :=
+  iprop(□ ∀ (v : wire.v2.OutPoint) (op : _root_.BtcLean.OutPoint) (Φ : val → IProp GF),
     ⌜OutPointRel v op⌝ -∗ ▷ (∀ p : Loc, fetchedEntry p (lookup op) -∗ Φ #p) -∗
     WP (App (Val #(methods ii.ty go!"FetchPrevOutput" ii.v)) (Val #v)) {{ Φ }})
 
 instance fetcherSpec_persistent (ii : GoInterfaceOk)
-    (lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut) :
+    (lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut) :
     Persistent (FetcherSpec (GF := GF) ii lookup) := by
   unfold FetcherSpec; infer_instance
 
 /-- `FetcherSpec` as a triple: on a Go outpoint representing `op`,
 `FetchPrevOutput` returns the fetched entry of `lookup op`. -/
 theorem wpFetchPrevOutput (ii : GoInterfaceOk)
-    (lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut)
-    (v : wire.v2.OutPoint) (op : _root_.BtcVerified.OutPoint) (h : OutPointRel v op) :
+    (lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut)
+    (v : wire.v2.OutPoint) (op : _root_.BtcLean.OutPoint) (h : OutPointRel v op) :
     {{ (FetcherSpec ii lookup : IProp GF) }}
       (App (Val #(methods ii.ty go!"FetchPrevOutput" ii.v)) (Val #v))
     {{ (p : Loc), RET #p; fetchedEntry p (lookup op) }} := by
@@ -96,24 +96,24 @@ theorem wpFetchPrevOutput (ii : GoInterfaceOk)
   iapply HΦ $$ Hp
 
 /-- The lookups of a transaction's inputs, in input order. -/
-def inputLookups (lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut)
-    (tx : _root_.BtcVerified.Tx) : List (Option _root_.BtcVerified.TxOut) :=
+def inputLookups (lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut)
+    (tx : _root_.BtcLean.Tx) : List (Option _root_.BtcLean.TxOut) :=
   tx.body.inputs.val.map fun inp => lookup inp.prevout
 
 /-- A fetched entry is `nil` exactly when its lookup is `none`. -/
-theorem fetchedEntry_nil_iff (p : Loc) (o : Option _root_.BtcVerified.TxOut) :
+theorem fetchedEntry_nil_iff (p : Loc) (o : Option _root_.BtcLean.TxOut) :
     fetchedEntry (GF := GF) p o ⊢ ⌜p = null ↔ o = none⌝ := by
   cases o with
   | none => unfold fetchedEntry; iintro %h; ipureintro; simp [h]
   | some out => unfold fetchedEntry; iintro ⟨%h, -⟩; ipureintro; simp [h]
 
 /-- Pointers `ps` are `nil` exactly at the `none` entries of `outs`. -/
-def NilExactlyAtNone (ps : List Loc) (outs : List (Option _root_.BtcVerified.TxOut)) : Prop :=
+def NilExactlyAtNone (ps : List Loc) (outs : List (Option _root_.BtcLean.TxOut)) : Prop :=
   ∀ (i : Nat) p o, ps[i]? = some p → outs[i]? = some o → (p = null ↔ o = none)
 
 /-- The slice `sl` holds, read-only, one fetched entry per element of
 `outs`, `nil` exactly at the `none` elements. -/
-def ownFetched (sl : GoSlice) (outs : List (Option _root_.BtcVerified.TxOut)) : IProp GF :=
+def ownFetched (sl : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) : IProp GF :=
   iprop(∃ ps : List Loc, sl ↦*□ ps ∗ ⌜ps.length = outs.length ∧ NilExactlyAtNone ps outs⌝ ∗
     [∗list] x ∈ ps.zip outs, fetchedEntry x.1 x.2)
 
@@ -122,8 +122,8 @@ def ownFetched (sl : GoSlice) (outs : List (Option _root_.BtcVerified.TxOut)) : 
 input, in input order. -/
 theorem wpFetchPrevOuts
     [FuncUnfold txscript.v2.fetchPrevOuts [] txscript.v2.fetchPrevOuts.impl]
-    (m : Loc) (tx : _root_.BtcVerified.Tx) (ii : GoInterfaceOk)
-    (lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut) :
+    (m : Loc) (tx : _root_.BtcLean.Tx) (ii : GoInterfaceOk)
+    (lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut) :
     {{ (ownMsgTx m tx ∗ FetcherSpec ii lookup : IProp GF) }}
       (App (App (Val #(functions txscript.v2.fetchPrevOuts [])) (Val #m))
         (Val #(interface.ok ii)))
@@ -163,7 +163,7 @@ theorem wpFetchPrevOuts
     obtain ⟨inp, hinp⟩ : ∃ inp, tx.body.inputs.val[(sint.Z n).toNat]? = some inp :=
       ⟨_, List.getElem?_eq_getElem hk'⟩
     obtain ⟨w, hw⟩ : ∃ w, tx.witnesses[(sint.Z n).toNat]? = some w :=
-      ⟨_, List.getElem?_eq_getElem (by rw [BtcVerified.Tx.length_witnesses]; exact hk')⟩
+      ⟨_, List.getElem?_eq_getElem (by rw [BtcLean.Tx.length_witnesses]; exact hk')⟩
     ihave Hinp := BigSepL.bigSepL_lookup (Φ := fun _ x => (ownTxIn (GF := GF) x.1 x.2.1 x.2.2))
       (i := (sint.Z n).toNat) (x := (p, inp, w))
       (by simp [List.getElem?_zip_eq_some, hp, hinp, hw]) $$ Hinputs
@@ -247,14 +247,14 @@ theorem wpFetchPrevOuts_nil
   itrivial
 
 /-- A fetched entry is a previous-output entry. -/
-theorem fetchedEntry_prevOutEntry (p : Loc) (o : Option _root_.BtcVerified.TxOut) :
+theorem fetchedEntry_prevOutEntry (p : Loc) (o : Option _root_.BtcLean.TxOut) :
     fetchedEntry (GF := GF) p o ⊢ prevOutEntry p o := by
   cases o with
   | none => unfold fetchedEntry prevOutEntry; iintro -; itrivial
   | some out => unfold fetchedEntry prevOutEntry; iintro ⟨-, H⟩; iexact H
 
 /-- Fetched entries are previous-output entries (`ownPrevOuts`). -/
-theorem fetched_ownPrevOuts (sl : GoSlice) (outs : List (Option _root_.BtcVerified.TxOut)) :
+theorem fetched_ownPrevOuts (sl : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) :
     ownFetched (GF := GF) sl outs ⊢ ownPrevOuts sl outs := by
   unfold ownFetched ownPrevOuts
   iintro ⟨%ps, #Hsl, %Hl, #H⟩
@@ -270,10 +270,10 @@ theorem fetched_ownPrevOuts (sl : GoSlice) (outs : List (Option _root_.BtcVerifi
 
 /-- Fetched entries are all resolved, one per input, exactly when the
 entries are `allPrevOuts` of a list of outputs with one output per input. -/
-theorem fetched_resolved (n : Nat) (ps : List Loc) (outs : List (Option _root_.BtcVerified.TxOut))
+theorem fetched_resolved (n : Nat) (ps : List Loc) (outs : List (Option _root_.BtcLean.TxOut))
     (hlen : ps.length = outs.length) (hnil : NilExactlyAtNone ps outs) :
     resolvedB n ps = true ↔
-      ∃ spent : List _root_.BtcVerified.TxOut, spent.length = n ∧ outs = allPrevOuts spent :=
+      ∃ spent : List _root_.BtcLean.TxOut, spent.length = n ∧ outs = allPrevOuts spent :=
   resolved_iff_allPrevOuts n ps outs hlen hnil
 
 end

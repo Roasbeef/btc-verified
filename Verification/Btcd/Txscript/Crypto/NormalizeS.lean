@@ -3,7 +3,7 @@ import Txscript.Crypto.HighS
 /-!
   # `normalizeS` is low-S normalisation
 
-  The fork's `normalizeS(s)` (`ecdsalax.go`, commit d423ffd) is
+  The fork's `normalizeS(s)` (`ecdsalax.go`, commit da6e196) is
   `secp256k1_ecdsa_signature_normalize` on a 32-byte `s` below `n`. Its first
   loop compares `s` with the package array `halfOrder` (the bytes of
   `⌊n / 2⌋`) from the most significant byte and breaks at the first
@@ -29,9 +29,9 @@ import Txscript.Crypto.HighS
     invariant.
 -/
 
-namespace BtcVerified.Btcd.ScriptCrypto
+namespace BtcLean.Btcd.ScriptCrypto
 
-open BtcVerified.Secp256k1
+open BtcLean.Secp256k1
 
 /-- Setting a list's element to the value it holds leaves the list unchanged. -/
 theorem _root_.List.set_of_getElem? {α : Type} {l : List α} {i : Nat} {x : α}
@@ -70,7 +70,7 @@ theorem subtract_step {G S O : List UInt8} {k : Nat} (hk : k < 32) (hG : G.lengt
   rw [show 32 - k = (32 - (k + 1)) + 1 by omega, pow_succ, mul_comm _ 256]
   exact borrow_step _ _ _ _ _ _ _ _ _ hd hinv
 
-end BtcVerified.Btcd.ScriptCrypto
+end BtcLean.Btcd.ScriptCrypto
 
 namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
@@ -78,7 +78,7 @@ open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 
 namespace TxscriptCrypto
 
-open _root_.BtcVerified _root_.BtcVerified.Secp256k1 _root_.BtcVerified.Btcd.ScriptCrypto
+open _root_.BtcLean _root_.BtcLean.Secp256k1 _root_.BtcLean.Btcd.ScriptCrypto
 
 /-- A byte of a Lean string read through its Go conversion: if `ofU8 L` holds
 `g` at `k`, then `L[k]` has `g`'s value. -/

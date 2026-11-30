@@ -32,8 +32,8 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8)
-open _root_.BtcVerified.Script (Context ExecState Opcode ScriptError)
-open _root_.BtcVerified.Script.Interpreter (execute applyShuffle shuffle unary binary hashTop
+open _root_.BtcLean.Script (Context ExecState Opcode ScriptError)
+open _root_.BtcLean.Script.Interpreter (execute applyShuffle shuffle unary binary hashTop
   equal readNumber)
 
 namespace TxscriptEngine
@@ -65,7 +65,7 @@ def unaryStack (f : Int → Int) (st : List (List UInt8)) :
   match st with
   | [] => .error .invalidStackOperation
   | x :: rest => match readNumber x with
-    | .ok n => .ok (_root_.BtcVerified.Script.ScriptNum.encode (f n) :: rest)
+    | .ok n => .ok (_root_.BtcLean.Script.ScriptNum.encode (f n) :: rest)
     | .error e => .error e
 
 /-- A one-operand numeric opcode is `liftStack` of its stack function. -/
@@ -81,7 +81,7 @@ def binaryStack (f : Int → Int → Int) (st : List (List UInt8)) :
     Except ScriptError (List (List UInt8)) :=
   match st with
   | x2 :: x1 :: rest => match readNumber x1, readNumber x2 with
-    | .ok a, .ok b => .ok (_root_.BtcVerified.Script.ScriptNum.encode (f a b) :: rest)
+    | .ok a, .ok b => .ok (_root_.BtcLean.Script.ScriptNum.encode (f a b) :: rest)
     | .error e, _ => .error e
     | .ok _, .error e => .error e
   | _ => .error .invalidStackOperation
@@ -114,7 +114,7 @@ def equalStack (verify : Bool) (st : List (List UInt8)) :
   match st with
   | b :: a :: rest =>
     if verify then (if a = b then .ok rest else .error .equalVerify)
-    else .ok (_root_.BtcVerified.Script.Interpreter.encodeBool (decide (a = b)) :: rest)
+    else .ok (_root_.BtcLean.Script.Interpreter.encodeBool (decide (a = b)) :: rest)
   | _ => .error .invalidStackOperation
 
 /-- `OP_EQUAL`/`OP_EQUALVERIFY` is `liftStack` of its stack function. -/

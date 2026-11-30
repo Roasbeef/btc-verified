@@ -3,7 +3,7 @@
 `Transaction.lean` supplies pure Lean operations for Bitcoin Core's
 `bitcoinkernel.h` interface: packed transaction decoding and encoding,
 transaction-local checks, field snapshots, and txid computation.
-`Kernel/` is a consumer of the specification in `BtcVerified/`, not another
+`Kernel/` is a consumer of the specification in `BtcLean/`, not another
 consensus model or a dependency of the specification.
 
 ## Public C interface
@@ -25,7 +25,7 @@ Each public function in [`bitcoinkernel.c`](bitcoinkernel.c) reproduces its full
 documentation from the [pinned upstream header](https://github.com/bitcoin/bitcoin/blob/fc6923cec5b440b611700f6629d8c6a61c6f11bd/src/kernel/bitcoinkernel.h),
 with parameter names adapted to the local definition. Separately labeled
 sections spell out upstream declaration/ownership conventions and
-btc-verified-specific behavior. The copied documentation carries Bitcoin Core's
+btclean-specific behavior. The copied documentation carries Bitcoin Core's
 MIT notice in [`COPYING.bitcoin`](COPYING.bitcoin). When changing the pin, review
 these comments and their source permalinks alongside the implementation.
 
@@ -73,8 +73,8 @@ are hidden from the shared library's public exports.
 lake build kernel
 ```
 
-This optional target builds `.lake/build/lib/libbtc_verified_kernel.dylib` on
-macOS or `.lake/build/lib/libbtc_verified_kernel.so` on Linux. The authenticated
+This optional target builds `.lake/build/lib/libbtclean_kernel.dylib` on
+macOS or `.lake/build/lib/libbtclean_kernel.so` on Linux. The authenticated
 header is `.lake/build/kernel/include/bitcoinkernel.h`. It downloads only that
 header, never configures, builds, links, or executes Core, and requires no Python.
 All generated headers, objects, and binaries stay under the ignored `.lake/`.
@@ -82,7 +82,7 @@ All generated headers, objects, and binaries stay under the ignored `.lake/`.
 An existing exact Core checkout can supply the header without a download:
 
 ```sh
-BTC_VERIFIED_KERNEL_CORE_SOURCE=/path/to/pinned/bitcoin lake build kernel
+BTCLEAN_KERNEL_CORE_SOURCE=/path/to/pinned/bitcoin lake build kernel
 ```
 
 The checkout revision, header Git object, and digest are checked. Otherwise an
@@ -131,14 +131,14 @@ visible in the terminal. Native artifacts are generated locally, not stored in G
 
 ## Lean specification and proofs
 
-`nonCoinbaseCheck` evaluates the [six named specification predicates](../BtcVerified/Consensus/README.md#transaction-local-premises).
+`nonCoinbaseCheck` evaluates the [six named specification predicates](../BtcLean/Consensus/README.md#transaction-local-premises).
 Only `StrippedSizeLeMaxStrippedTransactionSize` needs a kernel-local implementation:
 it measures packed bytes, with agreement established by the transport proof.
 
 `coinbaseCheck` checks the single-null-input coinbase shape, nonempty outputs,
 output-value and stripped-size bounds, and the 2–100-byte scriptSig bound.
 Its authoritative specification is `Tx.CoinbaseWellFormed` in
-[`Consensus/CoinbaseStateless.lean`](../BtcVerified/Consensus/CoinbaseStateless.lean);
+[`Consensus/CoinbaseStateless.lean`](../BtcLean/Consensus/CoinbaseStateless.lean);
 `Tx.Coinbase` names the classification alone, including malformed coinbases.
 `check` selects between the two checkers using the input shape; placement as
 the first transaction is a separate block constraint.

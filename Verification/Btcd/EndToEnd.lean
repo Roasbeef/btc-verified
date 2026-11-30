@@ -1,11 +1,11 @@
 import Proof
-import BtcVerified.Impl.Btcd.Refinement
+import BtcLean.Impl.Btcd.Refinement
 
 /-!
   # btcd's Go finality helper decides the Bitcoin absolute lock-time rule
 
   `Proof.lean` proves a Go triple whose return value is the word-level contract
-  `BtcVerified.Impl.Btcd.finality`. `BtcVerified/Impl/Btcd/Refinement.lean`
+  `BtcLean.Impl.Btcd.finality`. `BtcLean/Impl/Btcd/Refinement.lean`
   proves that contract equal to the consensus predicate
   `TxBody.isLockTimeSatisfied`. This module imports both, so one Lean kernel
   checks the mathlib-based consensus rule, Perennial's Go semantics and Iris
@@ -51,8 +51,8 @@ the context's height and selected clock, the translated btcd
 `body.isLockTimeSatisfied clock ctx` and gives back every resource it was
 handed. -/
 theorem wpIsFinalizedTransaction_isLockTimeSatisfied (tx msg : Loc)
-    (body : _root_.BtcVerified.TxBody) (ctx : _root_.BtcVerified.TxContext)
-    (clock : _root_.BtcVerified.LockTimeClock) (height : w32) (t : time.Time)
+    (body : _root_.BtcLean.TxBody) (ctx : _root_.BtcLean.TxContext)
+    (clock : _root_.BtcLean.LockTimeClock) (height : w32) (t : time.Time)
     (sl : GoSlice) (ps : List Loc) (dq : DFrac) (sequence : Loc → w32)
     (sequenceRep : ps.map sequence = body.inputs.val.map (·.sequence.toBitVec))
     (heightRep : height.toInt = (ctx.height : Int))
@@ -67,7 +67,7 @@ theorem wpIsFinalizedTransaction_isLockTimeSatisfied (tx msg : Loc)
        wrapperField go!"msgTx" tx ↦ msg ∗
        messageField go!"LockTime" msg ↦ body.lockTime.toBitVec ∗
        messageField go!"TxIn" msg ↦ sl ∗ sl ↦* ps ∗ inputSequences dq ps sequence }} := by
-  rw [← _root_.BtcVerified.Impl.Btcd.finality_eq_isLockTimeSatisfied body ctx clock height
+  rw [← _root_.BtcLean.Impl.Btcd.finality_eq_isLockTimeSatisfied body ctx clock height
     t.unixSeconds heightRep timeRep, ← sequenceRep]
   exact wpIsFinalizedTransaction tx msg body.lockTime.toBitVec height t sl ps dq sequence
 

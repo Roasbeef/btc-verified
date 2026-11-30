@@ -1,5 +1,5 @@
-import BtcVerified.Script.Interpreter.ElementSize
-import BtcVerified.Script.Interpreter.Skip
+import BtcLean.Script.Interpreter.ElementSize
+import BtcLean.Script.Interpreter.Skip
 
 /-!
   # How far one rule step moves the bounded quantities
@@ -35,8 +35,8 @@ import BtcVerified.Script.Interpreter.Skip
 -/
 
 namespace Perennial.TxscriptEngine
-open BtcVerified.Script
-open BtcVerified.Script.Interpreter
+open BtcLean.Script
+open BtcLean.Script.Interpreter
 
 /-- The byte offset after the last executed code separator, `0` if none
 (the start of the script code signatures commit to). -/

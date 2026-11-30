@@ -1,7 +1,7 @@
 import Txscript.Tokenizer.PushOnly
-import BtcVerified.Script.Spend.VerifyScript
-import BtcVerified.Script.Interpreter.Skip
-import BtcVerified.Script.Spend.Properties
+import BtcLean.Script.Spend.VerifyScript
+import BtcLean.Script.Interpreter.Skip
+import BtcLean.Script.Spend.Properties
 
 /-!
   # The script-template tests of `NewEngine`, as Lean functions
@@ -9,7 +9,7 @@ import BtcVerified.Script.Spend.Properties
   `NewEngine` and `buildWitnessProgram` recognise scripts with helpers of
   `standard.go` and `script.go`. This module transcribes the ones whose
   bodies the snapshot does not translate (`standard.go`) as Lean functions
-  over bytes, following the Go source of fork commit `520cb47` line by line,
+  over bytes, following the Go source of fork commit `b544d11` line by line,
   and proves each equal to the Lean rule's test.
 
   * `goIsScriptHash` is `isScriptHashScript` (`extractScriptHash(s) != nil`:
@@ -48,7 +48,7 @@ namespace Perennial
 namespace TxscriptEngine
 namespace Setup
 
-open _root_.BtcVerified.Script
+open _root_.BtcLean.Script
 
 /-- `IsSmallInt(op)`: `OP_0`, or `OP_1` (`0x51`) through `OP_16` (`0x60`). -/
 def goIsSmallInt (op : UInt8) : Bool :=
@@ -153,7 +153,7 @@ theorem read_of_le_75 {op : UInt8} (h : op.toNat ≤ 75) (bytes : List UInt8) :
       omega
     simp [Token.lengthFieldSize, outside 0x4c (by decide), outside 0x4d (by decide),
       outside 0x4e (by decide)]
-  have field : _root_.BtcVerified.Serialize.decodeBitVecLE (Token.lengthFieldSize op) bytes =
+  have field : _root_.BtcLean.Serialize.decodeBitVecLE (Token.lengthFieldSize op) bytes =
       some (0, bytes) := by
     rw [hfield]
     rfl

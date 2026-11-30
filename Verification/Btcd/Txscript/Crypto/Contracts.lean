@@ -6,7 +6,7 @@ import Txscript.Crypto.Spec
   # The trusted contracts of the spend path's cryptography
 
   Decision D10 routes all spend-path cryptography through the fork's package
-  `txscript/internal/scriptcrypto` (commit c0e786e). Eight of its functions
+  `txscript/internal/scriptcrypto` (commit ebf2341). Eight of its functions
   call btcec, secp256k1 or ripemd160, which have no Lean model, and the
   snapshot keeps their names but not their bodies. A proof can only *assume* what they
   do: each is given here a contract, a Texan triple about the function value
@@ -27,7 +27,7 @@ import Txscript.Crypto.Spec
   * `crypto/sha1.Sum` is *proved* in Perennial (`crypto.sha1.Sum.spec`,
     against Perennial's own FIPS 180-4 `crypto.sha1.sha1`, when the run's
     `fips140` GODEBUG setting is off). `Sha1SumContract` states it against
-    `BtcVerified.Sha1.sha1`; deriving it needs that setting and the equality of
+    `BtcLean.Sha1.sha1`; deriving it needs that setting and the equality of
     the two pure Lean SHA-1 definitions, which is pure math, not yet done.
   * `chainhash.TaggedHash`: its body is in the snapshot, but it calls
     `crypto/sha256.New` and the `hash.Hash` methods, which Perennial does not
@@ -52,7 +52,7 @@ import Txscript.Crypto.Spec
   (`Verification/Btcd/findings.md`) by number; the contracts follow the Go,
   and `Spec.lean` proves where the two meet.
 
-  Since fork commit `d423ffd` the ECDSA path has two trusted leaves only, the
+  Since fork commit `da6e196` the ECDSA path has two trusted leaves only, the
   key parse and `ECDSAVerifyRS` on range-checked `(r, s)`; the signature
   parser, the range checks and the low-S normalisation are plain Go with
   bodies in the snapshot, proved in `LaxDer.lean`, `ScalarRange.lean`,
@@ -71,7 +71,7 @@ open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 
 namespace TxscriptCrypto
 
-open _root_.BtcVerified _root_.BtcVerified.Secp256k1 _root_.BtcVerified.Btcd.ScriptCrypto
+open _root_.BtcLean _root_.BtcLean.Secp256k1 _root_.BtcLean.Btcd.ScriptCrypto
 
 /-- Go bytes as the Lean rule's bytes. -/
 abbrev toU8 (bytes : List w8) : List UInt8 := bytes.map UInt8.ofBitVec
@@ -111,7 +111,7 @@ Cross-check. Perennial (pinned commit): `Sum256` is a trusted primitive whose
 step returns `sha256Hash data` (opaque) when the run's filter allows it;
 `crypto.sha256.Sum256.spec` has this shape with `is_hash`, and the package's
 `isPkgInit` is `True`. This contract is that spec composed with the
-identification `sha256Hash = Sha256.sha256` (`BtcVerified.Crypto.Sha256`,
+identification `sha256Hash = Sha256.sha256` (`BtcLean.Crypto.Sha256`,
 validated against the NIST vectors in `Tests`). Under a filtered run (a
 no-collision filter), a disallowed step exits angelically, which a WP
 already covers. -/
@@ -169,7 +169,7 @@ def ChainhashTaggedHashContract : Prop :=
 
 Cross-check. Go doc: "RIPEMD-160(data). Any length, including empty"; body
 `ripemd160.New`, `Write`, `Sum(out[:0])`, return `out`. Lean:
-`BtcVerified.Ripemd160.ripemd160` (Dobbertin–Bosselaers–Preneel, validated
+`BtcLean.Ripemd160.ripemd160` (Dobbertin–Bosselaers–Preneel, validated
 against the published vectors in `Tests`). Agree. -/
 def Ripemd160Contract : Prop :=
   ∀ (s : GoSlice) (data : List w8) (dq : DFrac),
@@ -187,7 +187,7 @@ the compressed form); dcrd v4.4.0 `ParsePubKey` checks the same (`x ≥ p`,
 `y ≥ p`, not on curve, hybrid parity). Lean `parseSec1`: the same set, with
 "is a square" decided by squaring the candidate root `c^((p+1)/4)`; that
 coincides with "is a square" because `p ≡ 3 (mod 4)` is prime, which
-`BtcVerified` does not prove yet (open obligation in `Secp256k1.Field`).
+`BtcLean` does not prove yet (open obligation in `Secp256k1.Field`).
 Hybrid keys (`06`/`07`) are accepted by both; rejecting them is the engine's
 `ScriptVerifyStrictEncoding` check, outside this function. -/
 def ECDSAPubKeyParsesContract : Prop :=
@@ -253,7 +253,7 @@ def SchnorrPubKeyParseContract : Prop :=
 Cross-check. Go doc: nil exactly when `len = 64`, `int(sig[0:32]) < p`,
 `int(sig[32:64]) < n`; else the first failure's error (length, `r ≥ p`, then
 `errSchnorrSTooBig`). The fork makes the BIP340 range check on `s` itself,
-through `ScalarBelowOrder` (fork commit `8bd1354`). The fork's tests
+through `ScalarBelowOrder` (fork commit `b981380`). The fork's tests
 (`TestSchnorr`, `TestSchnorrRejectsHighS`) check `s = n - 1` passes and
 `s ≥ n` fails. Lean: the same three checks inside `Schnorr.verify` (BIP340
 steps 2–3), packaged as `schnorrSigParses` (`schnorrSigParses_of_verify`).
@@ -334,11 +334,11 @@ key; otherwise, with `t = int(tapTweak key root)`, zeros and
 read from their addresses, so the engine's `err == scriptcrypto.…`
 comparisons see the same values.
 
-Cross-check. Go doc (commit c0e786e): exactly this ("if Q is the point at
+Cross-check. Go doc (commit ebf2341): exactly this ("if Q is the point at
 infinity it returns ErrTapTweakInfinity (BIP 341: fail)"). The parse error is
 btcec's (a `fmt.Errorf` pointer or a `secp256k1.Error` value), never one of
 the two `errors.New` pointers. The fork's tests `TestTaprootTweakRange` and
-the infinity test of `ccd09aa` (constructed key `d`, tweak `n - d`) check
+the infinity test of `252e175` (constructed key `d`, tweak `n - d`) check
 the two failures. Lean rule: `Taproot.tweakPubKey`, which agrees on every
 input: it returns `some` exactly in the nil-error case, with the same key
 and parity (`tweakPubKey_eq_some_iff`; finding 6). -/

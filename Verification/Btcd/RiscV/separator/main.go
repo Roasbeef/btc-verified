@@ -10,8 +10,8 @@ import (
 	"math"
 	"slices"
 
-	"btc-verified/verification/btcd/riscv/internal/artifact"
-	"btc-verified/verification/btcd/riscv/internal/unicorn"
+	"btclean/verification/btcd/riscv/internal/artifact"
+	"btclean/verification/btcd/riscv/internal/unicorn"
 )
 
 const (

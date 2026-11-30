@@ -7,7 +7,7 @@ import Txscript.Engine.Sig.Go.Basic
 
   Triples for the fork's three engine methods `checkHashTypeEncoding`,
   `checkPubKeyEncoding` and `checkSignatureEncoding` (`engine.go`, commit
-  `bfb9708`): each returns the error its transcription in `Sig/Encoding.lean`
+  `adf3176`): each returns the error its transcription in `Sig/Encoding.lean`
   gives, in the sense of `ScriptErrRel` (nil on success, a script `Error` on
   failure). They read the flag word and, for the public-key check, the
   witness program and version; the byte slices are owned at any fraction and

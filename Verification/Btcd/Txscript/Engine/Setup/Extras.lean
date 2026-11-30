@@ -66,7 +66,7 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8)
-open _root_.BtcVerified.Script (SignatureChecker SpendContext)
+open _root_.BtcLean.Script (SignatureChecker SpendContext)
 
 namespace TxscriptEngine
 namespace Setup
@@ -96,9 +96,9 @@ def extrasChecker (sc : SpendContext) (st : ExtrasState) (c : SignatureChecker) 
   c = sc.signatureChecker st.annex st.leaf ∧ ExtrasConsistent sc st
 
 /-- Every resolved previous-output entry is the spent output of its input. -/
-def PrevOutsAgree (entries : List (Option _root_.BtcVerified.TxOut))
-    (spent : List _root_.BtcVerified.TxOut) : Prop :=
-  ∀ (i : Nat) (o : _root_.BtcVerified.TxOut), entries[i]? = some (some o) → spent[i]? = some o
+def PrevOutsAgree (entries : List (Option _root_.BtcLean.TxOut))
+    (spent : List _root_.BtcLean.TxOut) : Prop :=
+  ∀ (i : Nat) (o : _root_.BtcLean.TxOut), entries[i]? = some (some o) → spent[i]? = some o
 
 open Classical in
 /-- The pure facts the concrete extras record (module header): the
@@ -112,8 +112,8 @@ def ExtrasFacts [GooseExts] (sc : SpendContext) (m : EngineMode) (st : ExtrasSta
 
 /-- Agreeing entries, one per spent output and all resolved, are
 `allPrevOuts` of the spent outputs. -/
-theorem prevOutEntries_eq_allPrevOuts {entries : List (Option _root_.BtcVerified.TxOut)}
-    {spent : List _root_.BtcVerified.TxOut} (hag : PrevOutsAgree entries spent)
+theorem prevOutEntries_eq_allPrevOuts {entries : List (Option _root_.BtcLean.TxOut)}
+    {spent : List _root_.BtcLean.TxOut} (hag : PrevOutsAgree entries spent)
     (hlen : entries.length = spent.length) (hres : ∀ e ∈ entries, e.isSome) :
     entries = TxscriptSighash.allPrevOuts spent := by
   unfold TxscriptSighash.allPrevOuts
@@ -127,9 +127,9 @@ theorem prevOutEntries_eq_allPrevOuts {entries : List (Option _root_.BtcVerified
   · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]; rfl
 
 /-- An agreeing entry that is resolved holds its input's spent output. -/
-theorem prevOutEntry_of_resolved {entries : List (Option _root_.BtcVerified.TxOut)}
-    {spent : List _root_.BtcVerified.TxOut} (hag : PrevOutsAgree entries spent) {i : Nat}
-    {o : _root_.BtcVerified.TxOut} (h : entries[i]? = some (some o)) :
+theorem prevOutEntry_of_resolved {entries : List (Option _root_.BtcLean.TxOut)}
+    {spent : List _root_.BtcLean.TxOut} (hag : PrevOutsAgree entries spent) {i : Nat}
+    {o : _root_.BtcLean.TxOut} (h : entries[i]? = some (some o)) :
     ∀ o', spent[i]? = some o' → entries[i]? = some (some o') := by
   intro o' ho'
   rw [hag i o h] at ho'

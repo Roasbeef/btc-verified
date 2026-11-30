@@ -5,7 +5,7 @@ import Txscript.Engine.Sig.Verifier
   # `parseTaprootSigAndPubKey`: Go against its transcription
 
   `parseTaprootSigAndPubKey(pkBytes, rawSig)` (`sigvalidate.go`, commit
-  `bfb9708`) returns the 64-byte signature and the hash type, or the first
+  `adf3176`) returns the 64-byte signature and the hash type, or the first
   failing check's error, as the transcription `Sig.parseTaprootSigAndPubKey`
   does, for every `SigOps` whose two Schnorr parse fields are the contracts'
   (`parseXOnly` success, `schnorrSigParses`). On success the returned slice
@@ -61,8 +61,8 @@ theorem wpParseTaprootSigAndPubKey
       txscript.v2.parseTaprootSigAndPubKey.impl]
     (C : ScriptCryptoContracts GF) (ops : SigOps)
     (hP : ∀ pk, ops.schnorrPubKeyParses pk =
-      (_root_.BtcVerified.Secp256k1.parseXOnly pk).isSome)
-    (hS : ops.schnorrSignatureParses = _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses)
+      (_root_.BtcLean.Secp256k1.parseXOnly pk).isSome)
+    (hS : ops.schnorrSignatureParses = _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses)
     (pkSl sigSl : GoSlice) (pk raw : List w8) :
     {{ (pkSl ↦*□ pk ∗ sigSl ↦*□ raw : IProp GF) }}
       (App (App (Val #(functions txscript.v2.parseTaprootSigAndPubKey [])) (Val #pkSl))
@@ -76,7 +76,7 @@ theorem wpParseTaprootSigAndPubKey
   ihave %Hlen := ownSlice_len $$ Hsig
   unfold parseTaprootSigAndPubKey
   rw [hP, hS]
-  cases hpx : (_root_.BtcVerified.Secp256k1.parseXOnly (toU8 pk)).isSome
+  cases hpx : (_root_.BtcLean.Secp256k1.parseXOnly (toU8 pk)).isSome
   · have hne : err1 ≠ GoInterface.nil := fun h => by simp [Herr1.mp h] at hpx
     cases err1 with
     | nil => exact absurd rfl hne
@@ -97,7 +97,7 @@ theorem wpParseTaprootSigAndPubKey
     wp_auto
     wp_apply C.schnorrSignatureParse sigSl raw DFrac.discard as %err2 ⟨-, %Herr2⟩
     on_goal 1 => iexact Hsig
-    cases hsp : _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses (toU8 raw)
+    cases hsp : _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses (toU8 raw)
     · have hne : err2 ≠ GoInterface.nil := fun h => by simp [Herr2.mp h] at hsp
       cases err2 with
       | nil => exact absurd rfl hne
@@ -165,7 +165,7 @@ theorem wpParseTaprootSigAndPubKey
     on_goal 1 => iexact Hsub
     have htk : List.take 64 (toU8 raw) = toU8 (raw.take 64) := by simp [toU8, List.map_take]
     rw [htk]
-    cases hsp : _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses (toU8 (raw.take 64))
+    cases hsp : _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses (toU8 (raw.take 64))
     · have hne : err2 ≠ GoInterface.nil := fun h => absurd (Herr2.mp h) (by
         simp only [toU8, List.map_take] at hsp ⊢; simp [hsp])
       cases err2 with

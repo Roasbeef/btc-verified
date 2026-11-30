@@ -38,16 +38,16 @@ def WitnessModeRel [GooseExts] (o : Option (Nat × List UInt8)) (m : EngineMode)
       m.witnessProgram ≠ slice.nil
 
 /-- Every input's previous outpoint resolves through the fetcher. -/
-def AllResolve (lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut)
-    (tx : _root_.BtcVerified.Tx) : Prop :=
+def AllResolve (lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut)
+    (tx : _root_.BtcLean.Tx) : Prop :=
   ∀ inp ∈ tx.body.inputs.val, (lookup inp.prevout).isSome
 
 /-- When every lookup resolves, the lookups are the previous outputs of some
 list of spent outputs, one per input. -/
 theorem inputLookups_allResolve
-    (lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut)
-    (tx : _root_.BtcVerified.Tx) (h : AllResolve lookup tx) :
-    ∃ spent : List _root_.BtcVerified.TxOut, spent.length = tx.body.inputs.val.length ∧
+    (lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut)
+    (tx : _root_.BtcLean.Tx) (h : AllResolve lookup tx) :
+    ∃ spent : List _root_.BtcLean.TxOut, spent.length = tx.body.inputs.val.length ∧
       inputLookups lookup tx = TxscriptSighash.allPrevOuts spent := by
   unfold AllResolve at h
   unfold inputLookups TxscriptSighash.allPrevOuts
@@ -61,8 +61,8 @@ theorem inputLookups_allResolve
 
 /-- With a recorded program, the signed input's entry is its lookup. -/
 theorem expectedEntries_signed (program : Option (Nat × List UInt8)) (cp : Bool)
-    (lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut)
-    (tx : _root_.BtcVerified.Tx) (k : Nat) (inp : _root_.BtcVerified.TxIn)
+    (lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut)
+    (tx : _root_.BtcLean.Tx) (k : Nat) (inp : _root_.BtcLean.TxIn)
     (hp : program ≠ none) (hinp : tx.body.inputs.val[k]? = some inp) :
     (expectedEntries program cp lookup tx k inp)[k]? = some (lookup inp.prevout) := by
   have hk := (List.getElem?_eq_some_iff.mp hinp).1
@@ -79,8 +79,8 @@ a witness, the caller's caches, index and amount, the fetcher's lookups, the
 transaction and the signed input (module header). -/
 structure NewEngineFrame [GooseExts] (word : w32) (sig : List UInt8) (pkBytes : List w8)
     (hasWitness : Bool) (sigCachePtr hashCachePtr : Loc) (idx amount : w64)
-    (lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut)
-    (tx : _root_.BtcVerified.Tx) (inp : _root_.BtcVerified.TxIn)
+    (lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut)
+    (tx : _root_.BtcLean.Tx) (inp : _root_.BtcLean.TxIn)
     (F : EngineFrame TokenizerState ExtrasState) : Prop where
   /-- The flag word is the caller's. -/
   flags : F.mode.flags = word
@@ -88,7 +88,7 @@ structure NewEngineFrame [GooseExts] (word : w32) (sig : List UInt8) (pkBytes : 
   version : F.mode.version = W16 0
   /-- The P2SH bit: the P2SH flag and a P2SH scriptPubKey. -/
   bip16 : F.mode.bip16 = (hasFlagBit word flagBip16 &&
-    _root_.BtcVerified.Script.isPayToScriptHash (toU8 pkBytes))
+    _root_.BtcLean.Script.isPayToScriptHash (toU8 pkBytes))
   /-- The first script to run: the scriptPubKey (index 1) for an empty
   scriptSig, the scriptSig (index 0) otherwise. -/
   scriptIdx : F.mode.scriptIdx = if sig = [] then W64 1 else W64 0
@@ -121,12 +121,12 @@ structure NewEngineFrame [GooseExts] (word : w32) (sig : List UInt8) (pkBytes : 
   /-- The input amount. -/
   inputAmount : F.extra.sig.inputAmount = amount
   /-- The scriptSig is within 10,000 bytes and parses. -/
-  sigChecked : sig.length ≤ 10000 ∧ (_root_.BtcVerified.Script.Token.tokenize sig).isSome = true
+  sigChecked : sig.length ≤ 10000 ∧ (_root_.BtcLean.Script.Token.tokenize sig).isSome = true
   /-- The scriptPubKey is within 10,000 bytes and parses. -/
   pkChecked : (toU8 pkBytes).length ≤ 10000 ∧
-    (_root_.BtcVerified.Script.Token.tokenize (toU8 pkBytes)).isSome = true
+    (_root_.BtcLean.Script.Token.tokenize (toU8 pkBytes)).isSome = true
   /-- Under the P2SH bit the scriptSig is push-only. -/
-  pushOnly : F.mode.bip16 = true → _root_.BtcVerified.Script.isPushOnly sig = true
+  pushOnly : F.mode.bip16 = true → _root_.BtcLean.Script.isPushOnly sig = true
   /-- Under the witness flag, `buildWitnessProgram` succeeded with the
   recorded program. -/
   built : hasFlagBit word flagWitness = true →

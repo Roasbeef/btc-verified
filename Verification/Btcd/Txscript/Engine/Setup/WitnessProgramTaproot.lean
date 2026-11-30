@@ -4,7 +4,7 @@ import Txscript.Taproot.Commitment
 /-!
   # `verifyWitnessProgram` on Taproot programs
 
-  An unwrapped 32-byte version 1 program (`engine.go`, fork commit `520cb47`):
+  An unwrapped 32-byte version 1 program (`engine.go`, fork commit `b544d11`):
   with the TAPROOT flag off the method returns `nil`; otherwise an empty
   witness is rejected, the taproot context is allocated with the budget
   `50 + int32(witness.SerializeSize())`, and an annex
@@ -43,7 +43,7 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8 ScriptCryptoContracts)
-open _root_.BtcVerified.Script (Token)
+open _root_.BtcLean.Script (Token)
 open TxscriptEngine.Sig TxscriptTaproot
 
 namespace TxscriptEngine
@@ -141,8 +141,8 @@ theorem length_le_goWitnessSize {wit : List (List UInt8)} {e : List UInt8} (h : 
 
 /-- The witness without its annex is a sub-list of the witness. -/
 theorem mem_of_mem_stripAnnex {wit : List (List UInt8)} {e : List UInt8}
-    (h : e ∈ _root_.BtcVerified.Script.Taproot.stripAnnex wit) : e ∈ wit := by
-  unfold _root_.BtcVerified.Script.Taproot.stripAnnex at h
+    (h : e ∈ _root_.BtcLean.Script.Taproot.stripAnnex wit) : e ∈ wit := by
+  unfold _root_.BtcLean.Script.Taproot.stripAnnex at h
   split at h
   · exact List.mem_of_mem_dropLast h
   · exact h
@@ -167,10 +167,10 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
     (TD : Sig.TapSigDeps GF D) (W : WitnessProgramDeps T)
     (vm : Loc) (wsl : GoSlice) (wit : List (List UInt8)) (wp : GoSlice) (prog : List w8)
     (wv : w64) (fl : w32) (b16 : Bool) (ss : GoSlice) (sl : List GoSlice) (minimal : Bool)
-    (stack : List (List w8)) (tbl : Loc) (stagL stagB : GoSlice) (tx : _root_.BtcVerified.Tx)
-    (idx : w64) (po : GoSlice) (outs : List (Option _root_.BtcVerified.TxOut)) (hc sigc : Loc)
-    (spent : List _root_.BtcVerified.TxOut)
-    (inp : _root_.BtcVerified.TxIn) (w : _root_.BtcVerified.WitnessStack)
+    (stack : List (List w8)) (tbl : Loc) (stagL stagB : GoSlice) (tx : _root_.BtcLean.Tx)
+    (idx : w64) (po : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) (hc sigc : Loc)
+    (spent : List _root_.BtcLean.TxOut)
+    (inp : _root_.BtcLean.TxIn) (w : _root_.BtcLean.WitnessStack)
     (hv : wv = W64 1) (h32 : prog.length = 32) (hb : b16 = false)
     (hpolS : hasFlagBit fl flagDiscourageOpSuccess = false)
     (hpolV : hasFlagBit fl flagDiscourageUpgradeableTaprootVersion = false)
@@ -205,29 +205,29 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
   wp_apply wpHasFlag vm fl (W32 65536) $$ [$Hfl] as Hfl
   have hmodel : ∀ tf, goWitnessOutcome tf (W64 1).toNat (toU8 prog) false wit (stack.map toU8)
       (fun sig => keySpendVerdict W.ops spent tx (sint.Z idx).toNat
-        (_root_.BtcVerified.Script.Taproot.annex? wit) (toU8 prog) sig) =
+        (_root_.BtcLean.Script.Taproot.annex? wit) (toU8 prog) sig) =
       if tf = false then .accept else if wit = [] then .reject else
-      match (_root_.BtcVerified.Script.Taproot.stripAnnex wit).reverse with
+      match (_root_.BtcLean.Script.Taproot.stripAnnex wit).reverse with
       | [] => .reject
       | [sig] => if keySpendVerdict W.ops spent tx (sint.Z idx).toNat
-          (_root_.BtcVerified.Script.Taproot.annex? wit) (toU8 prog) sig then
-          .succeed (_root_.BtcVerified.Script.Taproot.annex? wit) else .reject
+          (_root_.BtcLean.Script.Taproot.annex? wit) (toU8 prog) sig then
+          .succeed (_root_.BtcLean.Script.Taproot.annex? wit) else .reject
       | control :: script :: inputs =>
         match parseFieldsSpec control with
         | none => .reject
         | some cb =>
-          if _root_.BtcVerified.Script.Taproot.tweakPubKey cb.internalKey
+          if _root_.BtcLean.Script.Taproot.tweakPubKey cb.internalKey
               (cb.merkleRoot script) ≠ some (cb.outputKeyOddY, toU8 prog) then .reject
-          else if _root_.BtcVerified.Script.OpSuccessScan.scan script = .found then
-            .succeed (_root_.BtcVerified.Script.Taproot.annex? wit)
-          else if cb.leafVersion ≠ _root_.BtcVerified.Script.tapscriptLeafVersion then
-            .succeed (_root_.BtcVerified.Script.Taproot.annex? wit)
+          else if _root_.BtcLean.Script.OpSuccessScan.scan script = .found then
+            .succeed (_root_.BtcLean.Script.Taproot.annex? wit)
+          else if cb.leafVersion ≠ _root_.BtcLean.Script.tapscriptLeafVersion then
+            .succeed (_root_.BtcLean.Script.Taproot.annex? wit)
           else if (Token.tokenize script).isNone then .reject
           else if elementsOk 1 inputs then
-            .run script inputs (some (_root_.BtcVerified.Script.Taproot.annex? wit,
-              _root_.BtcVerified.Script.Taproot.tapLeafHash
-                _root_.BtcVerified.Script.tapscriptLeafVersion script,
-              _root_.BtcVerified.Script.witnessSerializedSize wit + 50))
+            .run script inputs (some (_root_.BtcLean.Script.Taproot.annex? wit,
+              _root_.BtcLean.Script.Taproot.tapLeafHash
+                _root_.BtcLean.Script.tapscriptLeafVersion script,
+              _root_.BtcLean.Script.witnessSerializedSize wit + 50))
           else .reject := by
     intro tf
     unfold goWitnessOutcome
@@ -286,19 +286,19 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
       wp_join (iprop(∃ (wsl' : GoSlice) (a : GoSlice) (ab : List w8),
           witness_ptr ↦ wsl' ∗ vm_ptr ↦ vm ∗ engineField go!"taprootCtx" vm ↦ t ∗
           tapField go!"annex" t ↦ a ∗ a ↦*□ ab ∗
-          ownElements wsl' ((_root_.BtcVerified.Script.Taproot.stripAnnex wit).map ofU8) ∗
+          ownElements wsl' ((_root_.BtcLean.Script.Taproot.stripAnnex wit).map ofU8) ∗
           ⌜(if a = slice.nil then none else some (toU8 ab)) =
-              _root_.BtcVerified.Script.Taproot.annex? wit ∧
-            (sint.Z wsl'.len).toNat = (_root_.BtcVerified.Script.Taproot.stripAnnex wit).length ∧
+              _root_.BtcLean.Script.Taproot.annex? wit ∧
+            (sint.Z wsl'.len).toNat = (_root_.BtcLean.Script.Taproot.stripAnnex wit).length ∧
             0 ≤ sint.Z wsl'.len⌝))
         with [witness vm Htc Hann] as
           ⟨%wsl', %a, %ab, witness, vm, Htc, Hann, #Hab, #Hel', %Hann'⟩
-      · have hnone : _root_.BtcVerified.Script.Taproot.annex? wit = none := by
+      · have hnone : _root_.BtcLean.Script.Taproot.annex? wit = none := by
           have := goIsAnnexed_eq wit
           rw [hga] at this
           exact Option.not_isSome_iff_eq_none.mp (by rw [← this]; decide)
-        have hstrip : _root_.BtcVerified.Script.Taproot.stripAnnex wit = wit := by
-          simp [_root_.BtcVerified.Script.Taproot.stripAnnex, hnone]
+        have hstrip : _root_.BtcLean.Script.Taproot.stripAnnex wit = wit := by
+          simp [_root_.BtcLean.Script.Taproot.stripAnnex, hnone]
         ihave Hnil := ownSlice_nil (V := w8) (GF := GF) DFrac.discard
         iexists wsl, slice.nil, []
         rw [hstrip, hnone]
@@ -309,14 +309,14 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
         · iexact Hel
         ipureintro
         exact ⟨by simp, Hwn.1, Hwn.2⟩
-      · obtain ⟨a', ha'⟩ : ∃ a', _root_.BtcVerified.Script.Taproot.annex? wit = some a' := by
+      · obtain ⟨a', ha'⟩ : ∃ a', _root_.BtcLean.Script.Taproot.annex? wit = some a' := by
           have := goIsAnnexed_eq wit
           rw [hga] at this
           exact Option.isSome_iff_exists.mp this.symm
         obtain ⟨h2, hlast, hhead⟩ :=
-          (_root_.BtcVerified.Script.Taproot.annex?_eq_some_iff _ a').mp ha'
-        have hstrip : _root_.BtcVerified.Script.Taproot.stripAnnex wit = wit.dropLast := by
-          simp [_root_.BtcVerified.Script.Taproot.stripAnnex, ha']
+          (_root_.BtcLean.Script.Taproot.annex?_eq_some_iff _ a').mp ha'
+        have hstrip : _root_.BtcLean.Script.Taproot.stripAnnex wit = wit.dropLast := by
+          simp [_root_.BtcLean.Script.Taproot.stripAnnex, ha']
         wp_apply W.extractAnnex wsl wit a' hga hlast $$ [$Hwit] as %r #Hr
         ihave %Hrlen := ownSlice_len $$ Hr
         ihave %Hwf := ownElements_wf $$ Hel
@@ -328,7 +328,7 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
         rw [ite_eq_left ⟨by decide, by rw [show sint.Z (W64 0) = 0 from rfl]; omega, by omega⟩]
         wp_auto
         have htake : (wit.map ofU8).take (sint.nat (wsl.len - W64 1)) =
-            (_root_.BtcVerified.Script.Taproot.stripAnnex wit).map ofU8 := by
+            (_root_.BtcLean.Script.Taproot.stripAnnex wit).map ofU8 := by
           rw [hstrip, List.dropLast_eq_take, List.map_take]
           congr 1
           have : sint.nat (wsl.len - W64 1) = (sint.Z (wsl.len - W64 1)).toNat := rfl
@@ -360,26 +360,26 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
         · simp only [slice.slice]
           omega
       obtain ⟨hannE, hlen', hlen0'⟩ := Hann'
-      have hsne : _root_.BtcVerified.Script.Taproot.stripAnnex wit ≠ [] := by
-        unfold _root_.BtcVerified.Script.Taproot.stripAnnex
+      have hsne : _root_.BtcLean.Script.Taproot.stripAnnex wit ≠ [] := by
+        unfold _root_.BtcLean.Script.Taproot.stripAnnex
         split
         · rename_i h
           obtain ⟨a', ha'⟩ := Option.isSome_iff_exists.mp h
-          have := ((_root_.BtcVerified.Script.Taproot.annex?_eq_some_iff _ a').mp ha').1
+          have := ((_root_.BtcLean.Script.Taproot.annex?_eq_some_iff _ a').mp ha').1
           intro h'
           have := congrArg List.length h'
           simp at this; omega
         · exact hw0
-      by_cases h1 : (_root_.BtcVerified.Script.Taproot.stripAnnex wit).length = 1
+      by_cases h1 : (_root_.BtcLean.Script.Taproot.stripAnnex wit).length = 1
       · have hl1 : wsl'.len = W64 1 := by
           apply BitVec.eq_of_toInt_eq
           have : sint.Z wsl'.len = 1 := by omega
           simpa using this
         rw [decide_eq_true hl1]
         wp_auto
-        obtain ⟨sig, hsig⟩ : ∃ sig, _root_.BtcVerified.Script.Taproot.stripAnnex wit = [sig] :=
+        obtain ⟨sig, hsig⟩ : ∃ sig, _root_.BtcLean.Script.Taproot.stripAnnex wit = [sig] :=
           List.length_eq_one_iff.mp h1
-        have hsig0 : ((_root_.BtcVerified.Script.Taproot.stripAnnex wit).map ofU8)[0]? =
+        have hsig0 : ((_root_.BtcLean.Script.Taproot.stripAnnex wit).map ofU8)[0]? =
             some (ofU8 sig) := by rw [hsig]; rfl
         ihave ⟨%ws2, %w0, #Hws2, %Hw0, #Hs0⟩ := ownElements_lookup wsl' _ 0 _ hsig0 $$ Hel'
         rw [ite_eq_left ⟨by decide, by rw [show sint.Z (W64 0) = 0 from rfl]; omega⟩]
@@ -395,12 +395,12 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
           W.schnorrSig wp w0 prog (ofU8 sig) _ tx idx po outs sigc hc spent inp w hidx hinp hw
           hspent hprev $$ [$Htx $Hprog $Hs0 $Hsh $Hpos $Hsg $Htg] as %err %Herr
         rw [← hwit, TxscriptCrypto.toU8_ofU8] at Herr
-        have hrev : (_root_.BtcVerified.Script.Taproot.stripAnnex wit).reverse = [sig] := by
+        have hrev : (_root_.BtcLean.Script.Taproot.stripAnnex wit).reverse = [sig] := by
           rw [hsig]; rfl
         rw [hrev]
         simp only
         by_cases hk : keySpendVerdict W.ops spent tx (sint.Z idx).toNat
-            (_root_.BtcVerified.Script.Taproot.annex? wit) (toU8 prog) sig = true
+            (_root_.BtcLean.Script.Taproot.annex? wit) (toU8 prog) sig = true
         · have he : err = interface.nil := Herr.mpr hk
           subst he
           rw [ite_eq_left hk]
@@ -442,9 +442,9 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
         rw [decide_eq_false hl1]
         wp_auto
         obtain ⟨control, script, inputs, hrev⟩ : ∃ control script inputs,
-            (_root_.BtcVerified.Script.Taproot.stripAnnex wit).reverse =
+            (_root_.BtcLean.Script.Taproot.stripAnnex wit).reverse =
               control :: script :: inputs := by
-          rcases hr : (_root_.BtcVerified.Script.Taproot.stripAnnex wit).reverse with
+          rcases hr : (_root_.BtcLean.Script.Taproot.stripAnnex wit).reverse with
             _ | ⟨c, _ | ⟨s, rest⟩⟩
           · exact absurd (List.reverse_eq_nil_iff.mp hr) hsne
           · have := congrArg List.length hr
@@ -454,18 +454,18 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
         obtain ⟨hlen2, hgc, hgs, htk⟩ := reverse_cons_cons hrev
         rw [hrev]
         simp only
-        have hsl1 : sint.Z (wsl'.len - W64 1) = (((_root_.BtcVerified.Script.Taproot.stripAnnex
+        have hsl1 : sint.Z (wsl'.len - W64 1) = (((_root_.BtcLean.Script.Taproot.stripAnnex
             wit).length - 1 : Nat) : Int) := by
-          have : sint.Z wsl'.len = ((_root_.BtcVerified.Script.Taproot.stripAnnex
+          have : sint.Z wsl'.len = ((_root_.BtcLean.Script.Taproot.stripAnnex
               wit).length : Int) := by omega
           word
-        have hgc' : ((_root_.BtcVerified.Script.Taproot.stripAnnex wit).map ofU8)[
-            (_root_.BtcVerified.Script.Taproot.stripAnnex wit).length - 1]? =
+        have hgc' : ((_root_.BtcLean.Script.Taproot.stripAnnex wit).map ofU8)[
+            (_root_.BtcLean.Script.Taproot.stripAnnex wit).length - 1]? =
               some (ofU8 control) := by
           rw [List.getElem?_map, hgc]; rfl
         ihave ⟨%ws2, %wc, #Hws2, %Hwc, #Hc⟩ := ownElements_lookup wsl' _ _ _ hgc' $$ Hel'
-        have hlt1 : (0 : Int) ≤ (((_root_.BtcVerified.Script.Taproot.stripAnnex
-            wit).length - 1 : Nat) : Int) ∧ (((_root_.BtcVerified.Script.Taproot.stripAnnex
+        have hlt1 : (0 : Int) ≤ (((_root_.BtcLean.Script.Taproot.stripAnnex
+            wit).length - 1 : Nat) : Int) ∧ (((_root_.BtcLean.Script.Taproot.stripAnnex
             wit).length - 1 : Nat) : Int) < sint.Z wsl'.len := ⟨by omega, by omega⟩
         rw [hsl1, ite_eq_left hlt1]
         wp_apply wp_load_slice_index wsl' _ ws2 DFrac.discard wc (by omega) $$ [] as -
@@ -493,7 +493,7 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
         · icases Hpost with ⟨%proof, ⟨%Herr, %Hrel⟩, #Hkey, #Hproof, -⟩
           subst Herr
           simp only
-          have hkey : (_root_.BtcVerified.Secp256k1.parseXOnly lcb.internalKey).isSome := by
+          have hkey : (_root_.BtcLean.Secp256k1.parseXOnly lcb.internalKey).isSome := by
             unfold parseFieldsSpec at hpf
             split at hpf
             · split at hpf
@@ -501,18 +501,18 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
               · cases hpf
             · cases hpf
           wp_auto
-          have hsl2 : sint.Z (wsl'.len - W64 2) = (((_root_.BtcVerified.Script.Taproot.stripAnnex
+          have hsl2 : sint.Z (wsl'.len - W64 2) = (((_root_.BtcLean.Script.Taproot.stripAnnex
               wit).length - 2 : Nat) : Int) := by
-            have : sint.Z wsl'.len = ((_root_.BtcVerified.Script.Taproot.stripAnnex
+            have : sint.Z wsl'.len = ((_root_.BtcLean.Script.Taproot.stripAnnex
                 wit).length : Int) := by omega
             word
-          have hgs' : ((_root_.BtcVerified.Script.Taproot.stripAnnex wit).map ofU8)[
-              (_root_.BtcVerified.Script.Taproot.stripAnnex wit).length - 2]? =
+          have hgs' : ((_root_.BtcLean.Script.Taproot.stripAnnex wit).map ofU8)[
+              (_root_.BtcLean.Script.Taproot.stripAnnex wit).length - 2]? =
                 some (ofU8 script) := by
             rw [List.getElem?_map, hgs]; rfl
           ihave ⟨%ws3, %wsc, #Hws3, %Hwsc, #Hscr⟩ := ownElements_lookup wsl' _ _ _ hgs' $$ Hel'
-          have hlt2 : (0 : Int) ≤ (((_root_.BtcVerified.Script.Taproot.stripAnnex
-              wit).length - 2 : Nat) : Int) ∧ (((_root_.BtcVerified.Script.Taproot.stripAnnex
+          have hlt2 : (0 : Int) ≤ (((_root_.BtcLean.Script.Taproot.stripAnnex
+              wit).length - 2 : Nat) : Int) ∧ (((_root_.BtcLean.Script.Taproot.stripAnnex
               wit).length - 2 : Nat) : Int) < sint.Z wsl'.len := ⟨by omega, by omega⟩
           rw [hsl2, ite_eq_left hlt2]
           wp_apply wp_load_slice_index wsl' _ ws3 DFrac.discard wsc (by omega) $$ [] as -
@@ -523,13 +523,13 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
             $$ [$controlBlock $Hkey $Hproof $Hprog $Hscr $HgL $HtagL $HgB $HtagB $Hte $Hie]
             as %err2 ⟨%Herr2, controlBlock, -, -, -⟩
           rw [TxscriptCrypto.toU8_ofU8] at Herr2
-          by_cases htw : _root_.BtcVerified.Script.Taproot.tweakPubKey lcb.internalKey
+          by_cases htw : _root_.BtcLean.Script.Taproot.tweakPubKey lcb.internalKey
               (lcb.merkleRoot script) = some (lcb.outputKeyOddY, toU8 prog)
           · have he : err2 = interface.nil := Herr2.mpr htw
             subst he
             rw [ite_eq_right (not_not.mpr htw)]
             wp_auto
-            have hsmem : script ∈ _root_.BtcVerified.Script.Taproot.stripAnnex wit :=
+            have hsmem : script ∈ _root_.BtcLean.Script.Taproot.stripAnnex wit :=
               List.mem_of_getElem? hgs
             have hslen : script.length ≤ goWitnessSize wit :=
               length_le_goWitnessSize (mem_of_mem_stripAnnex hsmem)
@@ -538,7 +538,7 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
               (by simp [TxscriptCrypto.ofU8]; omega) $$ [$Htbl $Hsucc $Hscr]
             rw [show List.map UInt8.ofBitVec (ofU8 script) = script from
               TxscriptCrypto.toU8_ofU8 _]
-            by_cases hfound : _root_.BtcVerified.Script.OpSuccessScan.scan script = .found
+            by_cases hfound : _root_.BtcLean.Script.OpSuccessScan.scan script = .found
             · rw [decide_eq_true hfound, ite_eq_left hfound]
               wp_auto
               wp_apply wpHasFlag vm fl (W32 262144) $$ [$Hfl] as Hfl
@@ -564,13 +564,13 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
               have hrel1 := Hrel.1
               rw [T.leafByte_eq] at hrel1
               have hlvb : (cb.leafVersion' = W8 0xc0) ↔
-                  lcb.leafVersion = _root_.BtcVerified.Script.tapscriptLeafVersion := by
+                  lcb.leafVersion = _root_.BtcLean.Script.tapscriptLeafVersion := by
                 rw [← hrel1]
                 constructor
                 · intro h; rw [h]; rfl
                 · intro h
                   exact congrArg UInt8.toBitVec h
-              by_cases hlv : lcb.leafVersion = _root_.BtcVerified.Script.tapscriptLeafVersion
+              by_cases hlv : lcb.leafVersion = _root_.BtcLean.Script.tapscriptLeafVersion
               · rw [decide_eq_true (hlvb.mpr hlv), ite_eq_right (not_not.mpr hlv)]
                 wp_auto
                 ihave #Hscr2 := Hscr
@@ -589,7 +589,7 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
                   wp_apply wpTapLeafHash C K T (W8 192) wsc stagL (ofU8 script)
                     DFrac.discard $$ [$Hscr2 $HgL $HtagL] as -
                   rw [T.leafByte_eq, TxscriptCrypto.toU8_ofU8,
-                    show UInt8.ofBitVec (W8 192) = _root_.BtcVerified.Script.tapscriptLeafVersion
+                    show UInt8.ofBitVec (W8 192) = _root_.BtcLean.Script.tapscriptLeafVersion
                       from rfl]
                   wp_apply wp_slice_literal (V := GoSlice) [wsc]
                   isplitr
@@ -605,7 +605,7 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
                       sint.Z (wsl'.len - W64 2) ≤ sint.Z wsl'.cap :=
                     ⟨by decide, by rw [show sint.Z (W64 0) = 0 from rfl]; omega, by omega⟩
                   rw [ite_eq_left hcap2]
-                  have htake : ((_root_.BtcVerified.Script.Taproot.stripAnnex wit).map ofU8).take
+                  have htake : ((_root_.BtcLean.Script.Taproot.stripAnnex wit).map ofU8).take
                       (sint.nat (wsl'.len - W64 2)) = inputs.reverse.map ofU8 := by
                     rw [← List.map_take, ← htk]
                     congr 2
@@ -624,9 +624,9 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
                   rw [decide_eq_false hwp]
                   wp_auto
                   have hinl : inputs.length < 2 ^ 31 := by
-                    have : (_root_.BtcVerified.Script.Taproot.stripAnnex wit).length ≤
+                    have : (_root_.BtcLean.Script.Taproot.stripAnnex wit).length ≤
                         wit.length := by
-                      unfold _root_.BtcVerified.Script.Taproot.stripAnnex
+                      unfold _root_.BtcLean.Script.Taproot.stripAnnex
                       split
                       · simp
                       · exact le_refl _
@@ -640,7 +640,7 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
                   have hinm : ∀ e ∈ inputs, e ∈ wit := by
                     intro e he
                     apply mem_of_mem_stripAnnex
-                    rw [← List.reverse_reverse (_root_.BtcVerified.Script.Taproot.stripAnnex wit),
+                    rw [← List.reverse_reverse (_root_.BtcLean.Script.Taproot.stripAnnex wit),
                       hrev]
                     simp [he]
                   by_cases hbig : 1000 < inputs.length
@@ -757,7 +757,7 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
                       rw [hok]
                       simp only [↓reduceIte]
                       have hbud : sint.Z (W32 50 + W32 (sint.Z (W64 (goWitnessSize wit : Int)))) =
-                          (_root_.BtcVerified.Script.witnessSerializedSize wit : Int) + 50 := by
+                          (_root_.BtcLean.Script.witnessSerializedSize wit : Int) + 50 := by
                         have hge : ∀ e ∈ wit, e.length < 2 ^ 64 := by
                           intro e he
                           have := length_le_goWitnessSize he

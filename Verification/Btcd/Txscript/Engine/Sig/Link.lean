@@ -68,9 +68,9 @@ namespace Perennial
 namespace TxscriptEngine
 namespace Sig
 
-open _root_.BtcVerified (Hash256)
-open _root_.BtcVerified.Script (SignatureChecker SigVersion SpendContext)
-open _root_.BtcVerified.Secp256k1
+open _root_.BtcLean (Hash256)
+open _root_.BtcLean.Script (SignatureChecker SigVersion SpendContext)
+open _root_.BtcLean.Secp256k1
 
 /-- The ECDSA call sequence of the fork on a non-empty signature (hash-type
 byte last), a key and a script code, under a signature version (module
@@ -169,44 +169,44 @@ theorem sigLink_ofSpend (sc : SpendContext) (annex : Option (List UInt8)) (leaf 
       SigOps.ofSpend, SpendContext.checkSchnorrSignature, SpendContext.verifySchnorrWith]
     have hv : ∀ m b, Schnorr.verify pubKey m b = true →
         (parseXOnly pubKey).isSome = true ∧
-          _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses b = true := fun m b h =>
-      ⟨_root_.BtcVerified.Btcd.ScriptCrypto.parseXOnly_isSome_of_verify h,
-        _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses_of_verify h⟩
+          _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses b = true := fun m b h =>
+      ⟨_root_.BtcLean.Btcd.ScriptCrypto.parseXOnly_isSome_of_verify h,
+        _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses_of_verify h⟩
     have hnx : (parseXOnly pubKey).isSome = false → ∀ m b, Schnorr.verify pubKey m b = false :=
       fun hx m b => Bool.eq_false_iff.mpr fun h => by simp [(hv m b h).1] at hx
-    have hnp : ∀ b, _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses b = false →
+    have hnp : ∀ b, _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses b = false →
         ∀ m, Schnorr.verify pubKey m b = false :=
       fun b hp m => Bool.eq_false_iff.mpr fun h => by simp [(hv m b h).2] at hp
     -- The rule side, for a hash type and a body, when the body cannot verify.
     have hrule : ∀ (ht : UInt8) (b : List UInt8), (∀ m, Schnorr.verify pubKey m b = false) →
-        (match (match _root_.BtcVerified.Script.Sighash.taproot sc.spentOutputs sc.tx sc.index ht
+        (match (match _root_.BtcLean.Script.Sighash.taproot sc.spentOutputs sc.tx sc.index ht
             annex (some { tapleafHash := leaf, codeSeparatorPosition := pos }) with
-          | none => (Except.error _root_.BtcVerified.Script.SpendError.schnorrSigHashType :
-              Except _root_.BtcVerified.Script.SpendError Unit)
+          | none => (Except.error _root_.BtcLean.Script.SpendError.schnorrSigHashType :
+              Except _root_.BtcLean.Script.SpendError Unit)
           | some sighash => if Schnorr.verify pubKey sighash.bytes b = true then Except.ok ()
-              else Except.error _root_.BtcVerified.Script.SpendError.schnorrSig) with
+              else Except.error _root_.BtcLean.Script.SpendError.schnorrSig) with
           | Except.ok PUnit.unit => true
           | Except.error _ => false) = false := by
       intro ht b hb
-      cases _root_.BtcVerified.Script.Sighash.taproot sc.spentOutputs sc.tx sc.index ht annex
+      cases _root_.BtcLean.Script.Sighash.taproot sc.spentOutputs sc.tx sc.index ht annex
         (some { tapleafHash := leaf, codeSeparatorPosition := pos }) <;> simp [hb]
     -- The two sides agree once both parse checks pass.
     have hboth : ∀ (ht : UInt8) (b : List UInt8),
-        (match (match _root_.BtcVerified.Script.Sighash.taproot sc.spentOutputs sc.tx sc.index ht
+        (match (match _root_.BtcLean.Script.Sighash.taproot sc.spentOutputs sc.tx sc.index ht
             annex (some { tapleafHash := leaf, codeSeparatorPosition := pos }) with
-          | none => (Except.error _root_.BtcVerified.Script.SpendError.schnorrSigHashType :
-              Except _root_.BtcVerified.Script.SpendError Unit)
+          | none => (Except.error _root_.BtcLean.Script.SpendError.schnorrSigHashType :
+              Except _root_.BtcLean.Script.SpendError Unit)
           | some sighash => if Schnorr.verify pubKey sighash.bytes b = true then Except.ok ()
-              else Except.error _root_.BtcVerified.Script.SpendError.schnorrSig) with
+              else Except.error _root_.BtcLean.Script.SpendError.schnorrSig) with
           | Except.ok PUnit.unit => true
           | Except.error _ => false) =
         (match Option.map (fun x => x.bytes)
-            (_root_.BtcVerified.Script.Sighash.taproot sc.spentOutputs sc.tx sc.index ht annex
+            (_root_.BtcLean.Script.Sighash.taproot sc.spentOutputs sc.tx sc.index ht annex
               (some { tapleafHash := leaf, codeSeparatorPosition := pos })) with
           | some h => Schnorr.verify pubKey h b
           | none => false) := by
       intro ht b
-      cases _root_.BtcVerified.Script.Sighash.taproot sc.spentOutputs sc.tx sc.index ht annex
+      cases _root_.BtcLean.Script.Sighash.taproot sc.spentOutputs sc.tx sc.index ht annex
         (some { tapleafHash := leaf, codeSeparatorPosition := pos }) with
       | none => rfl
       | some sh =>
@@ -215,7 +215,7 @@ theorem sigLink_ofSpend (sc : SpendContext) (annex : Option (List UInt8)) (leaf 
     by_cases h64 : sig.length = 64
     · simp only [h64, ↓reduceIte]
       by_cases hx : (parseXOnly pubKey).isSome = true
-      · by_cases hp : _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses sig = true
+      · by_cases hp : _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses sig = true
         · simp only [hx, hp, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
           exact hboth 0 sig
         · rw [Bool.not_eq_true] at hp
@@ -238,7 +238,7 @@ theorem sigLink_ofSpend (sc : SpendContext) (annex : Option (List UInt8)) (leaf 
           cases (parseXOnly pubKey).isSome <;> rfl
         · simp only [hg, ↓reduceIte, ne_eq, not_false_eq_true]
           by_cases hx : (parseXOnly pubKey).isSome = true
-          · by_cases hp : _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses (sig.take 64) = true
+          · by_cases hp : _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses (sig.take 64) = true
             · simp only [hx, hp, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
               exact hboth _ _
             · rw [Bool.not_eq_true] at hp

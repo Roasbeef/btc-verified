@@ -5,7 +5,7 @@ import Txscript.Engine.Sig.Go.Struct
   # The tapscript verifier constructors
 
   `newTaprootSigVerifier(pk, sig, tx, idx, prevOuts, sigCache, hashCache,
-  annex)` (`sigvalidate.go`, commit `bfb9708`) calls
+  annex)` (`sigvalidate.go`, commit `adf3176`) calls
   `parseTaprootSigAndPubKey` and, on success, returns a pointer to a fresh
   `taprootSigVerifier` holding its arguments, the 64-byte signature and the
   hash type (`TapRep`). `newBaseTapscriptSigVerifier(pk, sig, vm)` fails on
@@ -83,8 +83,8 @@ theorem wpNewTaprootSigVerifier
     [FuncUnfold txscript.v2.newTaprootSigVerifier [] txscript.v2.newTaprootSigVerifier.impl]
     (C : ScriptCryptoContracts GF) (ops : SigOps)
     (hP : ∀ pk, ops.schnorrPubKeyParses pk =
-      (_root_.BtcVerified.Secp256k1.parseXOnly pk).isSome)
-    (hS : ops.schnorrSignatureParses = _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses)
+      (_root_.BtcLean.Secp256k1.parseXOnly pk).isSome)
+    (hS : ops.schnorrSignatureParses = _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses)
     (pkSl sigSl : GoSlice) (pk raw : List w8) (c : TapCtx) :
     {{ (pkSl ↦*□ pk ∗ sigSl ↦*□ raw : IProp GF) }}
       (App (App (App (App (App (App (App (App
@@ -154,8 +154,8 @@ theorem wpNewBaseTapscriptSigVerifier
       txscript.v2.newBaseTapscriptSigVerifier.impl]
     (C : ScriptCryptoContracts GF) (ops : SigOps) (env : SigEnv)
     (hP : ∀ pk, ops.schnorrPubKeyParses pk =
-      (_root_.BtcVerified.Secp256k1.parseXOnly pk).isSome)
-    (hS : ops.schnorrSignatureParses = _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses)
+      (_root_.BtcLean.Secp256k1.parseXOnly pk).isSome)
+    (hS : ops.schnorrSignatureParses = _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses)
     (vm : Loc) (w : w32) (hw : env.flags = w) (tc : Loc) (c : TapCtx)
     (hc : c.tx = engineField go!"tx" vm)
     (pkSl sigSl : GoSlice) (pk raw : List w8) :

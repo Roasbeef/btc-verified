@@ -1,7 +1,7 @@
 # Signature opcodes: the Go triples
 
 Perennial triples for the fork's signature-opcode code (`opcode.go`,
-`sigvalidate.go`, `engine.go`, commit `bfb9708`), against the Go-order models
+`sigvalidate.go`, `engine.go`, commit `adf3176`), against the Go-order models
 of `Engine/Sig/`, and their composition with the verdict theorems into
 handler refinements.
 

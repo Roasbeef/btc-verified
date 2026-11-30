@@ -47,8 +47,8 @@ open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8 ScriptCryptoContracts)
 open TxscriptTokenizer (TokenizerState ownTokenizer isOpcodeTable LittleEndianUint16Spec
   LittleEndianUint32Spec)
-open _root_.BtcVerified.Script (Context ExecState Opcode ScriptError Token SpendContext)
-open _root_.BtcVerified.Script.Interpreter (countOpcode dispatch step checkStackSize run)
+open _root_.BtcLean.Script (Context ExecState Opcode ScriptError Token SpendContext)
+open _root_.BtcLean.Script.Interpreter (countOpcode dispatch step checkStackSize run)
 
 -- As in `TxscriptStack.lean`: keep the one-element slice literal folded so
 -- that `wp_slice_literal` applies.
@@ -319,7 +319,7 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
         subst this
         simp only [List.length_nil] at Hcl
         exact hcz (by word)
-      rw [hver1, _root_.BtcVerified.Script.Interpreter.run_nil]
+      rw [hver1, _root_.BtcLean.Script.Interpreter.run_nil]
       simp [hne, cont_error]
     rw [decide_eq_true hcz]
     simp only [Bool.not_true]
@@ -332,7 +332,7 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
       exact (Hcr.nil_iff).1 (by simp [h0])
     have hver2 : P.verdict = stage.cont P (.ok { s1 with
         opcodePosition := s1.opcodePosition + 1 }) := by
-      rw [hver1, _root_.BtcVerified.Script.Interpreter.run_nil]
+      rw [hver1, _root_.BtcLean.Script.Interpreter.run_nil]
       simp [hce]
     clear hver1
     have hal : s1.altStack.length < 2 ^ 31 := by omega
@@ -396,7 +396,7 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
           .ok { s1 with opcodePosition := s1.opcodePosition + 1 } := by
         rw [hrun]
         simp [hstep, hd, bind, Except.bind, checkStackSize, hbig, TxscriptCrypto.toU8,
-          _root_.BtcVerified.Script.Interpreter.run_nil, hce]
+          _root_.BtcLean.Script.Interpreter.run_nil, hce]
       rcases stage with _ | st0 | st0 | _
       · -- the scriptSig
         obtain ⟨hidx0, htap, hsig, hBL, hctx, hst0, hw0⟩ := hfacts
@@ -475,7 +475,7 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
             native_stack P F ctx BL _ _ hf.rel hb16 hw hfin
           have hverW : P.verdict =
               (topTrue { s1 with opcodePosition := s1.opcodePosition + 1 }.stack &&
-              okB (_root_.BtcVerified.Script.verifyWitnessProgram P.flags
+              okB (_root_.BtcLean.Script.verifyWitnessProgram P.flags
               P.sc P.witness pv pp P.bip16)) := by
             rw [hver2]; simp [Stage.cont, SpendParams.afterPk, hb16, hw]
           have hchk : extrasChecker sc F.extra (P.sc.signatureChecker none none) := by
@@ -487,7 +487,7 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
             ⟨_, List.getElem?_eq_getElem hin⟩
           obtain ⟨w, hwt⟩ : ∃ w, sc.tx.witnesses[sc.index]? = some w :=
             ⟨_, List.getElem?_eq_getElem
-              (by rw [_root_.BtcVerified.Tx.length_witnesses]; exact hin)⟩
+              (by rw [_root_.BtcLean.Tx.length_witnesses]; exact hin)⟩
           have hwitP : P.witness = w.val.map (·.val) := by
             rw [hf.rel.witnessEq, hsc]; exact Setup.inputWitness_of_witnesses hwt
           ihave Hx : ownExtras GF sc vm F.mode F.extra $$ [Hx]
@@ -590,7 +590,7 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
               iexact Hd
         · wp_auto
           have hb16 : P.bip16 = true := by rw [← hf.rel.bip16]; exact hbb
-          have hsh : _root_.BtcVerified.Script.isPayToScriptHash P.pk = true := by
+          have hsh : _root_.BtcLean.Script.isPayToScriptHash P.pk = true := by
             have := hf.rel.checks.bip16Eq; rw [hb16] at this
             simp only [Bool.true_eq, Bool.and_eq_true] at this; exact this.2
           have hpkrun : runScript P.flags P.chk P.pk stInit =
@@ -838,7 +838,7 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
           nested_stack P F ctx BL st0 stInit _ hf.rel hw hfin
         have hverW : P.verdict =
             (topTrue { s1 with opcodePosition := s1.opcodePosition + 1 }.stack &&
-            okB (_root_.BtcVerified.Script.verifyWitnessProgram P.flags
+            okB (_root_.BtcLean.Script.verifyWitnessProgram P.flags
             P.sc P.witness pv pp P.bip16)) := by
           rw [hver2, cont_redeem_ok, hw, hb16]
         have hchk : extrasChecker sc F.extra (P.sc.signatureChecker none none) := by
@@ -850,7 +850,7 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
           ⟨_, List.getElem?_eq_getElem hin⟩
         obtain ⟨w, hwt⟩ : ∃ w, sc.tx.witnesses[sc.index]? = some w :=
           ⟨_, List.getElem?_eq_getElem
-            (by rw [_root_.BtcVerified.Tx.length_witnesses]; exact hin)⟩
+            (by rw [_root_.BtcLean.Tx.length_witnesses]; exact hin)⟩
         have hwitP : P.witness = w.val.map (·.val) := by
           rw [hf.rel.witnessEq, hsc]; exact Setup.inputWitness_of_witnesses hwt
         ihave Hx : ownExtras GF sc vm F.mode F.extra $$ [Hx]

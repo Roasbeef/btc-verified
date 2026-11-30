@@ -39,7 +39,7 @@ open github_com.btcsuite.btcd
 
 namespace TxscriptFindAndDelete
 
-open TxscriptCrypto _root_.BtcVerified.Script
+open TxscriptCrypto _root_.BtcLean.Script
 
 /-- `opEnd` as the `int` `scriptOpEnd` returns: `-1` for no token. -/
 noncomputable def opEndWord (S : List UInt8) (pc : Nat) : w64 :=

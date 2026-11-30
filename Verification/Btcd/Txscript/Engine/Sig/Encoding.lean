@@ -1,13 +1,13 @@
 import Txscript.Engine.Sig.Error
 import Txscript.Engine.Sig.Env
-import BtcVerified.Script.Spend.Reconcile
-import BtcVerified.Crypto.Secp256k1.Ecdsa
+import BtcLean.Script.Spend.Reconcile
+import BtcLean.Crypto.Secp256k1.Ecdsa
 import Mathlib.Tactic.IntervalCases
 
 /-!
   # The engine's signature and public-key encoding checks
 
-  Three engine methods of the fork (`txscript/engine.go`, commit `bfb9708`)
+  Three engine methods of the fork (`txscript/engine.go`, commit `adf3176`)
   that the ECDSA signature opcodes call before any cryptography, transcribed
   check for check:
 
@@ -58,7 +58,7 @@ namespace Perennial
 namespace TxscriptEngine
 namespace Sig
 
-open _root_.BtcVerified.Secp256k1 (groupOrder natOfBytes)
+open _root_.BtcLean.Secp256k1 (groupOrder natOfBytes)
 
 /-- `checkHashTypeEncoding(hashType)`: under STRICTENC the hash type without
 `SIGHASH_ANYONECANPAY` (`0x80`) must lie in `[SIGHASH_ALL, SIGHASH_SINGLE]`. -/
@@ -151,8 +151,8 @@ def derShape (sig : List UInt8) : Prop :=
 /-- BIP66 on the signature followed by any hash-type byte holds exactly when
 the signature without it has the shape Go checks. -/
 theorem derShape_iff (sig : List UInt8) (h : UInt8) :
-    _root_.BtcVerified.Script.isValidSignatureEncoding (sig ++ [h]) = true ↔ derShape sig := by
-  unfold _root_.BtcVerified.Script.isValidSignatureEncoding derShape
+    _root_.BtcLean.Script.isValidSignatureEncoding (sig ++ [h]) = true ↔ derShape sig := by
+  unfold _root_.BtcLean.Script.isValidSignatureEncoding derShape
   simp only [List.length_append, List.length_singleton]
   by_cases hlen : sig.length + 1 < 9 ∨ 73 < sig.length + 1
   · rw [ite_eq_left hlen]
@@ -196,7 +196,7 @@ theorem checkSignatureEncoding_eq (flags : BitVec 32) (sig : List UInt8) (h : UI
     (hgate : hasFlagBit flags flagDERSignatures = true ∨
       hasFlagBit flags flagStrictEncoding = true) :
     checkSignatureEncoding flags sig =
-      if _root_.BtcVerified.Script.isValidSignatureEncoding (sig ++ [h]) then .ok ()
+      if _root_.BtcLean.Script.isValidSignatureEncoding (sig ++ [h]) then .ok ()
       else .error .sigDer := by
   have hb : ∀ i, (sig.getD i 0).toNat < 256 := fun i => getD_toNat_lt sig i
   have e1 := and_0x80_eq_zero_iff (hb 4)
@@ -216,13 +216,13 @@ theorem checkSignatureEncoding_eq (flags : BitVec 32) (sig : List UInt8) (h : UI
     show ∀ a : Nat, 6 + a + 1 = 7 + a from fun a => by omega]
   simp only [← ite_or]
   clear g
-  by_cases hv : _root_.BtcVerified.Script.isValidSignatureEncoding (sig ++ [h]) = true
+  by_cases hv : _root_.BtcLean.Script.isValidSignatureEncoding (sig ++ [h]) = true
   · have hs := hd.mp hv
     simp only [hv, ite_true]
     clear hd hb hv
     rw [ite_eq_right (by omega)]
   · have hs := mt hd.mpr hv
-    have hv' : _root_.BtcVerified.Script.isValidSignatureEncoding (sig ++ [h]) = false := by
+    have hv' : _root_.BtcLean.Script.isValidSignatureEncoding (sig ++ [h]) = false := by
       simpa only [Bool.not_eq_true] using hv
     simp only [hv', Bool.false_eq_true, ite_false]
     clear hd hb hv hv'
@@ -245,7 +245,7 @@ theorem checkSignatureEncoding_of_policyOff {flags : BitVec 32} (hpol : PolicyOf
     (sig : List UInt8) (h : UInt8) :
     checkSignatureEncoding flags sig =
       if hasFlagBit flags flagDERSignatures &&
-          !_root_.BtcVerified.Script.isValidSignatureEncoding (sig ++ [h]) then .error .sigDer
+          !_root_.BtcLean.Script.isValidSignatureEncoding (sig ++ [h]) then .error .sigDer
       else .ok () := by
   have hlow : hasFlagBit flags flagLowS = false := hpol _ (by decide)
   have hstrict : hasFlagBit flags flagStrictEncoding = false := hpol _ (by decide)
@@ -253,7 +253,7 @@ theorem checkSignatureEncoding_of_policyOff {flags : BitVec 32} (hpol : PolicyOf
   · rw [checkSignatureEncoding_of_gate_off sig hder hlow hstrict]
     rfl
   · rw [checkSignatureEncoding_eq flags sig h hlow (.inl hder)]
-    cases _root_.BtcVerified.Script.isValidSignatureEncoding (sig ++ [h]) <;> rfl
+    cases _root_.BtcLean.Script.isValidSignatureEncoding (sig ++ [h]) <;> rfl
 
 /-- With STRICTENC clear, `checkHashTypeEncoding` succeeds. -/
 theorem checkHashTypeEncoding_of_strictEncoding_off {flags : BitVec 32}

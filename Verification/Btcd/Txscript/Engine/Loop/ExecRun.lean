@@ -22,8 +22,8 @@ set_option linter.unusedSectionVars false
 namespace Perennial
 open TxscriptCrypto (toU8 ofU8)
 open TxscriptTokenizer (TokenizerState)
-open _root_.BtcVerified.Script (Context ExecState Token)
-open _root_.BtcVerified.Script.Interpreter (run step)
+open _root_.BtcLean.Script (Context ExecState Token)
+open _root_.BtcLean.Script.Interpreter (run step)
 
 namespace TxscriptEngine
 namespace Exec
@@ -78,7 +78,7 @@ theorem run_of_next (ctx : Context) (st : TokenizerState) (s : ExecState)
         rw [h3]
         simp [toU8, List.map_drop]
       have htoU8 : toU8 (op :: rest) = UInt8.ofBitVec op :: rest.map UInt8.ofBitVec := rfl
-      rw [htoU8, _root_.BtcVerified.Script.Interpreter.run_cons_of_read s hread]
+      rw [htoU8, _root_.BtcLean.Script.Interpreter.run_cons_of_read s hread]
       have htok : tok = ⟨UInt8.ofBitVec op, toU8 (tok.data.map UInt8.toBitVec)⟩ := by
         obtain ⟨o, d⟩ := tok
         simp only at hc

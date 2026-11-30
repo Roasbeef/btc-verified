@@ -33,8 +33,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8)
 open TxscriptTokenizer (TokenizerState)
-open _root_.BtcVerified.Script (Context ExecState Token SpendContext)
-open _root_.BtcVerified.Script.Interpreter (countOpcode)
+open _root_.BtcLean.Script (Context ExecState Token SpendContext)
+open _root_.BtcLean.Script.Interpreter (countOpcode)
 
 namespace TxscriptEngine
 namespace Exec

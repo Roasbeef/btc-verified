@@ -1,5 +1,5 @@
-import BtcVerified.Script.Num
-import BtcVerified.Script.Interpreter.FindAndDelete
+import BtcLean.Script.Num
+import BtcLean.Script.Interpreter.FindAndDelete
 
 /-!
   # A test-side assembler for Bitcoin Core's script notation
@@ -22,7 +22,7 @@ import BtcVerified.Script.Interpreter.FindAndDelete
 
 namespace Tests.ScriptInterpreter
 
-open BtcVerified.Script
+open BtcLean.Script
 
 /-- The opcode names `ParseScript` accepts (`OpCodeParser`, `core_read.cpp:28-47`). -/
 def opcodeNames : List (String × UInt8) := [

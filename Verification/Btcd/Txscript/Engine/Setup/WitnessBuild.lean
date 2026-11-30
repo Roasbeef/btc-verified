@@ -47,7 +47,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8)
 open TxscriptTokenizer
-open _root_.BtcVerified.Script (witnessProgram? isPushOnly pushEncoding Token)
+open _root_.BtcLean.Script (witnessProgram? isPushOnly pushEncoding Token)
 
 namespace TxscriptEngine
 namespace Setup

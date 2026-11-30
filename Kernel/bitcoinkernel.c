@@ -20,7 +20,7 @@
  * Each public function starts with the full upstream documentation, adapting
  * parameter names to this definition. "Upstream conventions" makes relevant
  * declaration attributes and header-wide ownership rules explicit;
- * "btc-verified notes" describes our implementation, not additional upstream
+ * "btclean notes" describes our implementation, not additional upstream
  * guarantees. Update these comments and permalinks when retargeting abi.toml.
  * The upstream header remains authoritative:
  * https://github.com/bitcoin/bitcoin/blob/fc6923cec5b440b611700f6629d8c6a61c6f11bd/src/kernel/bitcoinkernel.h
@@ -114,7 +114,7 @@ static bool ensure_runtime(void)
  * Do not discard the returned owning handle; release it with
  * btck_transaction_destroy. The input buffer need not outlive this call.
  *
- * @par btc-verified notes
+ * @par btclean notes
  * raw_transaction must address raw_transaction_len readable bytes; it may be
  * NULL only when that length is zero. Prefix decoding may leave trailing bytes
  * unused. Success means decoding succeeded, not that transaction_check passed.
@@ -157,7 +157,7 @@ btck_Transaction* btck_transaction_create(const void* raw_transaction, size_t ra
  * The input is borrowed, not consumed. Do not discard the returned owning
  * handle; release that ownership separately with btck_transaction_destroy.
  *
- * @par btc-verified notes
+ * @par btclean notes
  * Requires a live input handle. Returns the same pointer with an additional
  * Lean reference, not a deep copy. Returns NULL if runtime entry fails.
  */
@@ -182,7 +182,7 @@ btck_Transaction* btck_transaction_copy(const btck_Transaction* transaction)
  * Releases ownership obtained from transaction_create or transaction_copy.
  * Each acquired reference must be released once; other copies retain theirs.
  *
- * @par btc-verified notes
+ * @par btclean notes
  * NULL is a no-op. Otherwise releases one Lean reference, reclaiming the
  * transaction when the last reference is gone. Runtime-entry failure is fatal:
  * this void interface cannot return an error. Do not use the released ownership
@@ -219,7 +219,7 @@ void btck_transaction_destroy(btck_Transaction* transaction)
  * Callback documentation:
  * https://github.com/bitcoin/bitcoin/blob/fc6923cec5b440b611700f6629d8c6a61c6f11bd/src/kernel/bitcoinkernel.h#L384-L389
  *
- * @par btc-verified notes
+ * @par btclean notes
  * Encodes in Lean and calls writer once, synchronously, with the full encoding.
  * The byte buffer is borrowed for the callback's duration; copy it if needed
  * later. The callback may reenter the API, but must return normally through C.
@@ -255,7 +255,7 @@ int btck_transaction_to_bytes(const btck_Transaction* transaction, btck_WriteByt
  * Do not discard the returned owning handle; release it with
  * btck_tx_validation_state_destroy.
  *
- * @par btc-verified notes
+ * @par btclean notes
  * Returns NULL on allocation failure. Otherwise starts with mode VALID and
  * result UNSET; these initial values do not mean a transaction has been checked.
  * Pass this mutable output record to transaction_check, then inspect it through
@@ -279,7 +279,7 @@ btck_TxValidationState* btck_tx_validation_state_create(void)
  * Releases the owning handle returned by btck_tx_validation_state_create.
  * Do not access the state after destruction.
  *
- * @par btc-verified notes
+ * @par btclean notes
  * NULL is a no-op. A non-null state is freed, not reference-counted; destroy it
  * exactly once, after all operations using it have finished.
  */
@@ -299,7 +299,7 @@ void btck_tx_validation_state_destroy(btck_TxValidationState* state)
  * btck_ValidationMode distinguishes VALID, INVALID, and INTERNAL_ERROR:
  * https://github.com/bitcoin/bitcoin/blob/fc6923cec5b440b611700f6629d8c6a61c6f11bd/src/kernel/bitcoinkernel.h#L391-L399
  *
- * @par btc-verified notes
+ * @par btclean notes
  * Returns the stored mode without running validation. This slice produces
  * VALID or INVALID; runtime-entry failure in transaction_check is fatal, not
  * returned as INTERNAL_ERROR. Do not read concurrently with a state update.
@@ -324,7 +324,7 @@ btck_ValidationMode btck_tx_validation_state_get_validation_mode(const btck_TxVa
  * @par Upstream conventions
  * state must be non-null and live; it is borrowed, not consumed or modified.
  *
- * @par btc-verified notes
+ * @par btclean notes
  * Returns the stored reason without running validation. CONSENSUS does not
  * identify which individual predicate failed. Do not read concurrently with
  * a state update.
@@ -359,7 +359,7 @@ btck_TxValidationResult btck_tx_validation_state_get_tx_validation_result(
  * Neither handle is consumed. The header names our state parameter
  * validation_state. Each call replaces that output, including a prior failure.
  *
- * @par btc-verified notes
+ * @par btclean notes
  * Calls the Lean checker and writes VALID/UNSET on acceptance or
  * INVALID/CONSENSUS on rejection. This is not script/signature verification,
  * a UTXO lookup, or a verdict that the transaction may appear in a given block.

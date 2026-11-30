@@ -34,8 +34,8 @@ import Txscript.Engine.Loop.RuleBounds
 -/
 
 namespace Perennial.TxscriptEngine
-open BtcVerified.Script
-open BtcVerified.Script.Interpreter
+open BtcLean.Script
+open BtcLean.Script.Interpreter
 
 /-- The rule-state invariant (module header). -/
 structure StepInv (ctx : Context) (s : ExecState) : Prop where

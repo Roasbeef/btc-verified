@@ -38,8 +38,8 @@ open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8)
 open TxscriptTokenizer (TokenizerState ownTokenizer isOpcodeTable LittleEndianUint16Spec
   LittleEndianUint32Spec)
-open _root_.BtcVerified.Script (Context ExecState Opcode ScriptError Token SpendContext)
-open _root_.BtcVerified.Script.Interpreter (countOpcode dispatch step checkStackSize run)
+open _root_.BtcLean.Script (Context ExecState Opcode ScriptError Token SpendContext)
+open _root_.BtcLean.Script.Interpreter (countOpcode dispatch step checkStackSize run)
 
 namespace TxscriptEngine
 namespace Exec
@@ -67,7 +67,7 @@ theorem lastData_of_zero (st : TokenizerState) (hn : st.next.1 = true)
       have h0 : UInt8.ofBitVec (0 : w8) = 0 := rfl
       rw [h0] at hread
       unfold Token.read at hread
-      have h2 : ((BtcVerified.Serialize.decodeBitVecLE 0 (rest.map UInt8.ofBitVec)).bind
+      have h2 : ((BtcLean.Serialize.decodeBitVecLE 0 (rest.map UInt8.ofBitVec)).bind
           fun x => some (({ opcode := 0, data := [] } : Token), x.2)) = some (tok, rest') := by
         simpa [Token.lengthFieldSize, Token.directPushLength] using hread
       obtain ⟨_, -, h⟩ := Option.bind_eq_some_iff.mp h2

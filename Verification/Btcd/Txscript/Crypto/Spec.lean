@@ -1,15 +1,15 @@
-import BtcVerified.Crypto.Secp256k1.Ecdsa
-import BtcVerified.Crypto.Secp256k1.Schnorr
-import BtcVerified.Crypto.Sha1
-import BtcVerified.Crypto.Hash160
-import BtcVerified.Script.Taproot.Tweak
+import BtcLean.Crypto.Secp256k1.Ecdsa
+import BtcLean.Crypto.Secp256k1.Schnorr
+import BtcLean.Crypto.Sha1
+import BtcLean.Crypto.Hash160
+import BtcLean.Script.Taproot.Tweak
 
 /-!
   # The fork's cryptographic boundary as Lean functions
 
-  `txscript/internal/scriptcrypto` (btcd fork, commit c0e786e) documents the
+  `txscript/internal/scriptcrypto` (btcd fork, commit ebf2341) documents the
   exact accept/reject behaviour of every primitive it exposes. Most of them
-  are already Lean definitions in `BtcVerified`: `parseSec1`, `parseXOnly`,
+  are already Lean definitions in `BtcLean`: `parseSec1`, `parseXOnly`,
   `Schnorr.verify`, `Ecdsa.verify`, `Der.parseLax`, `Taproot.tapTweak`, the
   hashes. This module adds the few the contracts and triples are stated
   against, and proves where they meet the Lean rule.
@@ -42,9 +42,9 @@ import BtcVerified.Script.Taproot.Tweak
     result is the fork's serialisation.
 -/
 
-namespace BtcVerified.Btcd.ScriptCrypto
+namespace BtcLean.Btcd.ScriptCrypto
 
-open BtcVerified.Secp256k1 BtcVerified.Secp256k1.Point
+open BtcLean.Secp256k1 BtcLean.Secp256k1.Point
 
 /-! ### Hashes -/
 
@@ -285,7 +285,7 @@ theorem parseXOnly_isSome_of_verify {pubkey msg sig : List UInt8}
 
 /-- The fork's serialisation of `Q = P + t⋅G` in `taprootOutputKeyFromTweak`:
 `bytes(x(Q))` and whether `y(Q)` is odd. The fork fails at infinity with
-`ErrTapTweakInfinity`, per BIP341 (fork commit `ccd09aa`), so the contracts use
+`ErrTapTweakInfinity`, per BIP341 (fork commit `252e175`), so the contracts use
 only the finite case; the `infinity` value, 32 zero bytes and even, keeps the
 function total. -/
 def outputKeyOfPoint : Point → List UInt8 × Bool
@@ -318,4 +318,4 @@ theorem tweakPubKey_eq_some_iff (internalKey merkleRoot : List UInt8) (odd : Boo
         simp [hQ, outputKeyOfPoint, eq_comm, and_comm]
     · simp [ht]
 
-end BtcVerified.Btcd.ScriptCrypto
+end BtcLean.Btcd.ScriptCrypto

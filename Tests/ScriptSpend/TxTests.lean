@@ -27,7 +27,7 @@ import Tests.ScriptSpend.TxVectors
 
 namespace Tests.ScriptSpend
 
-open BtcVerified BtcVerified.Script Tests.ScriptInterpreter
+open BtcLean BtcLean.Script Tests.ScriptInterpreter
 
 /-- One row: `valid` or `invalid`, JSON index, prevouts (txid in display
 order, vout, scriptPubKey text, amount text), transaction hex, flags. -/

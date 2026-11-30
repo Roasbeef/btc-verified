@@ -1,5 +1,5 @@
 import Txscript.Crypto.Spec
-import BtcVerified.Script.Spend.Checker
+import BtcLean.Script.Spend.Checker
 
 /-!
   # The cryptographic and sighash calls of the signature opcodes
@@ -58,9 +58,9 @@ namespace Perennial
 namespace TxscriptEngine
 namespace Sig
 
-open _root_.BtcVerified (Hash256)
-open _root_.BtcVerified.Script (SpendContext)
-open _root_.BtcVerified.Secp256k1
+open _root_.BtcLean (Hash256)
+open _root_.BtcLean.Script (SpendContext)
+open _root_.BtcLean.Secp256k1
 
 /-- The cryptographic and sighash calls of the signature opcodes, as pure
 functions (module header). -/
@@ -104,14 +104,14 @@ def SigOps.ofSpend (sc : SpendContext) (annex : Option (List UInt8)) (leaf : Has
   ecdsaSignatureParses := laxSignatureParses
   ecdsaVerify pk sig hash := Ecdsa.verifyEncoded false pk sig hash
   legacySighash code hashType :=
-    (_root_.BtcVerified.Script.Sighash.legacy code sc.tx sc.index hashType).bytes
+    (_root_.BtcLean.Script.Sighash.legacy code sc.tx sc.index hashType).bytes
   witnessV0Sighash code hashType :=
-    some (_root_.BtcVerified.Script.Sighash.witnessV0 code sc.amount sc.tx sc.index hashType).bytes
+    some (_root_.BtcLean.Script.Sighash.witnessV0 code sc.amount sc.tx sc.index hashType).bytes
   schnorrPubKeyParses pk := (parseXOnly pk).isSome
-  schnorrSignatureParses := _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses
+  schnorrSignatureParses := _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses
   schnorrVerify pk sig hash := Schnorr.verify pk hash sig
   tapscriptSighash hashType pos :=
-    (_root_.BtcVerified.Script.Sighash.taproot sc.spentOutputs sc.tx sc.index hashType annex
+    (_root_.BtcLean.Script.Sighash.taproot sc.spentOutputs sc.tx sc.index hashType annex
       (some { tapleafHash := leaf, codeSeparatorPosition := pos })).map (·.bytes)
 
 end Sig

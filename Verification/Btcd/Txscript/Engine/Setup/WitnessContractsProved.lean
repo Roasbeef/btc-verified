@@ -482,8 +482,8 @@ theorem wpExtractWitnessProgramInfoBody
     {{ (s ↦*{dq} d : IProp GF) }}
       (App (Val #(functions txscript.v2.extractWitnessProgramInfo [])) (Val #s))
     {{ (w : w64) (r : GoSlice) (ok : Bool), RET (PairV (PairV #w #r) #ok);
-        ⌜ok = (_root_.BtcVerified.Script.witnessProgram? (toU8 d)).isSome⌝ ∗
-        match _root_.BtcVerified.Script.witnessProgram? (toU8 d) with
+        ⌜ok = (_root_.BtcLean.Script.witnessProgram? (toU8 d)).isSome⌝ ∗
+        match _root_.BtcLean.Script.witnessProgram? (toU8 d) with
         | none => s ↦*{dq} d
         | some (v, p) =>
           ⌜w = W64 v⌝ ∗ r ↦*{dq} ofU8 p ∗ (r ↦*{dq} ofU8 p -∗ s ↦*{dq} d) }} := by
@@ -497,9 +497,9 @@ theorem wpExtractWitnessProgramInfoBody
   have c4 : sint.Z (W64 4) = 4 := rfl
   have c42 : sint.Z (W64 42) = 42 := rfl
   have hshort : ∀ (bs : List UInt8), bs.length < 4 ∨ 42 < bs.length →
-      _root_.BtcVerified.Script.witnessProgram? bs = none := by
+      _root_.BtcLean.Script.witnessProgram? bs = none := by
     intro bs hb
-    unfold _root_.BtcVerified.Script.witnessProgram?
+    unfold _root_.BtcLean.Script.witnessProgram?
     split
     · rw [ite_eq_right (by omega)]
     · rfl
@@ -522,11 +522,11 @@ theorem wpExtractWitnessProgramInfoBody
     · simp at hl; omega
     · exact ⟨b0, b1, rest, rfl⟩
   simp only [List.length_cons] at hl
-  have hwp : _root_.BtcVerified.Script.witnessProgram? (toU8 (b0 :: b1 :: rest)) =
+  have hwp : _root_.BtcLean.Script.witnessProgram? (toU8 (b0 :: b1 :: rest)) =
       if 4 ≤ rest.length + 2 ∧ rest.length + 2 ≤ 42 ∧
         goIsSmallInt (UInt8.ofBitVec b0) = true ∧ b1.toNat + 2 = rest.length + 2 then
         some (goAsSmallInt (UInt8.ofBitVec b0), toU8 rest) else none := by
-    simp only [TxscriptCrypto.toU8, List.map_cons, _root_.BtcVerified.Script.witnessProgram?,
+    simp only [TxscriptCrypto.toU8, List.map_cons, _root_.BtcLean.Script.witnessProgram?,
       List.length_cons, List.length_map, goIsSmallInt, goAsSmallInt, decide_eq_true_eq,
       UInt8.toNat_ofBitVec]
   rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by decide, by rw [hl, c0]; omega⟩)]
@@ -538,7 +538,7 @@ theorem wpExtractWitnessProgramInfoBody
   · rw [Bool.not_eq_true] at hsm
     rw [hsm]
     wp_auto
-    have hnone : _root_.BtcVerified.Script.witnessProgram? (toU8 (b0 :: b1 :: rest)) = none := by
+    have hnone : _root_.BtcLean.Script.witnessProgram? (toU8 (b0 :: b1 :: rest)) = none := by
       rw [hwp, ite_eq_right (by simp [hsm])]
     iapply HΦ
     rw [hnone]
@@ -562,7 +562,7 @@ theorem wpExtractWitnessProgramInfoBody
   swap
   · rw [decide_eq_false (fun h => hb1 (key.mp h))]
     wp_auto
-    have hnone : _root_.BtcVerified.Script.witnessProgram? (toU8 (b0 :: b1 :: rest)) = none := by
+    have hnone : _root_.BtcLean.Script.witnessProgram? (toU8 (b0 :: b1 :: rest)) = none := by
       rw [hwp, ite_eq_right (by omega)]
     iapply HΦ
     rw [hnone]
@@ -582,7 +582,7 @@ theorem wpExtractWitnessProgramInfoBody
     have n2 : sint.nat (W64 2) = 2 := rfl
     rw [n2, subslice, List.take_of_length_le (by rw [← Hlen.1])]
     rfl
-  have hsome : _root_.BtcVerified.Script.witnessProgram? (toU8 (b0 :: b1 :: rest)) =
+  have hsome : _root_.BtcLean.Script.witnessProgram? (toU8 (b0 :: b1 :: rest)) =
       some (goAsSmallInt (UInt8.ofBitVec b0), toU8 rest) := by
     rw [hwp, ite_eq_left ⟨by omega, by omega, hsm, by omega⟩]
   rw [hsub]
@@ -618,7 +618,7 @@ theorem isWitnessProgramScriptContract_holds
   wp_apply wpExtractWitnessProgramInfoBody s d dq $$ [$Hs] as %w %r %ok ⟨%Hok, Hr⟩
   rw [goWitnessProgramInfo_eq, ← Hok]
   iapply HΦ
-  rcases h : _root_.BtcVerified.Script.witnessProgram? (toU8 d) with _ | ⟨v, p⟩
+  rcases h : _root_.BtcLean.Script.witnessProgram? (toU8 d) with _ | ⟨v, p⟩
   · iexact Hr
   · icases Hr with ⟨-, Hp, Hw⟩
     iapply Hw $$ Hp

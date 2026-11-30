@@ -19,8 +19,8 @@ checks builds and tests; it does not dispatch a coding agent.
 ## Build and feedback loop
 
 ```sh
-lake build                                  # everything (default targets: BtcVerified, Tests)
-lake build BtcVerified.Transaction.Tx       # one module — the fast iteration loop
+lake build                                  # everything (default targets: BtcLean, Tests)
+lake build BtcLean.Transaction.Tx       # one module — the fast iteration loop
 lake build Tests                            # golden vectors + axiom audit only
 lake test                                   # fixture checks (block 481824; fetched on first run, cached gitignored)
 lake lint                                   # batteries runLinter, mathlib standard linter set
@@ -37,46 +37,46 @@ lake exe module-audit                       # module discipline: one type per mo
 
 Dependency order, bottom-up:
 
-- `BtcVerified/Ext/` — small `List`/`Finmap` lemmas the layers below need;
+- `BtcLean/Ext/` — small `List`/`Finmap` lemmas the layers below need;
   upstreaming candidates.
-- `BtcVerified/Serialize/` — the codec discipline. `Codec.lean` defines the
+- `BtcLean/Serialize/` — the codec discipline. `Codec.lean` defines the
   `Codec` typeclass: encoder, prefix-consuming decoder over `List UInt8`, and
   the two laws (`decode_encode` round-trip, `decode_canonical` canonicality).
   It also proves the product-codec composition, the little-endian
   `BitVec (8 * n)` primitive, and `Codec.ofEquiv` transport. `WidthCast.lean`
   has the width-cast lemmas; `CompactSize.lean` the variable-length integer
-  (namespace `BtcVerified.CompactSize`); `CountedList.lean` the
+  (namespace `BtcLean.CompactSize`); `CountedList.lean` the
   CompactSize-count-prefixed vector (`CountedList α` = list whose length fits
   `UInt64`).
-- `BtcVerified/Crypto/` — `Hash256.lean`: a digest as its 32 raw bytes, the
+- `BtcLean/Crypto/` — `Hash256.lean`: a digest as its 32 raw bytes, the
   one type txids, block hashes, and merkle nodes share. `Sha256.lean`: a
   computable FIPS 180-4 SHA-256 and `sha256d` — the only place a hash is
   computed; everything downstream calls it. `Collision.lean`: collisions as
   concrete witnesses; collision resistance is a consumer hypothesis, never
   an axiom. `Merkle.lean`: the abstract merkle root, its binding theorems,
   and the CVE-2012-2459 canonicality predicate.
-- `BtcVerified/Script/Script.lean` — `Script`: a program as raw,
+- `BtcLean/Script/Script.lean` — `Script`: a program as raw,
   CompactSize-prefixed bytes. Tokenization is part of execution, not
   deserialization (consensus never requires script fields to tokenize), so
   the wire layer keeps the bytes uninterpreted; the script-language layer
   grows here later.
-- `BtcVerified/Transaction/` — the data model (`OutPoint`, `TxIn`, `TxOut`,
+- `BtcLean/Transaction/` — the data model (`OutPoint`, `TxIn`, `TxOut`,
   `TxBody`, `SegwitInput`, `Tx`), `Tx.lean` — the whole-transaction codec
   with the legacy/SegWit marker dispatch — and `Txid.lean`, txids and
   wtxids as binding commitments.
-- `BtcVerified/Chainstate/` — the UTXO set (a `Finmap` over outpoints), coin
+- `BtcLean/Chainstate/` — the UTXO set (a `Finmap` over outpoints), coin
   provenance, and the guard-free transaction action with its value
   accounting. The machine consensus rules will be stated over, not the
   rules themselves.
-- `BtcVerified/Block/` — `BlockHeader`, `Block`, the header's merkle
+- `BtcLean/Block/` — `BlockHeader`, `Block`, the header's merkle
   commitment to its txid list, the header hash, and hash-linked chains
   (`Chain.lean`: the tip hash commits to the whole history).
-- `BtcVerified/BitVM/` — abstract bit-commitment model, independent of the
+- `BtcLean/BitVM/` — abstract bit-commitment model, independent of the
   serialization stack.
-- `BtcVerified/Impl/` — Bitcoin Core's own algorithms transcribed to Lean
+- `BtcLean/Impl/` — Bitcoin Core's own algorithms transcribed to Lean
   and proved against the spec, starting with `BitcoinCore/Merkle.lean`.
 
-`BtcVerified.lean` is the root: every module must be imported there or CI
+`BtcLean.lean` is the root: every module must be imported there or CI
 doesn't build it.
 
 ## The codec discipline (how to add a serializable structure)
@@ -99,7 +99,7 @@ doesn't build it.
 Spec/transport split: `Codec` specifies serialization over `List UInt8`;
 `PackedCodec` runs it over `ByteArray`/`ByteSlice` and proves agreement with
 that specification. Each type's packed definitions, proofs, and instance live
-beside its spec codec, in a separate section under `BtcVerified.Packed`.
+beside its spec codec, in a separate section under `BtcLean.Packed`.
 The `PackedCodec` class, generic combinators, and instances for dependency
 types live in `Packed/Codec.lean`.
 
@@ -152,7 +152,7 @@ types live in `Packed/Codec.lean`.
 
 ## When a leaf lands
 
-1. Import the module in `BtcVerified.lean`.
+1. Import the module in `BtcLean.lean`.
 2. Register its headline theorems in `Tests/AxiomAudit.lean`.
 3. If it's a codec touching real wire bytes, add a golden vector: inline in
    `Tests/GoldenVectors.lean` for anything readable (real mainnet bytes,
@@ -161,7 +161,7 @@ types live in `Packed/Codec.lean`.
    kilobytes (downloaded by block hash on first run, cached under the
    gitignored `Tests/fixtures/` — never committed).
 4. Add a section to the module directory's `README.md` (e.g.
-   `BtcVerified/Transaction/README.md`; create it if the directory is new) in
+   `BtcLean/Transaction/README.md`; create it if the directory is new) in
    the house format: short intro, `Checked claims:` bullets naming the
    theorems, and a "Why it matters:" paragraph tying it to the fork-choice
    stack. Then check the directory's one-line entry in the top-level

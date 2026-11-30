@@ -1,6 +1,6 @@
 import Txscript.FindAndDelete.Delete
 import Txscript.Tokenizer.Parses
-import BtcVerified.Script.Sighash.Legacy
+import BtcLean.Script.Sighash.Legacy
 
 /-!
   # `removeOpcodeRaw` drops the `OP_CODESEPARATOR` tokens
@@ -14,7 +14,7 @@ import BtcVerified.Script.Sighash.Legacy
   `result` otherwise. The legacy sighash calls it with `OP_CODESEPARATOR`.
 
   The Lean rule is `Sighash.removeCodeSeparators`
-  (`BtcVerified/Script/Sighash/Legacy.lean`): every token except
+  (`BtcLean/Script/Sighash/Legacy.lean`): every token except
   `OP_CODESEPARATOR`, copied verbatim. `wpRemoveOpcodeRaw` proves the two
   equal for `opcode = OP_CODESEPARATOR` on every script that tokenizes
   (`Token.tokenize` succeeds), a named precondition: the loop is related to
@@ -57,7 +57,7 @@ open github_com.btcsuite.btcd
 
 namespace TxscriptFindAndDelete
 
-open TxscriptCrypto _root_.BtcVerified.Script
+open TxscriptCrypto _root_.BtcLean.Script
 
 /-- A token that reads is dropped when it is `OP_CODESEPARATOR` and copied
 whole otherwise, before the rest is processed. -/

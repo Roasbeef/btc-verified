@@ -99,8 +99,8 @@ theorem wpRemoveSignatureRO
     · iexact Ho
     · ipureintro
       have hlen : (toU8 code).length = code.length := by simp [TxscriptCrypto.toU8]
-      have hne : _root_.BtcVerified.Script.findAndDelete (toU8 code)
-          (_root_.BtcVerified.Script.pushEncoding (toU8 s)) ≠ toU8 code := by
+      have hne : _root_.BtcLean.Script.findAndDelete (toU8 code)
+          (_root_.BtcLean.Script.pushEncoding (toU8 s)) ≠ toU8 code := by
         intro h; rw [h, hlen] at Hlt; omega
       rw [Hf]
       simp only [ne_eq, hne, not_false_eq_true, decide_true]
@@ -133,14 +133,14 @@ theorem wpCalcSignatureHashRO
     (K : SighashContracts GF) (le16 : LittleEndianUint16Spec (GF := GF))
     (le32 : LittleEndianUint32Spec (GF := GF)) (tbl : Loc) (le : encoding.binary.littleEndian)
     (sub : GoSlice) (code : List w8) (hlen : code.length < 2 ^ 31)
-    (htok : (_root_.BtcVerified.Script.Token.tokenize (toU8 code)).isSome)
-    (ht : w32) (txl : Loc) (tx : _root_.BtcVerified.Tx) (idx : w64)
+    (htok : (_root_.BtcLean.Script.Token.tokenize (toU8 code)).isSome)
+    (ht : w32) (txl : Loc) (tx : _root_.BtcLean.Tx) (idx : w64)
     (hidx : 0 ≤ sint.Z idx) (hin : (sint.Z idx).toNat < tx.body.inputs.val.length) :
     {{ (sub ↦*□ code ∗ ownMsgTx txl tx ∗ isOpcodeTable tbl ∗
         globalAddr encoding.binary.LittleEndian ↦□ le : IProp GF) }}
       (App (App (App (App (Val #(functions txscript.v2.calcSignatureHash [])) (Val #sub))
         (Val #ht)) (Val #txl)) (Val #idx))
-    {{ (h : GoSlice), RET #h; h ↦*□ ofU8 (_root_.BtcVerified.Script.Sighash.legacy (toU8 code) tx
+    {{ (h : GoSlice), RET #h; h ↦*□ ofU8 (_root_.BtcLean.Script.Sighash.legacy (toU8 code) tx
         (sint.Z idx).toNat (UInt32.ofBitVec ht)).bytes }} := by
   iintro %Φ ⟨#Hsub, #Htx, #Htbl, #Hle⟩ HΦ
   iapply wp_fupd
@@ -189,10 +189,10 @@ theorem wpBaseVerifyProved
     (le32 : LittleEndianUint32Spec (GF := GF)) (tbl : Loc)
     (bp : Loc) (b : txscript.v2.baseSigVerifier)
     (vm : Loc) (pkSl sigSl : GoSlice) (ht : UInt32) (pk sig full sub : List w8)
-    (tx : _root_.BtcVerified.Tx) (idx : w64) (sc : Loc)
+    (tx : _root_.BtcLean.Tx) (idx : w64) (sc : Loc)
     (hfull : full.length + 5 < 2 ^ 63)
     (hlen : (Sig.removeSignature (toU8 sub) (toU8 full)).1.length < 2 ^ 31)
-    (htok : (_root_.BtcVerified.Script.Token.tokenize
+    (htok : (_root_.BtcLean.Script.Token.tokenize
       (Sig.removeSignature (toU8 sub) (toU8 full)).1).isSome)
     (hidx : 0 ≤ sint.Z idx) (hidx2 : (sint.Z idx).toNat < tx.body.inputs.val.length) :
     {{ (bp ↦ b ∗ BaseRep vm pkSl sigSl b ht sig sub ∗ pkSl ↦*□ pk ∗ sigSl ↦*□ full ∗
@@ -224,7 +224,7 @@ theorem wpBaseVerifyProved
     isplitr
     · iExactEq Hr; rfl
     isplitr; iexact Htx; isplitr; iexact Htbl; iexact Hle)
-  have hlen32 : (ofU8 (_root_.BtcVerified.Script.Sighash.legacy
+  have hlen32 : (ofU8 (_root_.BtcLean.Script.Sighash.legacy
       (toU8 (ofU8 (Sig.removeSignature (toU8 sub) (toU8 full)).1)) tx (sint.Z idx).toNat
       (UInt32.ofBitVec ht.toBitVec)).bytes).length = 32 := by
     simp
@@ -251,10 +251,10 @@ theorem wpVerifyBaseProved [txscript.v2.sigVerifier.TypeAssumptions]
     (le32 : LittleEndianUint32Spec (GF := GF)) (tbl : Loc)
     (l : Loc) (v : txscript.v2.sigVerifier) (hk : v.kind' = W8 1)
     (vm : Loc) (pkSl sigSl : GoSlice) (ht : UInt32) (pk sig full sub : List w8)
-    (tx : _root_.BtcVerified.Tx) (idx : w64) (sc : Loc)
+    (tx : _root_.BtcLean.Tx) (idx : w64) (sc : Loc)
     (hfull : full.length + 5 < 2 ^ 63)
     (hlen : (Sig.removeSignature (toU8 sub) (toU8 full)).1.length < 2 ^ 31)
-    (htok : (_root_.BtcVerified.Script.Token.tokenize
+    (htok : (_root_.BtcLean.Script.Token.tokenize
       (Sig.removeSignature (toU8 sub) (toU8 full)).1).isSome)
     (hidx : 0 ≤ sint.Z idx) (hidx2 : (sint.Z idx).toNat < tx.body.inputs.val.length) :
     {{ (l ↦ v ∗ BaseRep vm pkSl sigSl v.base' ht sig sub ∗ pkSl ↦*□ pk ∗ sigSl ↦*□ full ∗

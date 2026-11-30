@@ -32,8 +32,8 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8 toU8_ofU8)
-open _root_.BtcVerified.Script (Context ExecState Opcode ScriptError)
-open _root_.BtcVerified.Script.Interpreter (execute pickOrRoll readNumber)
+open _root_.BtcLean.Script (Context ExecState Opcode ScriptError)
+open _root_.BtcLean.Script.Interpreter (execute pickOrRoll readNumber)
 
 namespace TxscriptEngine
 
@@ -71,7 +71,7 @@ theorem pickRollStackMinimal_stricter (roll : Bool) :
 /-- With a minimally encoded index, `OP_PICK`/`OP_ROLL`'s stack function with
 the minimal read is the rule's. -/
 theorem pickRollStackMinimal_eq_of_isMinimal (roll : Bool) (x y : List UInt8)
-    (rest : List (List UInt8)) (hx : _root_.BtcVerified.Script.ScriptNum.IsMinimal x = true) :
+    (rest : List (List UInt8)) (hx : _root_.BtcLean.Script.ScriptNum.IsMinimal x = true) :
     pickRollStackMinimal roll (x :: y :: rest) = pickRollStack roll (x :: y :: rest) := by
   simp only [pickRollStackMinimal, pickRollStack, readNumberMinimal_eq_of_isMinimal hx]
   cases readNumber x <;> rfl
@@ -115,7 +115,7 @@ theorem stackHandler_opcodePick_minimal
     simp only [List.map_cons]
     icases Hpost with ⟨%Hres, Hd⟩
     simp only [toU8_ofU8] at Hres
-    cases hread : _root_.BtcVerified.Script.ScriptNum.read true 4 x with
+    cases hread : _root_.BtcLean.Script.ScriptNum.read true 4 x with
     | none =>
       rw [hread] at Hres
       obtain ⟨rfl, Herr⟩ := Hres
@@ -209,7 +209,7 @@ theorem stackHandler_opcodeRoll_minimal
     simp only [List.map_cons]
     icases Hpost with ⟨%Hres, Hd⟩
     simp only [toU8_ofU8] at Hres
-    cases hread : _root_.BtcVerified.Script.ScriptNum.read true 4 x with
+    cases hread : _root_.BtcLean.Script.ScriptNum.read true 4 x with
     | none =>
       rw [hread] at Hres
       obtain ⟨rfl, Herr⟩ := Hres

@@ -40,7 +40,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptTokenizer (TokenizerState ownTokenizer ownLastToken isOpcodeTable_entry
   LittleEndianUint16Spec LittleEndianUint32Spec)
-open _root_.BtcVerified.Script (SpendContext)
+open _root_.BtcLean.Script (SpendContext)
 
 /-- `next` keeps the script. -/
 theorem TxscriptTokenizer.TokenizerState.next_script (st : TokenizerState) :

@@ -35,7 +35,7 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8)
-open _root_.BtcVerified.Script (SignatureChecker SpendContext)
+open _root_.BtcLean.Script (SignatureChecker SpendContext)
 
 namespace TxscriptEngine
 namespace Setup

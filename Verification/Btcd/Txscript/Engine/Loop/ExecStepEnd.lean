@@ -48,8 +48,8 @@ open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8)
 open TxscriptTokenizer (TokenizerState ownTokenizer isOpcodeTable LittleEndianUint16Spec
   LittleEndianUint32Spec)
-open _root_.BtcVerified.Script (Context ExecState Opcode ScriptError Token SpendContext)
-open _root_.BtcVerified.Script.Interpreter (countOpcode dispatch step checkStackSize run)
+open _root_.BtcLean.Script (Context ExecState Opcode ScriptError Token SpendContext)
+open _root_.BtcLean.Script.Interpreter (countOpcode dispatch step checkStackSize run)
 
 -- As in `TxscriptStack.lean`: keep the one-element slice literal folded so
 -- that `wp_slice_literal` applies.
@@ -279,7 +279,7 @@ theorem refines_step_end (le16 : LittleEndianUint16Spec (GF := GF))
         subst this
         simp only [List.length_nil] at Hcl
         exact hcz (by word)
-      rw [hver1, _root_.BtcVerified.Script.Interpreter.run_nil]
+      rw [hver1, _root_.BtcLean.Script.Interpreter.run_nil]
       simp [hne, cont_error]
     rw [decide_eq_true hcz]
     simp only [Bool.not_true]
@@ -292,7 +292,7 @@ theorem refines_step_end (le16 : LittleEndianUint16Spec (GF := GF))
       exact (Hcr.nil_iff).1 (by simp [h0])
     have hver2 : P.verdict = stage.cont P (.ok { s1 with
         opcodePosition := s1.opcodePosition + 1 }) := by
-      rw [hver1, _root_.BtcVerified.Script.Interpreter.run_nil]
+      rw [hver1, _root_.BtcLean.Script.Interpreter.run_nil]
       simp [hce]
     clear hver1
     have hal : s1.altStack.length < 2 ^ 31 := by omega
@@ -353,7 +353,7 @@ theorem refines_step_end (le16 : LittleEndianUint16Spec (GF := GF))
           .ok { s1 with opcodePosition := s1.opcodePosition + 1 } := by
         rw [hrun]
         simp [hstep, hd, bind, Except.bind, checkStackSize, hbig, TxscriptCrypto.toU8,
-          _root_.BtcVerified.Script.Interpreter.run_nil, hce]
+          _root_.BtcLean.Script.Interpreter.run_nil, hce]
       rcases stage with _ | st0 | st0 | _
       · -- the scriptSig
         obtain ⟨hidx0, htap, hsig, hBL, hctx, hst0, hw0⟩ := hfacts
@@ -518,7 +518,7 @@ theorem refines_step_end (le16 : LittleEndianUint16Spec (GF := GF))
           · simp only; omega
         · wp_auto
           have hb16 : P.bip16 = true := by rw [← hf.rel.bip16]; exact hbb
-          have hsh : _root_.BtcVerified.Script.isPayToScriptHash P.pk = true := by
+          have hsh : _root_.BtcLean.Script.isPayToScriptHash P.pk = true := by
             have := hf.rel.checks.bip16Eq; rw [hb16] at this
             simp only [Bool.true_eq, Bool.and_eq_true] at this; exact this.2
           have hpkrun : runScript P.flags P.chk P.pk stInit =

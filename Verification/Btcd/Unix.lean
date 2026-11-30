@@ -1,6 +1,6 @@
 import Perennial.Proof.time.Time__sec
 import Perennial.Spec.time.Unix
-import BtcVerified.Impl.Btcd.Finality
+import BtcLean.Impl.Btcd.Finality
 
 /-!
   # Unix seconds in the translated Go time package
@@ -30,8 +30,8 @@ omit [GooseSemantics] [GooseInterp] [GoGlobalContext] in
 /-- For both Go time representations, the translated Unix method's seconds
 equal the shared contract on the two RV64 argument registers. -/
 theorem Time.unixSeconds_eq_words (t : time.Time) :
-    t.unixSeconds = _root_.BtcVerified.Impl.Btcd.unixSecondsOfWords t.wall' t.ext' := by
-  unfold Time.unixSeconds Time.secOf _root_.BtcVerified.Impl.Btcd.unixSecondsOfWords
+    t.unixSeconds = _root_.BtcLean.Impl.Btcd.unixSecondsOfWords t.wall' t.ext' := by
+  unfold Time.unixSeconds Time.secOf _root_.BtcLean.Impl.Btcd.unixSecondsOfWords
   by_cases h : t.wall' &&& (0x8000000000000000 : w64) = 0
   · have flag : t.hasMono = false := decide_eq_false (not_not_intro h)
     rw [flag, ite_eq_right (by decide : false ≠ true), ite_eq_left h]

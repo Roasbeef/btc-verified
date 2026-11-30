@@ -12,7 +12,7 @@ import Txscript.Crypto.Contracts
     `crypto/sha1.Sum` (`Sum256Contract`, `Sha1SumContract`).
   * `chainhash.DoubleHashH`: `Sum256`, then `Sum256` on the slice `first[:]`
     of the local digest array, returned as a `chainhash.Hash`. Its body is in
-    the snapshot since commit c0e786e, so it is proved, not assumed.
+    the snapshot since commit ebf2341, so it is proved, not assumed.
   * `Hash256`: one call to `chainhash.DoubleHashH` (`wpDoubleHashH`).
   * `Hash160`: `Sum256`, then `Ripemd160` (a trusted leaf) on the slice
     `h[:]` of the local digest array. The proof turns the array's
@@ -49,7 +49,7 @@ open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 
 namespace TxscriptCrypto
 
-open _root_.BtcVerified _root_.BtcVerified.Secp256k1 _root_.BtcVerified.Btcd.ScriptCrypto
+open _root_.BtcLean _root_.BtcLean.Secp256k1 _root_.BtcLean.Btcd.ScriptCrypto
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]

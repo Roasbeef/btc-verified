@@ -33,7 +33,7 @@ open github_com.btcsuite.btcd
 
 namespace TxscriptSighash
 
-open TxscriptCrypto _root_.BtcVerified _root_.BtcVerified.Serialize
+open TxscriptCrypto _root_.BtcLean _root_.BtcLean.Serialize
 
 /-- A nonnegative literal below `2 ^ 63` is its own signed value. -/
 theorem sint_W64_lit' (z : Int) (h : 0 ≤ z ∧ z < 2 ^ 63) : sint.Z (W64 z) = z := by

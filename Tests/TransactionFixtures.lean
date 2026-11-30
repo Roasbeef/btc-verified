@@ -1,4 +1,4 @@
-import BtcVerified.Transaction.Tx
+import BtcLean.Transaction.Tx
 /-!
   # Transaction values for regression examples
 
@@ -14,7 +14,7 @@ import BtcVerified.Transaction.Tx
 
 namespace Tests.TransactionFixtures
 
-open BtcVerified
+open BtcLean
 
 /-- One non-null input with recognizable raw hash bytes `00 01 ... 1f`, index
 `0x01020304`, scriptSig `51 ab`, and sequence `0x05060708`. The hash is in raw

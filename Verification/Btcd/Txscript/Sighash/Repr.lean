@@ -1,8 +1,8 @@
 import Txscript.Sighash.Struct
 import Txscript.Crypto.Contracts
-import BtcVerified.Script.Sighash.Legacy
-import BtcVerified.Script.Sighash.WitnessV0
-import BtcVerified.Script.Sighash.Taproot
+import BtcLean.Script.Sighash.Legacy
+import BtcLean.Script.Sighash.WitnessV0
+import BtcLean.Script.Sighash.Taproot
 
 /-!
   # A Go `wire.MsgTx` as a Lean `Tx`
@@ -22,7 +22,7 @@ import BtcVerified.Script.Sighash.Taproot
   type MsgTx struct { Version int32; TxIn []*TxIn; TxOut []*TxOut; LockTime uint32 }
   ```
 
-  The Lean rule reads a `Tx` (`BtcVerified/Transaction/Tx.lean`): its
+  The Lean rule reads a `Tx` (`BtcLean/Transaction/Tx.lean`): its
   witness-free `Tx.body` (version, inputs, outputs, lock time), and for a
   SegWit transaction one witness stack per input. This file defines the
   representation predicates the sighash proofs, and later the engine and
@@ -89,7 +89,7 @@ import BtcVerified.Script.Sighash.Taproot
 
   ## Previous outputs
 
-  Since fork commit `72b8c47` the engine resolves the outputs spent by the
+  Since fork commit `5e39892` the engine resolves the outputs spent by the
   transaction once, in `NewEngine`, into `vm.prevOuts []*wire.TxOut`, indexed
   by input. Depending on the spend, every entry is resolved
   (`fetchPrevOuts`), or only the entry of the input being verified
@@ -105,7 +105,7 @@ import BtcVerified.Script.Sighash.Taproot
     documented.
 -/
 
-namespace BtcVerified
+namespace BtcLean
 
 /-- The witness stack of every input of a transaction, in input order: empty
 stacks for a legacy transaction (it has no witness region), each input's own
@@ -119,7 +119,7 @@ def Tx.witnesses : Tx → List WitnessStack
 theorem Tx.length_witnesses (tx : Tx) : tx.witnesses.length = tx.body.inputs.val.length := by
   cases tx <;> simp [Tx.witnesses, Tx.body, segwitWitnesses]
 
-end BtcVerified
+end BtcLean
 
 namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
@@ -132,20 +132,20 @@ open TxscriptCrypto
 
 /-- The Go outpoint value `v` is the Lean outpoint `op`: the `Hash` array holds
 the txid's 32 raw bytes and `Index` is the `vout` word. -/
-def OutPointRel [GooseExts] (v : wire.v2.OutPoint) (op : _root_.BtcVerified.OutPoint) : Prop :=
+def OutPointRel [GooseExts] (v : wire.v2.OutPoint) (op : _root_.BtcLean.OutPoint) : Prop :=
   v.Hash'.arr = ofU8 op.txid.bytes ∧ v.Index' = op.vout.toBitVec
 
 /-- The previous outputs a spend can read, one entry per input: `some out`
 where the entry is resolved, `none` where it may be anything (`nil`). Every
 entry resolved. -/
-def allPrevOuts (spent : List _root_.BtcVerified.TxOut) :
-    List (Option _root_.BtcVerified.TxOut) :=
+def allPrevOuts (spent : List _root_.BtcLean.TxOut) :
+    List (Option _root_.BtcLean.TxOut) :=
   spent.map some
 
 /-- The previous outputs with only the entry of input `idx` (of `n`) resolved,
 as `fetchInputPrevOut` leaves them. -/
-def onePrevOut (n idx : Nat) (out : _root_.BtcVerified.TxOut) :
-    List (Option _root_.BtcVerified.TxOut) :=
+def onePrevOut (n idx : Nat) (out : _root_.BtcLean.TxOut) :
+    List (Option _root_.BtcLean.TxOut) :=
   (List.replicate n none).set idx (some out)
 
 section
@@ -160,19 +160,19 @@ variable [wire.v2.MsgTx.TypeAssumptions]
 /-- The Go `*TxOut` at `p` is the Lean output `out`, the struct owned at the
 fraction `q` and the script read-only: `Value` has the amount's bit pattern
 and `PkScript` holds the script bytes. -/
-def txOutAt (q : DFrac) (p : Loc) (out : _root_.BtcVerified.TxOut) : IProp GF :=
+def txOutAt (q : DFrac) (p : Loc) (out : _root_.BtcLean.TxOut) : IProp GF :=
   iprop(∃ v : wire.v2.TxOut, p ↦{q} v ∗ v.PkScript' ↦*□ ofU8 out.scriptPubKey.code.val ∗
     ⌜v.Value' = out.value.toBitVec⌝)
 
 /-- The Go `*TxOut` at `p` is the Lean output `out`, read-only. -/
-def ownTxOut (p : Loc) (out : _root_.BtcVerified.TxOut) : IProp GF :=
+def ownTxOut (p : Loc) (out : _root_.BtcLean.TxOut) : IProp GF :=
   txOutAt DFrac.discard p out
 
 /-- The Go `*TxIn` at `p` is the Lean input `input` as the witness-free
 serialization reads it, the struct owned at the fraction `q`: outpoint and
 sequence as Lean words, `SignatureScript` holding the `scriptSig` bytes
 read-only. The `Witness` field is not described. -/
-def txInBodyAt (q : DFrac) (p : Loc) (input : _root_.BtcVerified.TxIn) : IProp GF :=
+def txInBodyAt (q : DFrac) (p : Loc) (input : _root_.BtcLean.TxIn) : IProp GF :=
   iprop(∃ v : wire.v2.TxIn, p ↦{q} v ∗ v.SignatureScript' ↦*□ ofU8 input.scriptSig.code.val ∗
     ⌜OutPointRel v.PreviousOutPoint' input.prevout ∧ v.Sequence' = input.sequence.toBitVec⌝)
 
@@ -180,7 +180,7 @@ def txInBodyAt (q : DFrac) (p : Loc) (input : _root_.BtcVerified.TxIn) : IProp G
 serialization reads it, every struct and pointer slice owned at the fraction
 `q`: version and lock time as words, one `txInBodyAt` pointer per input and one
 `txOutAt` pointer per output. -/
-def msgTxBodyAt (q : DFrac) (m : Loc) (body : _root_.BtcVerified.TxBody) : IProp GF :=
+def msgTxBodyAt (q : DFrac) (m : Loc) (body : _root_.BtcLean.TxBody) : IProp GF :=
   iprop(∃ (v : wire.v2.MsgTx) (ins outs : List Loc), m ↦{q} v ∗
     v.TxIn' ↦*{q} ins ∗ v.TxOut' ↦*{q} outs ∗
     ⌜v.Version' = body.version.toBitVec ∧ v.LockTime' = body.lockTime.toBitVec ∧
@@ -190,14 +190,14 @@ def msgTxBodyAt (q : DFrac) (m : Loc) (body : _root_.BtcVerified.TxBody) : IProp
 
 /-- The Go `TxWitness` slice `sl` holds the witness stack `wit`, read-only:
 one byte slice per stack item, in order. -/
-def ownWitness (sl : GoSlice) (wit : _root_.BtcVerified.WitnessStack) : IProp GF :=
+def ownWitness (sl : GoSlice) (wit : _root_.BtcLean.WitnessStack) : IProp GF :=
   iprop(∃ items : List GoSlice, sl ↦*□ items ∗ ⌜items.length = wit.val.length⌝ ∗
     [∗list] item ∈ items.zip wit.val, item.1 ↦*□ ofU8 item.2.val)
 
 /-- The Go `*TxIn` at `p` is the Lean input `input` with witness `wit`,
 read-only: outpoint and sequence as Lean words, `SignatureScript` holding the
 `scriptSig` bytes, `Witness` holding the stack. -/
-def ownTxIn (p : Loc) (input : _root_.BtcVerified.TxIn) (wit : _root_.BtcVerified.WitnessStack) :
+def ownTxIn (p : Loc) (input : _root_.BtcLean.TxIn) (wit : _root_.BtcLean.WitnessStack) :
     IProp GF :=
   iprop(∃ v : wire.v2.TxIn, p ↦□ v ∗ v.SignatureScript' ↦*□ ofU8 input.scriptSig.code.val ∗
     ownWitness v.Witness' wit ∗
@@ -206,7 +206,7 @@ def ownTxIn (p : Loc) (input : _root_.BtcVerified.TxIn) (wit : _root_.BtcVerifie
 /-- The Go `MsgTx` at `m` is the Lean transaction `tx`, read-only: version and
 lock time as words, one `ownTxIn` pointer per input of `tx.body` (with the
 witness `tx.witnesses` gives it) and one `ownTxOut` pointer per output. -/
-def ownMsgTx (m : Loc) (tx : _root_.BtcVerified.Tx) : IProp GF :=
+def ownMsgTx (m : Loc) (tx : _root_.BtcLean.Tx) : IProp GF :=
   iprop(∃ (v : wire.v2.MsgTx) (ins outs : List Loc), m ↦□ v ∗
     v.TxIn' ↦*□ ins ∗ v.TxOut' ↦*□ outs ∗
     ⌜v.Version' = tx.body.version.toBitVec ∧ v.LockTime' = tx.body.lockTime.toBitVec ∧
@@ -216,11 +216,11 @@ def ownMsgTx (m : Loc) (tx : _root_.BtcVerified.Tx) : IProp GF :=
 
 /-- One entry of the previous outputs: a represented output if resolved,
 nothing otherwise. -/
-def prevOutEntry (p : Loc) : Option _root_.BtcVerified.TxOut → IProp GF
+def prevOutEntry (p : Loc) : Option _root_.BtcLean.TxOut → IProp GF
   | some out => ownTxOut p out
   | none => iprop(True)
 
-instance prevOutEntry_persistent (p : Loc) (o : Option _root_.BtcVerified.TxOut) :
+instance prevOutEntry_persistent (p : Loc) (o : Option _root_.BtcLean.TxOut) :
     Persistent (prevOutEntry (GF := GF) p o) := by
   cases o with
   | some out => unfold prevOutEntry ownTxOut txOutAt; infer_instance
@@ -229,40 +229,40 @@ instance prevOutEntry_persistent (p : Loc) (o : Option _root_.BtcVerified.TxOut)
 /-- The Go slice `sl` of `*TxOut` holds the previous outputs `outs`, read-only:
 one entry per element, a represented output wherever the element is
 `some`. -/
-def ownPrevOuts (sl : GoSlice) (outs : List (Option _root_.BtcVerified.TxOut)) : IProp GF :=
+def ownPrevOuts (sl : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) : IProp GF :=
   iprop(∃ ps : List Loc, sl ↦*□ ps ∗ ⌜ps.length = outs.length⌝ ∗
     [∗list] x ∈ ps.zip outs, prevOutEntry x.1 x.2)
 
-instance txOutAt_persistent (p : Loc) (out : _root_.BtcVerified.TxOut) :
+instance txOutAt_persistent (p : Loc) (out : _root_.BtcLean.TxOut) :
     Persistent (txOutAt (GF := GF) DFrac.discard p out) := by
   unfold txOutAt; infer_instance
 
-instance ownTxOut_persistent (p : Loc) (out : _root_.BtcVerified.TxOut) :
+instance ownTxOut_persistent (p : Loc) (out : _root_.BtcLean.TxOut) :
     Persistent (ownTxOut (GF := GF) p out) := by
   unfold ownTxOut; infer_instance
 
-instance txInBodyAt_persistent (p : Loc) (input : _root_.BtcVerified.TxIn) :
+instance txInBodyAt_persistent (p : Loc) (input : _root_.BtcLean.TxIn) :
     Persistent (txInBodyAt (GF := GF) DFrac.discard p input) := by
   unfold txInBodyAt; infer_instance
 
-instance msgTxBodyAt_persistent (m : Loc) (body : _root_.BtcVerified.TxBody) :
+instance msgTxBodyAt_persistent (m : Loc) (body : _root_.BtcLean.TxBody) :
     Persistent (msgTxBodyAt (GF := GF) DFrac.discard m body) := by
   unfold msgTxBodyAt; infer_instance
 
-instance ownWitness_persistent (sl : GoSlice) (wit : _root_.BtcVerified.WitnessStack) :
+instance ownWitness_persistent (sl : GoSlice) (wit : _root_.BtcLean.WitnessStack) :
     Persistent (ownWitness (GF := GF) sl wit) := by
   unfold ownWitness; infer_instance
 
-instance ownTxIn_persistent (p : Loc) (input : _root_.BtcVerified.TxIn)
-    (wit : _root_.BtcVerified.WitnessStack) :
+instance ownTxIn_persistent (p : Loc) (input : _root_.BtcLean.TxIn)
+    (wit : _root_.BtcLean.WitnessStack) :
     Persistent (ownTxIn (GF := GF) p input wit) := by
   unfold ownTxIn; infer_instance
 
-instance ownMsgTx_persistent (m : Loc) (tx : _root_.BtcVerified.Tx) :
+instance ownMsgTx_persistent (m : Loc) (tx : _root_.BtcLean.Tx) :
     Persistent (ownMsgTx (GF := GF) m tx) := by
   unfold ownMsgTx; infer_instance
 
-instance ownPrevOuts_persistent (sl : GoSlice) (outs : List (Option _root_.BtcVerified.TxOut)) :
+instance ownPrevOuts_persistent (sl : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) :
     Persistent (ownPrevOuts (GF := GF) sl outs) := by
   unfold ownPrevOuts; infer_instance
 

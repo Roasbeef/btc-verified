@@ -16,7 +16,7 @@ import Txscript.Engine.Loop.ExecRun
 namespace Perennial
 open TxscriptCrypto (toU8 ofU8)
 open TxscriptTokenizer (TokenizerState)
-open _root_.BtcVerified.Script (Context ExecState Token)
+open _root_.BtcLean.Script (Context ExecState Token)
 
 namespace TxscriptEngine
 namespace Exec

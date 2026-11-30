@@ -35,7 +35,7 @@ open github_com.btcsuite.btcd
 namespace TxscriptSighash
 noncomputable section
 
-open TxscriptCrypto _root_.BtcVerified _root_.BtcVerified.Serialize
+open TxscriptCrypto _root_.BtcLean _root_.BtcLean.Serialize
 
 section
 variable [GooseExts] [GoSemanticsFunctions]
@@ -164,21 +164,21 @@ theorem set_append_replicate {α : Type} (l : List α) (k m : Nat) (z x : α) (h
 /-- The facts about a Go `TxIn` value that the witness-free serialization
 reads, for the Lean input `inp`: `SignatureScript` holds the `scriptSig` bytes
 read-only, and outpoint and sequence are the Lean words. Persistent. -/
-def txInFacts (w : wire.v2.TxIn) (inp : _root_.BtcVerified.TxIn) : IProp GF :=
+def txInFacts (w : wire.v2.TxIn) (inp : _root_.BtcLean.TxIn) : IProp GF :=
   iprop(w.SignatureScript' ↦*□ ofU8 inp.scriptSig.code.val ∗
     ⌜OutPointRel w.PreviousOutPoint' inp.prevout ∧ w.Sequence' = inp.sequence.toBitVec⌝)
 
-instance txInFacts_persistent (w : wire.v2.TxIn) (inp : _root_.BtcVerified.TxIn) :
+instance txInFacts_persistent (w : wire.v2.TxIn) (inp : _root_.BtcLean.TxIn) :
     Persistent (txInFacts (GF := GF) w inp) := by
   unfold txInFacts; infer_instance
 
 /-- The facts about a Go `TxOut` value that the serialization reads, for the
 Lean output `o`: `PkScript` holds the script bytes read-only and `Value` has
 the amount's bit pattern. Persistent. -/
-def txOutFacts (w : wire.v2.TxOut) (o : _root_.BtcVerified.TxOut) : IProp GF :=
+def txOutFacts (w : wire.v2.TxOut) (o : _root_.BtcLean.TxOut) : IProp GF :=
   iprop(w.PkScript' ↦*□ ofU8 o.scriptPubKey.code.val ∗ ⌜w.Value' = o.value.toBitVec⌝)
 
-instance txOutFacts_persistent (w : wire.v2.TxOut) (o : _root_.BtcVerified.TxOut) :
+instance txOutFacts_persistent (w : wire.v2.TxOut) (o : _root_.BtcLean.TxOut) :
     Persistent (txOutFacts (GF := GF) w o) := by
   unfold txOutFacts; infer_instance
 
@@ -187,7 +187,7 @@ instance txOutFacts_persistent (w : wire.v2.TxOut) (o : _root_.BtcVerified.TxOut
 the addresses of the elements of two owned backing slices, whose `TxIn` and
 `TxOut` values carry the facts of the body's inputs and outputs, and version
 and lock time are the body's words. -/
-def copyRepr (c : wire.v2.MsgTx) (body : _root_.BtcVerified.TxBody) : IProp GF :=
+def copyRepr (c : wire.v2.MsgTx) (body : _root_.BtcLean.TxBody) : IProp GF :=
   iprop(∃ (bIn bOut : GoSlice) (ws : List wire.v2.TxIn) (os : List wire.v2.TxOut),
     c.TxIn' ↦* inRefs bIn ws.length ∗ c.TxOut' ↦* outRefs bOut os.length ∗
     bIn ↦* ws ∗ bOut ↦* os ∗

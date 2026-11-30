@@ -3,7 +3,7 @@ import Txscript.Engine.Sig.Go.TapscriptVerify
 /-!
   # `taprootSigVerifier.Verify` checks a BIP341 key-path signature
 
-  The key-path verifier's `Verify()` (`sigvalidate.go`, commit `bfb9708`)
+  The key-path verifier's `Verify()` (`sigvalidate.go`, commit `adf3176`)
   builds the option list `WithAnnex(annex)` when the verifier holds an annex
   (none otherwise), computes `calcTaprootSignatureHashRaw` from the
   verifier's cache, hash type, transaction, index and previous outputs
@@ -41,12 +41,12 @@ namespace TxscriptTaproot
 /-- The key-path verdict on the Lean side: invalid where the BIP341 sighash
 (with the annex, no extension) is undefined, else the BIP340 verdict of the
 signature over it. -/
-def keySpendResult (spent : List _root_.BtcVerified.TxOut) (tx : _root_.BtcVerified.Tx)
+def keySpendResult (spent : List _root_.BtcLean.TxOut) (tx : _root_.BtcLean.Tx)
     (idx : Nat) (ht : UInt8) (annex : Option (List UInt8)) (pk sig : List UInt8) :
     VerifyResult :=
-  match _root_.BtcVerified.Script.Sighash.taproot spent tx idx ht annex Option.none with
+  match _root_.BtcLean.Script.Sighash.taproot spent tx idx ht annex Option.none with
   | Option.none => ⟨false, false⟩
-  | some h => ⟨_root_.BtcVerified.Secp256k1.Schnorr.verify pk h.bytes sig, false⟩
+  | some h => ⟨_root_.BtcLean.Secp256k1.Schnorr.verify pk h.bytes sig, false⟩
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
@@ -93,8 +93,8 @@ theorem wpTaprootSigVerifierVerify
     (tp : Loc) (t : txscript.v2.taprootSigVerifier)
     (pkSl sigSl : GoSlice) (pk : List w8) (c : TapCtx) (sig : List UInt8) (ht : UInt8)
     (annexBytes : List w8)
-    (tx : _root_.BtcVerified.Tx) (spent : List _root_.BtcVerified.TxOut)
-    (outs : List (Option _root_.BtcVerified.TxOut))
+    (tx : _root_.BtcLean.Tx) (spent : List _root_.BtcLean.TxOut)
+    (outs : List (Option _root_.BtcLean.TxOut))
     (hidx : 0 ≤ sint.Z c.idx) (hspent : spent.length = tx.body.inputs.val.length)
     (hprev : ∀ o, spent[(sint.Z c.idx).toNat]? = some o →
       outs[(sint.Z c.idx).toNat]? = some (some o)) :
@@ -188,7 +188,7 @@ theorem wpTaprootSigVerifierVerify
     iexact Htags
   simp only [BitVec.toNat_ofFin, UInt8.ofNat_toNat, Hfa]
   unfold keySpendResult
-  rcases hres : _root_.BtcVerified.Script.Sighash.taproot spent tx (sint.Z c.idx).toNat ht
+  rcases hres : _root_.BtcLean.Script.Sighash.taproot spent tx (sint.Z c.idx).toNat ht
     (if c.annex = slice.nil then Option.none else some (toU8 annexBytes)) Option.none with _ | h
   · simp only
     icases Hres with %He

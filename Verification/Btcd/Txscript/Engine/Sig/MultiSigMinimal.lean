@@ -36,8 +36,8 @@ namespace Perennial
 namespace TxscriptEngine
 namespace Sig
 
-open _root_.BtcVerified.Script (Context ExecState SigVersion findAndDelete pushEncoding)
-open _root_.BtcVerified.Script.Interpreter (encodeBool matchSignatures readNumber)
+open _root_.BtcLean.Script (Context ExecState SigVersion findAndDelete pushEncoding)
+open _root_.BtcLean.Script.Interpreter (encodeBool matchSignatures readNumber)
 
 /-- With every policy bit but MINIMALDATA clear, the Go key walk agrees with
 the rule's `matchSignatures`: started at the
@@ -54,9 +54,9 @@ theorem multiSigLoop_agrees_policyMinimal (ops : SigOps) (env : SigEnv) (ctx : C
       (∀ i ∈ cur, CacheGood ops env i) → cur.length ≤ keys.length →
       Agrees (multiSigLoop ops env code keys (pre ++ cur) pre.length cur.length (keys.length + 1))
         (matchSignatures ctx code (cur.map (·.signature)) keys) := by
-  have hder : ∀ x, _root_.BtcVerified.Script.Interpreter.checkSignatureEncoding ctx.flags x =
+  have hder : ∀ x, _root_.BtcLean.Script.Interpreter.checkSignatureEncoding ctx.flags x =
       if hasFlagBit env.flags flagDERSignatures && !x.isEmpty &&
-        !_root_.BtcVerified.Script.isValidSignatureEncoding x then .error .sigDer else .ok () := by
+        !_root_.BtcLean.Script.isValidSignatureEncoding x then .error .sigDer else .ok () := by
     intro x; rw [hflags]; rfl
   have hpk := checkPubKeyEncoding_of_policyOffMinimal hpol
   have hht := checkHashTypeEncoding_of_policyOffMinimal hpol
@@ -70,7 +70,7 @@ theorem multiSigLoop_agrees_policyMinimal (ops : SigOps) (env : SigEnv) (ctx : C
   | cons k ks ih =>
     intro pre cur hgood hlen
     cases cur with
-    | nil => simp [multiSigLoop, _root_.BtcVerified.Script.Interpreter.matchSignatures_nil, Agrees]
+    | nil => simp [multiSigLoop, _root_.BtcLean.Script.Interpreter.matchSignatures_nil, Agrees]
     | cons info tl =>
       have hgi := hgood info (by simp)
       have hgt : ∀ i ∈ tl, CacheGood ops env i := fun i hi => hgood i (by simp [hi])
@@ -132,7 +132,7 @@ theorem multiSigLoop_agrees_policyMinimal (ops : SigOps) (env : SigEnv) (ctx : C
           cases hp : info.parsed
           · simp only [hp, Bool.not_false, ↓reduceIte, hht, hencG, bind, Except.bind] at heq
             cases hd : (hasFlagBit env.flags flagDERSignatures &&
-                !_root_.BtcVerified.Script.isValidSignatureEncoding info.signature)
+                !_root_.BtcLean.Script.isValidSignatureEncoding info.signature)
             · rw [hd] at heq
               simp at heq
             · simp [Agrees, bind, Except.bind]
@@ -142,11 +142,11 @@ theorem multiSigLoop_agrees_policyMinimal (ops : SigOps) (env : SigEnv) (ctx : C
               info₁.parses = ops.ecdsaSignatureParses info.signature.dropLast ∧
               CacheGood ops env info₁ ∧
               (hasFlagBit env.flags flagDERSignatures &&
-                !_root_.BtcVerified.Script.isValidSignatureEncoding info.signature) = false := by
+                !_root_.BtcLean.Script.isValidSignatureEncoding info.signature) = false := by
             cases hp : info.parsed
             · simp only [hp, Bool.not_false, ↓reduceIte, hht, hencG, bind, Except.bind] at heq
               cases hd : (hasFlagBit env.flags flagDERSignatures &&
-                  !_root_.BtcVerified.Script.isValidSignatureEncoding info.signature)
+                  !_root_.BtcLean.Script.isValidSignatureEncoding info.signature)
               · rw [hd] at heq
                 simp only [Bool.false_eq_true, ite_false, Except.ok.injEq] at heq
                 subst heq
@@ -161,7 +161,7 @@ theorem multiSigLoop_agrees_policyMinimal (ops : SigOps) (env : SigEnv) (ctx : C
               rw [hencG] at henc
               revert henc
               cases (hasFlagBit env.flags flagDERSignatures &&
-                !_root_.BtcVerified.Script.isValidSignatureEncoding info.signature) <;> simp
+                !_root_.BtcLean.Script.isValidSignatureEncoding info.signature) <;> simp
           obtain ⟨hs₁, hp₁, hg₁, hd⟩ := hfacts
           simp only [hd, Bool.false_eq_true, ite_false, bind, Except.bind, hp₁, hpk]
           have hm := miss info₁ hs₁ hg₁
@@ -199,11 +199,11 @@ theorem checkMultiSig_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Contex
     (hmode : env.ModeAgrees ctx.sigVersion)
     (hscript : env.script = ctx.script) (hlink : SigLink ops ctx.checker ctx.sigVersion) :
     AgreesStrict (if verify then checkMultiSigVerify ops env s else checkMultiSig ops env s)
-      (_root_.BtcVerified.Script.Interpreter.checkMultiSig ctx verify s) := by
+      (_root_.BtcLean.Script.Interpreter.checkMultiSig ctx verify s) := by
   have hconst : env.hasFlag flagConstScriptCode = false := hpol _ (by decide)
   have hnf' : env.hasFlag 512#32 = false := hpol _ (by decide)
   have hnd : ctx.flags.nullDummy = env.hasFlag flagStrictMultiSig := by rw [hflags]; rfl
-  unfold _root_.BtcVerified.Script.Interpreter.checkMultiSig
+  unfold _root_.BtcLean.Script.Interpreter.checkMultiSig
   by_cases htap : ctx.sigVersion = .tapscript
   · rw [htap] at hmode
     have h3 := hmode.2.2
@@ -222,11 +222,11 @@ theorem checkMultiSig_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Contex
     | nil => cases verify <;> simp [AgreesStrict]
     | cons top tail =>
       simp only [readNumber]
-      cases hr : _root_.BtcVerified.Script.ScriptNum.read env.dstackMinimal 4 top with
+      cases hr : _root_.BtcLean.Script.ScriptNum.read env.dstackMinimal 4 top with
       | none => cases verify <;> simp [AgreesStrict]
       | some n =>
         simp only [read_false_of_read hr]
-        have hn : |n| < 2 ^ 31 := _root_.BtcVerified.Script.ScriptNum.abs_lt_of_read_eq_some hr
+        have hn : |n| < 2 ^ 31 := _root_.BtcLean.Script.ScriptNum.abs_lt_of_read_eq_some hr
         simp only [clampInt32_of_abs_lt hn]
         by_cases hk : n < 0 ∨ 20 < n
         · rcases hk with hk | hk
@@ -255,12 +255,12 @@ theorem checkMultiSig_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Contex
                 have hsc : tail[n.toNat]? = some sc := by
                   rw [← List.head?_drop, hd1]; rfl
                 simp only [List.getElem?_cons_succ, hsc]
-                cases hr2 : _root_.BtcVerified.Script.ScriptNum.read env.dstackMinimal 4 sc with
+                cases hr2 : _root_.BtcLean.Script.ScriptNum.read env.dstackMinimal 4 sc with
                 | none => cases verify <;> simp [AgreesStrict]
                 | some m =>
                   simp only [read_false_of_read hr2]
                   have hm : |m| < 2 ^ 31 :=
-                    _root_.BtcVerified.Script.ScriptNum.abs_lt_of_read_eq_some hr2
+                    _root_.BtcLean.Script.ScriptNum.abs_lt_of_read_eq_some hr2
                   simp only [clampInt32_of_abs_lt hm]
                   have hT2 : tail.drop (n.toNat + 1) = tail2 := by
                     rw [← List.drop_drop, hd1]; rfl
@@ -298,10 +298,10 @@ theorem checkMultiSig_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Contex
                         have hkeys : (top :: tail).drop 1 = tail := rfl
                         rw [hidx, hrest, hsigs, hkeys]
                         have hsub : env.subScript ⟨rest, a, c, o + n.toNat, p, cs, w⟩ =
-                            _root_.BtcVerified.Script.Interpreter.scriptCode ctx
+                            _root_.BtcLean.Script.Interpreter.scriptCode ctx
                               ⟨top :: tail, a, c, o + n.toNat, p, cs, w⟩ := by
                           simp [SigEnv.subScript, SigEnv.lastCodeSep,
-                            _root_.BtcVerified.Script.Interpreter.scriptCode, hscript]
+                            _root_.BtcLean.Script.Interpreter.scriptCode, hscript]
                         have hkl : (tail.take n.toNat).length = n.toNat := by
                           simp only [List.length_take]; omega
                         have hml : (tail2.take m.toNat).length = m.toNat := by
@@ -323,7 +323,7 @@ theorem checkMultiSig_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Contex
                           have hl := multiSigLoop_agrees_policyMinimal ops env ctx
                             (code := List.foldl (fun code sig => findAndDelete code
                                 (pushEncoding sig))
-                              (_root_.BtcVerified.Script.Interpreter.scriptCode ctx
+                              (_root_.BtcLean.Script.Interpreter.scriptCode ctx
                                 ⟨top :: tail, a, c, o + n.toNat, p, cs, w⟩)
                                     (List.take m.toNat tail2))
                             hpol hflags htap hv0 hlink
@@ -338,7 +338,7 @@ theorem checkMultiSig_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Contex
                           rw [hnd]
                           cases hM : matchSignatures ctx
                               (List.foldl (fun code sig => findAndDelete code (pushEncoding sig))
-                              (_root_.BtcVerified.Script.Interpreter.scriptCode ctx
+                              (_root_.BtcLean.Script.Interpreter.scriptCode ctx
                                 ⟨top :: tail, a, c, o + n.toNat, p, cs, w⟩)
                                     (List.take m.toNat tail2))
                               (tail2.take m.toNat) (tail.take n.toNat) with
@@ -371,7 +371,7 @@ theorem checkMultiSig_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Contex
                           simp only [hv0', Bool.not_true, Bool.false_eq_true, ↓reduceIte, hsub,
                             reduceCtorEq]
                           have hl := multiSigLoop_agrees_policyMinimal ops env ctx
-                            (code := _root_.BtcVerified.Script.Interpreter.scriptCode ctx
+                            (code := _root_.BtcLean.Script.Interpreter.scriptCode ctx
                               ⟨top :: tail, a, c, o + n.toNat, p, cs, w⟩) hpol hflags htap hv0 hlink
                             (tail.take n.toNat) [] ((tail2.take m.toNat).map ParsedSigInfo.fresh)
                             (by
@@ -383,7 +383,7 @@ theorem checkMultiSig_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Contex
                             hfresh] at hl
                           rw [hnd]
                           cases hM : matchSignatures ctx
-                              (_root_.BtcVerified.Script.Interpreter.scriptCode ctx
+                              (_root_.BtcLean.Script.Interpreter.scriptCode ctx
                                 ⟨top :: tail, a, c, o + n.toNat, p, cs, w⟩)
                               (tail2.take m.toNat) (tail.take n.toNat) with
                           | error e =>

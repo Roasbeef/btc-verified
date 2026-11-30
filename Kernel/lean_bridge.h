@@ -10,8 +10,8 @@
  * The build checks these declarations against generated C for the pinned
  * toolchain; this is not a second public API or a proof of C memory safety.
  */
-#ifndef BTC_VERIFIED_KERNEL_LEAN_BRIDGE_H
-#define BTC_VERIFIED_KERNEL_LEAN_BRIDGE_H
+#ifndef BTCLEAN_KERNEL_LEAN_BRIDGE_H
+#define BTCLEAN_KERNEL_LEAN_BRIDGE_H
 
 #include <lean/lean.h>
 

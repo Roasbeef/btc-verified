@@ -6,7 +6,7 @@ import Txscript.Engine.Sig.Go.CheckSigLegacy
 
   `wpOpcodeCheckSigTapscript`: with a taproot context and a witness program
   of a version other than 0, the translated `opcodeCheckSig` (`opcode.go`,
-  commit `bfb9708`) on a data stack holding `s.stack` and a signature-operation
+  commit `adf3176`) on a data stack holding `s.stack` and a signature-operation
   budget holding `s.validationWeight` returns nil exactly when the Go-order
   model `Sig.checkSig ops env s` succeeds, and then the data stack and the
   budget hold the model's new values; otherwise a non-nil error
@@ -37,7 +37,7 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8 ScriptCryptoContracts)
-open _root_.BtcVerified.Script (ExecState)
+open _root_.BtcLean.Script (ExecState)
 
 namespace TxscriptEngine
 namespace Sig
@@ -174,8 +174,8 @@ theorem wpOpcodeCheckSigTapscript
     (D : SigDeps GF) (T : TapSigDeps GF D) (C : ScriptCryptoContracts GF)
     (K : TxscriptSighash.SighashContracts GF) (ops : SigOps)
     (vm opp : Loc) (dataSl : GoSlice) (m : EngineMode) (s : ExecState) (v : SigView)
-    (tx : _root_.BtcVerified.Tx) (spent : List _root_.BtcVerified.TxOut)
-    (outs : List (Option _root_.BtcVerified.TxOut)) (leaf : _root_.BtcVerified.Hash256)
+    (tx : _root_.BtcLean.Tx) (spent : List _root_.BtcLean.TxOut)
+    (outs : List (Option _root_.BtcLean.TxOut)) (leaf : _root_.BtcLean.Hash256)
     (htap : m.taprootCtx ≠ null) (hprog : m.witnessProgram ≠ slice.nil)
     (hver : m.witnessVersion ≠ W64 0) (hpol : PolicyOff m.flags)
     (hbud : -2 ^ 31 + 50 ≤ s.validationWeight) (hsmall : s.stack.length < 2 ^ 30)
@@ -184,14 +184,14 @@ theorem wpOpcodeCheckSigTapscript
       outs[(sint.Z v.txIdx).toNat]? = some (some o))
     (hleaf : toU8 v.tapLeafHash.arr = leaf.bytes)
     (hP : ∀ pk, ops.schnorrPubKeyParses pk =
-      (_root_.BtcVerified.Secp256k1.parseXOnly pk).isSome)
-    (hS : ops.schnorrSignatureParses = _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses)
+      (_root_.BtcLean.Secp256k1.parseXOnly pk).isSome)
+    (hS : ops.schnorrSignatureParses = _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses)
     (hT : ∀ h pos, ops.tapscriptSighash h pos =
-      (_root_.BtcVerified.Script.Sighash.taproot spent tx (sint.Z v.txIdx).toNat h
+      (_root_.BtcLean.Script.Sighash.taproot spent tx (sint.Z v.txIdx).toNat h
         (if v.annex = slice.nil then Option.none else some (toU8 v.annexBytes))
         (some { tapleafHash := leaf, codeSeparatorPosition := pos })).map (·.bytes))
     (hV : ∀ pk sig hash, ops.schnorrVerify pk sig hash =
-      _root_.BtcVerified.Secp256k1.Schnorr.verify pk hash sig) :
+      _root_.BtcLean.Secp256k1.Schnorr.verify pk hash sig) :
     {{ (ownMode vm m ∗ ownDStack vm m s.stack ∗ ownTapBudget m s.validationWeight ∗
         tapField go!"codeSepPos" m.taprootCtx ↦ tapCodeSepPos s.codeSeparator ∗
         ownSigView vm m v ∗ TxscriptSighash.ownMsgTx (engineField go!"tx" vm) tx ∗

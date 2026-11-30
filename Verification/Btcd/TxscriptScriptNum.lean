@@ -1,6 +1,6 @@
 import TxscriptGooseProof
 import Perennial.Golang.Theory
-import BtcVerified.Script.Num
+import BtcLean.Script.Num
 
 /-!
   # btcd's Script number decoding computes `ScriptNum.read`
@@ -31,7 +31,7 @@ import BtcVerified.Script.Num
     when it fails.
 -/
 
-namespace BtcVerified.Script.ScriptNum
+namespace BtcLean.Script.ScriptNum
 
 /-- A byte masked with `0x7f` is zero exactly when its value is a multiple of 128. -/
 theorem and_127_eq_zero_iff (b : BitVec 8) : b &&& 127 = 0 ↔ b.toNat % 128 = 0 := by
@@ -171,14 +171,14 @@ theorem and_not_eq_self_of_and_eq_zero (y m : BitVec 64) (h : y &&& m = 0) : y &
   rw [← BitVec.getLsbD_eq_getElem, ← BitVec.getLsbD_eq_getElem]
   cases hy : y.getLsbD i <;> cases hm : m.getLsbD i <;> simp_all
 
-end BtcVerified.Script.ScriptNum
+end BtcLean.Script.ScriptNum
 
 namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 
 namespace TxscriptNum
-open _root_.BtcVerified.Script.ScriptNum
+open _root_.BtcLean.Script.ScriptNum
 
 /-- One iteration of Go's decoding loop: ORing byte `n`, converted and shifted
 as the translation does, onto the value of the first `n` bytes gives the value
@@ -318,7 +318,7 @@ theorem wpCheckMinimalDataEncoding (sl : GoSlice) (bs : List w8) (dq : DFrac) :
       (App (Val #(functions txscript.v2.checkMinimalDataEncoding [])) (Val #sl))
     {{ (err : GoInterface), RET #err; sl ↦*{dq} bs ∗
        ⌜err = interface.nil ↔
-         _root_.BtcVerified.Script.ScriptNum.IsMinimal (bs.map UInt8.ofBitVec) = true⌝ }} := by
+         _root_.BtcLean.Script.ScriptNum.IsMinimal (bs.map UInt8.ofBitVec) = true⌝ }} := by
   wp_start as Hs
   wp_auto
   ihave %Hlen := ownSlice_len $$ Hs
@@ -334,7 +334,7 @@ theorem wpCheckMinimalDataEncoding (sl : GoSlice) (bs : List w8) (dq : DFrac) :
     obtain ⟨last, Hl⟩ : ∃ b, bs[(sint.Z (sl.len - W64 1)).toNat]? = some b :=
       ⟨_, List.getElem?_eq_getElem Hlast⟩
     have HlastIndex : (sint.Z (sl.len - W64 1)).toNat = bs.length - 1 := by word
-    have Hminimal := _root_.BtcVerified.Script.ScriptNum.isMinimal_map_iff_getElem bs last
+    have Hminimal := _root_.BtcLean.Script.ScriptNum.isMinimal_map_iff_getElem bs last
       (by rw [← HlastIndex]; exact Hl)
     have Hbound : 0 ≤ sint.Z (sl.len - W64 1) ∧ sint.Z (sl.len - W64 1) < sint.Z sl.len := by
       constructor <;> word
@@ -407,7 +407,7 @@ theorem wpMakeScriptNum (sl : GoSlice) (bs : List w8) (dq : DFrac) (requireMinim
       (App (App (App (Val txscript.v2.MakeScriptNum.impl) (Val #sl)) (Val #requireMinimal))
         (Val #maxLength))
     {{ (n : w64) (err : GoInterface), RET (PairV #n #err); sl ↦*{dq} bs ∗
-       ⌜match _root_.BtcVerified.Script.ScriptNum.read requireMinimal (sint.Z maxLength).toNat
+       ⌜match _root_.BtcLean.Script.ScriptNum.read requireMinimal (sint.Z maxLength).toNat
            (bs.map UInt8.ofBitVec) with
          | some k => err = interface.nil ∧ sint.Z n = k
          | none => n = 0 ∧ err ≠ interface.nil⌝ }} := by
@@ -424,16 +424,16 @@ theorem wpMakeScriptNum (sl : GoSlice) (bs : List w8) (dq : DFrac) (requireMinim
     iframe
     ipureintro
     have tooLong : (sint.Z maxLength).toNat < bs.length := by omega
-    simp [_root_.BtcVerified.Script.ScriptNum.read, tooLong, interface.mkOk]
+    simp [_root_.BtcLean.Script.ScriptNum.read, tooLong, interface.mkOk]
   have fits : (bs.map UInt8.ofBitVec).length ≤ (sint.Z maxLength).toNat := by
     rw [List.length_map]; omega
   -- After the length check, `read` fails exactly on a non-minimal string under `requireMinimal`.
-  have readFits : _root_.BtcVerified.Script.ScriptNum.read requireMinimal (sint.Z maxLength).toNat
+  have readFits : _root_.BtcLean.Script.ScriptNum.read requireMinimal (sint.Z maxLength).toNat
       (bs.map UInt8.ofBitVec) =
-      if requireMinimal && !_root_.BtcVerified.Script.ScriptNum.IsMinimal (bs.map UInt8.ofBitVec)
-      then none else some (_root_.BtcVerified.Script.ScriptNum.decode (bs.map UInt8.ofBitVec)) := by
+      if requireMinimal && !_root_.BtcLean.Script.ScriptNum.IsMinimal (bs.map UInt8.ofBitVec)
+      then none else some (_root_.BtcLean.Script.ScriptNum.decode (bs.map UInt8.ofBitVec)) := by
     rw [List.length_map] at fits
-    simp [_root_.BtcVerified.Script.ScriptNum.read, Nat.not_lt.mpr fits]
+    simp [_root_.BtcLean.Script.ScriptNum.read, Nat.not_lt.mpr fits]
   rw [readFits]
   wp_if_destruct
   on_goal 2 =>
@@ -442,9 +442,9 @@ theorem wpMakeScriptNum (sl : GoSlice) (bs : List w8) (dq : DFrac) (requireMinim
     on_goal 1 =>
       -- A non-minimal encoding under `requireMinimal` returns the checker's error.
       wp_auto
-      have notMinimal : _root_.BtcVerified.Script.ScriptNum.IsMinimal
+      have notMinimal : _root_.BtcLean.Script.ScriptNum.IsMinimal
           (bs.map UInt8.ofBitVec) = false := by
-        cases h : _root_.BtcVerified.Script.ScriptNum.IsMinimal (bs.map UInt8.ofBitVec)
+        cases h : _root_.BtcLean.Script.ScriptNum.IsMinimal (bs.map UInt8.ofBitVec)
         · rfl
         · exact absurd (Herr.mpr h) (by simp)
       iapply HΦ
@@ -473,13 +473,13 @@ theorem wpMakeScriptNum (sl : GoSlice) (bs : List w8) (dq : DFrac) (requireMinim
         "val" ∷ val_ptr ↦ b ∗
         "result" ∷ result_ptr ↦ r ∗
         "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ sint.Z sl.len⌝ ∗
-        "%Hr" ∷ ⌜r = W64 (_root_.BtcVerified.Script.ScriptNum.littleEndianValue
+        "%Hr" ∷ ⌜r = W64 (_root_.BtcLean.Script.ScriptNum.littleEndianValue
           ((bs.take (sint.Z n).toNat).map UInt8.ofBitVec))⌝) $$ [i key val result]
     · iexists _, _, _, _
       iframe
       ipureintro
       refine ⟨⟨by word, by word⟩, ?_⟩
-      simp [_root_.BtcVerified.Script.ScriptNum.littleEndianValue]
+      simp [_root_.BtcLean.Script.ScriptNum.littleEndianValue]
       rfl
     wp_for IH
     wp_if_destruct

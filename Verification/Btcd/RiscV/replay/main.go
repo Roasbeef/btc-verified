@@ -11,7 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	"btc-verified/verification/btcd/riscv/internal/artifact"
+	"btclean/verification/btcd/riscv/internal/artifact"
 )
 
 const (
@@ -39,7 +39,7 @@ func command(dir, name string, args ...string) *exec.Cmd {
 // A disposable go.mod checks the exact released version and checksum before
 // the cross-compiler builds from the released module's own dependency graph.
 func rebuild(out string) error {
-	work, err := os.MkdirTemp("", "btc-verified-replay-")
+	work, err := os.MkdirTemp("", "btclean-replay-")
 	if err != nil {
 		return err
 	}
@@ -99,53 +99,53 @@ func main() {
 	}
 	artifact.CheckImages(root, binary, false)
 	check(command(root, "lake", "build",
-		"BtcVerified.Impl.Btcd.RiscV.Proof",
-		"BtcVerified.Impl.Btcd.RiscV.CodeSeparator",
-		"BtcVerified.Impl.Btcd.RiscV.TokenizerBarrier",
-		"BtcVerified.Impl.Btcd.RiscV.FlushDiscard",
-		"BtcVerified.Impl.Btcd.RiscV.FlushSystemStack",
-		"BtcVerified.Impl.Btcd.RiscV.SystemStackDispatch",
-		"BtcVerified.Impl.Btcd.RiscV.SystemStackRestore",
-		"BtcVerified.Impl.Btcd.RiscV.FlushCallback",
-		"BtcVerified.Impl.Btcd.RiscV.FlushWorkPrefix",
-		"BtcVerified.Impl.Btcd.RiscV.FlushWorkOrdinary",
-		"BtcVerified.Impl.Btcd.RiscV.FlushWorkThroughReset",
-		"BtcVerified.Impl.Btcd.RiscV.FlushWorkShadeBranch",
-		"BtcVerified.Impl.Btcd.RiscV.FlushWorkZeroShade",
-		"BtcVerified.Impl.Btcd.RiscV.FlushWorkScanFirst",
-		"BtcVerified.Impl.Btcd.RiscV.FlushWorkZeroExit",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessConstructor",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessMapCall",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessScanEmpty",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessMapHashReturn",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessMapKeys",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessFirstProbe",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessFirstProbeHit",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessProbeKey",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessProbeSequence",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessLookupReturn",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessCollisionMiss",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessScanOneHit",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessScanCollision",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessScanTokenCall",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessAssignHash",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessAssignHashReturn",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessAssignTableEntry",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessAssignEmptyGroup",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessAssignVacancy",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessAssignSlot",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessAssignFirstCopyCall",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessTypedCopy",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessRuntimeTypedCopyPrefix",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessMemmoveOneByte",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessTypedCopyReturn",
-		"BtcVerified.Impl.Btcd.RiscV.SuccessMapInit",
-		"BtcVerified.Impl.Btcd.RiscV.TokenizerDirectPush",
-		"BtcVerified.Impl.Btcd.RiscV.TokenizerDirectPayload",
-		"BtcVerified.Impl.Btcd.RiscV.TokenizerDirectBarrierChoice",
-		"BtcVerified.Impl.Btcd.RiscV.TokenizerDirectPublishPrefix",
-		"BtcVerified.Impl.Btcd.RiscV.TokenizerDirectComplete",
-		"BtcVerified.Impl.Btcd.RiscV.TokenizerDirectReadbacks",
+		"BtcLean.Impl.Btcd.RiscV.Proof",
+		"BtcLean.Impl.Btcd.RiscV.CodeSeparator",
+		"BtcLean.Impl.Btcd.RiscV.TokenizerBarrier",
+		"BtcLean.Impl.Btcd.RiscV.FlushDiscard",
+		"BtcLean.Impl.Btcd.RiscV.FlushSystemStack",
+		"BtcLean.Impl.Btcd.RiscV.SystemStackDispatch",
+		"BtcLean.Impl.Btcd.RiscV.SystemStackRestore",
+		"BtcLean.Impl.Btcd.RiscV.FlushCallback",
+		"BtcLean.Impl.Btcd.RiscV.FlushWorkPrefix",
+		"BtcLean.Impl.Btcd.RiscV.FlushWorkOrdinary",
+		"BtcLean.Impl.Btcd.RiscV.FlushWorkThroughReset",
+		"BtcLean.Impl.Btcd.RiscV.FlushWorkShadeBranch",
+		"BtcLean.Impl.Btcd.RiscV.FlushWorkZeroShade",
+		"BtcLean.Impl.Btcd.RiscV.FlushWorkScanFirst",
+		"BtcLean.Impl.Btcd.RiscV.FlushWorkZeroExit",
+		"BtcLean.Impl.Btcd.RiscV.SuccessConstructor",
+		"BtcLean.Impl.Btcd.RiscV.SuccessMapCall",
+		"BtcLean.Impl.Btcd.RiscV.SuccessScanEmpty",
+		"BtcLean.Impl.Btcd.RiscV.SuccessMapHashReturn",
+		"BtcLean.Impl.Btcd.RiscV.SuccessMapKeys",
+		"BtcLean.Impl.Btcd.RiscV.SuccessFirstProbe",
+		"BtcLean.Impl.Btcd.RiscV.SuccessFirstProbeHit",
+		"BtcLean.Impl.Btcd.RiscV.SuccessProbeKey",
+		"BtcLean.Impl.Btcd.RiscV.SuccessProbeSequence",
+		"BtcLean.Impl.Btcd.RiscV.SuccessLookupReturn",
+		"BtcLean.Impl.Btcd.RiscV.SuccessCollisionMiss",
+		"BtcLean.Impl.Btcd.RiscV.SuccessScanOneHit",
+		"BtcLean.Impl.Btcd.RiscV.SuccessScanCollision",
+		"BtcLean.Impl.Btcd.RiscV.SuccessScanTokenCall",
+		"BtcLean.Impl.Btcd.RiscV.SuccessAssignHash",
+		"BtcLean.Impl.Btcd.RiscV.SuccessAssignHashReturn",
+		"BtcLean.Impl.Btcd.RiscV.SuccessAssignTableEntry",
+		"BtcLean.Impl.Btcd.RiscV.SuccessAssignEmptyGroup",
+		"BtcLean.Impl.Btcd.RiscV.SuccessAssignVacancy",
+		"BtcLean.Impl.Btcd.RiscV.SuccessAssignSlot",
+		"BtcLean.Impl.Btcd.RiscV.SuccessAssignFirstCopyCall",
+		"BtcLean.Impl.Btcd.RiscV.SuccessTypedCopy",
+		"BtcLean.Impl.Btcd.RiscV.SuccessRuntimeTypedCopyPrefix",
+		"BtcLean.Impl.Btcd.RiscV.SuccessMemmoveOneByte",
+		"BtcLean.Impl.Btcd.RiscV.SuccessTypedCopyReturn",
+		"BtcLean.Impl.Btcd.RiscV.SuccessMapInit",
+		"BtcLean.Impl.Btcd.RiscV.TokenizerDirectPush",
+		"BtcLean.Impl.Btcd.RiscV.TokenizerDirectPayload",
+		"BtcLean.Impl.Btcd.RiscV.TokenizerDirectBarrierChoice",
+		"BtcLean.Impl.Btcd.RiscV.TokenizerDirectPublishPrefix",
+		"BtcLean.Impl.Btcd.RiscV.TokenizerDirectComplete",
+		"BtcLean.Impl.Btcd.RiscV.TokenizerDirectReadbacks",
 		"Tests.AxiomAudit",
 	).Run())
 }

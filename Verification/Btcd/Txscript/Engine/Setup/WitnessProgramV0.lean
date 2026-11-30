@@ -7,7 +7,7 @@ import Txscript.Crypto.Hashes
 /-!
   # `verifyWitnessProgram` on witness version 0
 
-  The witness v0 cases of the method (`engine.go`, fork commit `520cb47`):
+  The witness v0 cases of the method (`engine.go`, fork commit `b544d11`):
   a 20-byte program (P2WPKH) needs exactly two witness elements and runs the
   P2PKH script of the program (`payToPubKeyHashScript`) on the witness; a
   32-byte program (P2WSH) needs a non-empty witness whose last element, at
@@ -35,7 +35,7 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8 ScriptCryptoContracts)
-open _root_.BtcVerified.Script (Token)
+open _root_.BtcLean.Script (Token)
 
 namespace TxscriptEngine
 namespace Setup
@@ -118,9 +118,9 @@ theorem wpVerifyWitnessProgram_v0 (C : ScriptCryptoContracts GF)
     (TD : Sig.TapSigDeps GF D) (W : WitnessProgramDeps T)
     (vm : Loc) (wsl : GoSlice) (wit : List (List UInt8)) (wp : GoSlice) (prog : List w8)
     (wv : w64) (fl : w32) (b16 : Bool) (ss : GoSlice) (sl : List GoSlice) (minimal : Bool)
-    (stack : List (List w8)) (tbl : Loc) (stagL stagB : GoSlice) (tx : _root_.BtcVerified.Tx)
-    (idx : w64) (po : GoSlice) (outs : List (Option _root_.BtcVerified.TxOut)) (hc sigc : Loc)
-    (spent : List _root_.BtcVerified.TxOut)
+    (stack : List (List w8)) (tbl : Loc) (stagL stagB : GoSlice) (tx : _root_.BtcLean.Tx)
+    (idx : w64) (po : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) (hc sigc : Loc)
+    (spent : List _root_.BtcLean.TxOut)
     (hv : wv = W64 0) (hwp : wp ≠ slice.nil) (hstk : stack.length < 2 ^ 31)
     (hwl : wit.length < 2 ^ 31) :
     VerifyWitnessProgramSpec T D TD W vm wsl wit wp prog wv fl b16 ss sl minimal stack tbl
@@ -137,7 +137,7 @@ theorem wpVerifyWitnessProgram_v0 (C : ScriptCryptoContracts GF)
   have e2 : sint.nat wp.len = (sint.Z wp.len).toNat := rfl
   have hmodel : goWitnessOutcome (hasFlagBit fl flagTaproot) (W64 0).toNat (toU8 prog) b16 wit
       (stack.map toU8) (fun sig => keySpendVerdict W.ops spent tx (sint.Z idx).toNat
-        (_root_.BtcVerified.Script.Taproot.annex? wit) (toU8 prog) sig) =
+        (_root_.BtcLean.Script.Taproot.annex? wit) (toU8 prog) sig) =
       goWitnessOutcome false 0 (toU8 prog) b16 wit [] (fun _ => false) := by
     simp [goWitnessOutcome]
   rw [hmodel]
@@ -374,19 +374,19 @@ theorem wpVerifyWitnessProgram_v0 (C : ScriptCryptoContracts GF)
           wp_apply TxscriptCrypto.wpSha256 C w (ofU8 s) DFrac.discard $$ [$Hs] as -
           rw [TxscriptCrypto.toU8_ofU8]
           ihave Hhash := slice_array (GF := GF) witnessHash_ptr _ _
-            (by simp [_root_.BtcVerified.Sha256.sha256_length]) $$ witnessHash
+            (by simp [_root_.BtcLean.Sha256.sha256_length]) $$ witnessHash
           rw [show slice.mk (arrayIndexRef w8 (sint.Z (W64 0)) witnessHash_ptr) (W64 32 - W64 0)
               (W64 32 - W64 0) = slice.mk witnessHash_ptr (W64 32) (W64 32) by
             rw [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0]; rfl]
           wp_apply W.bytesEqual _ wp (DFrac.own 1) DFrac.discard _ prog $$ [$Hhash $Hprog] as -
-          have heqh : decide (ofU8 (_root_.BtcVerified.Sha256.sha256 s) = prog) =
-              decide (_root_.BtcVerified.Sha256.sha256 s = toU8 prog) := by
+          have heqh : decide (ofU8 (_root_.BtcLean.Sha256.sha256 s) = prog) =
+              decide (_root_.BtcLean.Sha256.sha256 s = toU8 prog) := by
             apply decide_eq_decide.mpr
             constructor
             · rintro h; rw [← h, TxscriptCrypto.toU8_ofU8]
             · intro h; rw [h, TxscriptCrypto.ofU8_toU8]
           rw [heqh]
-          by_cases hh : _root_.BtcVerified.Sha256.sha256 s = toU8 prog
+          by_cases hh : _root_.BtcLean.Sha256.sha256 s = toU8 prog
           · rw [decide_eq_true hh]
             wp_auto
             rw [FuncUnfold.func_unfold (f := txscript.v2.checkScriptParses) (type_args := [])]

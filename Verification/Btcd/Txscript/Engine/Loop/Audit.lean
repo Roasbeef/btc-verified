@@ -11,7 +11,7 @@ import Lean
   Checks the transitive axiom dependencies of the headline theorems of
   `Engine/Loop/` against the repository's allowlist: `propext`,
   `Classical.choice`, `Quot.sound`, plus the natively checked `bv_decide`
-  certificates that the repository's `Codec` laws (`BtcVerified.CompactSize`)
+  certificates that the repository's `Codec` laws (`BtcLean.CompactSize`)
   record, which reach the signature handlers' statements through the Lean
   signature hashes, as in the `Sig/Go` audit. The Go semantics (type assumptions,
   `FuncUnfold`), the handler table and the contracts are hypotheses of each

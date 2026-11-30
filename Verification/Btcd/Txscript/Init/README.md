@@ -76,7 +76,7 @@ Checked claims:
 
 Not proved here: any of the four items above. They are the standing
 hypotheses of
-[issue #10](https://github.com/Roasbeef/btc-verified/issues/10).
+[issue #10](https://github.com/Roasbeef/btclean/issues/10).
 
 Why it matters: the assumptions the Go-source statement takes about package
 state and the standard library are few and named, and the ones that follow

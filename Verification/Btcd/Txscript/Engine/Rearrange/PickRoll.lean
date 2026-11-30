@@ -33,8 +33,8 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8 toU8_ofU8)
-open _root_.BtcVerified.Script (Context ExecState Opcode ScriptError)
-open _root_.BtcVerified.Script.Interpreter (execute pickOrRoll readNumber)
+open _root_.BtcLean.Script (Context ExecState Opcode ScriptError)
+open _root_.BtcLean.Script.Interpreter (execute pickOrRoll readNumber)
 
 namespace TxscriptEngine
 
@@ -148,7 +148,7 @@ theorem stackHandler_opcodePick
     simp only [List.map_cons]
     icases Hpost with ⟨%Hres, Hd⟩
     simp only [toU8_ofU8] at Hres
-    cases hread : _root_.BtcVerified.Script.ScriptNum.read false 4 x with
+    cases hread : _root_.BtcLean.Script.ScriptNum.read false 4 x with
     | none =>
       rw [hread] at Hres
       obtain ⟨rfl, Herr⟩ := Hres
@@ -250,7 +250,7 @@ theorem stackHandler_opcodeRoll
     simp only [List.map_cons]
     icases Hpost with ⟨%Hres, Hd⟩
     simp only [toU8_ofU8] at Hres
-    cases hread : _root_.BtcVerified.Script.ScriptNum.read false 4 x with
+    cases hread : _root_.BtcLean.Script.ScriptNum.read false 4 x with
     | none =>
       rw [hread] at Hres
       obtain ⟨rfl, Herr⟩ := Hres

@@ -6,7 +6,7 @@ import Txscript.Engine.Sig.Link
   ## The Go-order model
 
   `checkSig ops env s` is `opcodeCheckSig` (`txscript/opcode.go`, fork commit
-  `bfb9708`) statement by statement:
+  `adf3176`) statement by statement:
 
   1. pop the public key, then the signature (`PopByteArray` twice);
   2. outside tapscript, an empty signature: `checkPubKeyEncoding` (policy),
@@ -67,8 +67,8 @@ namespace Perennial
 namespace TxscriptEngine
 namespace Sig
 
-open _root_.BtcVerified.Script (Context ExecState SigVersion)
-open _root_.BtcVerified.Script.Interpreter (encodeBool checkSignature)
+open _root_.BtcLean.Script (Context ExecState SigVersion)
+open _root_.BtcLean.Script.Interpreter (encodeBool checkSignature)
 
 /-- `opcodeCheckSig`'s verifier switch (module header, step 3): either an
 early result state, or a verifier and the state to finish with. -/
@@ -140,11 +140,11 @@ theorem checkSig_core (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecSta
   dsimp only at hstack
   subst hstack
   have hsub : env.subScript ⟨rest, a, c, o, p, cs, w⟩ =
-      _root_.BtcVerified.Script.Interpreter.scriptCode ctx ⟨pk :: sig :: rest, a, c, o, p, cs, w⟩ :=
+      _root_.BtcLean.Script.Interpreter.scriptCode ctx ⟨pk :: sig :: rest, a, c, o, p, cs, w⟩ :=
     subScript_eq_scriptCode env ctx _ hscript
-  have hder : ∀ x, _root_.BtcVerified.Script.Interpreter.checkSignatureEncoding ctx.flags x =
+  have hder : ∀ x, _root_.BtcLean.Script.Interpreter.checkSignatureEncoding ctx.flags x =
       if hasFlagBit env.flags flagDERSignatures && !x.isEmpty &&
-        !_root_.BtcVerified.Script.isValidSignatureEncoding x then .error .sigDer else .ok () := by
+        !_root_.BtcLean.Script.isValidSignatureEncoding x then .error .sigDer else .ok () := by
     intro x; rw [hflags]; rfl
   unfold checkSig
   simp only [popByteArray, bind, Except.bind]
@@ -166,14 +166,14 @@ theorem checkSig_core (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecSta
         List.dropLast_concat, bind, Except.bind]
       have hne : (init ++ [last]).isEmpty = false := by simp
       have hecdsa := hlink.ecdsa (init ++ [last]) pk
-        (_root_.BtcVerified.Script.findAndDelete
-          (_root_.BtcVerified.Script.Interpreter.scriptCode ctx
-            ⟨pk :: (init ++ [last]) :: rest, a, c, o, p, cs, w⟩) (_root_.BtcVerified.Script.pushEncoding (init ++ [last]))) .base hs
+        (_root_.BtcLean.Script.findAndDelete
+          (_root_.BtcLean.Script.Interpreter.scriptCode ctx
+            ⟨pk :: (init ++ [last]) :: rest, a, c, o, p, cs, w⟩) (_root_.BtcLean.Script.pushEncoding (init ++ [last]))) .base hs
         (by decide)
       rw [hne, hecdsa, ← hsub]
       simp only [Bool.not_false, Bool.and_true]
       cases hd : (hasFlagBit env.flags flagDERSignatures &&
-          !_root_.BtcVerified.Script.isValidSignatureEncoding (init ++ [last]))
+          !_root_.BtcLean.Script.isValidSignatureEncoding (init ++ [last]))
       · simp only [Bool.false_eq_true, ite_false, SigOps.ecdsaOutcome, List.getLast?_concat,
           Option.getD_some, List.dropLast_concat]
         cases hP : ops.ecdsaPubKeyParses pk <;> cases hS : ops.ecdsaSignatureParses init <;>
@@ -197,12 +197,12 @@ theorem checkSig_core (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecSta
         Except.bind]
       have hne : (init ++ [last]).isEmpty = false := by simp
       have hecdsa := hlink.ecdsa (init ++ [last]) pk
-        (_root_.BtcVerified.Script.Interpreter.scriptCode ctx
+        (_root_.BtcLean.Script.Interpreter.scriptCode ctx
           ⟨pk :: (init ++ [last]) :: rest, a, c, o, p, cs, w⟩) .witnessV0 hs (by decide)
       rw [hne, hecdsa, ← hsub]
       simp only [Bool.not_false, Bool.and_true]
       cases hd : (hasFlagBit env.flags flagDERSignatures &&
-          !_root_.BtcVerified.Script.isValidSignatureEncoding (init ++ [last]))
+          !_root_.BtcLean.Script.isValidSignatureEncoding (init ++ [last]))
       · simp only [Bool.false_eq_true, ite_false, SigOps.ecdsaOutcome, List.getLast?_concat,
           Option.getD_some, List.dropLast_concat]
         cases hP : ops.ecdsaPubKeyParses pk <;> cases hS : ops.ecdsaSignatureParses init <;>
@@ -237,7 +237,7 @@ theorem checkSig_core (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecSta
           simp only [hpl, hsl, hpe, ↓reduceIte, Bool.false_eq_true, newBaseTapscriptSigVerifier]
           by_cases h32 : pk.length = 32
           · have hsch := hlink.schnorr rfl sig pk
-              (_root_.BtcVerified.Script.Interpreter.codeSeparatorPosition
+              (_root_.BtcLean.Script.Interpreter.codeSeparatorPosition
                 ⟨pk :: sig :: rest, a, c, o, p, cs, w - 50⟩) hs h32
             simp only [h32, ↓reduceIte, decide_true, Bool.true_and, hsch, SigOps.schnorrOutcome]
             cases hpar : parseTaprootSigAndPubKey ops pk sig with
@@ -245,10 +245,10 @@ theorem checkSig_core (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecSta
             | ok r =>
               obtain ⟨body, ht⟩ := r
               have hpos : SigEnv.codeSepPos ⟨rest, a, c, o, p, cs, w - 50⟩ =
-                  _root_.BtcVerified.Script.Interpreter.codeSeparatorPosition
+                  _root_.BtcLean.Script.Interpreter.codeSeparatorPosition
                     ⟨pk :: sig :: rest, a, c, o, p, cs, w - 50⟩ := rfl
               cases hT : ops.tapscriptSighash ht
-                  (_root_.BtcVerified.Script.Interpreter.codeSeparatorPosition
+                  (_root_.BtcLean.Script.Interpreter.codeSeparatorPosition
                     ⟨pk :: sig :: rest, a, c, o, p, cs, w - 50⟩) with
               | none =>
                 simp [finishCheckSig, SigVerifier.verify, hpos, hT, hsl, h3, Agrees, Except.map,
@@ -269,23 +269,23 @@ theorem checkSig_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecS
     (hmode : env.ModeAgrees ctx.sigVersion) (hscript : env.script = ctx.script)
     (hlink : SigLink ops ctx.checker ctx.sigVersion) :
     Agrees (if verify then checkSigVerify ops env s else checkSig ops env s)
-      (_root_.BtcVerified.Script.Interpreter.checkSig ctx verify s) := by
+      (_root_.BtcLean.Script.Interpreter.checkSig ctx verify s) := by
   match hstack : s.stack with
   | [] =>
     have hgo : checkSig ops env s = .error .invalidStackOperation := by
       simp [checkSig, popByteArray, hstack, bind, Except.bind]
-    unfold _root_.BtcVerified.Script.Interpreter.checkSig
+    unfold _root_.BtcLean.Script.Interpreter.checkSig
     rw [hstack]
     cases verify <;> simp [checkSigVerify, hgo, Agrees, bind, Except.bind]
   | [_] =>
     have hgo : checkSig ops env s = .error .invalidStackOperation := by
       simp [checkSig, popByteArray, hstack, bind, Except.bind]
-    unfold _root_.BtcVerified.Script.Interpreter.checkSig
+    unfold _root_.BtcLean.Script.Interpreter.checkSig
     rw [hstack]
     cases verify <;> simp [checkSigVerify, hgo, Agrees, bind, Except.bind]
   | pk :: sig :: rest =>
     have core := checkSig_core ops env ctx s hstack hpol hflags hmode hscript hlink
-    unfold _root_.BtcVerified.Script.Interpreter.checkSig
+    unfold _root_.BtcLean.Script.Interpreter.checkSig
     rw [hstack]
     cases hc : checkSignature ctx s sig pk with
     | error e =>

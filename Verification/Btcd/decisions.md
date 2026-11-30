@@ -32,7 +32,7 @@ that either compiled executable follows the source semantics.
 
 **Adopted November 28, 2026.** The reference Linux/riscv64 ELF is rebuilt
 from the unmodified btcd v0.26.0 module. Verification-specific tooling and
-proofs live in btc-verified. Any future production Go changes belong on
+proofs live in btclean. Any future production Go changes belong on
 `roasbeef/btcd` and establish a new artifact identity. Reusable Go tooling
 has its own extension entry and needs a second concrete consumer.
 [Build inputs and digest](RiscV/README.md) · [Extensions](../../docs/next.md#decisions-and-extensions)
@@ -49,7 +49,7 @@ A successful non-flushing call preserves a separately allocated script and
 returns a reusable buffer cursor and limit when the recorded writes are
 disjoint from those regions. Keep allocation, scheduling and flush progress
 assumptions explicit wherever they affect finite return. Revisit a runtime contract if a new path changes the
-caller-visible state or its termination argument. [Tokenizer runtime](ScriptVM/README.md) · [Reservation](../../BtcVerified/Impl/Btcd/RiscV/WriteBarrier.lean)
+caller-visible state or its termination argument. [Tokenizer runtime](ScriptVM/README.md) · [Reservation](../../BtcLean/Impl/Btcd/RiscV/WriteBarrier.lean)
 
 *Refined on November 29, 2026 by [D11](#d11--treat-go-runtime-paths-as-named-contracts).*
 
@@ -80,7 +80,7 @@ interpreter core and the spend modes have landed, and the complete rule
 agrees with Bitcoin Core v28.0 data (750 of 750 runnable `script_tests.json`
 rows, 120 of 120 `tx_valid.json`, 70 of 70 script-decided `tx_invalid.json`
 and 4,136 of 4,136 checks over `script_assets_test.json`). The spend-modes merge is in, and the full build, the axiom audit, the module audit and `lake test` pass on Lean 4.34.1. Evidence
-gaps are tracked in [issue #8](https://github.com/Roasbeef/btc-verified/issues/8). Consequence: new binary proof packets wait for the rule, and the
+gaps are tracked in [issue #8](https://github.com/Roasbeef/btclean/issues/8). Consequence: new binary proof packets wait for the rule, and the
 existing machine proofs stay as they are. Revisit if the rule cannot be
 finished at a size a second implementation can be checked against.
 [Verification ladder](../../wiki/verification-ladder.md) · [Independent verdict](ScriptVM/README.md#building-the-independent-verdict)
@@ -114,10 +114,10 @@ revision has no model for 13 of the 28 imported packages. Ten refactors close
 that gap; each carries an equivalence test and keeps the replay of Core's
 `script_tests.json` green. All ten are done and pushed, with two conformance
 fixes ([D14](#d14--align-the-fork-with-the-bips-where-the-library-differs)):
-twelve commits ending at `f437783`, and Goose still translates the package
+twelve commits ending at `51ba396`, and Goose still translates the package
 with zero errors. Update, November 30: the fork is now seventeen commits
-ending at `bfb9708`; the later five follow BIP341, Bitcoin Core's lax DER
-parser and Core's `FindAndDelete`, and change the Go slice bounds to `int`. Update, November 30: the snapshot is now of `520cb47`, eighteen commits; the added commit makes the fork's `NewEngine` build the sighash cache when none is supplied. Update, November 30: the snapshot is now of `c4632ee`, twenty commits; the added two build the canonical push and the P2PKH template of the spend path directly and recognise witness programs byte by byte, so the `standard.go` and `taproot.go` declarations the spend path calls are translated with their bodies. Update, November 30: the snapshot is now of `3c13f2c`, twenty-one commits; the added commit writes `LockTimeThreshold` as the integer `500000000`, tests the null outpoint's hash with `bytes.Equal` and converts `Depth()` to `int` in `getStack`, so the constant, the hash test and `getStack` are proved from the translation. D3 stays in the register as the record of the
+ending at `adf3176`; the later five follow BIP341, Bitcoin Core's lax DER
+parser and Core's `FindAndDelete`, and change the Go slice bounds to `int`. Update, November 30: the snapshot is now of `b544d11`, eighteen commits; the added commit makes the fork's `NewEngine` build the sighash cache when none is supplied. Update, November 30: the snapshot is now of `aa707e2`, twenty commits; the added two build the canonical push and the P2PKH template of the spend path directly and recognise witness programs byte by byte, so the `standard.go` and `taproot.go` declarations the spend path calls are translated with their bodies. Update, November 30: the snapshot is now of `8d0f154`, twenty-one commits; the added commit writes `LockTimeThreshold` as the integer `500000000`, tests the null outpoint's hash with `bytes.Equal` and converts `Depth()` to `int` in `getStack`, so the constant, the hash test and `getStack` are proved from the translation. D3 stays in the register as the record of the
 earlier choice. Consequence: results about the fork are not results about the
 release until the changes are upstreamed or the equivalence is proved. Revisit
 if a refactor cannot be kept behaviour-preserving. [Fork route](ScriptVM/README.md#the-fork-route)
@@ -129,9 +129,9 @@ functions: ECDSA verify in its DER variants, BIP340 verify, the taproot tweak
 check, SHA-256, SHA-1, RIPEMD-160, HASH160, HASH256 and the tagged hash. The Go
 proof assumes each returns what its Lean specification says. This keeps the
 engine proof from descending into field arithmetic. Discharging the
-assumption is [issue #5](https://github.com/Roasbeef/btc-verified/issues/5).
+assumption is [issue #5](https://github.com/Roasbeef/btclean/issues/5).
 The boundary is now concrete: ten function bodies (eight since the snapshot
-at `bfb9708`, where the signature parser is translated and proved) of the translated
+at `adf3176`, where the signature parser is translated and proved) of the translated
 spend path are absent because they call btcec, secp256k1 or ripemd160, and a
 proof takes a contract for each as a hypothesis. Where writing the contracts
 for the Schnorr and Taproot functions showed the library and the BIPs to
@@ -140,7 +140,7 @@ still owes the group law, closure of addition and scalar multiplication on the
 curve, and primality of the field
 and group orders. Revisit when a verified implementation of any of these
 functions is available to link against, or when a bug in one is found.
-[Crypto specification](../../BtcVerified/Crypto/README.md)
+[Crypto specification](../../BtcLean/Crypto/README.md)
 
 ## D11 · Treat Go runtime paths as named contracts
 
@@ -151,8 +151,8 @@ btcd code and the runtime. Runtime entry points are now named contracts on
 the source-level and later binary rungs, not proof targets. The checked
 runtime leaves stay valid as evidence about the pinned ELF. Consequence: a
 binary claim states its runtime contracts, or uses an allocation-free kernel
-([issue #2](https://github.com/Roasbeef/btc-verified/issues/2),
-[issue #1](https://github.com/Roasbeef/btc-verified/issues/1)). Revisit a
+([issue #2](https://github.com/Roasbeef/btclean/issues/2),
+[issue #1](https://github.com/Roasbeef/btclean/issues/1)). Revisit a
 contract if a runtime path changes caller-visible state or its termination
 argument. [Why the first route reached the runtime](../../wiki/verification-ladder.md#why-the-first-route-reached-the-go-runtime)
 
@@ -171,7 +171,7 @@ non-default `GoProof` library builds the Go proofs against the repository's
 own mathlib, and `EndToEnd.lean` composes the Go triple with the consensus equality in one
 kernel. [Single-kernel build](README.md#one-kernel-for-the-rule-and-the-go-proof)
 The full `lake lint` runs out of memory on the shared machine and passes
-module by module ([issue #9](https://github.com/Roasbeef/btc-verified/issues/9)).
+module by module ([issue #9](https://github.com/Roasbeef/btclean/issues/9)).
 Revisit if mathlib cannot follow the move at an acceptable cost.
 [Current two-kernel replay](README.md#replay)
 
@@ -182,7 +182,7 @@ instructions. RISC-V comes first because it has an official machine-readable
 model and is the instruction set proof-of-execution systems run. Bitcoin Core
 binaries are proved directly against the same Lean rule; ARM64 and then x86-64
 follow, each as a separate proof. A reusable binary framework
-([issue #7](https://github.com/Roasbeef/btc-verified/issues/7)) replaces
+([issue #7](https://github.com/Roasbeef/btclean/issues/7)) replaces
 hand-stepped traces. Revisit the order if a target architecture's model is
 available sooner. [Verification ladder](../../wiki/verification-ladder.md)
 
@@ -194,11 +194,11 @@ reading of BIP340 and BIP341, checks the library functions against those
 specifications. Where a library function and the specification differ, the
 fork follows the specification, so the theorem that the fork equals the Lean
 rule can be stated without exceptions instead of carrying a model of the
-library's behaviour. Two commits do this: `8bd1354`, range check on Schnorr
-`s` at the boundary, per BIP340; and `f437783`, TapTweak range check at the
+library's behaviour. Two commits do this: `b981380`, range check on Schnorr
+`s` at the boundary, per BIP340; and `51ba396`, TapTweak range check at the
 boundary, per BIP341. Behaviour is aligned with the specification; see the
 fork commits. The exported Taproot helpers off the engine path are tracked in
-[issue #9](https://github.com/Roasbeef/btc-verified/issues/9). Consequence:
+[issue #9](https://github.com/Roasbeef/btclean/issues/9). Consequence:
 these commits are part of what must be upstreamed or proved equivalent before
 a result about the fork is a result about the release. Revisit if upstream
 adopts the same checks.

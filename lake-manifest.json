@@ -111,6 +111,6 @@
    "inputRev": "v4.34.0",
    "inherited": true,
    "configFile": "lakefile.toml"}],
- "name": "«btc-verified»",
+ "name": "«btclean»",
  "lakeDir": ".lake",
  "fixedToolchain": false}

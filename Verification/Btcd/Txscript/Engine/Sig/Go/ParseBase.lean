@@ -7,7 +7,7 @@ import Txscript.Crypto.Ecdsa
   # `parseBaseSigAndPubkey`: Go against its transcription
 
   `parseBaseSigAndPubkey(pkBytes, fullSigBytes, vm)` (`sigvalidate.go`, commit
-  `bfb9708`) on a non-empty signature returns the hash type (the last byte,
+  `adf3176`) on a non-empty signature returns the hash type (the last byte,
   widened) or the first failing check's error, as the transcription
   `Sig.parseBaseSigAndPubkey` does, for any `SigOps` whose two parse fields are
   the contracts' (`parseSec1` success, the lax DER parse with both values
@@ -32,16 +32,16 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8 wpECDSASignatureParses ScriptCryptoContracts)
-open _root_.BtcVerified.Btcd.ScriptCrypto (halfOrderBytes groupOrderBytes)
+open _root_.BtcLean.Btcd.ScriptCrypto (halfOrderBytes groupOrderBytes)
 
 namespace TxscriptEngine
 namespace Sig
 
 /-- The contracts' lax-parse predicate is `laxSignatureParses`. -/
 theorem ecdsaSignatureParses_eq_lax (sig : List UInt8) :
-    _root_.BtcVerified.Btcd.ScriptCrypto.ecdsaSignatureParses sig = laxSignatureParses sig := by
-  unfold _root_.BtcVerified.Btcd.ScriptCrypto.ecdsaSignatureParses laxSignatureParses
-  cases _root_.BtcVerified.Secp256k1.Der.parseLax sig with
+    _root_.BtcLean.Btcd.ScriptCrypto.ecdsaSignatureParses sig = laxSignatureParses sig := by
+  unfold _root_.BtcLean.Btcd.ScriptCrypto.ecdsaSignatureParses laxSignatureParses
+  cases _root_.BtcLean.Secp256k1.Der.parseLax sig with
   | none => rfl
   | some p =>
     obtain ⟨r, s⟩ := p
@@ -124,7 +124,7 @@ contracts' and every `SigEnv` with the engine's flag word and
 theorem wpParseBaseSigAndPubkey
     [FuncUnfold txscript.v2.parseBaseSigAndPubkey [] txscript.v2.parseBaseSigAndPubkey.impl]
     (C : ScriptCryptoContracts GF) (ops : SigOps) (env : SigEnv)
-    (hP : ∀ pk, ops.ecdsaPubKeyParses pk = (_root_.BtcVerified.Secp256k1.parseSec1 pk).isSome)
+    (hP : ∀ pk, ops.ecdsaPubKeyParses pk = (_root_.BtcLean.Secp256k1.parseSec1 pk).isSome)
     (hS : ops.ecdsaSignatureParses = laxSignatureParses)
     (vm : Loc) (w : w32) (prog : GoSlice) (wv : w64) (hw : env.flags = w)
     (hwa : env.witnessV0Active = decide (prog ≠ slice.nil ∧ wv = W64 0))
@@ -232,7 +232,7 @@ theorem wpParseBaseSigAndPubkey
     wp_apply C.ecdsaPubKeyParses pkSl pk DFrac.discard
     on_goal 1 => iexact Hpk
     iintro -
-    cases hp : (_root_.BtcVerified.Secp256k1.parseSec1 (toU8 pk)).isSome
+    cases hp : (_root_.BtcLean.Secp256k1.parseSec1 (toU8 pk)).isSome
     · wp_auto
       iapply HΦ
       iframe

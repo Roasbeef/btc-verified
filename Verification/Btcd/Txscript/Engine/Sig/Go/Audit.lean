@@ -10,7 +10,7 @@ import Lean
   Checks the transitive axiom dependencies of every triple and lemma of
   `Engine/Sig/Go/` against the repository's allowlist: `propext`,
   `Classical.choice`, `Quot.sound`, plus the natively checked `bv_decide`
-  certificates that the repository's `Codec` laws (`BtcVerified.CompactSize`)
+  certificates that the repository's `Codec` laws (`BtcLean.CompactSize`)
   record, which reach statements mentioning the Lean signature hashes, as in
   the sighash audit. The dependencies (`SigDeps`), the crypto contracts
   (`ScriptCryptoContracts`), the sighash contracts (`SighashContracts`) and

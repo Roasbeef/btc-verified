@@ -1,4 +1,4 @@
-module btc-verified/verification/btcd/scriptvm/opsuccess
+module btclean/verification/btcd/scriptvm/opsuccess
 
 go 1.25.0
 

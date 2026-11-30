@@ -11,12 +11,12 @@ import Tests.AxiomAudit
 
 set_option linter.hashCommand false
 
-#assert_axioms BtcVerified.Kernel.decode_eq_spec
-#assert_axioms BtcVerified.Kernel.decode_encode_append
-#assert_axioms BtcVerified.Kernel.nonCoinbaseCheck_eq_isWellFormed
-#assert_axioms BtcVerified.Kernel.coinbaseCheck_iff
-#assert_axioms BtcVerified.Kernel.check_iff
-#assert_axioms BtcVerified.Kernel.witnesses_toList
-#assert_axioms BtcVerified.Kernel.witnesses_size_eq_inputs_size
-#assert_axioms BtcVerified.Kernel.encodeStripped_toList
-#assert_axioms BtcVerified.Kernel.txid_eq_txid
+#assert_axioms BtcLean.Kernel.decode_eq_spec
+#assert_axioms BtcLean.Kernel.decode_encode_append
+#assert_axioms BtcLean.Kernel.nonCoinbaseCheck_eq_isWellFormed
+#assert_axioms BtcLean.Kernel.coinbaseCheck_iff
+#assert_axioms BtcLean.Kernel.check_iff
+#assert_axioms BtcLean.Kernel.witnesses_toList
+#assert_axioms BtcLean.Kernel.witnesses_size_eq_inputs_size
+#assert_axioms BtcLean.Kernel.encodeStripped_toList
+#assert_axioms BtcLean.Kernel.txid_eq_txid

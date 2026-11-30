@@ -1,6 +1,6 @@
 import Txscript.Engine.Trivial
 import Txscript.Engine.StackOps
-import BtcVerified.Script.Spend.Checker
+import BtcLean.Script.Spend.Checker
 
 /-!
   # The lock-time view of the engine extras
@@ -76,7 +76,7 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8)
-open _root_.BtcVerified.Script (Context ExecState Opcode ScriptError SignatureChecker SpendContext)
+open _root_.BtcLean.Script (Context ExecState Opcode ScriptError SignatureChecker SpendContext)
 
 namespace TxscriptEngine
 
@@ -112,7 +112,7 @@ version and current input's sequence are the view's, and whose
 `checkLockTime`/`checkSequence` the checker's callbacks agree with on every
 operand in `[0, 2 ^ 39)`. -/
 def LockTimeLink (v : LockTimeView) (c : SignatureChecker) : Prop :=
-  ∃ (sc : SpendContext) (inp : _root_.BtcVerified.TxIn),
+  ∃ (sc : SpendContext) (inp : _root_.BtcLean.TxIn),
     sc.input = some inp ∧ inp.sequence.toBitVec = v.sequence ∧
     sc.tx.body.lockTime.toBitVec = v.lockTime ∧ sc.tx.body.version.toBitVec = v.version ∧
     (∀ n : Int, 0 ≤ n → n < 2 ^ 39 → c.checkLockTime n = sc.checkLockTime n) ∧

@@ -33,7 +33,7 @@ namespace Perennial
 namespace TxscriptEngine
 namespace Setup
 
-open _root_.BtcVerified.Script
+open _root_.BtcLean.Script
 
 /-- Running a script suffix that does not tokenize fails, from every state. -/
 theorem run_error_of_tokenize_none (ctx : Context) :

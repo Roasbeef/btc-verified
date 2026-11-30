@@ -36,14 +36,14 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8 toU8_ofU8)
-open _root_.BtcVerified.Script (Context ExecState Opcode ScriptError)
-open _root_.BtcVerified.Script.Interpreter (execute shuffle)
+open _root_.BtcLean.Script (Context ExecState Opcode ScriptError)
+open _root_.BtcLean.Script.Interpreter (execute shuffle)
 
 namespace TxscriptEngine
 
 /-- The stack function of `OP_DEPTH`: push the item count. -/
 def depthStack (st : List (List UInt8)) : Except ScriptError (List (List UInt8)) :=
-  .ok (_root_.BtcVerified.Script.ScriptNum.encode st.length :: st)
+  .ok (_root_.BtcLean.Script.ScriptNum.encode st.length :: st)
 
 /-- `OP_DEPTH` is `liftStack` of `depthStack`. -/
 theorem depth_eq_liftStack (ctx : Context) (data : List UInt8) (nextByte : Nat)
@@ -54,13 +54,13 @@ empty stack. -/
 def sizeStack (st : List (List UInt8)) : Except ScriptError (List (List UInt8)) :=
   match st with
   | [] => .error .invalidStackOperation
-  | x :: rest => .ok (_root_.BtcVerified.Script.ScriptNum.encode x.length :: x :: rest)
+  | x :: rest => .ok (_root_.BtcLean.Script.ScriptNum.encode x.length :: x :: rest)
 
 /-- `OP_SIZE` is `liftStack` of `sizeStack`. -/
 theorem size_eq_liftStack (ctx : Context) (data : List UInt8) (nextByte : Nat)
     (s : ExecState) : execute ctx data nextByte .size s = liftStack sizeStack s := by
   simp only [execute, liftStack, sizeStack]
-  cases h : s.stack <;> simp [_root_.BtcVerified.Script.Interpreter.push, h]
+  cases h : s.stack <;> simp [_root_.BtcLean.Script.Interpreter.push, h]
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
@@ -103,7 +103,7 @@ theorem stackHandler_opcodeIfDup
     rw [FuncUnfold.func_unfold (f := txscript.v2.asBool) (type_args := [])]
     wp_apply wpAsBool so (ofU8 a) DFrac.discard $$ [$Hso] as -
     rw [show (ofU8 a).map UInt8.ofBitVec = a from toU8_ofU8 a]
-    cases hb : _root_.BtcVerified.Script.castToBool a with
+    cases hb : _root_.BtcLean.Script.castToBool a with
     | false =>
       wp_auto
       iapply HΦ

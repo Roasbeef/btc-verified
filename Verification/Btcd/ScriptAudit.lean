@@ -16,11 +16,11 @@ import Lean
 open Lean Elab Command in
 run_cmd do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
-  for name in [``BtcVerified.Script.castToBool_of_zero_prefix,
-      ``BtcVerified.Script.castToBool_of_all_zero,
-      ``BtcVerified.Script.castToBool_ofBitVec_of_zero_prefix,
+  for name in [``BtcLean.Script.castToBool_of_zero_prefix,
+      ``BtcLean.Script.castToBool_of_all_zero,
+      ``BtcLean.Script.castToBool_ofBitVec_of_zero_prefix,
       ``Perennial.wpAsBool,
-      ``BtcVerified.Script.ScriptNum.isMinimal_map_iff_getElem,
+      ``BtcLean.Script.ScriptNum.isMinimal_map_iff_getElem,
       ``Perennial.TxscriptNum.or_shiftLeft_eq_littleEndianValue_take_succ,
       ``Perennial.TxscriptNum.sint_eq_decode_of_sign_clear,
       ``Perennial.TxscriptNum.sint_neg_eq_decode_of_sign_set,

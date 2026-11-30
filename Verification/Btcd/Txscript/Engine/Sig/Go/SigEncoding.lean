@@ -6,7 +6,7 @@ import Txscript.Tokenizer.State
   # `checkSignatureEncoding`: Go against its transcription
 
   The fork's `Engine.checkSignatureEncoding(sig)` (`engine.go`, commit
-  `bfb9708`) returns the error the transcription `Sig.checkSignatureEncoding`
+  `adf3176`) returns the error the transcription `Sig.checkSignatureEncoding`
   gives, in the sense of `ScriptErrRel`. The signature is owned read-only (the
   engine passes a subslice of a stack item); the LOW_S branch hands a further
   subslice to `isHighS`, whose triple (`wpIsHighS`) needs the package variable
@@ -27,7 +27,7 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8 wpIsHighS)
-open _root_.BtcVerified.Btcd.ScriptCrypto (halfOrderBytes)
+open _root_.BtcLean.Btcd.ScriptCrypto (halfOrderBytes)
 
 namespace TxscriptEngine
 namespace Sig

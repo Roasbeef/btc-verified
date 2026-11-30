@@ -33,7 +33,7 @@ import Txscript.Engine.Handler
 namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
-open _root_.BtcVerified.Script (Opcode)
+open _root_.BtcLean.Script (Opcode)
 
 namespace TxscriptEngine
 

@@ -1,8 +1,8 @@
-import BtcVerified.Script.Num
+import BtcLean.Script.Num
 /-!
   # Script number vectors
 
-  The proofs in `BtcVerified.Script.Num` show that decoding and encoding
+  The proofs in `BtcLean.Script.Num` show that decoding and encoding
   agree with each other. These vectors pin both to the byte strings
   Bitcoin Core's `CScriptNum` produces and accepts. They cover the sign
   boundaries, the extra sign byte, the 4-byte operand limit, 5-byte values,
@@ -13,7 +13,7 @@ import BtcVerified.Script.Num
 
 namespace Tests.ScriptNum
 
-open BtcVerified.Script
+open BtcLean.Script
 
 set_option linter.hashCommand false
 

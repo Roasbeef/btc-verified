@@ -41,11 +41,11 @@ def resolvedB (n : Nat) (ps : List Loc) : Bool :=
 
 /-- Non-`nil` pointers that are `nil` exactly at the unresolved entries leave
 every entry resolved. -/
-theorem exists_map_some_of_all (ps : List Loc) (outs : List (Option _root_.BtcVerified.TxOut))
+theorem exists_map_some_of_all (ps : List Loc) (outs : List (Option _root_.BtcLean.TxOut))
     (hlen : ps.length = outs.length)
     (hnil : ∀ (i : Nat) p o, ps[i]? = some p → outs[i]? = some o → (p = null ↔ o = none))
     (hall : ∀ p ∈ ps, p ≠ null) :
-    ∃ spent : List _root_.BtcVerified.TxOut, outs = spent.map some := by
+    ∃ spent : List _root_.BtcLean.TxOut, outs = spent.map some := by
   induction ps generalizing outs with
   | nil =>
     cases outs with
@@ -66,10 +66,10 @@ theorem exists_map_some_of_all (ps : List Loc) (outs : List (Option _root_.BtcVe
 non-`nil`, one per input, exactly when the entries are `allPrevOuts` of a list
 of outputs with one output per input. -/
 theorem resolved_iff_allPrevOuts (n : Nat) (ps : List Loc)
-    (outs : List (Option _root_.BtcVerified.TxOut)) (hlen : ps.length = outs.length)
+    (outs : List (Option _root_.BtcLean.TxOut)) (hlen : ps.length = outs.length)
     (hnil : ∀ (i : Nat) p o, ps[i]? = some p → outs[i]? = some o → (p = null ↔ o = none)) :
     resolvedB n ps = true ↔
-      ∃ spent : List _root_.BtcVerified.TxOut, spent.length = n ∧ outs = allPrevOuts spent := by
+      ∃ spent : List _root_.BtcLean.TxOut, spent.length = n ∧ outs = allPrevOuts spent := by
   unfold resolvedB allPrevOuts
   simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, ne_eq]
   constructor
@@ -99,7 +99,7 @@ variable [wire.v2.MsgTx.TypeAssumptions]
 entry is `nil`. -/
 theorem wpPrevOutsResolved
     [FuncUnfold txscript.v2.prevOutsResolved [] txscript.v2.prevOutsResolved.impl]
-    (m : Loc) (tx : _root_.BtcVerified.Tx) (sl : GoSlice) (ps : List Loc) :
+    (m : Loc) (tx : _root_.BtcLean.Tx) (sl : GoSlice) (ps : List Loc) :
     {{ (ownMsgTx m tx ∗ sl ↦*□ ps : IProp GF) }}
       (App (App (Val #(functions txscript.v2.prevOutsResolved [])) (Val #m)) (Val #sl))
     {{ RET #(resolvedB tx.body.inputs.val.length ps); True }} := by

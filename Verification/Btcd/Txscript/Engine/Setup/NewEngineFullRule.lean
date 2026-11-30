@@ -3,7 +3,7 @@ import Txscript.Engine.Setup.WitnessFetch
 import Txscript.Engine.Setup.Fetch
 import Txscript.Engine.Setup.Extras
 import Txscript.Engine.Flags
-import BtcVerified.Script.Spend.ScriptCheck
+import BtcLean.Script.Spend.ScriptCheck
 
 /-!
   # `NewEngine` against the Lean rule: the pure side
@@ -57,7 +57,7 @@ namespace Perennial
 namespace TxscriptEngine
 namespace Setup
 
-open _root_.BtcVerified.Script
+open _root_.BtcLean.Script
 
 /-- The script the engine runs first: the scriptSig, or the scriptPubKey when
 the scriptSig is empty. -/
@@ -83,18 +83,18 @@ def recordedProgram (flags : BitVec 32) (sig pk : List UInt8) (hasWitness : Bool
 
 /-- Wherever the fetcher resolves an input's previous outpoint, it gives that
 input's spent output. -/
-def FetcherAgrees (lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut)
-    (tx : _root_.BtcVerified.Tx) (spent : List _root_.BtcVerified.TxOut) : Prop :=
-  ∀ (i : Nat) (inp : _root_.BtcVerified.TxIn) (o : _root_.BtcVerified.TxOut),
+def FetcherAgrees (lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut)
+    (tx : _root_.BtcLean.Tx) (spent : List _root_.BtcLean.TxOut) : Prop :=
+  ∀ (i : Nat) (inp : _root_.BtcLean.TxIn) (o : _root_.BtcLean.TxOut),
     tx.body.inputs.val[i]? = some inp → lookup inp.prevout = some o → spent[i]? = some o
 
 /-- The previous-output entries `NewEngine` leaves: none without a recorded
 program; with one, every input's lookup when no cache was passed, only the
 signed input's otherwise. -/
 def expectedEntries (program : Option (Nat × List UInt8)) (cachePassed : Bool)
-    (lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut)
-    (tx : _root_.BtcVerified.Tx) (index : Nat) (inp : _root_.BtcVerified.TxIn) :
-    List (Option _root_.BtcVerified.TxOut) :=
+    (lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut)
+    (tx : _root_.BtcLean.Tx) (index : Nat) (inp : _root_.BtcLean.TxIn) :
+    List (Option _root_.BtcLean.TxOut) :=
   match program with
   | none => []
   | some _ =>
@@ -102,20 +102,20 @@ def expectedEntries (program : Option (Nat × List UInt8)) (cachePassed : Bool)
     else inputLookups lookup tx
 
 /-- The rule's witness of an input is the stack `Tx.witnesses` gives it. -/
-theorem inputWitness_of_witnesses {tx : _root_.BtcVerified.Tx} {i : Nat}
-    {w : _root_.BtcVerified.WitnessStack} (h : tx.witnesses[i]? = some w) :
+theorem inputWitness_of_witnesses {tx : _root_.BtcLean.Tx} {i : Nat}
+    {w : _root_.BtcLean.WitnessStack} (h : tx.witnesses[i]? = some w) :
     tx.inputWitness i = w.val.map Subtype.val := by
   cases tx with
   | legacy body hne =>
-    simp only [_root_.BtcVerified.Tx.witnesses, List.getElem?_replicate] at h
+    simp only [_root_.BtcLean.Tx.witnesses, List.getElem?_replicate] at h
     split at h
     · cases h; rfl
     · cases h
-  | empty v l => simp [_root_.BtcVerified.Tx.witnesses] at h
+  | empty v l => simp [_root_.BtcLean.Tx.witnesses] at h
   | segwit v ins outs l hw =>
-    simp only [_root_.BtcVerified.Tx.witnesses, _root_.BtcVerified.segwitWitnesses,
+    simp only [_root_.BtcLean.Tx.witnesses, _root_.BtcLean.segwitWitnesses,
       List.getElem?_map] at h
-    simp only [_root_.BtcVerified.Tx.inputWitness]
+    simp only [_root_.BtcLean.Tx.inputWitness]
     cases hi : ins.val[i]? with
     | none => rw [hi] at h; cases h
     | some x => rw [hi] at h; cases h; rfl
@@ -123,8 +123,8 @@ theorem inputWitness_of_witnesses {tx : _root_.BtcVerified.Tx} {i : Nat}
 /-- Under `FetcherAgrees`, every input's lookup agrees with the spent
 outputs. -/
 theorem prevOutsAgree_inputLookups
-    {lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut}
-    {tx : _root_.BtcVerified.Tx} {spent : List _root_.BtcVerified.TxOut}
+    {lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut}
+    {tx : _root_.BtcLean.Tx} {spent : List _root_.BtcLean.TxOut}
     (h : FetcherAgrees lookup tx spent) : PrevOutsAgree (inputLookups lookup tx) spent := by
   intro i o hi
   simp only [inputLookups, List.getElem?_map] at hi
@@ -138,9 +138,9 @@ theorem prevOutsAgree_inputLookups
 /-- Under `FetcherAgrees`, the signed input's lookup alone agrees with the
 spent outputs. -/
 theorem prevOutsAgree_onlyLookup
-    {lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut}
-    {tx : _root_.BtcVerified.Tx} {spent : List _root_.BtcVerified.TxOut} {k : Nat}
-    {inp : _root_.BtcVerified.TxIn} (hinp : tx.body.inputs.val[k]? = some inp)
+    {lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut}
+    {tx : _root_.BtcLean.Tx} {spent : List _root_.BtcLean.TxOut} {k : Nat}
+    {inp : _root_.BtcLean.TxIn} (hinp : tx.body.inputs.val[k]? = some inp)
     (h : FetcherAgrees lookup tx spent) :
     PrevOutsAgree (onlyLookup tx.body.inputs.val.length k (lookup inp.prevout)) spent := by
   intro i o hi
@@ -158,8 +158,8 @@ theorem prevOutsAgree_onlyLookup
 /-- Agreeing lookups, all resolved, with one spent output per input, are
 `allPrevOuts` of the spent outputs. -/
 theorem allPrevOuts_eq_of_agree
-    {lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut}
-    {tx : _root_.BtcVerified.Tx} {spent spent' : List _root_.BtcVerified.TxOut}
+    {lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut}
+    {tx : _root_.BtcLean.Tx} {spent spent' : List _root_.BtcLean.TxOut}
     (h : FetcherAgrees lookup tx spent) (hlen : spent.length = tx.body.inputs.val.length)
     (h' : inputLookups lookup tx = TxscriptSighash.allPrevOuts spent') :
     inputLookups lookup tx = TxscriptSighash.allPrevOuts spent := by
@@ -393,11 +393,11 @@ theorem recordedProgram_rule {w : BitVec 32} {sig pk : List UInt8} {hasWitness :
 input `i` (its scriptSig and witness, coin `i`'s scriptPubKey, every coin's
 output as the spent outputs) fails `scriptCheck`. -/
 theorem scriptCheck_eq_false_of_error {flags : Flags}
-    {coins : List _root_.BtcVerified.Coin} {tx : _root_.BtcVerified.Tx} {i : Nat}
-    {input : _root_.BtcVerified.TxIn} {coin : _root_.BtcVerified.Coin}
+    {coins : List _root_.BtcLean.Coin} {tx : _root_.BtcLean.Tx} {i : Nat}
+    {input : _root_.BtcLean.TxIn} {coin : _root_.BtcLean.Coin}
     (hlen : coins.length = tx.body.inputs.val.length)
     (hinput : tx.body.inputs.val[i]? = some input) (hcoin : coins[i]? = some coin)
-    (h : ∃ e, verifyScript flags ⟨coins.map _root_.BtcVerified.Coin.output, i, tx⟩
+    (h : ∃ e, verifyScript flags ⟨coins.map _root_.BtcLean.Coin.output, i, tx⟩
       input.scriptSig.code.val coin.output.scriptPubKey.code.val (tx.inputWitness i) =
         .error e) :
     scriptCheck flags coins i tx = false := by

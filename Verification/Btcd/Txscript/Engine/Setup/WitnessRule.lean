@@ -45,7 +45,7 @@ namespace Perennial
 namespace TxscriptEngine
 namespace Setup
 
-open _root_.BtcVerified.Script
+open _root_.BtcLean.Script
 
 /-- The item a push token puts on the stack: the number it denotes for
 `OP_1NEGATE` and `OP_1 … OP_16`, its data otherwise. -/

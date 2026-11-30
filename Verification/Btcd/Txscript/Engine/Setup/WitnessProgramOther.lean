@@ -4,7 +4,7 @@ import Txscript.Engine.Setup.WitnessProgramV0
   # `verifyWitnessProgram` on programs without rules
 
   For a witness version other than 0 that is not an unwrapped 32-byte
-  version 1 program, the method (`engine.go`, fork commit `520cb47`) checks
+  version 1 program, the method (`engine.go`, fork commit `b544d11`) checks
   for a pay-to-anchor program (`IsPayToAnchorWitnessProgram`), then, with the
   DISCOURAGE_UPGRADABLE_WITNESS_PROGRAM flag off, accepts in both cases with
   `witnessProgramAcceptStack`: the data stack the previous script left must
@@ -31,7 +31,7 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8 ScriptCryptoContracts)
-open _root_.BtcVerified.Script (Token)
+open _root_.BtcLean.Script (Token)
 
 namespace TxscriptEngine
 namespace Setup
@@ -75,9 +75,9 @@ theorem wpVerifyWitnessProgram_other
     (TD : Sig.TapSigDeps GF D) (W : WitnessProgramDeps T)
     (vm : Loc) (wsl : GoSlice) (wit : List (List UInt8)) (wp : GoSlice) (prog : List w8)
     (wv : w64) (fl : w32) (b16 : Bool) (ss : GoSlice) (sl : List GoSlice) (minimal : Bool)
-    (stack : List (List w8)) (tbl : Loc) (stagL stagB : GoSlice) (tx : _root_.BtcVerified.Tx)
-    (idx : w64) (po : GoSlice) (outs : List (Option _root_.BtcVerified.TxOut)) (hc sigc : Loc)
-    (spent : List _root_.BtcVerified.TxOut)
+    (stack : List (List w8)) (tbl : Loc) (stagL stagB : GoSlice) (tx : _root_.BtcLean.Tx)
+    (idx : w64) (po : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) (hc sigc : Loc)
+    (spent : List _root_.BtcLean.TxOut)
     (hv : wv ≠ W64 0) (htc : ¬ (wv = W64 1 ∧ prog.length = 32 ∧ b16 = false))
     (hpol : hasFlagBit fl flagDiscourageUpgradeableWitnessProgram = false)
     (hwp : wp ≠ slice.nil) (hstk : stack.length < 2 ^ 31) :
@@ -95,11 +95,11 @@ theorem wpVerifyWitnessProgram_other
     · rintro rfl; rfl
   have hmodel : goWitnessOutcome (hasFlagBit fl flagTaproot) wv.toNat (toU8 prog) b16 wit
       (stack.map toU8) (fun sig => keySpendVerdict W.ops spent tx (sint.Z idx).toNat
-        (_root_.BtcVerified.Script.Taproot.annex? wit) (toU8 prog) sig) =
+        (_root_.BtcLean.Script.Taproot.annex? wit) (toU8 prog) sig) =
       match stack.map toU8 with
       | [] => .rejectStack
       | top :: _ =>
-        if _root_.BtcVerified.Script.castToBool top then
+        if _root_.BtcLean.Script.castToBool top then
           if wv.toNat = 1 ∧ 520 < ((stack.map toU8).getLast?.getD []).length then .rejectStack
           else .keepBottom ((stack.map toU8).getLast?.getD [])
         else .rejectStack := by
@@ -160,7 +160,7 @@ theorem wpVerifyWitnessProgram_other
       subst Herr
       wp_auto
       obtain ⟨top, rest, hsr, htop⟩ : ∃ top rest, stack = top :: rest ∧
-          _root_.BtcVerified.Script.castToBool (toU8 top) = true := by
+          _root_.BtcLean.Script.castToBool (toU8 top) = true := by
         cases stack with
         | nil => simp [topTrue] at htt
         | cons top rest => exact ⟨top, rest, rfl, htt⟩
@@ -170,7 +170,7 @@ theorem wpVerifyWitnessProgram_other
           (match stack.map toU8 with
             | [] => WitnessOutcome.rejectStack
             | top :: _ =>
-              if _root_.BtcVerified.Script.castToBool top then
+              if _root_.BtcLean.Script.castToBool top then
                 if P then WitnessOutcome.rejectStack
                 else .keepBottom ((stack.map toU8).getLast?.getD [])
               else .rejectStack) =
@@ -311,7 +311,7 @@ theorem wpVerifyWitnessProgram_other
         have ho : (match stack.map toU8 with
             | [] => WitnessOutcome.rejectStack
             | top :: _ =>
-              if _root_.BtcVerified.Script.castToBool top then
+              if _root_.BtcLean.Script.castToBool top then
                 if wv.toNat = 1 ∧ 520 < ((stack.map toU8).getLast?.getD []).length then
                   WitnessOutcome.rejectStack
                 else .keepBottom ((stack.map toU8).getLast?.getD [])
@@ -321,7 +321,7 @@ theorem wpVerifyWitnessProgram_other
           | cons top rest =>
             simp only [topTrue, Bool.not_eq_true] at htt
             simp only [List.map_cons]
-            rw [show _root_.BtcVerified.Script.castToBool (toU8 top) = false from htt]
+            rw [show _root_.BtcLean.Script.castToBool (toU8 top) = false from htt]
             rfl
         iapply HΦ
         isplitl [Hwp Hwv Hfl Hver Hb16]

@@ -21,7 +21,7 @@ import Txscript.Engine.Loop.ExecModel
 -/
 
 namespace Perennial.TxscriptEngine.Exec
-open _root_.BtcVerified.Script
+open _root_.BtcLean.Script
 
 /-- Every token reached from `x` is a push or small number, `OP_HASH160` or
 `OP_EQUAL` (module header). -/
@@ -88,7 +88,7 @@ theorem read_direct {op : UInt8} (tail : List UInt8) (hop : op.toNat ≤ 75)
     have ne (x : UInt8) (hx : 75 < x.toNat) : op ≠ x := by rintro rfl; omega
     simp [Token.lengthFieldSize, ne 0x4c (by decide), ne 0x4d (by decide),
       ne 0x4e (by decide)]
-  have field : _root_.BtcVerified.Serialize.decodeBitVecLE (Token.lengthFieldSize op) tail =
+  have field : _root_.BtcLean.Serialize.decodeBitVecLE (Token.lengthFieldSize op) tail =
       some (0, tail) := by
     rw [hfield]; rfl
   simp [Token.read, field, Token.directPushLength, hop, hlen]

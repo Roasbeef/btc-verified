@@ -1,5 +1,5 @@
-import BtcVerified.Crypto.Hash160
-import BtcVerified.Crypto.Sha1
+import BtcLean.Crypto.Hash160
+import BtcLean.Crypto.Sha1
 import Tests.GoldenVectors
 /-!
   # Script hash vectors
@@ -19,7 +19,7 @@ import Tests.GoldenVectors
 
 namespace Tests.ScriptHashes
 
-open BtcVerified Tests.GoldenVectors
+open BtcLean Tests.GoldenVectors
 
 set_option linter.hashCommand false
 

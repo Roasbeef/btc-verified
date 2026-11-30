@@ -33,8 +33,8 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8 toU8_ofU8)
-open _root_.BtcVerified.Script (Context ExecState Opcode ScriptError)
-open _root_.BtcVerified.Script.Interpreter (execute unary binary readNumber)
+open _root_.BtcLean.Script (Context ExecState Opcode ScriptError)
+open _root_.BtcLean.Script.Interpreter (execute unary binary readNumber)
 
 namespace TxscriptEngine
 
@@ -78,7 +78,7 @@ theorem stackHandler_opcode1Add_minimal [FuncUnfold txscript.v2.opcode1Add
     icases Hpost with ⟨%Hres, Hd⟩
     simp only [toU8_ofU8] at Hres
     unfold readNumberMinimal
-    cases hread : _root_.BtcVerified.Script.ScriptNum.read true 4 x with
+    cases hread : _root_.BtcLean.Script.ScriptNum.read true 4 x with
     | none =>
       rw [hread] at Hres
       obtain ⟨rfl, Herr⟩ := Hres
@@ -133,7 +133,7 @@ theorem stackHandler_opcodeAdd_minimal [FuncUnfold txscript.v2.opcodeAdd
     icases Hpost with ⟨%Hres, Hd⟩
     simp only [toU8_ofU8] at Hres
     have hsmall' : rest.length < 2 ^ 30 := by simp at hsmall; omega
-    cases hread2 : _root_.BtcVerified.Script.ScriptNum.read true 4 x2 with
+    cases hread2 : _root_.BtcLean.Script.ScriptNum.read true 4 x2 with
     | none =>
       rw [hread2] at Hres
       obtain ⟨rfl, Herr⟩ := Hres
@@ -183,7 +183,7 @@ theorem stackHandler_opcodeAdd_minimal [FuncUnfold txscript.v2.opcodeAdd
         have hr2 : readNumberMinimal x2 = .ok b := by simp [readNumberMinimal, hread2]
         simp only [hr2]
         unfold readNumberMinimal
-        cases hread1 : _root_.BtcVerified.Script.ScriptNum.read true 4 x1 with
+        cases hread1 : _root_.BtcLean.Script.ScriptNum.read true 4 x1 with
         | none =>
           rw [hread1] at Hres
           obtain ⟨rfl, Herr⟩ := Hres

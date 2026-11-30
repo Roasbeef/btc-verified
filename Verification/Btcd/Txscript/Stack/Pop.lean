@@ -111,7 +111,7 @@ theorem wpPopBool (s : Loc) (minimal : Bool) (items : List (List w8))
     {{ (b : Bool) (err : GoInterface), RET (PairV #b #err);
        match items with
        | item :: rest =>
-           ⌜b = _root_.BtcVerified.Script.castToBool (item.map UInt8.ofBitVec) ∧
+           ⌜b = _root_.BtcLean.Script.castToBool (item.map UInt8.ofBitVec) ∧
              err = interface.nil⌝ ∗ ownStack s minimal rest
        | [] => ⌜b = false ∧ err = stackError go!"index is invalid for stack size"⌝ ∗
            ownStack s minimal [] }} := by
@@ -157,7 +157,7 @@ theorem wpPopInt (s : Loc) (minimal : Bool) (items : List (List w8))
     {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
        match items with
        | item :: rest =>
-           ⌜match _root_.BtcVerified.Script.ScriptNum.read minimal 4 (item.map UInt8.ofBitVec) with
+           ⌜match _root_.BtcLean.Script.ScriptNum.read minimal 4 (item.map UInt8.ofBitVec) with
              | some k => err = interface.nil ∧ sint.Z n = k
              | none => n = 0 ∧ err ≠ interface.nil⌝ ∗ ownStack s minimal rest
        | [] => ⌜n = 0 ∧ err = stackError go!"index is invalid for stack size"⌝ ∗

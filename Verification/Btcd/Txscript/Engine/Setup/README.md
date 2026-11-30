@@ -4,7 +4,7 @@ The opcode-handler theorems of `Engine/` are stated over abstract
 interfaces: a tokenizer `TokenizerRep`, engine extras `ExtrasRep`, and the
 views `LockTimeRep`, `SigRep`, `HashCacheRep` and `TapSigRep` over them. This
 directory gives each one a concrete instance over the fork's real `Engine`
-struct (snapshot of fork commit `3c13f2c`), proves the previous-output
+struct (snapshot of fork commit `8d0f154`), proves the previous-output
 helpers `NewEngine` calls, the whole `NewEngine` triple (`wpNewEngine`) and
 `verifyWitnessProgram` (`wpVerifyWitnessProgram`). The first sections cover the
 representation and the first three `NewEngine` rejections; the later ones the
@@ -124,7 +124,7 @@ transcriptions of the Go source (`WitnessContracts.lean`), and the
 transcriptions are proved equal to the rule's `witnessProgram?`,
 `isPayToScriptHash`, `Taproot.annex?`, `payToWitnessKeyHashScript` and
 `pushEncoding` (`WitnessParse.lean`). The snapshot translates those helpers
-(fork commit `c4632ee`), and `WitnessContractsProved.lean` proves each
+(fork commit `aa707e2`), and `WitnessContractsProved.lean` proves each
 contract from the bodies, except `ScriptBuilderContract`: the script builder
 is not translated, and `NewEngine` builds its canonical push with
 `canonicalDataPushScript` (`CanonicalPush.lean`).

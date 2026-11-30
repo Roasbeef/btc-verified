@@ -1,11 +1,11 @@
 import Txscript.Sighash.Serialize
 import Txscript.Crypto.Hashes
-import BtcVerified.Script.Taproot.ScriptPath
+import BtcLean.Script.Taproot.ScriptPath
 
 /-!
   # What the Taproot commitment triples assume
 
-  The fork's `taproot_verify.go` (commit `bfb9708`) computes the BIP341
+  The fork's `taproot_verify.go` (commit `adf3176`) computes the BIP341
   script-path commitment from raw bytes. Its bodies are in the snapshot; what
   they reach and the snapshot leaves undetermined is stated here, as fields
   of one hypothesis structure `TaprootVerifyContracts`, taken by every
@@ -21,7 +21,7 @@ import BtcVerified.Script.Taproot.ScriptPath
     `ControlBlockNodeSize` and `ControlBlockMaxSize` are declared in
     `taproot.go`; the structure states the untyped integer constants `33`,
     `32` and `4129` they denote (`33 + 32 * 128`). The snapshot translates
-    them from fork commit `c4632ee` on, and `ContractsProved.lean` proves
+    them from fork commit `aa707e2` on, and `ContractsProved.lean` proves
     the three fields.
   * **`TapscriptLeafVersion`.** The named type (`uint8` underneath) is also
     declared in `taproot.go`, and the translated bodies pass its values where
@@ -56,8 +56,8 @@ open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 
 namespace TxscriptTaproot
 
-open TxscriptCrypto _root_.BtcVerified _root_.BtcVerified.Secp256k1
-open _root_.BtcVerified.Btcd.ScriptCrypto
+open TxscriptCrypto _root_.BtcLean _root_.BtcLean.Secp256k1
+open _root_.BtcLean.Btcd.ScriptCrypto
 
 /-- The UTF-8 bytes of the tag `"TapLeaf"` (`chainhash.TagTapLeaf`). -/
 def tapLeafTag : List UInt8 := "TapLeaf".toUTF8.toList

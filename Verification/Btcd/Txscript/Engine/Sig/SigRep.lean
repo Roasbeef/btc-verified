@@ -85,7 +85,7 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8)
-open _root_.BtcVerified.Script (SignatureChecker SpendContext)
+open _root_.BtcLean.Script (SignatureChecker SpendContext)
 
 namespace TxscriptEngine
 
@@ -122,9 +122,9 @@ tapleaf hash whose Lean instantiation of the signature calls answers the
 checker under the mode's signature version, with the given transaction, one
 spent output per input, the view's index (naming an input) and amount, and in
 tapscript the view's annex and tapleaf hash. -/
-def SigViewLink (v : SigView) (m : EngineMode) (tx : _root_.BtcVerified.Tx)
-    (spentOutputs : List _root_.BtcVerified.TxOut) (c : SignatureChecker) : Prop :=
-  ∃ (sc : SpendContext) (annex : Option (List UInt8)) (leaf : _root_.BtcVerified.Hash256),
+def SigViewLink (v : SigView) (m : EngineMode) (tx : _root_.BtcLean.Tx)
+    (spentOutputs : List _root_.BtcLean.TxOut) (c : SignatureChecker) : Prop :=
+  ∃ (sc : SpendContext) (annex : Option (List UInt8)) (leaf : _root_.BtcLean.Hash256),
     Sig.SigLink (Sig.SigOps.ofSpend sc annex leaf) c m.sigVersion ∧ sc.tx = tx ∧
     sc.spentOutputs = spentOutputs ∧ spentOutputs.length = tx.body.inputs.val.length ∧
     v.txIdx = BitVec.ofNat 64 sc.index ∧ sc.index < sc.tx.body.inputs.val.length ∧
@@ -171,11 +171,11 @@ structure SigRep (X : ExtrasRep GF) where
     X.own vm m st ⊢ engineField go!"scripts" vm ↦ (view st).scripts ∗
       (engineField go!"scripts" vm ↦ (view st).scripts -∗ X.own vm m st)
   /-- The transaction and spent outputs the extras represent. -/
-  tx : X.State → _root_.BtcVerified.Tx
+  tx : X.State → _root_.BtcLean.Tx
   /-- The spent outputs, one per input. -/
-  spentOutputs : X.State → List _root_.BtcVerified.TxOut
+  spentOutputs : X.State → List _root_.BtcLean.TxOut
   /-- The entries of `vm.prevOuts`, `some` where resolved. -/
-  prevOutEntries : X.State → List (Option _root_.BtcVerified.TxOut)
+  prevOutEntries : X.State → List (Option _root_.BtcLean.TxOut)
   /-- The extras hold `vm.tx` and `vm.prevOuts` as the sighash predicates
   state them. -/
   view_tx : ∀ (vm : Loc) (m : EngineMode) (st : X.State),

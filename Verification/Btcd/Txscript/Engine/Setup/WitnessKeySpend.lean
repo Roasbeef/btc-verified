@@ -5,7 +5,7 @@ import Txscript.Engine.Setup.WitnessContracts
   # The Taproot key path: `verifyTaprootKeySpend`
 
   `verifyTaprootKeySpend(witnessProgram, rawSig, tx, idx, prevOuts,
-  hashCache, sigCache)` (`taproot_verify.go`, fork commit `520cb47`) reads
+  hashCache, sigCache)` (`taproot_verify.go`, fork commit `b544d11`) reads
   the annex of input `idx`'s witness (`isAnnexedWitness`, `extractAnnex`),
   builds the key-path verifier with `newTaprootSigVerifier` from the program
   as key, and returns `nil` exactly when its `Verify()` reports a valid
@@ -46,8 +46,8 @@ namespace Setup
 
 /-- The key-path verdict on the Lean side: the fork's parse of the signature
 under the key, then `keySpendResult` with the annex `annex`. -/
-def keySpendVerdict (ops : SigOps) (spent : List _root_.BtcVerified.TxOut)
-    (tx : _root_.BtcVerified.Tx) (idx : Nat) (annex : Option (List UInt8))
+def keySpendVerdict (ops : SigOps) (spent : List _root_.BtcLean.TxOut)
+    (tx : _root_.BtcLean.Tx) (idx : Nat) (annex : Option (List UInt8))
     (pk raw : List UInt8) : Bool :=
   match parseTaprootSigAndPubKey ops pk raw with
   | .ok (sig, ht) => (keySpendResult spent tx idx ht annex pk sig).sigValid
@@ -58,36 +58,36 @@ verdict is the rule's `checkSchnorrSignature` of the signature under the
 key, with the annex and no extension, succeeding. -/
 theorem keySpendVerdict_eq (ops : SigOps)
     (hP : ∀ pk, ops.schnorrPubKeyParses pk =
-      (_root_.BtcVerified.Secp256k1.parseXOnly pk).isSome)
-    (hS : ops.schnorrSignatureParses = _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses)
-    (sc : _root_.BtcVerified.Script.SpendContext) (annex : Option (List UInt8))
+      (_root_.BtcLean.Secp256k1.parseXOnly pk).isSome)
+    (hS : ops.schnorrSignatureParses = _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses)
+    (sc : _root_.BtcLean.Script.SpendContext) (annex : Option (List UInt8))
     (pk raw : List UInt8) :
     keySpendVerdict ops sc.spentOutputs sc.tx sc.index annex pk raw =
       (match sc.checkSchnorrSignature annex Option.none raw pk with
         | .ok () => true
         | .error _ => false) := by
-  open _root_.BtcVerified.Secp256k1 in
+  open _root_.BtcLean.Secp256k1 in
   have hv : ∀ m b, Schnorr.verify pk m b = true →
       (parseXOnly pk).isSome = true ∧
-        _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses b = true := fun m b h =>
-    ⟨_root_.BtcVerified.Btcd.ScriptCrypto.parseXOnly_isSome_of_verify h,
-      _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses_of_verify h⟩
-  open _root_.BtcVerified.Secp256k1 in
+        _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses b = true := fun m b h =>
+    ⟨_root_.BtcLean.Btcd.ScriptCrypto.parseXOnly_isSome_of_verify h,
+      _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses_of_verify h⟩
+  open _root_.BtcLean.Secp256k1 in
   have hnx : (parseXOnly pk).isSome = false → ∀ m b, Schnorr.verify pk m b = false :=
     fun hx m b => Bool.eq_false_iff.mpr fun h => by simp [(hv m b h).1] at hx
-  open _root_.BtcVerified.Secp256k1 in
-  have hnp : ∀ b, _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses b = false →
+  open _root_.BtcLean.Secp256k1 in
+  have hnp : ∀ b, _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses b = false →
       ∀ m, Schnorr.verify pk m b = false :=
     fun b hp m => Bool.eq_false_iff.mpr fun h => by simp [(hv m b h).2] at hp
   -- The rule side, for a hash type and a body that cannot verify.
   have hrule : ∀ (ht : UInt8) (b : List UInt8),
-      (∀ m, _root_.BtcVerified.Secp256k1.Schnorr.verify pk m b = false) →
+      (∀ m, _root_.BtcLean.Secp256k1.Schnorr.verify pk m b = false) →
       (match sc.verifySchnorrWith annex Option.none pk ht b with
         | .ok () => true
         | .error _ => false) = false := by
     intro ht b hb
-    unfold _root_.BtcVerified.Script.SpendContext.verifySchnorrWith
-    cases _root_.BtcVerified.Script.Sighash.taproot sc.spentOutputs sc.tx sc.index ht annex
+    unfold _root_.BtcLean.Script.SpendContext.verifySchnorrWith
+    cases _root_.BtcLean.Script.Sighash.taproot sc.spentOutputs sc.tx sc.index ht annex
       Option.none <;> simp [hb]
   -- The two sides agree once both parse checks pass.
   have hboth : ∀ (ht : UInt8) (b : List UInt8),
@@ -96,20 +96,20 @@ theorem keySpendVerdict_eq (ops : SigOps)
         | .error _ => false) =
       (keySpendResult sc.spentOutputs sc.tx sc.index ht annex pk b).sigValid := by
     intro ht b
-    unfold _root_.BtcVerified.Script.SpendContext.verifySchnorrWith keySpendResult
-    cases _root_.BtcVerified.Script.Sighash.taproot sc.spentOutputs sc.tx sc.index ht annex
+    unfold _root_.BtcLean.Script.SpendContext.verifySchnorrWith keySpendResult
+    cases _root_.BtcLean.Script.Sighash.taproot sc.spentOutputs sc.tx sc.index ht annex
       Option.none with
     | none => rfl
     | some sh =>
       simp only
-      cases _root_.BtcVerified.Secp256k1.Schnorr.verify pk sh.bytes b <;> rfl
+      cases _root_.BtcLean.Secp256k1.Schnorr.verify pk sh.bytes b <;> rfl
   unfold keySpendVerdict parseTaprootSigAndPubKey
-    _root_.BtcVerified.Script.SpendContext.checkSchnorrSignature
+    _root_.BtcLean.Script.SpendContext.checkSchnorrSignature
   rw [hP, hS]
   by_cases h64 : raw.length = 64
   · simp only [h64, ↓reduceIte]
-    by_cases hx : (_root_.BtcVerified.Secp256k1.parseXOnly pk).isSome = true
-    · by_cases hp : _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses raw = true
+    by_cases hx : (_root_.BtcLean.Secp256k1.parseXOnly pk).isSome = true
+    · by_cases hp : _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses raw = true
       · simp only [hx, hp, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
         exact (hboth 0 raw).symm
       · rw [Bool.not_eq_true] at hp
@@ -129,11 +129,11 @@ theorem keySpendVerdict_eq (ops : SigOps)
       simp only [h65, ↓reduceIte, true_and, hlast, hdrop, Option.some.injEq, Option.getD_some]
       by_cases hg : raw.getD 64 0 = 0
       · simp only [hg, ↓reduceIte, ne_eq, not_true_eq_false]
-        cases (_root_.BtcVerified.Secp256k1.parseXOnly pk).isSome <;> rfl
+        cases (_root_.BtcLean.Secp256k1.parseXOnly pk).isSome <;> rfl
       · simp only [hg, ↓reduceIte, ne_eq, not_false_eq_true]
-        by_cases hx : (_root_.BtcVerified.Secp256k1.parseXOnly pk).isSome = true
+        by_cases hx : (_root_.BtcLean.Secp256k1.parseXOnly pk).isSome = true
         · by_cases hp :
-              _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses (raw.take 64) = true
+              _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses (raw.take 64) = true
           · simp only [hx, hp, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
             exact (hboth _ _).symm
           · rw [Bool.not_eq_true] at hp
@@ -143,7 +143,7 @@ theorem keySpendVerdict_eq (ops : SigOps)
           simp only [hx, Bool.not_false, ↓reduceIte]
           exact (hrule _ _ (fun m => hnx hx m _)).symm
     · simp only [h65, ↓reduceIte, false_and]
-      cases (_root_.BtcVerified.Secp256k1.parseXOnly pk).isSome <;> rfl
+      cases (_root_.BtcLean.Secp256k1.parseXOnly pk).isSome <;> rfl
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
@@ -187,7 +187,7 @@ variable [FuncUnfold txscript.v2.newTaprootSigVerifier [] txscript.v2.newTaproot
 variable [FuncUnfold txscript.v2.verifyTaprootKeySpend [] txscript.v2.verifyTaprootKeySpend.impl]
 
 /-- A represented witness stack is a slice of its elements' bytes. -/
-theorem ownWitness_items (sl : GoSlice) (wit : _root_.BtcVerified.WitnessStack) :
+theorem ownWitness_items (sl : GoSlice) (wit : _root_.BtcLean.WitnessStack) :
     TxscriptSighash.ownWitness (GF := GF) sl wit ⊢
       ownWitnessItems sl (wit.val.map (·.val)) := by
   unfold TxscriptSighash.ownWitness ownWitnessItems
@@ -210,8 +210,8 @@ theorem ownWitness_items (sl : GoSlice) (wit : _root_.BtcVerified.WitnessStack) 
 /-- The witness of input `k` of a represented transaction, as the code reaches
 it: `m.TxIn` holds a slice whose entry `k` is a `*TxIn` whose `Witness` field
 holds a slice of the witness elements' bytes. -/
-theorem ownMsgTx_witness (m : Loc) (tx : _root_.BtcVerified.Tx) (k : Nat)
-    (inp : _root_.BtcVerified.TxIn) (w : _root_.BtcVerified.WitnessStack)
+theorem ownMsgTx_witness (m : Loc) (tx : _root_.BtcLean.Tx) (k : Nat)
+    (inp : _root_.BtcLean.TxIn) (w : _root_.BtcLean.WitnessStack)
     (hinp : tx.body.inputs.val[k]? = some inp) (hw : tx.witnesses[k]? = some w) :
     TxscriptSighash.ownMsgTx (GF := GF) m tx ⊢
       ∃ (ts : GoSlice) (ins : List Loc) (p : Loc) (ws : GoSlice),
@@ -256,12 +256,12 @@ theorem wpVerifyTaprootKeySpend
     (hIsAnn : IsAnnexedWitnessContract (GF := GF)) (hExtAnn : ExtractAnnexContract (GF := GF))
     (ops : SigOps)
     (hP : ∀ pk, ops.schnorrPubKeyParses pk =
-      (_root_.BtcVerified.Secp256k1.parseXOnly pk).isSome)
-    (hS : ops.schnorrSignatureParses = _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses)
-    (pkSl sigSl : GoSlice) (pk raw : List w8) (m : Loc) (tx : _root_.BtcVerified.Tx)
-    (idx : w64) (prevOuts : GoSlice) (outs : List (Option _root_.BtcVerified.TxOut))
-    (sigCache hashCache : Loc) (spent : List _root_.BtcVerified.TxOut)
-    (inp : _root_.BtcVerified.TxIn) (w : _root_.BtcVerified.WitnessStack)
+      (_root_.BtcLean.Secp256k1.parseXOnly pk).isSome)
+    (hS : ops.schnorrSignatureParses = _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses)
+    (pkSl sigSl : GoSlice) (pk raw : List w8) (m : Loc) (tx : _root_.BtcLean.Tx)
+    (idx : w64) (prevOuts : GoSlice) (outs : List (Option _root_.BtcLean.TxOut))
+    (sigCache hashCache : Loc) (spent : List _root_.BtcLean.TxOut)
+    (inp : _root_.BtcLean.TxIn) (w : _root_.BtcLean.WitnessStack)
     (hidx : 0 ≤ sint.Z idx) (hinp : tx.body.inputs.val[(sint.Z idx).toNat]? = some inp)
     (hw : tx.witnesses[(sint.Z idx).toNat]? = some w)
     (hspent : spent.length = tx.body.inputs.val.length)
@@ -277,7 +277,7 @@ theorem wpVerifyTaprootKeySpend
         (Val #m)) (Val #idx)) (Val #prevOuts)) (Val #hashCache)) (Val #sigCache))
     {{ (err : GoInterface), RET #err;
         ⌜err = interface.nil ↔ keySpendVerdict ops spent tx (sint.Z idx).toNat
-          (_root_.BtcVerified.Script.Taproot.annex? (w.val.map (·.val))) (toU8 pk)
+          (_root_.BtcLean.Script.Taproot.annex? (w.val.map (·.val))) (toU8 pk)
           (toU8 raw)⌝ }} := by
   wp_start as ⟨#Htx, #Hpk, #Hsig, Hsh, #Hpo, #Hg, #Htg⟩
   ihave ⟨%ts, %ins, %p, %ws, #HtxIn, #Hins, %Hin, #HwitF, #Hitems⟩ :=
@@ -296,10 +296,10 @@ theorem wpVerifyTaprootKeySpend
   wp_join (iprop(∃ (a : GoSlice) (ab : List w8),
       witness_ptr ↦ ws ∗ annex_ptr ↦ a ∗ a ↦*□ ab ∗
       ⌜(if a = slice.nil then Option.none else some (toU8 ab)) =
-        _root_.BtcVerified.Script.Taproot.annex? (w.val.map (·.val))⌝))
+        _root_.BtcLean.Script.Taproot.annex? (w.val.map (·.val))⌝))
     with [witness annex] as ⟨%a, %ab, witness, annex, #Hab, %Hann⟩
   · have hnone :
-        _root_.BtcVerified.Script.Taproot.annex? (w.val.map (·.val)) = Option.none := by
+        _root_.BtcLean.Script.Taproot.annex? (w.val.map (·.val)) = Option.none := by
       have := goIsAnnexed_eq (w.val.map (·.val))
       rw [hga] at this
       exact Option.not_isSome_iff_eq_none.mp (by rw [← this]; decide)
@@ -314,13 +314,13 @@ theorem wpVerifyTaprootKeySpend
     ipureintro
     simp only [↓reduceIte]
     exact hnone.symm
-  · obtain ⟨a', ha'⟩ : ∃ a', _root_.BtcVerified.Script.Taproot.annex? (w.val.map (·.val)) =
+  · obtain ⟨a', ha'⟩ : ∃ a', _root_.BtcLean.Script.Taproot.annex? (w.val.map (·.val)) =
         some a' := by
       have := goIsAnnexed_eq (w.val.map (·.val))
       rw [hga] at this
       exact Option.isSome_iff_exists.mp this.symm
     obtain ⟨-, hlast, hhead⟩ :=
-      (_root_.BtcVerified.Script.Taproot.annex?_eq_some_iff _ a').mp ha'
+      (_root_.BtcLean.Script.Taproot.annex?_eq_some_iff _ a').mp ha'
     wp_apply hExtAnn ws (w.val.map (·.val)) a' hga hlast $$ [$Hitems] as %r #Hr
     ihave %Hrlen := ownSlice_len $$ Hr
     isplitr
@@ -359,7 +359,7 @@ theorem wpVerifyTaprootKeySpend
     rw [Hann]
     dsimp only
     cases hv : (keySpendResult spent tx (sint.Z idx).toNat ht
-        (_root_.BtcVerified.Script.Taproot.annex? (w.val.map (·.val))) (toU8 pk) sig).sigValid
+        (_root_.BtcLean.Script.Taproot.annex? (w.val.map (·.val))) (toU8 pk) sig).sigValid
     · wp_auto
       simp only [txscript.v2.ErrTaprootSigInvalid]
       wp_apply wpScriptError

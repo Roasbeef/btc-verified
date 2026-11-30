@@ -28,7 +28,7 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.btcsuite.btcd
 open TxscriptCrypto (toU8 ofU8)
-open _root_.BtcVerified.Script (witnessProgram?)
+open _root_.BtcLean.Script (witnessProgram?)
 
 namespace TxscriptEngine
 namespace Setup

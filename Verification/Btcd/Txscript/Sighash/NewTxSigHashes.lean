@@ -47,7 +47,7 @@ open github_com.btcsuite.btcd
 namespace TxscriptSighash
 noncomputable section
 
-open TxscriptCrypto _root_.BtcVerified _root_.BtcVerified.Serialize
+open TxscriptCrypto _root_.BtcLean _root_.BtcLean.Serialize
 
 /-- Whether an outpoint is coinbase-shaped: index `0xffffffff` and the all-zero
 txid. -/
