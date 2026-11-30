@@ -42,11 +42,11 @@ variable [GooseExts] [GoSemanticsFunctions]
 
 /-- The addresses of the first `n` `TxIn` elements of the backing slice `b`. -/
 def inRefs (b : GoSlice) (n : Nat) : List Loc :=
-  (List.range n).map fun j => sliceIndexRef wire.v2.TxIn (j : Int) b
+  (List.range n).map fun (j : Nat) => sliceIndexRef wire.v2.TxIn (j : Int) b
 
 /-- The addresses of the first `n` `TxOut` elements of the backing slice `b`. -/
 def outRefs (b : GoSlice) (n : Nat) : List Loc :=
-  (List.range n).map fun j => sliceIndexRef wire.v2.TxOut (j : Int) b
+  (List.range n).map fun (j : Nat) => sliceIndexRef wire.v2.TxOut (j : Int) b
 
 /-- `inRefs b n` has `n` addresses. -/
 @[simp] theorem inRefs_length (b : GoSlice) (n : Nat) : (inRefs b n).length = n := by
