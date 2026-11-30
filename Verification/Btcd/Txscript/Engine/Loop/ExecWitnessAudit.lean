@@ -45,6 +45,7 @@ run_cmd do
       ``Perennial.TxscriptEngine.Exec.done_succeed,
       ``Perennial.TxscriptEngine.Exec.map_toU8_ofU8,
       ``Perennial.TxscriptEngine.Exec.sint_ofNat_small,
+      ``Perennial.TxscriptEngine.Exec.toNat_W64_small,
       ``Perennial.TxscriptEngine.Exec.version_le_of_witnessProgram?,
       ``Perennial.TxscriptEngine.Exec.verdict_call,
       ``Perennial.TxscriptEngine.Exec.native_stack,

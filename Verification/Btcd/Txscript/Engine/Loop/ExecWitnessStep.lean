@@ -630,7 +630,8 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
           have hcb : checkErrorB m2 F.extra.sig.scripts.len F.extra.mustSucceed false s1.stack =
               topTrue s1.stack := by
             rw [hlen2]
-            simp only [checkErrorB, m2, htap, ne_eq, not_true_eq_false, _root_.false_and, ↓reduceIte,
+            simp only [checkErrorB, m2, htap, ne_eq, not_true_eq_false, _root_.false_and,
+              ↓reduceIte,
               lt_irrefl, Bool.false_eq_true, _root_.false_and]
             cases s1.stack <;> rfl
           rw [hcb] at Hcerr
@@ -1058,7 +1059,8 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
     · -- between two scripts
       subst hv
       unfold ownBetweenW ownEngineAtW
-      icases Hbtw with ⟨⟨Hm, Hds, Has, Hc, Hn, Hcs, Hb, ⟨%tst, Ht⟩, Hx⟩, Hcap, #Hscr, #Hsaved, #Htbl,
+      icases Hbtw with ⟨⟨Hm, Hds, Has, Hc, Hn, Hcs, Hb, ⟨%tst, Ht⟩, Hx⟩, Hcap, #Hscr, #Hsaved,
+        #Htbl,
         %Hbt⟩
       obtain ⟨Htnn', hb0, hbl, hb4, hdoneF, hnextF⟩ := Hbt
       unfold ownMode
@@ -1074,7 +1076,8 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
         omega
       have hi : (sint.Z m.scriptIdx).toNat = (sint.Z m.scriptIdx) := by omega
       wp_auto
-      wp_join (iprop(∃ k : Nat, structFieldRef txscript.v2.Engine go!"scriptIdx" vm ↦ W64 (k : Int) ∗
+      wp_join (iprop(∃ k : Nat,
+          structFieldRef txscript.v2.Engine go!"scriptIdx" vm ↦ W64 (k : Int) ∗
           structFieldRef txscript.v2.Engine go!"scripts" vm ↦ ex.sig.scripts ∗ vm_ptr ↦ vm ∗
           ⌜k = skipIdx BL' (sint.Z m.scriptIdx).toNat⌝ : IProp GF)) with [Hsi Hscripts Hvm]
       · have hlt : (sint.Z m.scriptIdx).toNat < BL'.length := by omega
@@ -1107,7 +1110,8 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
           iframe
           ipureintro; simp [skipIdx, hbb]
         · have : e.len ≠ W64 0 := by
-            intro h; rw [h] at heZ; simp at heZ; exact hbe (List.eq_nil_of_length_eq_zero (by omega))
+            intro h; rw [h] at heZ; simp at heZ
+            exact hbe (List.eq_nil_of_length_eq_zero (by omega))
           rw [decide_eq_false this]
           wp_auto
           wp_join_done
@@ -1196,7 +1200,8 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
           isplitr
           · ipureintro; exact HSL
           · iexact Hall
-        ihave Hx := ownExtras_reindex sc vm m j ex BL' k script hN.scriptAt (by omega) $$ [$Hx $Hscr2]
+        ihave Hx := ownExtras_reindex sc vm m j ex BL' k script hN.scriptAt (by omega)
+          $$ [$Hx $Hscr2]
         iapply HΦ
         unfold EndPost
         iright

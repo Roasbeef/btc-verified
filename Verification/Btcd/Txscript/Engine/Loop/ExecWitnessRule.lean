@@ -242,6 +242,7 @@ section Outcome
 variable {taproot : Bool} {v : Nat} {p : List UInt8} {b16 : Bool}
   {wit stack : List (List UInt8)} {keyOk : List UInt8 → Bool}
 
+set_option linter.unnecessarySeqFocus false in
 /-- `accept` happens only for version 1. -/
 theorem outcome_accept (h : Setup.goWitnessOutcome taproot v p b16 wit stack keyOk = .accept) :
     v = 1 := by
@@ -255,6 +256,7 @@ theorem outcome_accept (h : Setup.goWitnessOutcome taproot v p b16 wit stack key
     · rw [ite_eq_right hv, ite_eq_right htc] at h
       split at h <;> (try split_ifs at h) <;> cases h
 
+set_option linter.unnecessarySeqFocus false in
 /-- `succeed` happens only for an unwrapped 32-byte version 1 program under
 the TAPROOT flag. -/
 theorem outcome_succeed {a : Option (List UInt8)}
@@ -273,6 +275,7 @@ theorem outcome_succeed {a : Option (List UInt8)}
     · rw [ite_eq_right hv, ite_eq_right htc] at h
       split at h <;> (try split_ifs at h) <;> cases h
 
+set_option linter.unnecessarySeqFocus false in
 /-- `keepBottom` happens only for a version other than 0, with the bottom of
 the data stack. -/
 theorem outcome_keepBottom {b : List UInt8}
@@ -291,6 +294,7 @@ theorem outcome_keepBottom {b : List UInt8}
       refine ⟨hv, ?_⟩
       split at h <;> (try split_ifs at h) <;> cases h <;> rfl
 
+set_option linter.unnecessarySeqFocus false in
 /-- A witness v0 `run` runs a script that tokenizes, within 10,000 bytes, on
 a stack no longer than the witness. -/
 theorem outcome_run_v0 {script : List UInt8} {st : List (List UInt8)}
@@ -310,6 +314,7 @@ theorem outcome_run_v0 {script : List UInt8} {st : List (List UInt8)}
     · rw [ite_eq_right hv, ite_eq_right htc] at h
       split at h <;> (try split_ifs at h) <;> cases h
 
+set_option linter.unnecessarySeqFocus false in
 /-- A tapscript `run` happens only for an unwrapped 32-byte version 1 program
 under the TAPROOT flag, runs a witness element that tokenizes on at most
 1,000 elements, with the weight `witnessSerializedSize + 50`. -/
@@ -344,12 +349,12 @@ theorem outcome_run_tap {script : List UInt8} {st : List (List UInt8)}
       rcases hr : (_root_.BtcVerified.Script.Taproot.stripAnnex wit).reverse with
         _ | ⟨c, _ | ⟨s, inputs⟩⟩ <;> rw [hr] at h hmem
       · cases h
-      · simp only at h; split_ifs at h <;> cases h
+      · simp only at h; split_ifs at h
       · simp only at h
         split at h
         · cases h
         · split_ifs at h with h1 h2 h3 h4 h5 <;> cases h
-          refine ⟨rfl, by simp [Option.isSome_iff_ne_none] at h4 ⊢; exact h4,
+          refine ⟨rfl, Option.isSome_iff_ne_none.mpr (by simpa using h4),
             (Setup.of_elementsOk (v := 1) (by norm_num) h5).1 rfl, hmem script (by simp), rfl⟩
     · rw [ite_eq_right hv, ite_eq_right htc] at h
       split at h <;> (try split_ifs at h) <;> cases h
@@ -406,6 +411,7 @@ theorem checkErrorB_must [GooseExts] (m : EngineMode) (n : w64) (final : Bool)
     checkErrorB m n true final st = true := by
   simp [checkErrorB, ht]
 
+set_option linter.unnecessarySeqFocus false in
 /-- With a taproot context not marked to succeed, or with no taproot context
 and version 0 witness program active, and the index at or past the end of
 the scripts, the final check is the implicit clean-stack check: exactly one
@@ -420,7 +426,8 @@ theorem checkErrorB_one [GooseExts] (m : EngineMode) (n : w64) (must : Bool)
   unfold checkErrorB
   rcases h with ⟨ht, hm⟩ | ⟨ht, hw⟩
   · rcases st with _ | ⟨top, _ | ⟨y, ys⟩⟩ <;> simp [ht, hm, hidx]
-  · rcases st with _ | ⟨top, _ | ⟨y, ys⟩⟩ <;> simp [ht, hidx] <;> exact fun h => absurd hw h
+  · have hw0 : m.witnessActive (0#64) := hw
+    rcases st with _ | ⟨top, _ | ⟨y, ys⟩⟩ <;> simp [ht, hidx, hw0]
 
 /-- Without a taproot context or an active version 0 program, with the
 clean-stack bit clear and the index at or past the end of the scripts, the

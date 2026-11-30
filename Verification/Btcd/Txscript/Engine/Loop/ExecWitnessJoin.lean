@@ -224,10 +224,7 @@ theorem witness_join (ops : Sig.SigOps)
   have hwm := hrel.witness
   rw [hw] at hwm
   obtain ⟨hwv, hbytes, hwpne⟩ := hwm
-  have hvn : (W64 (pv : Int)).toNat = pv := by
-    show (BitVec.ofInt 64 (pv : Int)).toNat = pv
-    rw [BitVec.toNat_ofInt]
-    omega
+  have hvn : (W64 (pv : Int)).toNat = pv := toNat_W64_small pv hv16
   have hb16 : F.mode.bip16 = P.bip16 := hrel.bip16
   have hvc := verdict_call P P.sc rfl ops hP hS { F.mode with scriptIdx := W64 (k : Int) }
     hrel.word hwv hv16 hbytes s1.stack (by simpa [hb16] using hverW)
@@ -275,8 +272,7 @@ theorem witness_join (ops : Sig.SigOps)
       by rw [hst]; simp⟩
     rw [hvc, hst]
     exact (done_accept { F.mode with scriptIdx := W64 (k : Int) } _ false pp x htap
-      (by show F.mode.witnessVersion = W64 1; rw [hwv, hv1]; rfl) hcl
-      (by show ¬ sint.Z (W64 (k : Int)) < _; rw [hlen]; omega) hp).symm
+      (hwv.trans (by rw [hv1]; rfl)) hcl (by simp [hlen]) hp).symm
   · -- succeed
     unfold callPost
     icases Hcp with ⟨%Herr, %t, %Ht, Hm, Hds, Hs, Hmust⟩
@@ -319,8 +315,7 @@ theorem witness_join (ops : Sig.SigOps)
       exact hv0 this
     rw [hvc]
     exact (done_keepBottom { F.mode with scriptIdx := W64 (k : Int) } _ false b htap hwv0 hcl
-      (by show ¬ sint.Z (W64 (k : Int)) < _; rw [hlen]; omega)
-      (by rw [hxb]; simpa using hv0)).symm
+      (by simp [hlen]) (by rw [hxb]; simpa using hv0)).symm
   · -- a witness v0 run
     obtain ⟨hpv0, htok, hslen, hstl⟩ := outcome_run_v0 hO0.symm
     unfold callPost

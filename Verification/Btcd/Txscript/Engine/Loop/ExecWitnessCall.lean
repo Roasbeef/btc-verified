@@ -118,6 +118,12 @@ theorem version_le_of_witnessProgram? {s : List UInt8} {v : Nat} {p : List UInt8
       · omega
   · cases h
 
+/-- The word of a version is that version. -/
+theorem toNat_W64_small (n : Nat) (h : n ≤ 16) : (W64 (n : Int)).toNat = n := by
+  have e : W64 (n : Int) = BitVec.ofInt 64 n := rfl
+  rw [e, BitVec.toNat_ofInt]
+  omega
+
 /-- **The verdict at the call.** For a mode holding the spend's flag word and
 the recorded program `(v, p)`, when the verdict is the rule's
 `verifyWitnessProgram` succeeding, each outcome of `callOutcome` decides the
@@ -144,10 +150,7 @@ theorem verdict_call [GooseExts] (P : SpendParams) (sc : SpendContext) (hsc : P.
     | _ => P.verdict = true := by
   subst hsc
   have hvn : m.witnessVersion.toNat = v := by
-    rw [hwv]
-    show (BitVec.ofInt 64 (v : Int)).toNat = v
-    rw [BitVec.toNat_ofInt]
-    omega
+    rw [hwv]; exact toNat_W64_small v hv16
   have e : callOutcome P.sc ops m P.witness st =
       Setup.goWitnessOutcome P.flags.taproot v p m.bip16 P.witness st
         (fun sig => Setup.keySpendVerdict ops P.sc.spentOutputs P.sc.tx P.sc.index
@@ -179,9 +182,8 @@ theorem native_stack [GooseExts] (P : SpendParams) (F : EngineFrame TokenizerSta
   obtain ⟨hpk, hsig⟩ := native_of_checks hc
   have h00 : st0 = [] := by
     rw [hsig] at h0
-    simp [runScript, _root_.BtcVerified.Script.Interpreter.run_nil,
-      _root_.BtcVerified.Script.ExecState.initial, Except.map] at h0
-    exact h0
+    simpa [runScript, _root_.BtcVerified.Script.Interpreter.run_nil,
+      _root_.BtcVerified.Script.ExecState.initial, Except.map] using h0
   subst h00
   rw [hctx] at hfin
   have hr := runScript_of_run P _ _ _ hfin
