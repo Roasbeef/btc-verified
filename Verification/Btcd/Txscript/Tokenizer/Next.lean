@@ -32,9 +32,13 @@ import TxscriptScriptNum
   rejected by `dataLen < 0`; `Token.read` rejects the same lengths because
   they exceed the script. On these inputs the two agree: no finding.
 
+  Since fork commit `c0e786e` the slice bounds are `int` conversions of the
+  `int32` offset and length (`t.script[int(t.offset):]`, `data[:int(dataLen)]`),
+  so Perennial's own slice rule steps every slice expression; the conversion
+  keeps the signed value (`sint_W64_sint_w32`).
+
   Assumptions beyond the snapshot, all explicit: the opcode table
-  (`isOpcodeTable`, inside `ownTokenizer`), `int32` slice indices
-  (`SliceInt32Semantics` and `SliceInt32LowSemantics`), and `LittleEndian.Uint16`/`Uint32`
+  (`isOpcodeTable`, inside `ownTokenizer`) and `LittleEndian.Uint16`/`Uint32`
   (`LittleEndianUint16Spec`, `LittleEndianUint32Spec`).
 
   Checked claims:
@@ -193,7 +197,6 @@ theorem wpDone (t : Loc) (st : TokenizerState) :
 
 variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
 variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]
-variable [SliceInt32Semantics] [SliceInt32LowSemantics]
 
 -- The proof walks all five opcode classes of the translated `Next` in one declaration.
 set_option maxHeartbeats 1600000 in
@@ -283,7 +286,7 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
     have HoffZ : sint.Z (W32 (st.offset : Int)) = st.offset := sint_W32 _ ⟨by omega, by omega⟩
     have Hsb : 0 ≤ sint.Z (W32 (st.offset : Int)) ∧ sint.Z (W32 (st.offset : Int)) ≤ sint.Z sl.len ∧
         sint.Z sl.len ≤ sint.Z sl.cap := ⟨by omega, by omega, Hcap.2⟩
-    simp only [Hsb, _root_.and_self, ↓reduceIte]
+    simp only [sint_W64_sint_w32, Hsb, _root_.and_self, ↓reduceIte]
     wp_auto
     simp only [HoffZ]
     have HremZ : sint.Z (sl.len - W64 (st.offset : Int)) = st.script.length - st.offset := by word
@@ -363,13 +366,16 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
     wp_auto
     ihave %Hcap := ownSlice_wf $$ Hsl
     have HlenZ : (st.script.length : Int) = sint.Z sl.len := by word
-    have Hoff1 : sint.Z (W32 (st.offset : Int) + W32 1) = st.offset + 1 := by word
-    have Hsb : 0 ≤ sint.Z (W32 (st.offset : Int) + W32 1) ∧
-        sint.Z (W32 (st.offset : Int) + W32 1) ≤ sint.Z sl.len ∧ sint.Z sl.len ≤ sint.Z sl.cap :=
+    -- The low bound `int(t.offset) + 1`, an `int`.
+    have Hlow : W64 (sint.Z (W32 (st.offset : Int))) + W64 1 = W64 ((st.offset : Int) + 1) := by
+      rw [sint_W32 _ ⟨by omega, by omega⟩]; word
+    have Hoff1 : sint.Z (W64 ((st.offset : Int) + 1)) = st.offset + 1 :=
+      sint_W64 _ ⟨by omega, by omega⟩
+    have Hsb : 0 ≤ sint.Z (W64 ((st.offset : Int) + 1)) ∧
+        sint.Z (W64 ((st.offset : Int) + 1)) ≤ sint.Z sl.len ∧ sint.Z sl.len ≤ sint.Z sl.cap :=
       ⟨by omega, by omega, Hcap.2⟩
-    simp only [Hsb, _root_.and_self, ↓reduceIte]
+    simp only [Hlow, Hsb, _root_.and_self, ↓reduceIte]
     wp_auto
-    simp only [Hoff1]
     have HremZ : sint.Z (sl.len - W64 ((st.offset : Int) + 1)) = st.script.length - (st.offset +
         1) := by
       word
@@ -469,7 +475,7 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
             sint.Z (sl.cap - W64 ((st.offset + 1 : Nat) : Int) - -W64 (-1)) := by omega
         have hw0 : sint.Z (W64 0) = 0 := rfl
         have Hd2 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (W32 (uint.Z a)) := by omega
-        simp only [Hd, Hd2, _root_.and_self, ↓reduceIte]
+        simp only [sint_W64_sint_w32, Hd, Hd2, _root_.and_self, ↓reduceIte]
         wp_auto
         have hdslice : slice.slice (slice.slice sl w8 (W64 ((st.offset + 1 : Nat) : Int) +
             -W64 (-1))
@@ -508,13 +514,16 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
     wp_auto
     ihave %Hcap := ownSlice_wf $$ Hsl
     have HlenZ : (st.script.length : Int) = sint.Z sl.len := by word
-    have Hoff1 : sint.Z (W32 (st.offset : Int) + W32 1) = st.offset + 1 := by word
-    have Hsb : 0 ≤ sint.Z (W32 (st.offset : Int) + W32 1) ∧
-        sint.Z (W32 (st.offset : Int) + W32 1) ≤ sint.Z sl.len ∧ sint.Z sl.len ≤ sint.Z sl.cap :=
+    -- The low bound `int(t.offset) + 1`, an `int`.
+    have Hlow : W64 (sint.Z (W32 (st.offset : Int))) + W64 1 = W64 ((st.offset : Int) + 1) := by
+      rw [sint_W32 _ ⟨by omega, by omega⟩]; word
+    have Hoff1 : sint.Z (W64 ((st.offset : Int) + 1)) = st.offset + 1 :=
+      sint_W64 _ ⟨by omega, by omega⟩
+    have Hsb : 0 ≤ sint.Z (W64 ((st.offset : Int) + 1)) ∧
+        sint.Z (W64 ((st.offset : Int) + 1)) ≤ sint.Z sl.len ∧ sint.Z sl.len ≤ sint.Z sl.cap :=
       ⟨by omega, by omega, Hcap.2⟩
-    simp only [Hsb, _root_.and_self, ↓reduceIte]
+    simp only [Hlow, Hsb, _root_.and_self, ↓reduceIte]
     wp_auto
-    simp only [Hoff1]
     have HremZ : sint.Z (sl.len - W64 ((st.offset : Int) + 1)) = st.script.length - (st.offset +
         1) := by
       word
@@ -617,7 +626,7 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
             sint.Z (sl.cap - W64 ((st.offset + 1 : Nat) : Int) - -W64 (-2)) := by omega
         have hw0 : sint.Z (W64 0) = 0 := rfl
         have Hd2 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (W32 (n : Int)) := by omega
-        simp only [Hd, Hd2, _root_.and_self, ↓reduceIte]
+        simp only [sint_W64_sint_w32, Hd, Hd2, _root_.and_self, ↓reduceIte]
         wp_auto
         have hdslice : slice.slice (slice.slice sl w8 (W64 ((st.offset + 1 : Nat) : Int) +
             -W64 (-2))
@@ -656,13 +665,16 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
     wp_auto
     ihave %Hcap := ownSlice_wf $$ Hsl
     have HlenZ : (st.script.length : Int) = sint.Z sl.len := by word
-    have Hoff1 : sint.Z (W32 (st.offset : Int) + W32 1) = st.offset + 1 := by word
-    have Hsb : 0 ≤ sint.Z (W32 (st.offset : Int) + W32 1) ∧
-        sint.Z (W32 (st.offset : Int) + W32 1) ≤ sint.Z sl.len ∧ sint.Z sl.len ≤ sint.Z sl.cap :=
+    -- The low bound `int(t.offset) + 1`, an `int`.
+    have Hlow : W64 (sint.Z (W32 (st.offset : Int))) + W64 1 = W64 ((st.offset : Int) + 1) := by
+      rw [sint_W32 _ ⟨by omega, by omega⟩]; word
+    have Hoff1 : sint.Z (W64 ((st.offset : Int) + 1)) = st.offset + 1 :=
+      sint_W64 _ ⟨by omega, by omega⟩
+    have Hsb : 0 ≤ sint.Z (W64 ((st.offset : Int) + 1)) ∧
+        sint.Z (W64 ((st.offset : Int) + 1)) ≤ sint.Z sl.len ∧ sint.Z sl.len ≤ sint.Z sl.cap :=
       ⟨by omega, by omega, Hcap.2⟩
-    simp only [Hsb, _root_.and_self, ↓reduceIte]
+    simp only [Hlow, Hsb, _root_.and_self, ↓reduceIte]
     wp_auto
-    simp only [Hoff1]
     have HremZ : sint.Z (sl.len - W64 ((st.offset : Int) + 1)) = st.script.length - (st.offset +
         1) := by
       word
@@ -798,7 +810,7 @@ theorem wpNext (le16 : LittleEndianUint16Spec (GF := GF)) (le32 : LittleEndianUi
             sint.Z (sl.cap - W64 ((st.offset + 1 : Nat) : Int) - -W64 (-4)) := by omega
         have hw0 : sint.Z (W64 0) = 0 := rfl
         have Hd2 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (W32 (n : Int)) := by omega
-        simp only [Hd, Hd2, _root_.and_self, ↓reduceIte]
+        simp only [sint_W64_sint_w32, Hd, Hd2, _root_.and_self, ↓reduceIte]
         wp_auto
         have hdslice : slice.slice (slice.slice sl w8 (W64 ((st.offset + 1 : Nat) : Int) +
             -W64 (-4))
