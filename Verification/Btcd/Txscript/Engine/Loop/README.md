@@ -463,3 +463,35 @@ assumptions of `newEngine_execute_any`.
 
 Why it matters: the fork's script check with MINIMALDATA on never accepts a
 spend the Lean rule rejects, for every kind of spend.
+
+## Flag words beyond `PolicyOff`
+
+The Lean rule's `Flags` has P2SH, DERSIG, NULLDUMMY, CHECKLOCKTIMEVERIFY,
+CHECKSEQUENCEVERIFY, WITNESS and TAPROOT; it models every btcd policy bit as
+off. Each policy bit only adds failures in btcd, so with a bit set the
+natural statement is accept-only (btcd accepts only what the rule accepts).
+The fork's `blockchain` package (`validate.go`, `checkConnectBlock`) builds
+its script flags from P2SH (block time at or after the BIP16 activation
+time), DERSIG, CHECKLOCKTIMEVERIFY, CHECKSEQUENCEVERIFY, WITNESS with
+STRICTMULTISIG (NULLDUMMY) when segwit is active, and TAPROOT: it sets no
+policy bit.
+
+| Flag | Where btcd reads it | Status | What is needed |
+| --- | --- | --- | --- |
+| MINIMALDATA | `executeOpcode` (pushes), `MakeScriptNum(…, true, …)` (stack numbers, lock times, multisig counts, `OP_CHECKSIGADD`) | Accept-only, every spend: `Exec.Minimal.newEngine_execute_any`, `…_minimal_iff` | The converse needs a Lean model of the bit. |
+| CLEANSTACK | `CheckErrorCondition(true)`; `NewEngine` rejects it without P2SH and WITNESS | `NewEngine` rejection proved (`Setup.wpNewEngine_cleanStack_invalid`); otherwise assumed clear | `checkErrorB` and the end-of-script lemmas with the bit (an extra one-item check), accept-only. |
+| SIGPUSHONLY | `NewEngine` (`ErrNotPushOnly` for a scriptSig that is not push-only) | Assumed clear | An accept-only `wpNewEngine` error branch (an error with no rule failure). |
+| CONST_SCRIPTCODE | `executeOpcode` (`OP_CODESEPARATOR` outside segwit), `OP_CHECKSIG`/`OP_CHECKMULTISIG` (signature found in the script code) | Assumed clear (`ExecCover`, and the `hcs` hypotheses of the `…_strict` step theorems) | An accept-only `executeOpcode` branch and the two handlers' extra error; the loop's policy field. |
+| DISCOURAGE_UPGRADABLE_NOPS | `OP_NOP1`, `OP_NOP4`…`OP_NOP10`; `OP_CHECKLOCKTIMEVERIFY`/`OP_CHECKSEQUENCEVERIFY` with their flags off | Assumed clear (`NopCover`, the lock-time covers) | Accept-only NOP handlers (one handler file); the loop's policy field. |
+| STRICTENC, LOW_S, WITNESS_PUBKEYTYPE | `checkHashTypeEncoding`, `checkSignatureEncoding`, `checkPubKeyEncoding` (`Sig/Encoding.lean` transcribes them) | Assumed clear (`PolicyOffMinimal`) | Accept-only versions of `checkSig_agrees` and the multisig model theorem, then the handler, table and loop. |
+| NULLFAIL | `OP_CHECKSIG(VERIFY)`, `OP_CHECKMULTISIG(VERIFY)` on a failed check with a non-empty signature | Assumed clear | As for STRICTENC: the two model theorems, accept-only. |
+| DISCOURAGE_UPGRADEABLE_PUBKEYTYPE | tapscript signature check with an unknown key type (`sigvalidate.go`) | Assumed clear | The tapscript `OP_CHECKSIG`/`OP_CHECKSIGADD` models, accept-only. |
+| MINIMALIF | `OP_IF`/`OP_NOTIF` in witness v0 scripts (tapscript's rule is consensus and modelled) | Assumed clear (`IfModeAgrees`) | Accept-only `OP_IF`/`OP_NOTIF` in witness v0 mode. |
+| DISCOURAGE_UPGRADEABLE_WITNESS_PROGRAM, DISCOURAGE_UPGRADEABLE_TAPROOT_VERSION, DISCOURAGE_OP_SUCCESS | `verifyWitnessProgram` (unknown program versions, leaf versions, `OP_SUCCESS`) | Assumed clear (`wpWitnessCall`) | An accept-only `verifyWitnessProgram` outcome (an error with no rule failure) and its join. |
+| WITNESS without P2SH | `NewEngine` rejects it (`ErrInvalidFlags`) after building the scripts | Assumed absent (`hwb`) | `wpNewEngine`'s prefix to that check with the weak post `err ≠ nil`, as for CLEANSTACK. |
+
+Every bit but MINIMALDATA enters the loop through `StageRel.policy`, so
+lifting any of them to the top level also needs the loop's policy predicate
+generalised (or another `Exec.*` copy); the cheapest next steps are the
+NewEngine-only bits (SIGPUSHONLY, WITNESS without P2SH) and the one-handler
+bits (DISCOURAGE_UPGRADABLE_NOPS, MINIMALIF).

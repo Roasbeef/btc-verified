@@ -875,3 +875,19 @@ only when `verifyScript` accepts; `…_scriptCheck` likewise;
 **Open.** Which spends btcd rejects with the bit set beyond the rule's
 rejections (needs a Lean model of MINIMALDATA); the other policy bits (flag
 table in the loop README).
+
+## 2026-11-30 — Flag words beyond `PolicyOff`
+
+**Survey.** The Lean rule models every btcd policy bit as off; each bit only
+adds failures in btcd. The fork's `blockchain` package sets no policy bit
+(P2SH, DERSIG, CLTV, CSV, WITNESS with STRICTMULTISIG, TAPROOT). The status
+of each bit and of WITNESS without P2SH, and what lifting it needs, is the
+flag table in `Txscript/Engine/Loop/README.md`.
+
+**Proved.** `Setup.wpNewEngine_cleanStack_invalid`: with CLEANSTACK set and
+P2SH and WITNESS clear, `NewEngine` returns a non-`nil` error (it rejects
+the word before reading the scripts).
+
+**Open.** WITNESS without P2SH (rejected only after the scripts are built),
+SIGPUSHONLY, and the handler-level bits; every bit but MINIMALDATA also needs
+the loop's policy field generalised.

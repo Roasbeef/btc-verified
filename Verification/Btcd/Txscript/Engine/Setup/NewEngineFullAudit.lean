@@ -1,4 +1,5 @@
 import Txscript.Engine.Setup.NewEngineFull
+import Txscript.Engine.Setup.NewEngineInvalidFlags
 import Lean
 
 /-!
@@ -31,7 +32,8 @@ run_cmd do
       ``Perennial.TxscriptEngine.Setup.recordedProgram_rule,
       ``Perennial.TxscriptEngine.Setup.scriptCheck_eq_false_of_error,
       ``Perennial.TxscriptEngine.Setup.ownWitnessFields_open,
-      ``Perennial.TxscriptEngine.Setup.wpNewEngine] do
+      ``Perennial.TxscriptEngine.Setup.wpNewEngine,
+      ``Perennial.TxscriptEngine.Setup.wpNewEngine_cleanStack_invalid] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax =>
       !allowed.contains ax && !(ax.toString.splitOn "_native.bv_decide.ax").length > 1

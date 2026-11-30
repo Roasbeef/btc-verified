@@ -265,3 +265,24 @@ contracts), and the globals of
 Why it matters: this is the step that picks the witness script, its stack,
 signature version, budget, annex and tapleaf hash; with it, the engine's
 witness spends reduce to the rule's `executeWitnessScript`.
+
+## `NewEngine` on flag words it rejects outright
+
+`NewEngineInvalidFlags.lean`. btcd's `NewEngine` returns `ErrInvalidFlags`
+before reading either script when CLEANSTACK is set and both P2SH and
+WITNESS are clear. The Lean rule has no CLEANSTACK flag, so on these words
+btcd rejects every spend and accepts only what the rule accepts, trivially.
+
+Checked claims:
+
+* `wpNewEngine_cleanStack_invalid`: under the caller facts of `wpNewEngine`,
+  with CLEANSTACK set and P2SH and WITNESS clear, `NewEngine` returns a
+  non-`nil` error. The proof follows `wpNewEngine` to the check (the
+  input-index and empty-scripts checks, which also return errors).
+
+Not proved: the same for WITNESS without P2SH, which `NewEngine` rejects only
+after building the scripts (see the flag table in
+[`../Loop/README.md`](../Loop/README.md#flag-words-beyond-policyoff)).
+
+Why it matters: these flag words are out of the theorems' assumptions; this
+shows btcd accepts nothing under them.
