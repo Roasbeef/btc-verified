@@ -145,13 +145,19 @@ noncomputable def LoopState (P : SpendParams) (sc : SpendContext) (vm tbl : Loc)
     ownEngine (tokenizerRep GF) (extrasRep GF sc) vm F ctx s ∗ ownLoopRes P vm tbl stage F BL ∗
     ⌜LoopFacts P stage F ctx s BL stInit wInit⌝)
 
+/-- What `CheckErrorCondition(true)` reads, with the verdict its decision
+gives (module header). -/
+noncomputable def ownDone (P : SpendParams) (vm : Loc) : IProp GF :=
+  iprop(∃ (m : EngineMode) (scr : GoSlice) (must : Bool) (st : List (List UInt8)),
+    ownMode vm m ∗ structFieldRef txscript.v2.Engine go!"scripts" vm ↦ scr ∗ ownMust m must ∗
+    ownDStack vm m st ∗
+    ⌜P.verdict = checkErrorB m scr.len must true st ∧ st.length < 2 ^ 31⌝)
+
 /-- **What `Step` leaves at the end of a script** (module header). -/
 noncomputable def EndPost (P : SpendParams) (sc : SpendContext) (vm tbl : Loc) (done : Bool)
     (err : GoInterface) : IProp GF :=
   iprop(⌜err ≠ interface.nil ∧ P.verdict = false⌝ ∨
-    (⌜done = true ∧ err = interface.nil⌝ ∗ ∃ m j ex s, ownEngineAt sc vm m j ex s ∗
-      ⌜P.verdict = checkErrorB m ex.sig.scripts.len ex.mustSucceed true s.stack ∧
-        s.stack.length < 2 ^ 31⌝) ∨
+    (⌜done = true ∧ err = interface.nil⌝ ∗ ownDone P vm) ∨
     (⌜done = false ∧ err = interface.nil⌝ ∗ LoopState P sc vm tbl))
 
 end

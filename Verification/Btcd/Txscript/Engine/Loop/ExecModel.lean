@@ -102,6 +102,10 @@ structure NewEngineChecks (flags : Flags) (sig pk : List UInt8) (witness : List 
   sigSize : sig.length ≤ 10000
   /-- The scriptPubKey is within 10,000 bytes. -/
   pkSize : pk.length ≤ 10000
+  /-- The scriptSig parses. -/
+  sigParses : (Token.tokenize sig).isSome = true
+  /-- The scriptPubKey parses. -/
+  pkParses : (Token.tokenize pk).isSome = true
   /-- The P2SH bit. -/
   bip16Eq : bip16 = (flags.p2sh && isPayToScriptHash pk)
   /-- Under BIP16 the scriptSig is push-only. -/
