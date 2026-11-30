@@ -16,8 +16,9 @@ import Txscript.Engine.Loop.ExecWitnessStep
   `SpendKinds P` is what the witness theorems assume of the spend itself:
   with the spend context's index below `2 ^ 63`, a version 0 program has some
   input counting as version 0 for the hash cache, an unwrapped 32-byte
-  version 1 program some input counting as version 1, the witness has at
-  most 1,000 items and its Go size is below `2 ^ 31 - 50`.
+  version 1 program some input counting as version 1, a version 0 program's
+  witness has at most 1,000 items, and the witness's Go size is below
+  `2 ^ 31 - 50`.
 
   Checked claims:
   * `refines_step_mid_any`, `refines_step_loop_any`, `wpExecuteLoop_any`,
@@ -53,8 +54,8 @@ structure SpendKinds [GooseExts] (P : SpendParams) : Prop where
   /-- An unwrapped 32-byte version 1 program: some input counts as version 1. -/
   v1 : ∀ v p, P.wp = some (v, p) → W64 (v : Int) = W64 1 → p.length = 32 → P.bip16 = false →
     TxscriptSighash.hasV1Inputs P.sc.tx.body P.sc.spentOutputs = true
-  /-- At most 1,000 witness items. -/
-  items : P.witness.length ≤ 1000
+  /-- A version 0 program has at most 1,000 witness items. -/
+  items : ∀ p, P.wp = some (0, p) → P.witness.length ≤ 1000
   /-- The witness's Go size is below `2 ^ 31 - 50`. -/
   size : Setup.goWitnessSize P.witness + 50 < 2 ^ 31
 

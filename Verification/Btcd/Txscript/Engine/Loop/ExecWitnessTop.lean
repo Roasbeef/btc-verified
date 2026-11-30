@@ -23,16 +23,29 @@ import Txscript.Engine.Loop.ExecWitnessLoop
     checks);
   * the globals `verifyWitnessProgram` reads (`Setup.ownWitnessGlobals`);
   * the caller facts of `wpNewEngine`;
-  * a recorded witness program reads as true (`castToBool`);
+  * a recorded program of version 0, or of version 1 with 32 bytes outside
+    P2SH, reads as true (`castToBool`); every other recorded program is
+    checked by the engine itself;
   * with a recorded program, the hash cache is passed or every previous
     output resolves through the fetcher, and the signed input's resolves;
-  * `SpendKinds` of the spend (`ExecWitnessLoop.lean`).
+  * `SpendKinds` of the spend (`ExecWitnessLoop.lean`). In the `scriptCheck`
+    corollary its version 0 and version 1 parts are derived from the
+    scriptPubKey being the coin's script and an outpoint that is not
+    coinbase-shaped (`kinds_of_coin`); the index bound holds of every
+    index; the witness bounds stay assumptions.
 
   `ready_of_frame` derives the stage facts' readiness from `NewEngineFrame`
   and the resolution assumption.
 
   Checked claims:
   * `ready_of_frame`: the statement above.
+  * `any_zip_of_getElem`, `spendsTaproot_false`, `spendsTaproot_v1`,
+    `recordedProgram_cases`, `recordedProgram_wp`: the steps of
+    `kinds_of_coin`.
+  * `kinds_of_coin`: for a scriptPubKey that is the coin's script and an
+    outpoint that is not coinbase-shaped, a version 0 program has some input
+    counting as version 0, an unwrapped 32-byte version 1 program some input
+    counting as version 1.
   * `newEngine_execute_any`, `newEngine_execute_any_scriptCheck`: the
     statements above.
 -/
@@ -88,6 +101,194 @@ theorem ready_of_frame [GooseExts] {flags : BitVec 32} {sc : SpendContext}
     rw [hk] at hpo
     rw [hpo, Setup.expectedEntries_signed (Setup.recordedProgram flags sig (toU8 pkBytes)
       (!(sc.tx.inputWitness sc.index).isEmpty)) _ _ _ _ _ hwn hinp, ho']
+
+/-- An input of the body paired with its spent output satisfying `f` makes
+`f` hold of some pair. -/
+theorem any_zip_of_getElem {body : _root_.BtcVerified.TxBody}
+    {spent : List _root_.BtcVerified.TxOut} {k : Nat} {inp : _root_.BtcVerified.TxIn}
+    {o : _root_.BtcVerified.TxOut}
+    {f : _root_.BtcVerified.TxIn × _root_.BtcVerified.TxOut → Bool}
+    (hi : body.inputs.val[k]? = some inp) (ho : spent[k]? = some o) (hf : f (inp, o) = true) :
+    (body.inputs.val.zip spent).any f = true :=
+  List.any_eq_true.mpr ⟨(inp, o), List.mem_iff_getElem?.mpr ⟨k, by
+    simp [List.getElem?_zip_eq_some, hi, ho]⟩, hf⟩
+
+/-- An output whose script does not start with `OP_1` is not a P2TR
+program. -/
+theorem spendsTaproot_false [GooseExts] {o : _root_.BtcVerified.TxOut} {b : UInt8}
+    {rest : List UInt8} (hs : o.scriptPubKey.code.val = b :: rest) (hb : b ≠ 0x51) :
+    TxscriptSighash.spendsTaproot o = false := by
+  unfold TxscriptSighash.spendsTaproot TxscriptSighash.isP2TRProgram
+  rw [hs]
+  simp only [TxscriptCrypto.ofU8, List.map_cons, List.getElem?_cons_zero, Bool.and_eq_false_iff]
+  left; right
+  simp only [beq_eq_false_iff_ne, ne_eq, Option.some.injEq]
+  exact fun h => hb (UInt8.toBitVec_inj.mp h)
+
+/-- An output whose script is an unwrapped 32-byte version 1 program is a
+P2TR program. -/
+theorem spendsTaproot_v1 [GooseExts] {o : _root_.BtcVerified.TxOut} {p : List UInt8}
+    (hw : _root_.BtcVerified.Script.witnessProgram? o.scriptPubKey.code.val = some (1, p))
+    (hl : p.length = 32) : TxscriptSighash.spendsTaproot o = true := by
+  unfold TxscriptSighash.spendsTaproot TxscriptSighash.isP2TRProgram
+  generalize o.scriptPubKey.code.val = s at hw ⊢
+  unfold _root_.BtcVerified.Script.witnessProgram? at hw
+  rcases s with _ | ⟨op, _ | ⟨size, program⟩⟩
+  · cases hw
+  · cases hw
+  simp only at hw
+  split at hw
+  · rename_i hc
+    simp only [Option.some.injEq, Prod.mk.injEq] at hw
+    obtain ⟨hv, rfl⟩ := hw
+    obtain ⟨-, -, hop, hsize⟩ := hc
+    simp only [List.length_cons] at hsize
+    have hop1 : op = 0x51 := by
+      split at hv
+      · omega
+      · rcases hop with h0 | h0
+        · contradiction
+        · apply UInt8.toNat_inj.mp; simp; omega
+    have hs : size = 0x20 := by
+      apply UInt8.toNat_inj.mp; simp; omega
+    subst hop1 hs
+    simp [TxscriptCrypto.ofU8, hl]
+  · cases hw
+
+/-- The two shapes of a recorded program: the scriptPubKey's own, or under
+the P2SH bit (the P2SH flag and a P2SH scriptPubKey). -/
+theorem recordedProgram_cases {w : BitVec 32} {sig pk : List UInt8} {hw : Bool} {v : Nat}
+    {p : List UInt8} (h : Setup.recordedProgram w sig pk hw = some (v, p)) :
+    _root_.BtcVerified.Script.witnessProgram? pk = some (v, p) ∨
+      (hasFlagBit w flagBip16 && _root_.BtcVerified.Script.isPayToScriptHash pk) = true := by
+  unfold Setup.recordedProgram at h
+  split at h
+  · rename_i hW
+    split at h
+    · rename_i o ho
+      subst h
+      rcases Setup.recordedProgram_eq_rule (flags := flagsOf w) hW ho with ⟨h1, -⟩ | ⟨-, h2, h3, -⟩
+      · exact Or.inl h1
+      · right; simp only [Bool.and_eq_true]; exact ⟨h2, h3⟩
+    · cases h
+  · cases h
+
+/-- A recorded program is the witness program of some script. -/
+theorem recordedProgram_wp {w : BitVec 32} {sig pk : List UInt8} {hw : Bool} {v : Nat}
+    {p : List UInt8} (h : Setup.recordedProgram w sig pk hw = some (v, p)) :
+    ∃ s, _root_.BtcVerified.Script.witnessProgram? s = some (v, p) := by
+  unfold Setup.recordedProgram at h
+  split at h
+  · split at h
+    · rename_i o ho
+      subst h
+      unfold Setup.buildOutcome at ho
+      cases hpk : _root_.BtcVerified.Script.witnessProgram? pk with
+      | some info =>
+        rw [hpk] at ho
+        simp only at ho
+        split at ho
+        · cases ho; exact ⟨pk, hpk⟩
+        · cases ho
+      | none =>
+        rw [hpk] at ho
+        simp only at ho
+        split at ho
+        · rename_i redeem info hn
+          split at ho
+          · cases ho
+            split at hn
+            · cases hfd : Token.finalData sig with
+              | none => rw [hfd] at hn; cases hn
+              | some r =>
+                rw [hfd] at hn
+                simp only [Option.bind_some] at hn
+                cases hr : _root_.BtcVerified.Script.witnessProgram? r with
+                | none => rw [hr] at hn; cases hn
+                | some i =>
+                  rw [hr] at hn
+                  simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hn
+                  obtain ⟨rfl, rfl⟩ := hn
+                  exact ⟨r, hr⟩
+            · cases hn
+          · cases ho
+        · split at ho <;> cases ho
+    · cases h
+  · cases h
+
+/-- **The spend's kinds from the coin's script.** For the spend parameters
+of a scriptPubKey that is the signed input's spent output's script, whose
+outpoint is not coinbase-shaped: a version 0 program has some input counting
+as version 0, and an unwrapped 32-byte version 1 program some input counting
+as version 1. -/
+theorem kinds_of_coin [GooseExts] (flags : BitVec 32) (sc : SpendContext) (sig : List UInt8)
+    (inp : _root_.BtcVerified.TxIn) (o : _root_.BtcVerified.TxOut)
+    (hinp : sc.tx.body.inputs.val[sc.index]? = some inp)
+    (ho : sc.spentOutputs[sc.index]? = some o)
+    (hnn : TxscriptSighash.isNullOutPoint inp.prevout = false) :
+    (∀ v p, (spendParamsOf flags sc sig o.scriptPubKey.code.val).wp = some (v, p) →
+      W64 (v : Int) = W64 0 →
+      TxscriptSighash.hasV0Inputs sc.tx.body sc.spentOutputs = true) ∧
+    (∀ v p, (spendParamsOf flags sc sig o.scriptPubKey.code.val).wp = some (v, p) →
+      W64 (v : Int) = W64 1 → p.length = 32 →
+      (spendParamsOf flags sc sig o.scriptPubKey.code.val).bip16 = false →
+      TxscriptSighash.hasV1Inputs sc.tx.body sc.spentOutputs = true) := by
+  refine ⟨fun v p hw h0 => ?_, fun v p hw h1 hl hb => ?_⟩
+  · have hv16 : v ≤ 16 := by
+      obtain ⟨_, hs⟩ := recordedProgram_wp hw
+      exact version_le_of_witnessProgram? hs
+    have hv0 : v = 0 := by
+      have := toNat_W64_small v hv16
+      rw [h0] at this
+      exact this.symm
+    subst hv0
+    refine any_zip_of_getElem hinp ho ?_
+    simp only [TxscriptSighash.countsAsV0, Bool.or_eq_true, Bool.not_eq_true']
+    right
+    rcases recordedProgram_cases hw with h | h
+    · unfold _root_.BtcVerified.Script.witnessProgram? at h
+      generalize hs : o.scriptPubKey.code.val = s at h
+      rcases s with _ | ⟨op, _ | ⟨size, program⟩⟩
+      · cases h
+      · cases h
+      simp only at h
+      split at h
+      · rename_i hc
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        obtain ⟨hv, -⟩ := h
+        have hop : op = 0 := by
+          split at hv
+          · assumption
+          · obtain ⟨-, -, hop, -⟩ := hc
+            rcases hop with h' | h'
+            · assumption
+            · omega
+        exact spendsTaproot_false hs (by rw [hop]; decide)
+      · cases h
+    · simp only [Bool.and_eq_true] at h
+      have h2 := h.2
+      unfold _root_.BtcVerified.Script.isPayToScriptHash at h2
+      generalize hs : o.scriptPubKey.code.val = s at h2
+      rcases s with _ | ⟨b, rest⟩
+      · simp at h2
+      · simp only [Bool.and_eq_true, beq_iff_eq, List.getElem?_cons_zero,
+          Option.some.injEq] at h2
+        exact spendsTaproot_false hs (by rw [h2.1.1.2]; decide)
+  · have hv16 : v ≤ 16 := by
+      obtain ⟨_, hs⟩ := recordedProgram_wp hw
+      exact version_le_of_witnessProgram? hs
+    have hv1 : v = 1 := by
+      have := toNat_W64_small v hv16
+      rw [h1] at this
+      exact this.symm
+    subst hv1
+    have hpk : _root_.BtcVerified.Script.witnessProgram? o.scriptPubKey.code.val = some (1, p) := by
+      rcases recordedProgram_cases hw with h | h
+      · exact h
+      · exact absurd h (by simpa [spendParamsOf] using hb)
+    refine any_zip_of_getElem hinp ho ?_
+    simp only [TxscriptSighash.countsAsV1, hnn, Bool.not_false, Bool.true_and]
+    exact spendsTaproot_v1 hpk hl
 
 section
 variable [GooseExts]
@@ -420,7 +621,8 @@ theorem newEngine_execute_any (H : ExecHyps GF)
 
 /-- **The `scriptCheck` corollary, for every spend.** With coins matching the inputs one for
 one, the spent outputs being the coins' outputs and the scriptPubKey being
-coin `i`'s, under the hypotheses of `newEngine_execute_any`: `NewEngine` either
+coin `i`'s, under the hypotheses of `newEngine_execute_any`, with `SpendKinds` derived
+from the coin (for an outpoint that is not coinbase-shaped): `NewEngine` either
 returns a non-`nil` error, and then `scriptCheck` fails input `i`; or returns
 `nil` and an engine on which `vm.Execute()` returns `nil` exactly when
 `scriptCheck` accepts input `i`. -/
@@ -448,9 +650,11 @@ theorem newEngine_execute_any_scriptCheck (H : ExecHyps GF)
     (hres : Setup.recordedProgram flags inp.scriptSig.code.val
         coin.output.scriptPubKey.code.val (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) ≠ none →
       (hashCache ≠ null ∨ Setup.AllResolve lookup tx) ∧ (lookup inp.prevout).isSome)
-    (hkinds : SpendKinds (spendParamsOf flags
-      ⟨coins.map _root_.BtcVerified.Coin.output, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val
-      coin.output.scriptPubKey.code.val)) :
+    (hnn : TxscriptSighash.isNullOutPoint inp.prevout = false)
+    (hitems : ∀ p, Setup.recordedProgram flags inp.scriptSig.code.val
+      coin.output.scriptPubKey.code.val (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) =
+        some (0, p) → (tx.inputWitness (sint.Z idx).toNat).length ≤ 1000)
+    (hsize : Setup.goWitnessSize (tx.inputWitness (sint.Z idx).toNat) + 50 < 2 ^ 31) :
     {{ (TxscriptSighash.ownMsgTx m tx ∗ pk ↦*□ ofU8 coin.output.scriptPubKey.code.val ∗
         Setup.ownWitnessGlobals tbl stagL stagB H.taproot H.deps H.tapDeps ∗
         Setup.FetcherSpec ii lookup ∗
@@ -470,11 +674,22 @@ theorem newEngine_execute_any_scriptCheck (H : ExecHyps GF)
   have hsc := _root_.BtcVerified.Script.scriptCheck_eq (flagsOf flags) hlen hinp hcoin
   have hpkU : toU8 (ofU8 coin.output.scriptPubKey.code.val) = coin.output.scriptPubKey.code.val :=
     TxscriptCrypto.toU8_ofU8 _
+  have hk : SpendKinds (spendParamsOf flags
+      ⟨coins.map _root_.BtcVerified.Coin.output, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val
+      coin.output.scriptPubKey.code.val) := by
+    obtain ⟨hv0, hv1⟩ := kinds_of_coin flags
+      ⟨coins.map _root_.BtcVerified.Coin.output, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val
+      inp coin.output hinp (by simp [hcoin]) hnn
+    refine ⟨?_, hv0, hv1, hitems, hsize⟩
+    change (sint.Z idx).toNat < 2 ^ 63
+    have h1 : sint.Z idx = idx.toInt := rfl
+    have h2 : idx.toInt < 2 ^ 63 := by simpa using BitVec.toInt_lt (x := idx)
+    omega
   iintro %Φ Hpre HΦ
   iapply (newEngine_execute_any H pk (ofU8 coin.output.scriptPubKey.code.val) m tbl stagL stagB
     tx idx flags sigCache hashCache amount ii lookup inp _ hspent hagree hpos hinp hsiglen hamount
     hpol hwb (by rw [hpkU]; exact hprog) (by rw [hpkU]; exact hres)
-    (by rw [hpkU]; exact hkinds)) $$ [$Hpre]
+    (by rw [hpkU]; exact hk)) $$ [$Hpre]
   inext
   iintro %vm %err Hpost
   iapply HΦ

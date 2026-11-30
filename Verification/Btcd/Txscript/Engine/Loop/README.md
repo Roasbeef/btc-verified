@@ -258,22 +258,29 @@ Checked claims:
   `wpExecute_any`: `Step`, `execute` and `Execute` for every spend, `Step` at
   the end of a script dispatching to `refines_step_end` or
   `refines_step_end_witness`.
+* `kinds_of_coin`: for a scriptPubKey that is the coin's script and an
+  outpoint that is not coinbase-shaped, the version 0 and version 1 parts of
+  `SpendKinds`.
 * `newEngine_execute_any`: for every spend (legacy, P2SH, native and nested
   P2WPKH and P2WSH, Taproot key and script path, witness versions without
   rules), `NewEngine` either returns an error and `verifyScript` fails, or
   returns an engine on which `Execute` returns `nil` exactly when
   `verifyScript` accepts; `newEngine_execute_any_scriptCheck`: the same
-  against `scriptCheck`.
+  against `scriptCheck`, with `SpendKinds` derived from the coin except the
+witness bounds.
 
 `newEngine_execute_any` assumes, besides the assumptions of
 `newEngine_execute` without the restriction to no recorded program: the
 globals `verifyWitnessProgram` reads (`Setup.ownWitnessGlobals`), a recorded
-program whose bytes read as true, with a recorded program a passed hash
+program of version 0, or of version 1 with 32 bytes outside P2SH, whose bytes
+read as true (the engine-order verdict, `goVerify`, checks a true top of the
+script that leaves the program, as the fork does for every other program),
+with a recorded program a passed hash
 cache or every previous output resolving through the fetcher, and the
 signed input's resolving, and `SpendKinds` (an input index below `2 ^ 63`,
 some input counting as version 0 for a version 0 program and as version 1
-for an unwrapped 32-byte version 1 program, at most 1,000 witness items, a
-witness Go size below `2 ^ 31 - 50`).
+for an unwrapped 32-byte version 1 program, at most 1,000 witness items for a
+version 0 program, a witness Go size below `2 ^ 31 - 50`).
 
 Why it matters: this is the fork's script check for one input agreeing with
 the Lean rule for every kind of spend the fork-choice stack validates.

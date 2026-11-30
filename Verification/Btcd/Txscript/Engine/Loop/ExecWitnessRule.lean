@@ -213,6 +213,23 @@ theorem outcome_ne_rejectStack {taproot : Bool} {v : Nat} {p : List UInt8} {b16 
     · rw [hp] at hc; cases hc
     · simp at hc; omega
 
+/-- A witness has at most as many items as its Go size. -/
+theorem length_le_goWitnessSize (wit : List (List UInt8)) :
+    wit.length ≤ Setup.goWitnessSize wit := by
+  unfold Setup.goWitnessSize
+  have : ∀ l : List (List UInt8),
+      l.length ≤ (l.map fun e => Setup.goVarIntSize e.length + e.length).sum := by
+    intro l
+    induction l with
+    | nil => simp
+    | cons e l ih =>
+      have : 1 ≤ Setup.goVarIntSize e.length := by
+        unfold Setup.goVarIntSize; split_ifs <;> omega
+      simp only [List.length_cons, List.map_cons, List.sum_cons]
+      omega
+  have := this wit
+  omega
+
 /-- On a program reading as false on its version push, a version other than 0
 outside the unwrapped 32-byte version 1 case gives `rejectStack`. -/
 theorem outcome_rejectStack_of_false {taproot : Bool} {v : Nat} {p : List UInt8} {b16 : Bool}
