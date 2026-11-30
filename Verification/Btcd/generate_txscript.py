@@ -50,7 +50,7 @@ sys.dont_write_bytecode = True
 from generate import PERENNIAL, run
 
 HERE = Path(__file__).resolve().parent
-FORK = "c0e786e26eafaf7897bcfcfb5ce833fa1981f99d"
+FORK = "bfb9708d51d12859e8c18e94652425336ce323b2"
 TXSCRIPT = "github.com/btcsuite/btcd/txscript/v2"
 SCRIPTCRYPTO = TXSCRIPT + "/internal/scriptcrypto"
 WIRE = "github.com/btcsuite/btcd/wire/v2"
@@ -58,7 +58,7 @@ CHAINHASH = "github.com/btcsuite/btcd/chainhash/v2"
 HEX = "encoding/hex"
 SPEND_PATH_FILES = ["engine.go", "opcode.go", "opcode_dispatch.go", "stack.go", "scriptnum.go",
                     "tokenizer.go", "script.go", "sigvalidate.go", "taproot_verify.go",
-                    "sighash.go", "hashcache.go", "error.go"]
+                    "sighash.go", "hashcache.go", "error.go", "findanddelete.go"]
 # The wire and chainhash declarations the spend path names (types, called
 # functions and methods).
 WIRE_DECLS = ["OutPoint", "TxIn", "TxOut", "TxWitness", "MsgTx", "MsgTx.SerializeNoWitness",
