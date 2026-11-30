@@ -14,15 +14,15 @@ import Txscript.Engine.Handler
     `Done()` and the last token read, and the three triples relating them to
     the Go methods (the tokenizer worker's `wpNext`, `wpDone`, `wpData` are
     of this shape for `ownTokenizer`);
-  * `openOp`: the tokenizer lends out its `op` field, pointing at an opcode
-    struct holding `lastByte`;
+  * `openOp`: after a `Next()` that read a token, the tokenizer lends out
+    its `op` field, pointing at an opcode struct holding `lastByte`;
   * `next_script`: `Next()` does not change the script;
   * `openOpcodeIdx`: the extras lend out `opcodeIdx`, taking back any value;
   * `ValidPC` and `checkValidPC`: under the engine invariant that the
     running script's index names a script, `checkValidPC()` returns nil.
 
-  This module states no theorem; the instantiation from the tokenizer proofs
-  and `NewEngine` is future work.
+  This module states no theorem; `StepRepProved.lean` instantiates it from
+  the tokenizer proofs and the concrete extras.
 -/
 
 namespace Perennial
@@ -64,13 +64,13 @@ structure StepRep (I : TokenizerRep GF) (X : ExtrasRep GF) where
       (App (Val (t @!! go.GoType.PointerType txscript.v2.ScriptTokenizer.ty @!! go!"Data"))
         (Val #()))
     {{ (d : GoSlice), RET #d; I.own t st ∗ d ↦*□ lastData st }}
-  /-- The tokenizer lends out its `op` field, which points at an opcode
-  struct holding the last token's byte. -/
-  openOp : ∀ (t : Loc) (st : I.State),
-    I.own t st ⊢ ∃ (opp : Loc) (name : GoString),
+  /-- After a `Next()` that read a token, the tokenizer lends out its `op`
+  field, which points at an opcode struct holding that token's byte. -/
+  openOp : ∀ (t : Loc) (st : I.State), (next st).1 = true →
+    I.own t (next st).2 ⊢ ∃ (opp : Loc) (name : GoString),
       structFieldRef txscript.v2.ScriptTokenizer go!"op" t ↦ opp ∗
-        ownOpcode opp (lastByte st) name ∗
-        (structFieldRef txscript.v2.ScriptTokenizer go!"op" t ↦ opp -∗ I.own t st)
+        ownOpcode opp (lastByte (next st).2) name ∗
+        (structFieldRef txscript.v2.ScriptTokenizer go!"op" t ↦ opp -∗ I.own t (next st).2)
   /-- `Next()` keeps the script. -/
   next_script : ∀ st : I.State, I.script (next st).2 = I.script st
   /-- The extras lend out `opcodeIdx` and take back any value. -/
