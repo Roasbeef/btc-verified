@@ -91,7 +91,8 @@ theorem wpFetchInputPrevOut (m : Loc) (tx : _root_.BtcVerified.Tx) (idx : w64)
   ihave %Hlen := ownSlice_len $$ Hins
   obtain ⟨hk', -⟩ := List.getElem?_eq_some_iff.mp hinp
   have hk : (sint.Z idx).toNat < ins.length := by omega
-  obtain ⟨p, hp⟩ : ∃ p, ins[(sint.Z idx).toNat]? = some p := ⟨_, List.getElem?_eq_getElem hk⟩
+  obtain ⟨p, hp⟩ : ∃ p, ins[(sint.Z idx).toNat]? = some p :=
+    ⟨_, List.getElem?_eq_getElem hk⟩
   obtain ⟨w, hw⟩ : ∃ w, tx.witnesses[(sint.Z idx).toNat]? = some w :=
     ⟨_, List.getElem?_eq_getElem (by rw [BtcVerified.Tx.length_witnesses]; exact hk')⟩
   ihave Hinp := BigSepL.bigSepL_lookup (Φ := fun _ x => (ownTxIn (GF := GF) x.1 x.2.1 x.2.2))

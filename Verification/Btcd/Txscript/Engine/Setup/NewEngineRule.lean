@@ -61,7 +61,8 @@ theorem eval_error_of_tokenize_none {flags : Flags} {sigVersion : SigVersion}
   unfold eval evalState
   split
   · exact ⟨_, rfl⟩
-  · obtain ⟨e, he⟩ := run_error_of_tokenize_none ⟨flags, sigVersion, checker, script⟩ script
+  · obtain ⟨e, he⟩ :=
+      run_error_of_tokenize_none ⟨flags, sigVersion, checker, script⟩ script
       (ExecState.initial stack validationWeight) h
     exact ⟨e, by rw [he]; rfl⟩
 
