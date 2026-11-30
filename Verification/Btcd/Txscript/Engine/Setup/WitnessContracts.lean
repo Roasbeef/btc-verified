@@ -6,12 +6,16 @@ import Txscript.Engine.Compare
   # What the witness-program triples assume
 
   `buildWitnessProgram` and `verifyWitnessProgram` call helpers of
-  `standard.go` and `scriptbuilder.go`, which the snapshot does not translate:
-  their names resolve to no body. Each is assumed here as a triple, stated
-  against the Lean transcription of its Go source in `WitnessParse.lean`
-  (fork commit `520cb47`), whose agreement with the Lean rule is proved
-  there. Nothing here is an `axiom`; every theorem that uses one takes it as
-  a hypothesis.
+  `standard.go` and `scriptbuilder.go`. Each is stated here as a triple,
+  against the Lean transcription of its Go source in `WitnessParse.lean`,
+  whose agreement with the Lean rule is proved there. Nothing here is an
+  `axiom`; every theorem that uses one takes it as a hypothesis.
+
+  The snapshot now translates the `standard.go` helpers (from fork commit
+  `c4632ee`), and `WitnessContractsProved.lean` proves every contract below
+  except `ScriptBuilderContract` from the translated bodies. The script
+  builder is not translated; `NewEngine` builds its canonical push with
+  `canonicalDataPushScript` instead (`CanonicalPush.lean`).
 
   * `IsScriptHashScriptContract`: `isScriptHashScript(s)` returns
     `goIsScriptHash` of the bytes.

@@ -19,16 +19,17 @@ import BtcVerified.Script.Taproot.ScriptPath
     `compareResult` is Perennial's `bytes.compareResult`, copied verbatim.
   * **The control-block constants.** `ControlBlockBaseSize`,
     `ControlBlockNodeSize` and `ControlBlockMaxSize` are declared in
-    `taproot.go`, which the snapshot does not translate, so they are opaque
-    values there; the structure states the untyped integer constants
-    `33`, `32` and `4129` they denote (`33 + 32 * 128`).
+    `taproot.go`; the structure states the untyped integer constants `33`,
+    `32` and `4129` they denote (`33 + 32 * 128`). The snapshot translates
+    them from fork commit `c4632ee` on, and `ContractsProved.lean` proves
+    the three fields.
   * **`TapscriptLeafVersion`.** The named type (`uint8` underneath) is also
-    declared in `taproot.go`, so the snapshot leaves the type and its
-    underlying type opaque, and the translated bodies pass its values where
+    declared in `taproot.go`, and the translated bodies pass its values where
     a `byte` is expected and back without a conversion. The structure states
     that its values are bytes: an encoding `leafByte` with an inverse
     `leafOfByte`, under which a leaf version and its byte are the same Go
-    value.
+    value. The snapshot translates the type as `w8`, and
+    `ContractsProved.lean` proves the fields with the identity encoding.
   * **The two tweak errors.** `scriptcrypto.ErrTapTweakOutOfRange` and
     `ErrTapTweakInfinity` are `errors.New` values: interface values of one
     pointer type, holding two different pointers. The engine compares the
@@ -42,6 +43,8 @@ import BtcVerified.Script.Taproot.ScriptPath
   are.
 
   Checked claims:
+  * `TaprootVerifyContracts.leafByte_eq`: the encoding `leafByte` of any
+    instance of the structure is the identity on bytes.
   * `tapLeafHash_eq_taggedHashBytes`, `tapBranchHash_eq_taggedHashBytes`:
     the Lean leaf and ordered-pair branch hashes are the byte-tag tagged
     hashes under the UTF-8 bytes of `"TapLeaf"` and `"TapBranch"`.
@@ -106,9 +109,8 @@ def TweakErrorShape [GooseExts] [GoGlobalContext] (tweakError infinityError : Go
     infinityError = interface.mkOk (go.GoType.PointerType T) #l₂
 
 /-- The hypotheses of the Taproot commitment triples: `bytes.Compare`'s
-contract, the values of the three control-block constants the snapshot leaves
-opaque, the byte encoding of the opaque `TapscriptLeafVersion`, and the shape
-of the two tweak errors. -/
+contract, the values of the three control-block constants, the byte encoding
+of `TapscriptLeafVersion`, and the shape of the two tweak errors. -/
 structure TaprootVerifyContracts [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
     {hlc : HasLC} (GF : BundledGFunctors) [HeapGS hlc GF] [go.Semantics] where
   /-- `bytes.Compare`. -/
@@ -138,6 +140,12 @@ structure TaprootVerifyContracts [GooseExts] [GooseSemantics] [GooseInterp] [GoG
 namespace TaprootVerifyContracts
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [HeapGS hlc GF] [go.Semantics]
+
+/-- The byte of a leaf version is the leaf version itself: a leaf version is a
+byte (`w8`), and `val_leaf` makes the two the same Go value. -/
+theorem leafByte_eq (T : TaprootVerifyContracts GF) (v : txscript.v2.TapscriptLeafVersion) :
+    T.leafByte v = v :=
+  (intoVal_eq_iff.mp (T.val_leaf v)).symm
 
 /-- A byte is the same Go value as its leaf version. -/
 theorem val_leafOfByte (T : TaprootVerifyContracts GF) (b : w8) :

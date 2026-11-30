@@ -68,9 +68,6 @@ variable [wire.v2.TxWitness.TypeAssumptions]
 variable [wire.v2.TxIn.TypeAssumptions] [wire.v2.TxOut.TypeAssumptions]
 variable [wire.v2.MsgTx.TypeAssumptions] [io.Writer.TypeAssumptions]
 variable [txscript.v2.TapscriptLeafVersion.TypeAssumptions]
-variable [TypedPointsto (GF := GF) txscript.v2.TapscriptLeafVersion]
-variable [IntoValTypedUnderlying (GF := GF) txscript.v2.TapscriptLeafVersion
-  txscript.v2.TapscriptLeafVersion.underlying]
 
 /-- Given read access to the inclusion-proof and script slices and the
 initialized tag variables `chainhash.TagTapLeaf` and `TagTapBranch`, the
@@ -105,8 +102,6 @@ theorem wpTapscriptRootHash
   · iframe; isplitr
     · iexact HgL
     · iexact HtagL
-  rw [T.nodeSize]
-  wp_auto
   have hlenZ : sint.Z sp.len = (proof.length : Int) := by rw [Hlen.1]; word
   have hN : sint.Z (BitVec.sdiv sp.len (W64 32)) = ((proof.length / 32 : Nat) : Int) := by
     word

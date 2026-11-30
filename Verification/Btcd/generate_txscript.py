@@ -7,7 +7,8 @@ the Goose of the pinned Perennial checkout.
 
 Translated:
 * every top-level declaration of the spend-path files SPEND_PATH_FILES of
-  `txscript/`;
+  `txscript/`, and the declarations SPEND_PATH_DECLS of three more of its
+  files that the spend path calls or names;
 * every top-level declaration of `txscript/internal/scriptcrypto`, the
   cryptographic boundary;
 * the declarations of `wire/v2` and `chainhash/v2` that the spend path names.
@@ -50,7 +51,7 @@ sys.dont_write_bytecode = True
 from generate import PERENNIAL, run
 
 HERE = Path(__file__).resolve().parent
-FORK = "520cb477685bf2a9351eea8c146d041974e1b767"
+FORK = "c4632ee617a04899dd4bcbcbf2cca8d523dbf2e1"
 TXSCRIPT = "github.com/btcsuite/btcd/txscript/v2"
 SCRIPTCRYPTO = TXSCRIPT + "/internal/scriptcrypto"
 WIRE = "github.com/btcsuite/btcd/wire/v2"
@@ -59,6 +60,21 @@ HEX = "encoding/hex"
 SPEND_PATH_FILES = ["engine.go", "opcode.go", "opcode_dispatch.go", "stack.go", "scriptnum.go",
                     "tokenizer.go", "script.go", "sigvalidate.go", "taproot_verify.go",
                     "sighash.go", "hashcache.go", "error.go", "findanddelete.go"]
+# The declarations of other txscript files that the spend path calls or
+# names, with their callees: the script-template tests of `standard.go` and
+# its fixed P2PKH template, the witness-program lengths of `pkscript.go`, and
+# the leaf-version type and control-block sizes of `taproot.go`. The rest of
+# those files (address, policy and signing code) is not translated.
+SPEND_PATH_DECLS = {
+    "standard.go": ["extractScriptHash", "isScriptHashScript", "extractWitnessPubKeyHash",
+                    "isWitnessPubKeyHashScript", "extractWitnessV1KeyBytes",
+                    "isWitnessTaprootScript", "extractWitnessProgramInfo",
+                    "isWitnessProgramScript", "isAnnexedWitness", "extractAnnex",
+                    "payToPubKeyHashScript"],
+    "pkscript.go": ["witnessV0PubKeyHashLen", "witnessV1TaprootLen"],
+    "taproot.go": ["TapscriptLeafVersion", "BaseLeafVersion", "ControlBlockBaseSize",
+                   "ControlBlockNodeSize", "ControlBlockMaxNodeCount", "ControlBlockMaxSize"],
+}
 # The wire and chainhash declarations the spend path names (types, called
 # functions and methods).
 WIRE_DECLS = ["OutPoint", "TxIn", "TxOut", "TxWitness", "MsgTx", "MsgTx.SerializeNoWitness",
@@ -75,7 +91,8 @@ TRANSLATED = [("Hex", HEX), ("Chainhash", CHAINHASH), ("Wire", WIRE),
 DEPENDENCIES = ["Hex", "Chainhash", "Wire", "Scriptcrypto"]
 # Perennial has no model of encoding/hex; the spend path's debug printers name these.
 HEX_DECLS = ["Dump", "EncodeToString"]
-BODY_MODULES = {f: "".join(w.capitalize() for w in f[:-3].split("_")) for f in SPEND_PATH_FILES}
+BODY_MODULES = {f: "".join(w.capitalize() for w in f[:-3].split("_"))
+                for f in SPEND_PATH_FILES + list(SPEND_PATH_DECLS)}
 
 # Paragraphs retained from Goose's proofgen output: the points-to and typed-value
 # instances for the structs the proofs allocate.
@@ -254,6 +271,11 @@ def main():
         module = work / "txscript"
         run(["go", "mod", "verify"], module, env)
         spend = json.loads(run([str(declnames), *SPEND_PATH_FILES], module, env))
+        for path, names in SPEND_PATH_DECLS.items():
+            missing = set(names) - set(json.loads(run([str(declnames), path], module, env)))
+            if missing:
+                raise SystemExit(f"{path} does not declare " + ", ".join(sorted(missing)))
+            spend = sorted(set(spend) | set(names))
         crypto = json.loads(run([str(declnames), *SCRIPTCRYPTO_FILES], module, env))
         config = work / "config"
         for package, names in [(TXSCRIPT, spend), (SCRIPTCRYPTO, crypto), (WIRE, WIRE_DECLS),

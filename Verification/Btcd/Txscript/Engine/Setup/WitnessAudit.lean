@@ -2,6 +2,7 @@ import Txscript.Engine.Setup.WitnessRule
 import Txscript.Engine.Setup.WitnessFetch
 import Txscript.Engine.Setup.WitnessStack
 import Txscript.Engine.Setup.WitnessKeySpend
+import Txscript.Engine.Setup.WitnessContractsProved
 import Lean
 
 /-!
@@ -13,7 +14,8 @@ import Lean
   `Quot.sound`, plus the natively checked `bv_decide` certificates that the
   repository's `Codec` laws record. The contracts of `WitnessContracts.lean`
   and the other assumed Go behaviour are hypotheses of the theorems, never
-  axioms.
+  axioms; it also checks the proofs of those contracts from the translated
+  bodies (`WitnessContractsProved.lean`, `CanonicalPush.lean`).
 -/
 
 open Lean Elab Command in
@@ -64,7 +66,27 @@ run_cmd do
       ``Perennial.TxscriptEngine.Setup.keySpendVerdict_eq,
       ``Perennial.TxscriptEngine.Setup.ownWitness_items,
       ``Perennial.TxscriptEngine.Setup.ownMsgTx_witness,
-      ``Perennial.TxscriptEngine.Setup.wpVerifyTaprootKeySpend] do
+      ``Perennial.TxscriptEngine.Setup.wpVerifyTaprootKeySpend,
+      ``Perennial.TxscriptEngine.Setup.toBitVec_ofNat,
+      ``Perennial.TxscriptEngine.Setup.wpCanonicalDataPushScript,
+      ``Perennial.TxscriptEngine.Setup.toU8_getElem?,
+      ``Perennial.TxscriptEngine.Setup.ofBitVec_eq_iff,
+      ``Perennial.TxscriptEngine.Setup.slice_ne_nil,
+      ``Perennial.TxscriptEngine.Setup.wpExtractScriptHash,
+      ``Perennial.TxscriptEngine.Setup.wpExtractWitnessPubKeyHash,
+      ``Perennial.TxscriptEngine.Setup.wpExtractWitnessV1KeyBytes,
+      ``Perennial.TxscriptEngine.Setup.isScriptHashScriptContract_holds,
+      ``Perennial.TxscriptEngine.Setup.isWitnessPubKeyHashScriptContract_holds,
+      ``Perennial.TxscriptEngine.Setup.isWitnessTaprootScriptContract_holds,
+      ``Perennial.TxscriptEngine.Setup.extractWitnessPubKeyHashContract_holds,
+      ``Perennial.TxscriptEngine.Setup.wpIsSmallInt,
+      ``Perennial.TxscriptEngine.Setup.wpAsSmallIntSmall,
+      ``Perennial.TxscriptEngine.Setup.wpExtractWitnessProgramInfoBody,
+      ``Perennial.TxscriptEngine.Setup.isWitnessProgramScriptContract_holds,
+      ``Perennial.TxscriptEngine.Setup.extractWitnessProgramInfoContract_holds,
+      ``Perennial.TxscriptEngine.Setup.payToPubKeyHashScriptContract_holds,
+      ``Perennial.TxscriptEngine.Setup.isAnnexedWitnessContract_holds,
+      ``Perennial.TxscriptEngine.Setup.extractAnnexContract_holds] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax =>
       !allowed.contains ax && !(ax.toString.splitOn "_native.bv_decide.ax").length > 1

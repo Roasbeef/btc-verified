@@ -39,9 +39,6 @@ variable [wire.v2.TxWitness.TypeAssumptions]
 variable [wire.v2.TxIn.TypeAssumptions] [wire.v2.TxOut.TypeAssumptions]
 variable [wire.v2.MsgTx.TypeAssumptions] [io.Writer.TypeAssumptions]
 variable [txscript.v2.TapscriptLeafVersion.TypeAssumptions]
-variable [TypedPointsto (GF := GF) txscript.v2.TapscriptLeafVersion]
-variable [IntoValTypedUnderlying (GF := GF) txscript.v2.TapscriptLeafVersion
-  txscript.v2.TapscriptLeafVersion.underlying]
 
 /-- Given read access to a script slice and the initialized package variable
 `chainhash.TagTapLeaf` holding the bytes of `"TapLeaf"`, the translated

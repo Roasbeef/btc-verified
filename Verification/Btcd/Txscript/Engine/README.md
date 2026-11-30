@@ -2,7 +2,7 @@
 
 This directory relates the fork's `Engine` (Goose snapshot of
 `txscript/engine.go`, `opcode.go`, `opcode_dispatch.go` at fork commit
-`520cb47`) to the Lean interpreter (`BtcVerified/Script/Interpreter/`). It
+`c4632ee`) to the Lean interpreter (`BtcVerified/Script/Interpreter/`). It
 fixes the contract every handler proof codes against, `ownEngine`, and the
 statement every handler proves, `HandlerRefines`. 64 of the 69 handlers have a
 `refines_opcode…` theorem against the rule (count: the distinct

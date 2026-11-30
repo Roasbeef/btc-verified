@@ -104,7 +104,7 @@ theorem refines_step (R : StepRep I X) {pre : StepPre I X}
   wp_apply R.wpNext (tokenizerRef vm) F.tok $$ [$Ht] as Ht
   rw [hnext]
   wp_auto
-  icases R.openOp (tokenizerRef vm) (R.next F.tok).2 $$ Ht with ⟨%opp, %name, Hopf, #Hop, Ht⟩
+  icases R.openOp (tokenizerRef vm) F.tok hnext $$ Ht with ⟨%opp, %name, Hopf, #Hop, Ht⟩
   wp_auto
   ispecialize Ht $$ Hopf
   wp_apply R.wpData (tokenizerRef vm) (R.next F.tok).2 $$ [$Ht] as %dsl ⟨Ht, #Hd⟩
