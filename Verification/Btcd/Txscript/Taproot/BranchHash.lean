@@ -86,7 +86,7 @@ theorem wpTapBranchHash
     · iframe; iexact Htag
     rw [List.replicate_zero, List.nil_append, toU8_ofU8, toU8_append,
       ← tapBranchHash_eq_taggedHashBytes]
-    simp only [Bool.false_eq_true, ite_false, ite_true]
+    simp only [Bool.false_eq_true, ite_false]
     iapply HΦ
     iframe
   · rw [decide_eq_false (fun h => by rw [hcmp.1 h] at hb; cases hb)]
@@ -106,7 +106,7 @@ theorem wpTapBranchHash
     · iframe; iexact Htag
     rw [List.replicate_zero, List.nil_append, toU8_ofU8, toU8_append,
       ← tapBranchHash_eq_taggedHashBytes]
-    simp only [Bool.false_eq_true, ite_false, ite_true]
+    simp only [ite_true]
     iapply HΦ
     iframe
 
