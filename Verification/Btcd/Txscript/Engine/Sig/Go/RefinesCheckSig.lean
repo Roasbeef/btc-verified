@@ -85,6 +85,24 @@ theorem checkSig_legacy_frame (ops : SigOps) (env : SigEnv) (s s' : ExecState)
       · cases h; rfl
       · obtain ⟨b, rfl⟩ := finishCheckSig_ok ops env sig v _ s' h; rfl
 
+/-- In a legacy script, a successful `OP_CHECKSIG` model run shortens the
+data stack (two items popped, one pushed). -/
+theorem checkSig_legacy_len (ops : SigOps) (env : SigEnv) (s s' : ExecState)
+    (ht : env.taprootActive = false) (h : checkSig ops env s = .ok s') :
+    s'.stack.length < s.stack.length := by
+  obtain ⟨st, a, c, o, p, cs, w⟩ := s
+  rcases st with _ | ⟨pk, _ | ⟨sig, rest⟩⟩ <;>
+    simp only [checkSig, popByteArray, bind, Except.bind, reduceCtorEq] at h
+  simp only [ht, Bool.not_false, Bool.true_and] at h
+  split_ifs at h
+  · split at h <;> cases h; simp [pushBool, pushByteArray]
+  · split at h
+    · cases h
+    · rename_i r hr
+      rcases selectVerifier_legacy ops env pk sig _ ht r hr with rfl | ⟨v, rfl⟩
+      · cases h; simp [pushBool, pushByteArray]
+      · obtain ⟨b, rfl⟩ := finishCheckSig_ok ops env sig v _ s' h; simp [pushBool, pushByteArray]
+
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
@@ -275,6 +293,173 @@ theorem refines_opcodeCheckSig_legacy
     · ipureintro; exact Hlcsv
     · ipureintro; exact Hrel
 
+
+/-- **`OP_CHECKSIGVERIFY` in legacy scripts.** `opcodeCheckSigVerify` refines
+the Lean rule on `0xad` under the same cover and precondition as
+`refines_opcodeCheckSig_legacy`. -/
+theorem refines_opcodeCheckSigVerify_legacy
+    [FuncUnfold txscript.v2.opcodeCheckSig [] txscript.v2.opcodeCheckSig.impl]
+    [FuncUnfold txscript.v2.opcodeCheckSigVerify [] txscript.v2.opcodeCheckSigVerify.impl]
+    [FuncUnfold txscript.v2.abstractVerify [] txscript.v2.abstractVerify.impl]
+    [FuncUnfold txscript.v2.asBool [] txscript.v2.asBool.impl]
+    [txscript.v2.opcode.TypeAssumptions]
+    (D : SigDeps GF) (C : ScriptCryptoContracts GF) (S : SigRep X) :
+    SigHandlerRefines I X (LegacySigCover I S) (CodeSepInScript I S)
+      txscript.v2.opcodeCheckSigVerify (· = W8 0xad) := by
+  intro vm opp dataSl F ctx s value name data hcov hcs hv hpre
+  subst hv
+  have hexecuting := runOpcode_of_not_conditional hpre.reachable (by decide)
+  rw [runOpcode_of_executing hexecuting,
+    show Opcode.ofByte (UInt8.ofBitVec (W8 0xad)) = .checkSig true by decide]
+  simp only [execute]
+  wp_start as ⟨Heng, #Hop, #Hdata⟩
+  unfold ownEngine
+  icases Heng with ⟨Hm, Hd, Ha, Hc, Hn, Hcs, Hb, Ht, Hx, %Hrel⟩
+  icases S.view_own vm F.mode F.extra $$ Hx with ⟨Hx, #Hview⟩
+  icases S.view_tx vm F.mode F.extra $$ Hx with ⟨Hx, #Htx, #Hpo⟩
+  have hlink := S.view_link F.mode F.extra ctx.checker Hrel.checker
+  obtain ⟨sc, annex, leaf, hsl, hscTx, -, -, hidxv, hidxlt, -, -⟩ := hlink
+  ihave %Hlt := ownMsgTx_inputs_lt _ (S.tx F.extra) $$ Htx
+  have hidxZ : sint.Z (S.view F.extra).txIdx = (sc.index : Int) := by
+    rw [hidxv]; rw [hscTx] at hidxlt
+    have : sc.index < 2 ^ 63 := by omega
+    change (BitVec.ofNat 64 sc.index).toInt = _
+    rw [BitVec.toInt_eq_toNat_of_msb]
+    · simp; omega
+    · simp [BitVec.msb_eq_decide]; omega
+  unfold ownCodeSep
+  icases Hcs with ⟨⟨%lcs, Hlcs, %Hlcsv⟩, Htcs⟩
+  ihave #Hg := D.globals
+  wp_auto
+  wp_apply wpOpcodeCheckSigLegacy D C (SigOps.ofSpend sc annex leaf) vm opp dataSl F.mode s
+    (S.view F.extra) (S.tx F.extra) lcs hcov.taproot hcov.noWitness hcov.policy hcov.scriptIdx
+    Hlcsv hcs (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
+    (by have := hpre.small; omega) (fun _ => rfl) rfl (fun _ _ _ => rfl)
+    (fun code ht => by rw [hidxZ, ← hscTx]; rfl) $$ [$Hm $Hd $Hlcs]
+    as %err ⟨Hm, Hlcs, Hpost⟩
+  on_goal 1 => (isplitr; iexact Hview; isplitr; iexact Htx; iexact Hg)
+  have hagree := checkSig_agrees (SigOps.ofSpend sc annex leaf)
+    ⟨F.mode.flags, F.mode.dstackMinimal, true, false, false, toU8 (S.view F.extra).scriptBytes⟩
+    ctx s true hcov.policy Hrel.flags
+    (by rw [Hrel.sigVersion, sigVersion_legacy hcov.taproot hcov.noWitness]
+        exact ⟨rfl, rfl, rfl⟩)
+    hcov.script hsl
+  simp only [↓reduceIte, checkSigVerify, bind, Except.bind] at hagree
+  unfold ModelPost
+  revert hagree
+  generalize hres : checkSig (SigOps.ofSpend sc annex leaf)
+    ⟨F.mode.flags, F.mode.dstackMinimal, true, false, false, toU8 (S.view F.extra).scriptBytes⟩
+    s = res
+  intro hagree
+  rcases res with e | s'
+  · -- `OP_CHECKSIG` fails: so does the rule.
+    obtain ⟨e', he'⟩ : ∃ e', _root_.BtcVerified.Script.Interpreter.checkSig ctx true s =
+        .error e' := by
+      revert hagree
+      cases _root_.BtcVerified.Script.Interpreter.checkSig ctx true s with
+      | error e' => intro _; exact ⟨e', rfl⟩
+      | ok a => intro h; exact h.elim
+    dsimp only
+    icases Hpost with ⟨%Hne, %st, Hd⟩
+    cases err
+    all_goals first | exact absurd rfl Hne | skip
+    wp_auto
+    iapply HΦ
+    rw [he', handlerPost_error]
+    isplitr
+    · ipureintro; exact Hne
+    iexists { s with stack := st }
+    unfold ownEngine ownCodeSep
+    iframe
+    isplitr
+    · ipureintro; exact Hlcsv
+    · ipureintro; exact Hrel
+  · -- `OP_CHECKSIG` succeeds: `abstractVerify` pops its Boolean.
+    have hfr := checkSig_legacy_frame (SigOps.ofSpend sc annex leaf)
+      ⟨F.mode.flags, F.mode.dstackMinimal, true, false, false, toU8 (S.view F.extra).scriptBytes⟩
+      s s' rfl hres
+    dsimp only
+    icases Hpost with ⟨%Heq, Hd⟩
+    subst Heq
+    wp_auto
+    simp only [txscript.v2.ErrCheckSigVerify]
+    wp_apply wpAbstractVerify vm opp (W8 0xad) name F.mode.dstackMinimal (s'.stack.map ofU8)
+      _ (by
+        have := hpre.small
+        have := checkSig_legacy_len (SigOps.ofSpend sc annex leaf)
+          ⟨F.mode.flags, F.mode.dstackMinimal, true, false, false, toU8 (S.view F.extra).scriptBytes⟩
+          s s' rfl hres
+        simp only [List.length_map]; omega) $$ [$Hd] as %err2 Hpost2
+    on_goal 1 => iexact Hop
+    iapply HΦ
+    dsimp only at hagree
+    obtain ⟨st', a', c', o', p', cs', w'⟩ := s'
+    simp only [_root_.BtcVerified.Script.ExecState.mk.injEq] at hfr
+    obtain ⟨-, ha, hc, ho, hp, hcs', hw⟩ := hfr
+    subst ha hc ho hp hcs' hw
+    rcases st' with _ | ⟨x, rest⟩
+    · -- An empty stack after `OP_CHECKSIG` (unreachable): both fail.
+      obtain ⟨e', he'⟩ : ∃ e', _root_.BtcVerified.Script.Interpreter.checkSig ctx true s =
+          .error e' := by
+        revert hagree
+        cases _root_.BtcVerified.Script.Interpreter.checkSig ctx true s with
+        | error e' => intro _; exact ⟨e', rfl⟩
+        | ok a => intro h; exact h.elim
+      rw [he', handlerPost_error]
+      simp only [List.map_nil]
+      icases Hpost2 with ⟨%Hne, Hd⟩
+      isplitr
+      · ipureintro; exact Hne
+      iexists { s with stack := [] }
+      unfold ownEngine ownCodeSep
+      dsimp only
+      iframe
+      isplitl [Hd]
+      · iExactEq Hd; rfl
+      isplitr
+      · ipureintro; exact Hlcsv
+      · ipureintro; exact Hrel
+    · simp only [List.map_cons, TxscriptCrypto.toU8_ofU8]
+      icases Hpost2 with ⟨Herr2, Hd⟩
+      cases hb : _root_.BtcVerified.Script.castToBool x
+      · -- A false verdict: `ErrCheckSigVerify`.
+        simp only [Bool.false_eq_true, ↓reduceIte]
+        icases Herr2 with %Hne
+        obtain ⟨e', he'⟩ : ∃ e', _root_.BtcVerified.Script.Interpreter.checkSig ctx true s =
+            .error e' := by
+          revert hagree
+          simp only [abstractVerify, popBool, popByteArray, bind, Except.bind, hb, Bool.not_false,
+            ↓reduceIte]
+          cases _root_.BtcVerified.Script.Interpreter.checkSig ctx true s with
+          | error e' => intro _; exact ⟨e', rfl⟩
+          | ok a => intro h; exact h.elim
+        rw [he', handlerPost_error]
+        isplitr
+        · ipureintro; exact Hne
+        iexists { s with stack := rest }
+        unfold ownEngine ownCodeSep
+        iframe
+        isplitr
+        · ipureintro; exact Hlcsv
+        · ipureintro; exact Hrel
+      · simp only [↓reduceIte]
+        icases Herr2 with %Heq2
+        have hrule : _root_.BtcVerified.Script.Interpreter.checkSig ctx true s =
+            .ok { s with stack := rest } := by
+          revert hagree
+          simp only [abstractVerify, popBool, popByteArray, bind, Except.bind, hb, Bool.not_true,
+            Bool.false_eq_true, ↓reduceIte]
+          cases _root_.BtcVerified.Script.Interpreter.checkSig ctx true s with
+          | error e' => intro h; exact h.elim
+          | ok a => intro h; exact congrArg _ h.symm
+        rw [hrule, handlerPost_ok]
+        isplitr
+        · ipureintro; exact Heq2
+        unfold ownEngine ownCodeSep
+        iframe
+        isplitr
+        · ipureintro; exact Hlcsv
+        · ipureintro; exact Hrel
 end
 
 end Sig
