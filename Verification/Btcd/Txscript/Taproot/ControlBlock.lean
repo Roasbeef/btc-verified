@@ -146,9 +146,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [go.Semantics]
 variable [txscript.v2.TapscriptLeafVersion.TypeAssumptions]
-variable [TypedPointsto (GF := GF) txscript.v2.TapscriptLeafVersion]
-variable [IntoValTypedUnderlying (GF := GF) txscript.v2.TapscriptLeafVersion
-  txscript.v2.TapscriptLeafVersion.underlying]
 variable [txscript.v2.controlBlockFields.TypeAssumptions]
 variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
 
@@ -263,8 +260,6 @@ theorem wpParseControlBlockFields
   rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by decide, by rw [hl, c0]; omega⟩)]
   wp_apply (wp_load_slice_index sc (sint.Z (W64 0)) ctrl dq b0 (by decide)) $$ [Hc] as Hc
   · iframe Hc; ipureintro; rw [hctrl]; rfl
-  rw [← T.val_leafOfByte (b0 &&& W8 254)]
-  wp_auto
   rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by decide, by rw [hl, c0]; omega⟩)]
   wp_apply (wp_load_slice_index sc (sint.Z (W64 0)) ctrl dq b0 (by decide)) $$ [Hc] as Hc
   · iframe Hc; ipureintro; rw [hctrl]; rfl
@@ -329,7 +324,7 @@ theorem wpParseControlBlockFields
       isplitr
       · ipureintro
         refine ⟨rfl, ?_, ?_, ?_, ?_⟩
-        · rw [T.leafByte_leafOfByte, ofBitVec_and_fe]
+        · rw [T.leafByte_eq, ofBitVec_and_fe]
         · exact decide_and_one b0
         · rw [hdrop]
         · rw [List.length_drop]; omega

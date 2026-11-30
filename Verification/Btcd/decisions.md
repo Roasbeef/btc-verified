@@ -117,7 +117,7 @@ fixes ([D14](#d14--align-the-fork-with-the-bips-where-the-library-differs)):
 twelve commits ending at `f437783`, and Goose still translates the package
 with zero errors. Update, November 30: the fork is now seventeen commits
 ending at `bfb9708`; the later five follow BIP341, Bitcoin Core's lax DER
-parser and Core's `FindAndDelete`, and change the Go slice bounds to `int`. Update, November 30: the snapshot is now of `520cb47`, eighteen commits; the added commit makes the fork's `NewEngine` build the sighash cache when none is supplied. D3 stays in the register as the record of the
+parser and Core's `FindAndDelete`, and change the Go slice bounds to `int`. Update, November 30: the snapshot is now of `520cb47`, eighteen commits; the added commit makes the fork's `NewEngine` build the sighash cache when none is supplied. Update, November 30: the snapshot is now of `c4632ee`, twenty commits; the added two build the canonical push and the P2PKH template of the spend path directly and recognise witness programs byte by byte, so the `standard.go` and `taproot.go` declarations the spend path calls are translated with their bodies. D3 stays in the register as the record of the
 earlier choice. Consequence: results about the fork are not results about the
 release until the changes are upstreamed or the equivalence is proved. Revisit
 if a refactor cannot be kept behaviour-preserving. [Fork route](ScriptVM/README.md#the-fork-route)
