@@ -85,7 +85,7 @@ dependency package, `Base` (names, type descriptors, constants), one module of
 function bodies per Go file, and `Types` (structures and per-type
 assumptions); `TxscriptGoose.lean` is the umbrella. [Snapshot](TxscriptGoose.lean) · [Left out](TxscriptGoose/Dropped.txt)
 
-The snapshot is of the fork at `bfb9708`: about 26.3K lines, 238 txscript
+The snapshot is of the fork at `520cb47`: about 26.3K lines, 239 txscript
 function bodies and 19 modules, with 38 declarations dropped by the generator
 and listed in `Dropped.txt`. Goose rejected nothing. Exactly eight boundary
 function bodies are absent because they call btcec, secp256k1 or ripemd160:
