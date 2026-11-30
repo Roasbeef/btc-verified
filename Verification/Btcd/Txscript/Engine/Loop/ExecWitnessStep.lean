@@ -469,8 +469,10 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
           have hb16 : P.bip16 = false := by rw [← hf.rel.bip16]; exact hbb
           obtain ⟨-, hBL2, hv16, x, hsx, hxl, hxb⟩ :=
             native_stack P F ctx BL _ _ hf.rel hb16 hw hfin
-          have hverW : P.verdict = okB (_root_.BtcVerified.Script.verifyWitnessProgram P.flags
-              P.sc P.witness pv pp P.bip16) := by
+          have hverW : P.verdict =
+              (topTrue { s1 with opcodePosition := s1.opcodePosition + 1 }.stack &&
+              okB (_root_.BtcVerified.Script.verifyWitnessProgram P.flags
+              P.sc P.witness pv pp P.bip16)) := by
             rw [hver2]; simp [Stage.cont, SpendParams.afterPk, hb16, hw]
           have hchk : extrasChecker sc F.extra (P.sc.signatureChecker none none) := by
             have := Hrel.checker; rw [hctx] at this; exact this
@@ -828,8 +830,10 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
         have hbb : F.mode.bip16 = true := by rw [hf.rel.bip16]; exact hb16
         obtain ⟨-, hv16, ⟨redeem', hBL2⟩, x, hsx, hxl, hxb⟩ :=
           nested_stack P F ctx BL st0 stInit _ hf.rel hw hfin
-        have hverW : P.verdict = okB (_root_.BtcVerified.Script.verifyWitnessProgram P.flags
-            P.sc P.witness pv pp P.bip16) := by
+        have hverW : P.verdict =
+            (topTrue { s1 with opcodePosition := s1.opcodePosition + 1 }.stack &&
+            okB (_root_.BtcVerified.Script.verifyWitnessProgram P.flags
+            P.sc P.witness pv pp P.bip16)) := by
           rw [hver2, cont_redeem_ok, hw, hb16]
         have hchk : extrasChecker sc F.extra (P.sc.signatureChecker none none) := by
           have := Hrel.checker; rw [hctx] at this; exact this

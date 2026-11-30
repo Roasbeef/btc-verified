@@ -213,6 +213,16 @@ theorem outcome_ne_rejectStack {taproot : Bool} {v : Nat} {p : List UInt8} {b16 
     · rw [hp] at hc; cases hc
     · simp at hc; omega
 
+/-- On a program reading as false on its version push, a version other than 0
+outside the unwrapped 32-byte version 1 case gives `rejectStack`. -/
+theorem outcome_rejectStack_of_false {taproot : Bool} {v : Nat} {p : List UInt8} {b16 : Bool}
+    {wit : List (List UInt8)} {x : List UInt8} {keyOk : List UInt8 → Bool}
+    (hp : castToBool p = false) (hv : v ≠ 0) (htc : ¬ (v = 1 ∧ p.length = 32 ∧ b16 = false)) :
+    Setup.goWitnessOutcome taproot v p b16 wit [p, x] keyOk = .rejectStack := by
+  unfold Setup.goWitnessOutcome
+  rw [ite_eq_right hv, ite_eq_right htc]
+  simp [hp]
+
 /-- The implicit clean-stack check after a witness script is the rule's
 `runWitnessScript` succeeding, for a tapscript or a script within 10,000
 bytes. -/

@@ -108,6 +108,8 @@ theorem loopFacts_initial_any [GooseExts] {flags : BitVec 32} {sc : SpendContext
       sigCache hashCache idx amount lookup sc.tx inp F)
     (hpol : PolicyOff flags)
     (hprog : ∀ v p, (spendParamsOf flags sc sig (toU8 pkBytes)).wp = some (v, p) →
+      (v = 0 ∨ (v = 1 ∧ p.length = 32 ∧
+        (spendParamsOf flags sc sig (toU8 pkBytes)).bip16 = false)) →
       _root_.BtcVerified.Script.castToBool p = true)
     (hready : (spendParamsOf flags sc sig (toU8 pkBytes)).wp ≠ none →
       F.extra.sig.hashCache ≠ null ∧ ∀ o, sc.spentOutputs[sc.index]? = some o →
@@ -203,7 +205,7 @@ theorem loopFacts_initial [GooseExts] {flags : BitVec 32} {sc : SpendContext}
     LoopFacts (spendParamsOf flags sc sig (toU8 pkBytes)) (firstStage sig) F
       (Setup.newEngineContext flags sc sig (toU8 pkBytes)) (ExecState.initial [] 0)
       [sig, toU8 pkBytes] [] 0 :=
-  loopFacts_initial_any hfr hpol (fun v p h => by rw [hnw] at h; cases h)
+  loopFacts_initial_any hfr hpol (fun v p h _ => by rw [hnw] at h; cases h)
     (fun h => absurd hnw h)
 
 section
@@ -521,7 +523,7 @@ theorem verdict_iff_any {flags : BitVec 32} {sc : SpendContext}
       _root_.BtcVerified.Script.verifyScript (flagsOf flags) sc sig (toU8 pkBytes)
         (sc.tx.inputWitness sc.index) = .ok () := by
   unfold SpendParams.verdict
-  rw [goVerify_eq _ _ _ _ _ _ _ hf.rel.checks hf.rel.progTrue]
+  rw [goVerify_eq _ _ _ _ _ _ _ hf.rel.checks]
   change okB (_root_.BtcVerified.Script.verifyScript (flagsOf flags) sc sig (toU8 pkBytes)
     (sc.tx.inputWitness sc.index)) = true ↔ _
   cases _root_.BtcVerified.Script.verifyScript (flagsOf flags) sc sig (toU8 pkBytes)
@@ -543,7 +545,7 @@ theorem verdict_iff {flags : BitVec 32} {sc : SpendContext}
         (sc.tx.inputWitness sc.index) = .ok () := by
   have hf := loopFacts_initial hfr hpol hnw
   unfold SpendParams.verdict
-  rw [goVerify_eq _ _ _ _ _ _ _ hf.rel.checks hf.rel.progTrue]
+  rw [goVerify_eq _ _ _ _ _ _ _ hf.rel.checks]
   change okB (_root_.BtcVerified.Script.verifyScript (flagsOf flags) sc sig (toU8 pkBytes)
     (sc.tx.inputWitness sc.index)) = true ↔ _
   cases _root_.BtcVerified.Script.verifyScript (flagsOf flags) sc sig (toU8 pkBytes)

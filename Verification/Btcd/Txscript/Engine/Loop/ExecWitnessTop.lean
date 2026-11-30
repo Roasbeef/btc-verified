@@ -350,6 +350,8 @@ theorem newEngine_execute_any (H : ExecHyps GF)
     (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
     (hprog : ∀ v p, Setup.recordedProgram flags inp.scriptSig.code.val (toU8 pkBytes)
       (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) = some (v, p) →
+      (v = 0 ∨ (v = 1 ∧ p.length = 32 ∧ (hasFlagBit flags flagBip16 &&
+        _root_.BtcVerified.Script.isPayToScriptHash (toU8 pkBytes)) = false)) →
         _root_.BtcVerified.Script.castToBool p = true)
     (hres : Setup.recordedProgram flags inp.scriptSig.code.val (toU8 pkBytes)
         (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) ≠ none →
@@ -439,7 +441,10 @@ theorem newEngine_execute_any_scriptCheck (H : ExecHyps GF)
     (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
     (hprog : ∀ v p, Setup.recordedProgram flags inp.scriptSig.code.val
       coin.output.scriptPubKey.code.val (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) =
-        some (v, p) → _root_.BtcVerified.Script.castToBool p = true)
+        some (v, p) →
+      (v = 0 ∨ (v = 1 ∧ p.length = 32 ∧ (hasFlagBit flags flagBip16 &&
+        _root_.BtcVerified.Script.isPayToScriptHash coin.output.scriptPubKey.code.val) = false)) →
+        _root_.BtcVerified.Script.castToBool p = true)
     (hres : Setup.recordedProgram flags inp.scriptSig.code.val
         coin.output.scriptPubKey.code.val (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) ≠ none →
       (hashCache ≠ null ∨ Setup.AllResolve lookup tx) ∧ (lookup inp.prevout).isSome)
