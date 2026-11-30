@@ -29,7 +29,8 @@ import Txscript.Engine.Sig.Env
   * `clampInt32`: `scriptNum.Int32`.
 
   `Agrees go rule` is the comparison every verdict theorem states: both
-  fail, or both succeed with the same value.
+  fail, or both succeed with the same value (`Agrees.eq_ok`,
+  `Agrees.eq_error`).
 
   Checked claims:
   * `castToBool_encodeBool`: popping a pushed Boolean returns it.
@@ -54,6 +55,20 @@ def Agrees {ε ε' α : Type} : Except ε α → Except ε' α → Prop
   | .ok a, .ok b => a = b
   | .error _, .error _ => True
   | _, _ => False
+
+/-- A computation that agrees with a success returns that success. -/
+theorem Agrees.eq_ok {ε ε' α : Type} {x : Except ε α} {a : α} (h : Agrees x (.ok a : Except ε' α)) :
+    x = .ok a := by
+  cases x with
+  | ok b => exact congrArg _ h
+  | error _ => exact h.elim
+
+/-- A computation that agrees with a failure fails. -/
+theorem Agrees.eq_error {ε ε' α : Type} {x : Except ε α} {e' : ε'}
+    (h : Agrees x (.error e' : Except ε' α)) : ∃ e, x = .error e := by
+  cases x with
+  | ok b => exact h.elim
+  | error e => exact ⟨e, rfl⟩
 
 /-- `stack.PopByteArray`: the top item and the rest, or an error on an empty
 stack. -/
