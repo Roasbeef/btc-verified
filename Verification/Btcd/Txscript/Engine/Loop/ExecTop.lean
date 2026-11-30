@@ -1,3 +1,4 @@
+import Txscript.Engine.Loop.ExecWitnessRule
 import Txscript.Engine.Loop.ExecHyps
 import Txscript.Engine.StdBytesEqual
 import Txscript.Engine.Setup.WitnessContractsProved
@@ -69,17 +70,44 @@ theorem newEngineContext_eq (flags : BitVec 32) (sc : SpendContext) (sig pk : Li
     Setup.newEngineContext flags sc sig pk =
       (spendParamsOf flags sc sig pk).legacyCtx (Setup.firstScript sig pk) := rfl
 
-/-- **The loop facts of the engine `NewEngine` returns.** For a frame with
-`NewEngineFrame`'s facts, every policy bit clear and no recorded program, the
-loop facts of the first stage hold in the rule's initial state. -/
-theorem loopFacts_initial [GooseExts] {flags : BitVec 32} {sc : SpendContext}
+/-- With a recorded program, the first script is `Tame`: a push-only scriptSig,
+a P2SH scriptPubKey, or a witness program scriptPubKey. -/
+theorem tame_first {flags : _root_.BtcVerified.Script.Flags} {sig pk : List UInt8}
+    {witness : List (List UInt8)} {bip16 : Bool} {wp : Option (Nat × List UInt8)}
+    (hc : NewEngineChecks flags sig pk witness bip16 wp) (hwn : wp ≠ none) :
+    Tame (Setup.firstScript sig pk) := by
+  obtain ⟨⟨v, p⟩, hw⟩ := Option.ne_none_iff_exists'.mp hwn
+  subst hw
+  unfold Setup.firstScript
+  split
+  · rename_i hs
+    cases hb : bip16
+    · rw [hb] at hc
+      exact tame_of_pushOnly (isPushOnly_of_witnessProgram (native_of_checks hc).1)
+    · have := hc.bip16Eq
+      rw [hb] at this
+      simp only [Bool.true_eq, Bool.and_eq_true] at this
+      exact tame_of_p2sh this.2
+  · rename_i hs
+    exact tame_of_pushOnly (hc.pushOnly (bip16_of_checks hc hs))
+
+/-- **The loop facts of the engine `NewEngine` returns, for any spend.** For
+a frame with `NewEngineFrame`'s facts and every policy bit clear, when a
+recorded program reads as true and, with a recorded program, the hash cache
+is not `nil` and the signed input's entry holds its spent output, the loop
+facts of the first stage hold in the rule's initial state. -/
+theorem loopFacts_initial_any [GooseExts] {flags : BitVec 32} {sc : SpendContext}
     {sig : List UInt8} {pkBytes : List w8} {sigCache hashCache : Loc} {idx amount : w64}
     {lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut}
     {inp : _root_.BtcVerified.TxIn} {F : EngineFrame TokenizerState ExtrasState}
     (hfr : Setup.NewEngineFrame flags sig pkBytes (!(sc.tx.inputWitness sc.index).isEmpty)
       sigCache hashCache idx amount lookup sc.tx inp F)
     (hpol : PolicyOff flags)
-    (hnw : (spendParamsOf flags sc sig (toU8 pkBytes)).wp = none) :
+    (hprog : ∀ v p, (spendParamsOf flags sc sig (toU8 pkBytes)).wp = some (v, p) →
+      _root_.BtcVerified.Script.castToBool p = true)
+    (hready : (spendParamsOf flags sc sig (toU8 pkBytes)).wp ≠ none →
+      F.extra.sig.hashCache ≠ null ∧ ∀ o, sc.spentOutputs[sc.index]? = some o →
+        F.extra.prevOutEntries[sc.index]? = some (some o)) :
     LoopFacts (spendParamsOf flags sc sig (toU8 pkBytes)) (firstStage sig) F
       (Setup.newEngineContext flags sc sig (toU8 pkBytes)) (ExecState.initial [] 0)
       [sig, toU8 pkBytes] [] 0 := by
@@ -123,10 +151,10 @@ theorem loopFacts_initial [GooseExts] {flags : BitVec 32} {sc : SpendContext}
   have hrel : StageRel P (firstStage sig) F (Setup.newEngineContext flags sc sig (toU8 pkBytes))
       [sig, toU8 pkBytes] [] 0 :=
     ⟨hfr.flags, hfr.bip16, hfr.version, hfr.dstackMinimal, hfr.astackMinimal, hfr.witness,
-      hchecks, (fun v p h => by rw [hnw] at h; cases h), rfl,
+      hchecks, hprog, rfl,
       (hpol flagCleanStack (by decide)), hpol, (fun _ => hfr.taprootCtx), hfacts,
-      (fun h => absurd hnw h), (fun h => by unfold firstStage at h; split at h <;> cases h),
-      (fun h => absurd hnw h), (fun h => absurd hfr.taprootCtx h)⟩
+      hready, (fun h => by unfold firstStage at h; split at h <;> cases h),
+      (fun hwn _ => tame_first hchecks hwn), (fun h => absurd hfr.taprootCtx h)⟩
   refine
     { rel := hrel
       runEq := by rw [hscr]; rfl
@@ -156,6 +184,23 @@ theorem loopFacts_initial [GooseExts] {flags : BitVec 32} {sc : SpendContext}
     apply hfr.nonempty
     rw [← hscr, h]
     rfl
+
+/-- **The loop facts of the engine `NewEngine` returns.** For a frame with
+`NewEngineFrame`'s facts, every policy bit clear and no recorded program, the
+loop facts of the first stage hold in the rule's initial state. -/
+theorem loopFacts_initial [GooseExts] {flags : BitVec 32} {sc : SpendContext}
+    {sig : List UInt8} {pkBytes : List w8} {sigCache hashCache : Loc} {idx amount : w64}
+    {lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut}
+    {inp : _root_.BtcVerified.TxIn} {F : EngineFrame TokenizerState ExtrasState}
+    (hfr : Setup.NewEngineFrame flags sig pkBytes (!(sc.tx.inputWitness sc.index).isEmpty)
+      sigCache hashCache idx amount lookup sc.tx inp F)
+    (hpol : PolicyOff flags)
+    (hnw : (spendParamsOf flags sc sig (toU8 pkBytes)).wp = none) :
+    LoopFacts (spendParamsOf flags sc sig (toU8 pkBytes)) (firstStage sig) F
+      (Setup.newEngineContext flags sc sig (toU8 pkBytes)) (ExecState.initial [] 0)
+      [sig, toU8 pkBytes] [] 0 :=
+  loopFacts_initial_any hfr hpol (fun v p h => by rw [hnw] at h; cases h)
+    (fun h => absurd hnw h)
 
 section
 variable [GooseExts]
@@ -376,21 +421,22 @@ variable [FuncUnfold txscript.v2.extractWitnessProgramInfo []
 variable [FuncUnfold txscript.v2.IsSmallInt [] txscript.v2.IsSmallInt.impl]
 variable [FuncUnfold txscript.v2.AsSmallInt [] txscript.v2.AsSmallInt.impl]
 
-/-- **What `NewEngine` returns gives `ownReady`.** From `ownStarted` for a
-frame with `NewEngineFrame`'s facts, every policy bit clear and no recorded
-program, and the opcode table, `ownReady` holds for the spend's parameters. -/
-theorem ownReady_of_started {flags : BitVec 32} {sc : SpendContext}
+/-- **What `NewEngine` returns gives `ownReady`, for any spend.** From
+`ownStarted` for a frame with `NewEngineFrame`'s facts whose first stage has
+the loop facts, and the opcode table, `ownReady` holds for the spend's
+parameters. -/
+theorem ownReady_of_started_any {flags : BitVec 32} {sc : SpendContext}
     {sig : List UInt8} {pkBytes : List w8} {sigCache hashCache : Loc} {idx amount : w64}
     {lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut}
     {inp : _root_.BtcVerified.TxIn} {F : EngineFrame TokenizerState ExtrasState} (vm tbl : Loc)
     (hfr : Setup.NewEngineFrame flags sig pkBytes (!(sc.tx.inputWitness sc.index).isEmpty)
       sigCache hashCache idx amount lookup sc.tx inp F)
-    (hpol : PolicyOff flags)
-    (hnw : (spendParamsOf flags sc sig (toU8 pkBytes)).wp = none) :
+    (hf : LoopFacts (spendParamsOf flags sc sig (toU8 pkBytes)) (firstStage sig) F
+      (Setup.newEngineContext flags sc sig (toU8 pkBytes)) (ExecState.initial [] 0)
+      [sig, toU8 pkBytes] [] 0) :
     (Setup.ownStarted vm sc F (Setup.newEngineContext flags sc sig (toU8 pkBytes)) sig pkBytes ∗
       isOpcodeTable tbl : IProp GF) ⊢
       ownReady (spendParamsOf flags sc sig (toU8 pkBytes)) sc vm tbl := by
-  have hf := loopFacts_initial hfr hpol hnw
   unfold Setup.ownStarted
   rw [hfr.version]
   iintro ⟨⟨Hv, Hcb, Hw, Hcap, ⟨%s1, %s2, %hsl, #H1, #H2⟩, %hpure⟩, #Htbl⟩
@@ -442,6 +488,40 @@ theorem ownReady_of_started {flags : BitVec 32} {sc : SpendContext}
       · simp [firstStage, hs] at hst
     ipureintro; exact hpure.1
   ipureintro; exact hf
+
+/-- **What `NewEngine` returns gives `ownReady`.** From `ownStarted` for a
+frame with `NewEngineFrame`'s facts, every policy bit clear and no recorded
+program, and the opcode table, `ownReady` holds for the spend's parameters. -/
+theorem ownReady_of_started {flags : BitVec 32} {sc : SpendContext}
+    {sig : List UInt8} {pkBytes : List w8} {sigCache hashCache : Loc} {idx amount : w64}
+    {lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut}
+    {inp : _root_.BtcVerified.TxIn} {F : EngineFrame TokenizerState ExtrasState} (vm tbl : Loc)
+    (hfr : Setup.NewEngineFrame flags sig pkBytes (!(sc.tx.inputWitness sc.index).isEmpty)
+      sigCache hashCache idx amount lookup sc.tx inp F)
+    (hpol : PolicyOff flags)
+    (hnw : (spendParamsOf flags sc sig (toU8 pkBytes)).wp = none) :
+    (Setup.ownStarted vm sc F (Setup.newEngineContext flags sc sig (toU8 pkBytes)) sig pkBytes ∗
+      isOpcodeTable tbl : IProp GF) ⊢
+      ownReady (spendParamsOf flags sc sig (toU8 pkBytes)) sc vm tbl :=
+  ownReady_of_started_any vm tbl hfr (loopFacts_initial hfr hpol hnw)
+
+/-- **The engine-order verdict against the rule, for any spend.** When the
+first stage has the loop facts, the spend's engine-order verdict is true
+exactly when `verifyScript` succeeds. -/
+theorem verdict_iff_any {flags : BitVec 32} {sc : SpendContext}
+    {sig : List UInt8} {pkBytes : List w8} {F : EngineFrame TokenizerState ExtrasState}
+    (hf : LoopFacts (spendParamsOf flags sc sig (toU8 pkBytes)) (firstStage sig) F
+      (Setup.newEngineContext flags sc sig (toU8 pkBytes)) (ExecState.initial [] 0)
+      [sig, toU8 pkBytes] [] 0) :
+    (spendParamsOf flags sc sig (toU8 pkBytes)).verdict = true ↔
+      _root_.BtcVerified.Script.verifyScript (flagsOf flags) sc sig (toU8 pkBytes)
+        (sc.tx.inputWitness sc.index) = .ok () := by
+  unfold SpendParams.verdict
+  rw [goVerify_eq _ _ _ _ _ _ _ hf.rel.checks hf.rel.progTrue]
+  change okB (_root_.BtcVerified.Script.verifyScript (flagsOf flags) sc sig (toU8 pkBytes)
+    (sc.tx.inputWitness sc.index)) = true ↔ _
+  cases _root_.BtcVerified.Script.verifyScript (flagsOf flags) sc sig (toU8 pkBytes)
+    (sc.tx.inputWitness sc.index) <;> simp [okB]
 
 /-- **The engine-order verdict against the rule.** For a frame with
 `NewEngineFrame`'s facts and no recorded program, the spend's engine-order
