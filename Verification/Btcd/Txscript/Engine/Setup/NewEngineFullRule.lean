@@ -3,6 +3,7 @@ import Txscript.Engine.Setup.WitnessFetch
 import Txscript.Engine.Setup.Fetch
 import Txscript.Engine.Setup.Extras
 import Txscript.Engine.Flags
+import BtcVerified.Script.Spend.ScriptCheck
 
 /-!
   # `NewEngine` against the Lean rule: the pure side
@@ -34,6 +35,13 @@ import Txscript.Engine.Flags
     a script of the two `NewEngine` runs that is longer than 10,000 bytes or
     does not tokenize fails the rule.
   * `isPayToScriptHash_of_witnessProgram?`: a witness program is not P2SH.
+  * `program_length_of_witnessProgram?`, `program_length_of_recordedProgram`:
+    a (recorded) witness program has 2 to 40 bytes.
+  * `buildOutcome_of_recordedProgram`, `recordedProgram_rule`: a recorded
+    program comes from the witness flag and `buildOutcome`, and is the one the
+    rule verifies (`recordedProgram_eq_rule`, for the flag word's flags).
+  * `scriptCheck_eq_false_of_error`: with one coin per input, a failing
+    `verifyScript` on an input fails `scriptCheck` on it.
   * `verifyScript_native`: for a scriptPubKey that is a witness program and
     an empty scriptSig, once the scriptSig-then-scriptPubKey step succeeds the
     rule's verdict is `verifyWitnessProgram` of that program (not nested).
@@ -286,6 +294,116 @@ theorem recordedProgram_eq_rule {flags : Flags} (hwit : flags.witness = true)
     · rw [ite_eq_right hc] at h
       simp only at h
       split at h <;> cases h
+
+/-- The program of a script the rule reads as a witness program has 2 to 40
+bytes. -/
+theorem program_length_of_witnessProgram? {s : List UInt8} {v : Nat} {p : List UInt8}
+    (h : witnessProgram? s = some (v, p)) : 2 ≤ p.length ∧ p.length ≤ 40 := by
+  unfold witnessProgram? at h
+  rcases s with _ | ⟨op, _ | ⟨size, program⟩⟩
+  · cases h
+  · cases h
+  · simp only at h
+    split at h
+    · rename_i hc
+      simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨-, rfl⟩ := h
+      simp only [List.length_cons] at hc
+      omega
+    · cases h
+
+/-- A recorded witness program has 2 to 40 bytes. -/
+theorem program_length_of_recordedProgram {flags : BitVec 32} {sig pk : List UInt8}
+    {hasWitness : Bool} {v : Nat} {p : List UInt8}
+    (h : recordedProgram flags sig pk hasWitness = some (v, p)) :
+    2 ≤ p.length ∧ p.length ≤ 40 := by
+  unfold recordedProgram at h
+  split at h
+  · split at h
+    · rename_i o ho
+      subst h
+      unfold buildOutcome at ho
+      cases hpk : witnessProgram? pk with
+      | some info =>
+        rw [hpk] at ho
+        simp only at ho
+        split at ho
+        · cases ho; exact program_length_of_witnessProgram? hpk
+        · cases ho
+      | none =>
+        rw [hpk] at ho
+        simp only at ho
+        split at ho
+        · rename_i redeem info hn
+          split at ho
+          · cases ho
+            split at hn
+            · cases hfd : Token.finalData sig with
+              | none => rw [hfd] at hn; cases hn
+              | some r =>
+                rw [hfd] at hn
+                simp only [Option.bind_some] at hn
+                cases hr : witnessProgram? r with
+                | none => rw [hr] at hn; cases hn
+                | some i =>
+                  rw [hr] at hn
+                  simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hn
+                  obtain ⟨rfl, rfl⟩ := hn
+                  exact program_length_of_witnessProgram? hr
+            · cases hn
+          · cases ho
+        · split at ho <;> cases ho
+    · cases h
+  · cases h
+
+/-- A recorded program comes from the witness flag and `buildOutcome` with the
+P2SH bit of the flag word's consensus flags. -/
+theorem buildOutcome_of_recordedProgram {w : BitVec 32} {sig pk : List UInt8}
+    {hasWitness : Bool} {v : Nat} {p : List UInt8}
+    (h : recordedProgram w sig pk hasWitness = some (v, p)) :
+    (flagsOf w).witness = true ∧
+      buildOutcome ((flagsOf w).p2sh && isPayToScriptHash pk) sig pk hasWitness =
+        .ok (some (v, p)) := by
+  unfold recordedProgram at h
+  split at h
+  · rename_i hw
+    refine ⟨hw, ?_⟩
+    split at h
+    · rename_i o ho
+      subst h
+      exact ho
+    · cases h
+  · cases h
+
+/-- A program the engine records is the one the rule verifies, in the form
+of `recordedProgram_eq_rule`, for the flag word's consensus flags. -/
+theorem recordedProgram_rule {w : BitVec 32} {sig pk : List UInt8} {hasWitness : Bool}
+    {v : Nat} {p : List UInt8} (h : recordedProgram w sig pk hasWitness = some (v, p)) :
+    (witnessProgram? pk = some (v, p) ∧ sig = []) ∨
+    (witnessProgram? pk = none ∧ (flagsOf w).p2sh = true ∧ isPayToScriptHash pk = true ∧
+      isPushOnly sig = true ∧ sig ≠ [] ∧
+      ∀ (checker : SignatureChecker) (stack : List (List UInt8)),
+        eval (flagsOf w) .base checker 0 sig [] = .ok stack →
+        ∃ redeem rest, stack = redeem :: rest ∧ witnessProgram? redeem = some (v, p) ∧
+          sig = pushEncoding redeem) :=
+  have hb := buildOutcome_of_recordedProgram h
+  recordedProgram_eq_rule hb.1 hb.2
+
+/-- When the coins match the inputs one for one, a failing `verifyScript` on
+input `i` (its scriptSig and witness, coin `i`'s scriptPubKey, every coin's
+output as the spent outputs) fails `scriptCheck`. -/
+theorem scriptCheck_eq_false_of_error {flags : Flags}
+    {coins : List _root_.BtcVerified.Coin} {tx : _root_.BtcVerified.Tx} {i : Nat}
+    {input : _root_.BtcVerified.TxIn} {coin : _root_.BtcVerified.Coin}
+    (hlen : coins.length = tx.body.inputs.val.length)
+    (hinput : tx.body.inputs.val[i]? = some input) (hcoin : coins[i]? = some coin)
+    (h : ∃ e, verifyScript flags ⟨coins.map _root_.BtcVerified.Coin.output, i, tx⟩
+      input.scriptSig.code.val coin.output.scriptPubKey.code.val (tx.inputWitness i) =
+        .error e) :
+    scriptCheck flags coins i tx = false := by
+  obtain ⟨e, he⟩ := h
+  rw [scriptCheck_eq flags hlen hinput hcoin, he]
+  rfl
 
 end Setup
 end TxscriptEngine

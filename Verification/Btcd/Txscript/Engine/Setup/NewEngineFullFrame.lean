@@ -1,0 +1,88 @@
+import Txscript.Engine.Setup.NewEngineFullRule
+import Txscript.Engine.Setup.Tokenizer
+
+/-!
+  # The frame `NewEngine` leaves
+
+  `NewEngineFrame` lists the Go-side values of the engine `NewEngine` returns
+  (`NewEngineFull.lean`): the mode fields (flag word, script version, P2SH
+  bit, index of the first script to run, witness version and program as
+  `recordedProgram` gives them, no taproot context, the stacks' minimal-data
+  flags clear), the fresh tokenizer over the first script, and the extras
+  (no annex and no tapleaf hash, the previous-output entries of
+  `expectedEntries`, the caller's signature and hash caches, index and
+  amount). `WitnessModeRel` is the witness part: no program means a `nil`
+  program slice and version 0; a recorded program means its version, its
+  bytes, and a non-`nil` slice.
+
+  Checked claims: none; this module fixes a type and a relation.
+-/
+
+namespace Perennial
+open github_com.btcsuite.btcd
+open TxscriptCrypto (toU8 ofU8)
+open TxscriptTokenizer (TokenizerState)
+
+namespace TxscriptEngine
+namespace Setup
+
+/-- The witness fields of an engine mode for a recorded program: none means a
+`nil` program slice and version 0; `(v, p)` means version `v`, the program
+bytes `p` and a non-`nil` slice. -/
+def WitnessModeRel [GooseExts] (o : Option (Nat × List UInt8)) (m : EngineMode) : Prop :=
+  match o with
+  | none => m.witnessProgram = slice.nil ∧ m.witnessVersion = W64 0
+  | some (v, p) => m.witnessVersion = W64 v ∧ m.witnessProgramBytes = ofU8 p ∧
+      m.witnessProgram ≠ slice.nil
+
+/-- The Go-side values of the engine `NewEngine` returns for the scriptSig
+`sig`, the scriptPubKey bytes `pkBytes`, the flag word `word`, whether the input has
+a witness, the caller's caches, index and amount, the fetcher's lookups, the
+transaction and the signed input (module header). -/
+structure NewEngineFrame [GooseExts] (word : w32) (sig : List UInt8) (pkBytes : List w8)
+    (hasWitness : Bool) (sigCachePtr hashCachePtr : Loc) (idx amount : w64)
+    (lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut)
+    (tx : _root_.BtcVerified.Tx) (inp : _root_.BtcVerified.TxIn)
+    (F : EngineFrame TokenizerState ExtrasState) : Prop where
+  /-- The flag word is the caller's. -/
+  flags : F.mode.flags = word
+  /-- The script version is 0. -/
+  version : F.mode.version = W16 0
+  /-- The P2SH bit: the P2SH flag and a P2SH scriptPubKey. -/
+  bip16 : F.mode.bip16 = (hasFlagBit word flagBip16 &&
+    _root_.BtcVerified.Script.isPayToScriptHash (toU8 pkBytes))
+  /-- The first script to run: the scriptPubKey (index 1) for an empty
+  scriptSig, the scriptSig (index 0) otherwise. -/
+  scriptIdx : F.mode.scriptIdx = if sig = [] then W64 1 else W64 0
+  /-- The witness fields hold the recorded program. -/
+  witness : WitnessModeRel (recordedProgram word sig (toU8 pkBytes) hasWitness) F.mode
+  /-- No taproot context. -/
+  taprootCtx : F.mode.taprootCtx = null
+  /-- The data stack does not check minimal numbers. -/
+  dstackMinimal : F.mode.dstackMinimal = false
+  /-- The alt stack does not check minimal numbers. -/
+  astackMinimal : F.mode.astackMinimal = false
+  /-- A fresh tokenizer over the first script. -/
+  tok : F.tok = TokenizerState.init (W16 0) (ofU8 (firstScript sig (toU8 pkBytes)))
+  /-- No annex. -/
+  annex : F.extra.annex = none
+  /-- No tapleaf hash. -/
+  leaf : F.extra.leaf = none
+  /-- The previous-output entries, by case. -/
+  prevOuts : F.extra.prevOutEntries =
+    expectedEntries (recordedProgram word sig (toU8 pkBytes) hasWitness)
+      (decide (hashCachePtr ≠ null)) lookup tx (sint.Z idx).toNat inp
+  /-- The caller's hash cache is kept without a recorded program, and when
+  one was passed. -/
+  hashCache : (recordedProgram word sig (toU8 pkBytes) hasWitness = none ∨ hashCachePtr ≠ null) →
+    F.extra.sig.hashCache = hashCachePtr
+  /-- The caller's signature cache. -/
+  sigCache : F.extra.sig.sigCache = sigCachePtr
+  /-- The input index. -/
+  txIdx : F.extra.sig.txIdx = idx
+  /-- The input amount. -/
+  inputAmount : F.extra.sig.inputAmount = amount
+
+end Setup
+end TxscriptEngine
+end Perennial
