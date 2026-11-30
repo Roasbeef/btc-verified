@@ -89,7 +89,8 @@ values when the branch cannot change the verdict. The covers used so far:
 ### Plugging in the tokenizer and the extras
 
 `TokenizerRep GF` asks for: `State`, `own : Loc → State → IProp`,
-`script`, `offset`, `opcodePos`, and two triples, `ByteIndex()` returning
+`script`, `offset`, `opcodePos` (an integer, `-1` before the first token, as
+`MakeScriptTokenizer` leaves it), and two triples, `ByteIndex()` returning
 `W32 (offset st)` and `OpcodePosition()` returning `W32 (opcodePos st)`,
 both unchanged. The tokenizer worker instantiates it with `ownTokenizer`
 (at the engine's `tokenizer` field, `tokenizerRef vm`). The handler template

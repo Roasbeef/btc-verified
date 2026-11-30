@@ -52,8 +52,8 @@ Checked claims:
 * `lockTimeRep sc full`, `sigRep sc`, `hashCacheRep sc`, `tapSigRep sc hv1`:
   the four engine-extras interfaces hold of the concrete extras;
   `lockLink_of_checker` and `sigViewLink_of_checker` are the link fields.
-* `tokenizerRep`, `ownTokenizerRep_of`: `ownTokenizer` with a non-negative
-  opcode ordinal is a `TokenizerRep`.
+* `tokenizerRep`, `ownTokenizerRep_of`: `ownTokenizer` is a `TokenizerRep`
+  on every state, the freshly made tokenizer (ordinal `-1`) included.
 * `ownExtras_persistentPart`: the concrete extras yield their read-only
   pieces without being consumed.
 * `wpPrevOutsResolved`: `prevOutsResolved` returns whether the slice has one

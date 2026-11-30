@@ -29,7 +29,7 @@ import Txscript.Engine.State
   * `cover F ctx` (the handler's flag and mode assumptions), and
   * `HandlerPre`: the call is one btcd makes (the branch executes, or the
     opcode is conditional), the tokenizer has just read this opcode
-    (`I.opcodePos F.tok = s.opcodePosition`), and the sizes are far from
+    (`I.opcodePos F.tok = s.opcodePosition`, as integers), and the sizes are far from
     Go's integer limits,
 
   then `h(opp, data, vm)` returns an `error` value `err` and
@@ -138,7 +138,7 @@ structure HandlerPre (F : EngineFrame I.State X.State) (s : ExecState) (value : 
   /-- btcd only dispatches an executing or conditional opcode. -/
   reachable : s.conditions.all id = true ∨ (Opcode.ofByte (UInt8.ofBitVec value)).isConditional
   /-- The tokenizer's position is the Lean opcode position. -/
-  opcodePos : I.opcodePos F.tok = s.opcodePosition
+  opcodePos : I.opcodePos F.tok = (s.opcodePosition : Int)
   /-- Both stacks together hold fewer than `2 ^ 30` items. -/
   small : s.stack.length + s.altStack.length < 2 ^ 30
   /-- The byte offset fits an `int32`. -/

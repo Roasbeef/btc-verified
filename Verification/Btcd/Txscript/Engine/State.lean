@@ -96,7 +96,9 @@ import Txscript.Engine.CondStack
   `TokenizerRep GF` is what the engine needs from the tokenizer worker's
   `ownTokenizer` (`Verification/Btcd/Txscript/Tokenizer/`): an abstract
   state type, the ownership predicate at the `tokenizer` field's address,
-  projections to the script bytes, the byte offset and the opcode position,
+  projections to the script bytes, the byte offset and the opcode position
+  (an integer: `-1` before the first token, as `MakeScriptTokenizer` leaves
+  it),
   and the triples for the two getters the handlers call (`ByteIndex`,
   `OpcodePosition`). Instantiate it by setting `own := ownTokenizer` (or a
   wrapper fixing the extra indices) and proving the two triples, which are
@@ -196,8 +198,9 @@ structure TokenizerRep where
   script : State → List w8
   /-- `offset`: the byte offset just after the last token read. -/
   offset : State → Nat
-  /-- `opcodePos`: the zero-based position of the last token read. -/
-  opcodePos : State → Nat
+  /-- `opcodePos`: the zero-based position of the last token read, `-1`
+  before the first. -/
+  opcodePos : State → Int
   /-- `ByteIndex()` returns the offset and changes nothing. -/
   byteIndex : ∀ (t : Loc) (st : State),
     {{ own t st }}
