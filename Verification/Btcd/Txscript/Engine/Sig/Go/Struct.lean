@@ -675,6 +675,21 @@ theorem sigVerifier_fields (l : Loc) (v : txscript.v2.sigVerifier) (dq : DFrac) 
   iintro ⟨⟨H0, H1, H2, H3, -⟩, -⟩
   iframe
 
+/-- Lend out the `base` field of a `sigVerifier` points-to (full ownership),
+with a wand that closes it again. -/
+theorem sigVerifier_base_acc (l : Loc) (v : txscript.v2.sigVerifier) :
+    typedPointsto (GF := GF) l v (DFrac.own 1) ⊢
+      typedPointsto (structFieldRef txscript.v2.sigVerifier go!"base" l) v.base' (DFrac.own 1) ∗
+      (typedPointsto (structFieldRef txscript.v2.sigVerifier go!"base" l) v.base' (DFrac.own 1) -∗
+        typedPointsto l v (DFrac.own 1)) := by
+  rw [typedPointsto_unseal_eq]
+  dsimp only [typedPointstoDef]
+  iintro ⟨⟨H0, H1, H2, H3, -⟩, %Hnn⟩
+  iframe
+  iintro H1
+  iframe
+  ipureintro; exact Hnn
+
 end sigVerifier
 end
 
