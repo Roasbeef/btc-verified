@@ -4,7 +4,7 @@ import Txscript.Sighash.WitnessV0
 /-!
   # The dependencies of the signature-opcode triples
 
-  The signature handlers call five pieces of code whose proofs belong to other
+  The signature handlers call several pieces of code whose proofs belong to other
   workers. `SigDeps` takes each as a hypothesis, stated as a Texan triple (or,
   for the signature cache, a WP refinement) about the Go function value
   against a Lean function, so that the theorems of this directory hold as soon
@@ -15,8 +15,7 @@ import Txscript.Sighash.WitnessV0
   | `removeSignature` | `removeSignature(script, sig)` (`findanddelete.go`) | `Sig.removeSignature` (`findAndDelete` of `pushEncoding`, and whether the length changed) |
   | `calcSignatureHash` | `calcSignatureHash(script, hashType, &vm.tx, idx)` | `Script.Sighash.legacy` |
   | `checkSignature` | `checkSignature(sigCache, c)` | behaves as `verifySigCheck(c)`, with or without a cache |
-  | `hashCacheV0` | `vm.hashCache`, when non-nil | holds the BIP143 midstate of the transaction (`sigHashesV0`) |
-  | `newTxSigHashesV0` | `newTxSigHashes(&vm.tx, vm.prevOuts)` | returns a cache holding the BIP143 midstate |
+  | `errorsAsScript`, `errorsAsEcdsa` | `errors.As(err, &scriptErr)` | true on a script `Error`, false on `errECDSAParse` |
 
   `calcWitnessSignatureHashRaw` is not a dependency: it is proved
   (`wpCalcWitnessSignatureHashRaw`) given the `SighashContracts`.
@@ -94,6 +93,21 @@ structure SigDeps where
         (Val #ht)) (Val #txl)) (Val #idx))
     {{ (h : GoSlice), RET #h; h ↦*□ ofU8 (_root_.BtcVerified.Script.Sighash.legacy (toU8 code) tx
         (sint.Z idx).toNat (UInt32.ofBitVec ht)).bytes }}
+  /-- `errors.As(err, &scriptErr)` on a script `Error` value returns true
+  (Perennial's `errors.As.spec`, first-match case). -/
+  errorsAsScript : ∀ (code : w64) (d : GoString) (l : Loc) (v : txscript.v2.Error),
+    {{ (l ↦ v : IProp GF) }}
+      (App (App (Val #(functions errors.As []))
+        (Val #(interface.mkOk txscript.v2.Error.ty #(txscript.v2.Error.mk code d))))
+        (Val #(interface.mkOk (go.GoType.PointerType txscript.v2.Error.ty) #l)))
+    {{ RET #true; ∃ v' : txscript.v2.Error, l ↦ v' }}
+  /-- `errors.As(errECDSAParse, &scriptErr)` returns false (an `errors.New`
+  value is not a script `Error`; Perennial's `errors.As.spec`, no-match case). -/
+  errorsAsEcdsa : ∀ (l : Loc) (v : txscript.v2.Error),
+    {{ (l ↦ v : IProp GF) }}
+      (App (App (Val #(functions errors.As [])) (Val #ecdsaErr))
+        (Val #(interface.mkOk (go.GoType.PointerType txscript.v2.Error.ty) #l)))
+    {{ RET #false; l ↦ v }}
   /-- `checkSignature(sigCache, c)` behaves as `verifySigCheck(c)`, whether or
   not a cache is present. -/
   checkSignature : ∀ (sc c : Loc) (Φ : val → IProp GF),
