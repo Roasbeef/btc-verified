@@ -21,12 +21,6 @@ import BtcVerified.Script.Taproot.Tweak
   * `ecdsaVerifyRS pubKey hash r s`: the trusted leaf `ECDSAVerifyRS`, SEC1
     key parse then textbook `Ecdsa.verify` with the `s` as given.
   * `outputKeyOfPoint`: how the fork serialises a finite `Q = P + t⋅G`.
-  * `parseSignature`, kept in a historical section: btcec/v2.5.0's
-    `ecdsa.parseSig`, which the fork used before commit `d423ffd`, for the
-    witnesses of findings 3 to 5.
-
-  Finding numbers are those of the findings register
-  (`Verification/Btcd/findings.md`).
 
   Checked claims:
   * `taggedHash_eq_taggedHashBytes`: the Lean BIP340 tagged hash on a
@@ -41,19 +35,11 @@ import BtcVerified.Script.Taproot.Tweak
     is the lax parse with both values nonzero followed by `ecdsaVerifyRS` on
     the normalised `s`, the fork's `ECDSAVerify` flow. No group-law fact is
     needed: the Go normalises `s` itself.
-  * `parseLax_longForm`, `parseSignature_longForm`: a concrete signature with
-    a long-form sequence length parses under Core's lax rules and was
-    rejected by btcec's BER parser (finding 3); `parseLax_seqLength`,
-    `parseSignature_seqLength` the same for a sequence length that
-    disagrees with the content (finding 4).
-  * `parseSignature_der_trailing`, `isStrict_trailing`: btcec's DER parser
-    ignored a trailing byte that BIP66 rejects (finding 5).
   * `schnorrSigParses_of_verify`, `parseXOnly_isSome_of_verify`: a Lean
     Schnorr signature that verifies passes both of Go's parse checks.
   * `tweakPubKey_eq_some_iff`: `tweakPubKey` succeeds exactly when the key
     lifts, the tweak is below `n`, the tweaked point is finite, and then its
-    result is the fork's serialisation; `outputKeyOfPoint_infinity` is what
-    the fork returned at infinity before commit `ccd09aa` (finding 6).
+    result is the fork's serialisation.
 -/
 
 namespace BtcVerified.Btcd.ScriptCrypto
@@ -265,96 +251,6 @@ theorem verifyEncoded_false_eq (pubKey sig hash : List UInt8) (hlen : hash.lengt
       · obtain rfl : r = 0 := by omega
         simp [Ecdsa.verify_eq_false_of_r_eq_zero]
 
-/-! ### Historical: btcec's signature parser (fork commits before `d423ffd`)
-
-Until fork commit `d423ffd` the engine parsed ECDSA signatures with btcec's
-`ecdsa.parseSig` (`ECDSASignatureParsesBER`/`DER`). Those entry points are
-gone; every signature now goes through the proved port `parseDERLax` of
-Core's lax parser. The transcription `parseSignature` below is kept solely
-for the witnesses of findings 3, 4 and 5 (the findings register), which
-record where btcec's parser and Core's disagreed. Nothing else uses it. -/
-
-
-/-- btcec/v2.5.0 `ecdsa.parseSig(sig, der)` (the old `ECDSASignatureParsesBER`/`DER`),
-on the signature without its sighash byte, transcribed from the fork's doc
-comments and the library source. `none` where the Go returns an error.
-
-1. `L = len(sig) ≥ 8`; with `der`, also `L ≤ 72`.
-2. `sig[0] = 0x30`; `total = sig[1] + 2` computed in `uint8` (so `0xfe` and
-   `0xff` wrap to `0` and `1`), with `8 ≤ total ≤ L`; only the first `total`
-   bytes are read.
-3. `0x02`, `rLen` with `1 ≤ rLen ≤ total - 7`, then `rLen` bytes of `r`.
-4. `0x02`, `sLen` with `1 ≤ sLen ≤ total - (rLen + 6)`, then `sLen` bytes of
-   `s`, and `6 + rLen + sLen = total`.
-5. With `der`, each integer encoding is canonical (`Der.minimalInteger`).
-6. Each integer with leading zeros removed has at most 32 bytes and lies in
-   `[1, n - 1]` (`Der.laxScalar`, which checks the 32 bytes and `< n`, plus
-   nonzero). -/
-def parseSignature (der : Bool) (sig : List UInt8) : Option (Nat × Nat) :=
-  if sig.length < 8 ∨ (der = true ∧ 72 < sig.length) then none
-  else
-    match sig with
-    | seqTag :: sl :: rest =>
-      let total := (sl + 2).toNat
-      if seqTag ≠ 0x30 ∨ sig.length < total ∨ total < 8 then none
-      else
-        match rest.take (total - 2) with
-        | rTag :: rLenByte :: body =>
-          let rLen := rLenByte.toNat
-          if rTag ≠ 0x02 ∨ rLen = 0 ∨ total - 7 < rLen then none
-          else
-            let rBytes := body.take rLen
-            match body.drop rLen with
-            | sTag :: sLenByte :: sRest =>
-              let sLen := sLenByte.toNat
-              if sTag ≠ 0x02 ∨ sLen = 0 ∨ total - (rLen + 6) < sLen ∨
-                  6 + rLen + sLen ≠ total then none
-              else
-                let sBytes := sRest.take sLen
-                if der = true ∧ (Der.minimalInteger rBytes = false ∨
-                    Der.minimalInteger sBytes = false) then none
-                else
-                  match Der.laxScalar rBytes, Der.laxScalar sBytes with
-                  | some r, some s => if r = 0 ∨ s = 0 then none else some (r, s)
-                  | _, _ => none
-            | _ => none
-        | _ => none
-    | _ => none
-
-
-/-- Finding 3's input: `30 81 06 02 01 01 02 01 01`, a DER-shaped `(1, 1)`
-whose sequence length uses the long form `81 06`. -/
-def longFormSig : List UInt8 := [0x30, 0x81, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01]
-
-/-- Core's lax parser (the Lean rule) reads `longFormSig` as `(1, 1)`. -/
-theorem parseLax_longForm : Der.parseLax longFormSig = some (1, 1) := by decide
-
-/-- btcd's BER parser rejects `longFormSig`: `0x81 + 2 = 131` exceeds its
-9 bytes. -/
-theorem parseSignature_longForm : parseSignature false longFormSig = none := by decide
-
-/-- Finding 4's input: `30 07 02 01 01 02 01 01 00`, an `(1, 1)` whose
-sequence length `07` counts one byte more than the two integers. -/
-def seqLengthSig : List UInt8 := [0x30, 0x07, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01, 0x00]
-
-/-- Core's lax parser ignores the sequence length and reads `seqLengthSig` as
-`(1, 1)`. -/
-theorem parseLax_seqLength : Der.parseLax seqLengthSig = some (1, 1) := by decide
-
-/-- btcd's BER parser rejects `seqLengthSig`: the integers end one byte
-before `sig[1] + 2`. -/
-theorem parseSignature_seqLength : parseSignature false seqLengthSig = none := by decide
-
-/-- Finding 5's input: the strict DER `(1, 1)` signature followed by one
-trailing zero byte. -/
-def trailingSig : List UInt8 := [0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01, 0x00]
-
-/-- btcd's DER parser accepts `trailingSig` (it reads only `sig[1] + 2` bytes). -/
-theorem parseSignature_der_trailing : parseSignature true trailingSig = some (1, 1) := by decide
-
-/-- BIP66 (`Der.isStrict`) rejects `trailingSig`. -/
-theorem isStrict_trailing : Der.isStrict trailingSig = false := by decide
-
 /-! ### Schnorr -/
 
 /-- `SchnorrSignatureParse` accepts: 64 bytes, `r = int(sig[0:32]) < p` and
@@ -388,18 +284,13 @@ theorem parseXOnly_isSome_of_verify {pubkey msg sig : List UInt8}
 /-! ### Taproot -/
 
 /-- The fork's serialisation of `Q = P + t⋅G` in `taprootOutputKeyFromTweak`:
-`bytes(x(Q))` and whether `y(Q)` is odd. Since fork commit `ccd09aa` the
-fork fails at infinity (`ErrTapTweakInfinity`); before it, Jacobian-to-affine
-yielded `(0, 0)` there, which is the `infinity` case: 32 zero bytes, even. -/
+`bytes(x(Q))` and whether `y(Q)` is odd. The fork fails at infinity with
+`ErrTapTweakInfinity`, per BIP341 (fork commit `ccd09aa`), so the contracts use
+only the finite case; the `infinity` value, 32 zero bytes and even, keeps the
+function total. -/
 def outputKeyOfPoint : Point → List UInt8 × Bool
   | infinity => (bytesOfNat 32 0, false)
   | affine x y => (bytesOfNat 32 x, y % 2 == 1)
-
-/-- At the point at infinity the fork's serialisation is 32 zero bytes, even:
-what the fork returned there before commit `ccd09aa` (finding 6; the Lean
-`tweakPubKey` fails instead, as the fork now does). -/
-theorem outputKeyOfPoint_infinity : outputKeyOfPoint infinity = (List.replicate 32 0, false) := by
-  decide
 
 /-- `tweakPubKey` returns `(odd, key)` exactly when the internal key lifts to
 `P`, the tweak `t` is below `n`, `P + t⋅G` is finite, and the fork's

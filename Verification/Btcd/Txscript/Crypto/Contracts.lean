@@ -47,10 +47,10 @@ import Txscript.Crypto.Spec
   Each contract's doc-string records three checks: the Go doc comment in
   `scriptcrypto.go`, the Lean definition it is stated against, and the
   library source (btcec v2.5.0, dcrd secp256k1 v4.4.0) where the doc comment
-  leaves something open. Disagreements between the documented Go behaviour
-  and the Lean rule are *findings*, numbered as in the findings register
-  (`Verification/Btcd/findings.md`); the contracts follow the Go, and
-  `Spec.lean` proves where the two meet.
+  leaves something open. Preconditions under which the documented Go
+  behaviour meets the Lean rule are recorded in the findings register
+  (`Verification/Btcd/findings.md`) by number; the contracts follow the Go,
+  and `Spec.lean` proves where the two meet.
 
   Since fork commit `d423ffd` the ECDSA path has two trusted leaves only, the
   key parse and `ECDSAVerifyRS` on range-checked `(r, s)`; the signature
@@ -252,13 +252,13 @@ def SchnorrPubKeyParseContract : Prop :=
 
 Cross-check. Go doc: nil exactly when `len = 64`, `int(sig[0:32]) < p`,
 `int(sig[32:64]) < n`; else the first failure's error (length, `r ≥ p`, then
-`errSchnorrSTooBig`). btcec v2.5.0 `ParseSignature` checks length and
-`r ≥ p` only; the fork adds the `s` check through `ScalarBelowOrder`. The
-fork's tests (`TestSchnorr`, `TestSchnorrRejectsHighS`) check `s = n - 1`
-passes and `s ≥ n` fails. Lean: the same three checks inside `Schnorr.verify`
-(BIP340 steps 2–3), packaged as `schnorrSigParses`
-(`schnorrSigParses_of_verify`). The engine only tests the error against nil,
-so the error's kind is not part of the contract. -/
+`errSchnorrSTooBig`). The fork makes the BIP340 range check on `s` itself,
+through `ScalarBelowOrder` (fork commit `8bd1354`). The fork's tests
+(`TestSchnorr`, `TestSchnorrRejectsHighS`) check `s = n - 1` passes and
+`s ≥ n` fails. Lean: the same three checks inside `Schnorr.verify` (BIP340
+steps 2–3), packaged as `schnorrSigParses` (`schnorrSigParses_of_verify`).
+The engine only tests the error against nil, so the error's kind is not part
+of the contract. -/
 def SchnorrSignatureParseContract : Prop :=
   ∀ (s : GoSlice) (sig : List w8) (dq : DFrac),
     {{ (s ↦*{dq} sig : IProp GF) }}
@@ -339,9 +339,9 @@ infinity it returns ErrTapTweakInfinity (BIP 341: fail)"). The parse error is
 btcec's (a `fmt.Errorf` pointer or a `secp256k1.Error` value), never one of
 the two `errors.New` pointers. The fork's tests `TestTaprootTweakRange` and
 the infinity test of `ccd09aa` (constructed key `d`, tweak `n - d`) check
-the two failures. Lean rule: `Taproot.tweakPubKey`, which now agrees on every
+the two failures. Lean rule: `Taproot.tweakPubKey`, which agrees on every
 input: it returns `some` exactly in the nil-error case, with the same key
-and parity (`tweakPubKey_eq_some_iff`; finding 6 is fixed). -/
+and parity (`tweakPubKey_eq_some_iff`; finding 6). -/
 def TaprootOutputKeyContract : Prop :=
   ∀ (sik smr : GoSlice) (internalKey merkleRoot : List w8) (dq : DFrac)
     (tweakError infinityError : GoInterface),

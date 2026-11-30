@@ -84,79 +84,23 @@ earlier hypothesis `VerifyNegSInvariant` is gone.
 
 Status on the Lean side, by register number:
 
-* **3, 4 (pre-BIP66 parsing).** Closed: every signature goes through
-  `parseDERLax`, proved equal to `Der.parseLax` (`wpParseDERLax`). The
-  witnesses of the old btcec behaviour are kept in a historical section of
-  [Spec.lean](Spec.lean) (`parseLax_longForm`, `parseSignature_longForm`,
-  `parseLax_seqLength`, `parseSignature_seqLength`), with the transcription
-  `parseSignature` of btcec's old parser that they need.
-* **5 (DER trailing byte).** Gone with the btcec parser; witnesses
-  `parseSignature_der_trailing`, `isStrict_trailing` kept as history.
+* **3, 4 (pre-BIP66 parsing).** Every signature goes through `parseDERLax`,
+  a port of Bitcoin Core's `ecdsa_signature_parse_der_lax` (fork commit
+  `d423ffd`), proved equal to `Der.parseLax` (`wpParseDERLax`).
+* **5 (strict DER).** The strict path is the engine's BIP66 check in front of
+  the same parser, as in Core.
 * **6 (tweaked key at infinity).** The contracts state the fork's
-  `ErrTapTweakInfinity`; the nil-error outcome is exactly `tweakPubKey`
-  succeeding (`tweakOutcome_iff_tweakPubKey`). Witness
-  `outputKeyOfPoint_infinity` kept as history.
+  `ErrTapTweakInfinity`, per BIP341 (fork commit `ccd09aa`); the nil-error
+  outcome is exactly `tweakPubKey` succeeding (`tweakOutcome_iff_tweakPubKey`).
 * **7 (low-S normalisation).** Closed: `wpECDSAVerify` returns
   `Ecdsa.verifyEncoded false` without `VerifyNegSInvariant`.
-* **8 (length preconditions).** Unchanged: `ECDSAVerifyRS` and
-  `wpECDSAVerify` assume a 32-byte hash; the Schnorr contract states the
-  Go's length test.
+* **8 (length preconditions).** `ECDSAVerifyRS` and `wpECDSAVerify` assume a
+  32-byte hash; the Schnorr contract states the Go's length test. The engine
+  always passes 32 bytes.
 
-The list below is this directory's earlier findings list, kept verbatim
-from the snapshot at f437783 (its F-numbers are local; some theorems it names,
-such as `ecdsaVerify_eq_verifyEncoded_of_isStrict`, were removed with the
-btcec entry points):
-
-Places where the documented Go behaviour and the Lean rule disagree. The
-contracts follow the Go; `Spec.lean` proves where the two meet.
-
-* **F1, BER long-form lengths.** btcd's BER parser reads only short-form
-  lengths; Core's lax parser `Der.parseLax` accepts long forms.
-  `30 81 06 02 01 01 02 01 01`: Lean `(1, 1)`, Go rejects
-  (`parseLax_longForm`, `parseSignature_longForm`). An integer length byte
-  `≥ 0x80` is likewise a length to btcd and a long-form prefix to Core.
-  Only without `ScriptVerifyDERSignatures`.
-* **F2, BER sequence length.** btcd requires the integers to end exactly at
-  `sig[1] + 2`; Core ignores the sequence length and anything after `s`.
-  `30 07 02 01 01 02 01 01 00`: Lean `(1, 1)`, Go rejects
-  (`parseLax_seqLength`, `parseSignature_seqLength`). Only without
-  `ScriptVerifyDERSignatures`. When `r` is the x-coordinate of a curve point,
-  key recovery gives a key under which `(r, s)` verifies, so on such inputs
-  the verdicts differ, for F1 as well.
-* **F3, DER trailing bytes.** btcd's DER parser ignores bytes after
-  `sig[1] + 2`; BIP66 rejects them. `30 06 02 01 01 02 01 01 00`: Go
-  `(1, 1)`, `Der.isStrict` false (`parseSignature_der_trailing`,
-  `isStrict_trailing`). The engine's `checkSignatureEncoding` rejects such a
-  signature first under the strict flags, so `ECDSAVerifyDER` equals
-  `verifyEncoded true` only on `isStrict` inputs, which is what the theorem
-  states.
-* **F4, low-S normalisation.** Go verifies `s` as given; the Lean rule
-  normalises to `min(s, n - s)` first. Equal given `VerifyNegSInvariant`
-  (`ecdsaVerify_eq_verifyEncoded_of_isStrict`); a proof obligation, not a
-  behavioural difference.
-* **F5, taproot tweak at infinity.** If `P + t⋅G = O`, Go returns 32 zero
-  bytes, even `y`, nil; `Taproot.tweakPubKey` returns `none`. The engine
-  then compares zeros with the witness program instead of failing. Reaching
-  it needs `t = -log(P)` with `t` the TapTweak hash of `P`; no concrete input
-  is known (`outputKeyOfPoint_infinity`, `tweakPubKey_eq_some_iff`).
-* **F6, ECDSA hash length.** For a hash that is not 32 bytes dcrd's
-  `SetByteSlice` reads the first `min(len, 32)` bytes; `verifyEncoded`
-  rejects. The contract assumes a 32-byte hash, which the engine always
-  passes.
-* **F7, Schnorr message length.** Go rejects a message that is not 32 bytes;
-  `Schnorr.verify` (BIP340, 2022 revision) accepts any length. The contract
-  states the Go (`len(hash) == 32 &&`); the engine always passes 32 bytes.
-* **F8, snapshot gap.** `chainhash.DoubleHashH` has no body in the
-  snapshot, although `scriptcrypto.Hash256` calls it, so it is a contract
-  here; adding it to `CHAINHASH_DECLS` would make it provable from
-  `Sum256Contract`.
-
-Not findings, but recorded: btcd's parsers reject `r` or `s` outside
-`[1, n - 1]` where Core's map them to `(0, 0)`; the engine treats a parse
-failure as a failed signature, so the verdict is the same. "Is a square
-mod p" (Go) and the candidate-root test (Lean `liftX`) coincide because `p`
-is a prime `≡ 3 (mod 4)`; primality is an open obligation in
-`Secp256k1.Field`.
+Also recorded: "is a square mod p" (Go) and the candidate-root test (Lean
+`liftX`) coincide because `p` is a prime `≡ 3 (mod 4)`; primality is an open
+obligation in `Secp256k1.Field`.
 
 ## Theorems for `ScriptAudit.lean`
 
@@ -170,8 +114,4 @@ is a prime `≡ 3 (mod 4)`; primality is an open obligation in
 `ecdsaSignatureParses_eq`, `laxValues_eq_of_digits`,
 `tweakPubKey_eq_some_iff`, `schnorrSigParses_of_verify`,
 `parseXOnly_isSome_of_verify`, `natOfBytes_lt_iff_of_getElem?`,
-`groupOrderBytes_eq`, `halfOrderBytes_eq`, `natOfBytes_drop_of_zero_prefix`,
-and the finding witnesses `parseLax_longForm`, `parseSignature_longForm`,
-`parseLax_seqLength`, `parseSignature_seqLength`,
-`parseSignature_der_trailing`, `isStrict_trailing`,
-`outputKeyOfPoint_infinity`.
+`groupOrderBytes_eq`, `halfOrderBytes_eq`, `natOfBytes_drop_of_zero_prefix`.

@@ -10,9 +10,9 @@ import Lean
 /-!
   # Axiom audit for the cryptographic boundary triples
 
-  Checks the transitive axiom dependencies of the boundary triples, their
-  pure lemmas and the finding witnesses against the repository's allowlist:
-  `propext`, `Classical.choice`, `Quot.sound`. The trusted contracts are
+  Checks the transitive axiom dependencies of the boundary triples and their
+  pure lemmas against the repository's allowlist: `propext`,
+  `Classical.choice`, `Quot.sound`. The trusted contracts are
   fields of `ScriptCryptoContracts` and appear as a hypothesis in each
   theorem's type, never as an axiom.
 -/
@@ -50,14 +50,7 @@ run_cmd do
       ``BtcVerified.Btcd.ScriptCrypto.schnorrSigParses_of_verify,
       ``BtcVerified.Btcd.ScriptCrypto.parseXOnly_isSome_of_verify,
       ``BtcVerified.Btcd.ScriptCrypto.groupOrderBytes_eq,
-      ``BtcVerified.Btcd.ScriptCrypto.halfOrderBytes_eq,
-      ``BtcVerified.Btcd.ScriptCrypto.parseLax_longForm,
-      ``BtcVerified.Btcd.ScriptCrypto.parseSignature_longForm,
-      ``BtcVerified.Btcd.ScriptCrypto.parseLax_seqLength,
-      ``BtcVerified.Btcd.ScriptCrypto.parseSignature_seqLength,
-      ``BtcVerified.Btcd.ScriptCrypto.parseSignature_der_trailing,
-      ``BtcVerified.Btcd.ScriptCrypto.isStrict_trailing,
-      ``BtcVerified.Btcd.ScriptCrypto.outputKeyOfPoint_infinity] do
+      ``BtcVerified.Btcd.ScriptCrypto.halfOrderBytes_eq] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax => !allowed.contains ax
     unless extra.isEmpty do
