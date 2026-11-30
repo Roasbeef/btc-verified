@@ -95,14 +95,17 @@ structure StageRel [GooseExts] (P : SpendParams) (stage : Stage)
   /-- The stage's own facts. -/
   facts : StageFacts P F ctx BL stInit wInit stage
   /-- With a recorded program, the hash cache is not `nil` and the signed
-  input's previous-output entry is resolved. -/
+  input's previous-output entry holds its spent output. -/
   ready : P.wp ≠ none → F.extra.sig.hashCache ≠ null ∧
-    ∃ o, F.extra.prevOutEntries[P.sc.index]? = some (some o)
+    ∀ o, P.sc.spentOutputs[P.sc.index]? = some o →
+      F.extra.prevOutEntries[P.sc.index]? = some (some o)
   /-- A witness script runs at the witness script's index. -/
   widx : stage = .witness → F.mode.scriptIdx = (if F.mode.bip16 then W64 3 else W64 2)
   /-- With a recorded program, a script before the witness script is
   `Tame`. -/
   tame : P.wp ≠ none → stage ≠ .witness → Tame ctx.script
+  /-- A taproot context runs a version 1 program. -/
+  tapVersion : F.mode.taprootCtx ≠ null → F.mode.witnessVersion = W64 1
 
 /-- The saved stack (module header): in the scriptPubKey stage under BIP16,
 `savedFirstStack` lists the scriptSig's stack bottom first. -/

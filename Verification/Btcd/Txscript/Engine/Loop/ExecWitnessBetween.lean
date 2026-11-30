@@ -100,7 +100,8 @@ theorem between_sig_w (P : SpendParams) (sc : SpendContext)
         have := hrel.checks.bip16Eq
         rw [hb] at this
         simp only [Bool.true_eq, Bool.and_eq_true] at this
-        exact this.2) }
+        exact this.2)
+      tapVersion := fun h => absurd htap h }
     verdict := hver.trans (cont_sig_ok P s)
     stackSize := hsize
     budget := by norm_num
@@ -187,7 +188,8 @@ theorem between_pk_bip16_w (P : SpendParams) (sc : SpendContext)
       facts := ⟨rfl, htap, hb, ⟨redeem, [], rfl, rfl, rfl, rfl⟩, rfl, h0⟩
       ready := hrel.ready
       widx := fun h => by cases h
-      tame := fun _ _ => tame_of_pushOnly (isPushOnly_of_witnessProgram hwr) }
+      tame := fun _ _ => tame_of_pushOnly (isPushOnly_of_witnessProgram hwr)
+      tapVersion := fun h => absurd htap h }
     verdict := hver'
     stackSize := by simp
     budget := by norm_num
@@ -234,9 +236,10 @@ theorem between_witness_run (P : SpendParams) (sc : SpendContext)
       finishClean (run ⟨P.flags, sv, chk, script⟩ script (ExecState.initial st w)))
     (hst : st.length ≤ 1000) (hwt : -2 ^ 31 + 50 ≤ w) (hshort : script.length < 2 ^ 31)
     (htok : (Token.tokenize script).isSome = true) (hchk : extrasChecker sc ex chk)
-    (hkb : k = if P.bip16 then 3 else 2)
+    (hkb : k = if P.bip16 then 3 else 2) (htv : t ≠ null → F.mode.witnessVersion = W64 1)
     (hready : P.wp ≠ none → ex.sig.hashCache ≠ null ∧
-      ∃ o, ex.prevOutEntries[P.sc.index]? = some (some o)) :
+      ∀ o, P.sc.spentOutputs[P.sc.index]? = some o →
+        ex.prevOutEntries[P.sc.index]? = some (some o)) :
     Between P sc { F.mode with scriptIdx := W64 (k : Int), taprootCtx := t } ex s BL items := by
   have hkZ : sint.Z (W64 (k : Int)) = k := sint_W64_small k (by omega)
   have hkz : (sint.Z (W64 (k : Int))).toNat = k := by rw [hkZ]; simp
@@ -321,7 +324,8 @@ theorem between_witness_run (P : SpendParams) (sc : SpendContext)
           simp only [nextFrame]
           rw [hkb, hrel.bip16]
           cases P.bip16 <;> rfl
-        tame := fun _ h => absurd rfl h }
+        tame := fun _ h => absurd rfl h
+        tapVersion := htv }
       verdict := hver
       stackSize := hst
       budget := hwt

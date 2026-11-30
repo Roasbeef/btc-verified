@@ -193,7 +193,8 @@ theorem StageRel.retok {P : SpendParams} {stage : Stage}
     (h : StageRel P stage F ctx BL stInit wInit) (t : TokenizerState) :
     StageRel P stage { F with tok := t } ctx BL stInit wInit :=
   ⟨h.word, h.bip16, h.version, h.dmin, h.amin, h.witness, h.checks, h.progTrue, h.witnessEq,
-    h.cleanOff, h.policy, h.wpNone, by cases stage <;> exact h.facts, h.ready, h.widx, h.tame⟩
+    h.cleanOff, h.policy, h.wpNone, by cases stage <;> exact h.facts, h.ready, h.widx, h.tame,
+    h.tapVersion⟩
 
 /-- In the loop state the script index is non-negative. -/
 theorem scriptIdx_nonneg {P : SpendParams} {stage : Stage}

@@ -373,11 +373,12 @@ theorem witness_join (ops : Sig.SigOps)
       (BL ++ [script]) items k script st' .witnessV0 (P.sc.signatureChecker none none) 0
       (by simp [hBL]) (by rw [← hBL]; simp) hk4 ⟨rfl, rfl, hcond, rfl⟩
       (fun h => absurd rfl h) (Or.inl ⟨rfl, rfl, hpv0, hk⟩) hvc (by omega) (by norm_num)
-      (by omega) htok (extrasChecker_run P.sc F.extra _ ss xs hchk) hk hrel.ready
+      (by omega) htok (extrasChecker_run P.sc F.extra _ ss xs hchk) hk (fun h => absurd rfl h)
+      hrel.ready
     rw [hmn] at hb
     exact hb
   · -- a tapscript run
-    obtain ⟨-, -, -, -, htok, hstl, hmem, hw'⟩ := outcome_run_tap hO0.symm
+    obtain ⟨hpv1, -, -, -, htok, hstl, hmem, hw'⟩ := outcome_run_tap hO0.symm
     obtain ⟨h, hhb, hver'⟩ := hvc
     unfold callPost
     icases Hcp with ⟨%Herr, %ss, %xs, %a, %ab, %t, %Ht, Hm, Hds, Hcap, #Hxs, Hbud, Hcsp, %Hann,
@@ -442,7 +443,7 @@ theorem witness_join (ops : Sig.SigOps)
       (by simp [hBL]) (by rw [← hBL]; simp) hk4 ⟨rfl, rfl, hcond, rfl⟩
       (fun _ => ⟨rfl, rfl⟩) (Or.inr ⟨rfl, Ht, rfl⟩) hver' hstl (by rw [hw']; omega)
       (by omega) htok (extrasChecker_tap P.sc F.extra _ ss xs a ab l annex h hchk Hann hhb)
-      hk hrel.ready
+      hk (fun _ => by rw [hwv, hpv1]; rfl) hrel.ready
 
 end
 end

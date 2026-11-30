@@ -126,7 +126,7 @@ theorem loopFacts_initial [GooseExts] {flags : BitVec 32} {sc : SpendContext}
       hchecks, (fun v p h => by rw [hnw] at h; cases h), rfl,
       (hpol flagCleanStack (by decide)), hpol, (fun _ => hfr.taprootCtx), hfacts,
       (fun h => absurd hnw h), (fun h => by unfold firstStage at h; split at h <;> cases h),
-      (fun h => absurd hnw h)⟩
+      (fun h => absurd hnw h), (fun h => absurd hfr.taprootCtx h)⟩
   refine
     { rel := hrel
       runEq := by rw [hscr]; rfl
