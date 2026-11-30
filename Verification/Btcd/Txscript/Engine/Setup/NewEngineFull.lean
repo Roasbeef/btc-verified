@@ -29,14 +29,17 @@ import Txscript.Engine.Setup.NewEngineFullFrame
     (for the flag word's consensus flags, the spend context with the given
     spent outputs, and the input's witness); `scriptCheck_eq_false_of_error`
     turns this into a `scriptCheck` failure;
-  * a `nil` error and an engine `vm` with `ownEngine (tokenizerRep GF)
-    (extrasRep GF sc) vm F ctx (ExecState.initial [] 0)`: the representation
-    the loop layer's `refines_step` consumes, in the rule's initial state for
-    the first script (`newEngineContext`: the scriptSig, or the scriptPubKey
-    for an empty scriptSig, under the base signature version and the base
-    checker), with the frame facts `NewEngineFrame`: mode fields, a fresh
-    tokenizer, the witness fields of `recordedProgram`, the previous-output
-    entries and hash cache by case.
+  * a `nil` error and an engine `vm` with `ownStarted`: the `version` and
+    `stepCallback` (`nil`) fields `Execute` reads, and, once they are given
+    back, `ownEngine (tokenizerRep GF) (extrasRep GF sc) vm F ctx
+    (ExecState.initial [] 0)`: the representation the loop layer's
+    `refines_step` consumes, in the rule's initial state for the first script
+    (`newEngineContext`: the scriptSig, or the scriptPubKey for an empty
+    scriptSig, under the base signature version and the base checker); also
+    the capacity and elements of the `scripts` slice, a non-`nil` tokenizer
+    field and no saved stack; with the frame facts `NewEngineFrame`: mode
+    fields, a fresh tokenizer, the witness fields of `recordedProgram`, the
+    previous-output entries and hash cache by case, and the checks made.
 
   The program recorded is the one the rule verifies: `recordedProgram_rule`
   (`NewEngineFullRule.lean`).
@@ -172,12 +175,32 @@ theorem ownWitnessFields_open (vm : Loc) (o : Option (Nat × List UInt8)) :
     have : sint.nat slice.nil.len = 0 := rfl
     exact List.eq_nil_of_length_eq_zero (by omega)
 
+/-- What `NewEngine` returns with an engine (module header): the `version`
+and `stepCallback` fields (the latter `nil`), the engine representation for
+the rule's initial state once both fields are given back, the capacity of the
+`scripts` slice, its two elements holding the scriptSig and scriptPubKey
+bytes, a non-`nil` tokenizer field and no saved stack. -/
+noncomputable def ownStarted (vm : Loc) (sc : _root_.BtcVerified.Script.SpendContext)
+    (F : EngineFrame TokenizerState ExtrasState) (ctx : _root_.BtcVerified.Script.Context)
+    (sig : List UInt8) (pkBytes : List w8) : IProp GF :=
+  iprop(engineField go!"version" vm ↦ F.mode.version ∗
+    engineField go!"stepCallback" vm ↦ func.nil ∗
+    (engineField go!"version" vm ↦ F.mode.version -∗
+      engineField go!"stepCallback" vm ↦ func.nil -∗
+      ownEngine (tokenizerRep GF) (extrasRep GF sc) vm F ctx
+        (_root_.BtcVerified.Script.ExecState.initial [] 0)) ∗
+    ownSliceCap GoSlice F.extra.sig.scripts (DFrac.own 1) ∗
+    (∃ s1 s2 : GoSlice, ⌜F.extra.sig.scriptList = [s1, s2]⌝ ∗ s1 ↦*□ ofU8 sig ∗
+      s2 ↦*□ pkBytes) ∗
+    ⌜tokenizerRef vm ≠ null ∧ F.extra.saved = slice.nil⌝)
+
 /-- For an index naming input `inp` of a represented transaction, under the
 stated contracts and caller facts, `NewEngine` either returns a non-`nil`
 error, and then the Lean rule `verifyScript` fails the spend; or returns
-`nil` and an engine that represents the rule's initial state for the first
-script (`newEngineContext`, `ExecState.initial [] 0`) with the concrete
-tokenizer and extras, whose frame satisfies `NewEngineFrame`. -/
+`nil` and an engine with `ownStarted`: once its `version` and `nil`
+`stepCallback` fields are given back, it represents the rule's initial state
+for the first script (`newEngineContext`, `ExecState.initial [] 0`) with the
+concrete tokenizer and extras, and its frame satisfies `NewEngineFrame`. -/
 theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
     (le32 : LittleEndianUint32Spec (GF := GF))
     (hIsSH : IsScriptHashScriptContract (GF := GF))
@@ -208,13 +231,12 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
         (⌜err ≠ interface.nil ∧ ∃ e, _root_.BtcVerified.Script.verifyScript (flagsOf flags)
           ⟨spent, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val (toU8 pkBytes)
           (tx.inputWitness (sint.Z idx).toNat) = .error e⌝ ∨
-        ⌜err = interface.nil⌝ ∗ ∃ F, ownEngine (tokenizerRep GF)
-          (extrasRep GF ⟨spent, (sint.Z idx).toNat, tx⟩)
-          vmp F (newEngineContext flags ⟨spent, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val
-            (toU8 pkBytes)) (_root_.BtcVerified.Script.ExecState.initial [] 0) ∗
-          ⌜NewEngineFrame flags inp.scriptSig.code.val pkBytes
+        ⌜err = interface.nil⌝ ∗ ∃ F, ⌜NewEngineFrame flags inp.scriptSig.code.val pkBytes
             (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) sigCache hashCache idx amount lookup
-            tx inp F⌝ : IProp GF) }} := by
+            tx inp F⌝ ∗
+          ownStarted vmp ⟨spent, (sint.Z idx).toNat, tx⟩ F
+            (newEngineContext flags ⟨spent, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val
+              (toU8 pkBytes)) inp.scriptSig.code.val pkBytes : IProp GF) }} := by
   unfold newEngineCall
   wp_start as ⟨#Htx, #Hpk, #Htbl, #Hf, #Hhc, #Hle⟩
   ihave #Htx0 := Htx
@@ -363,7 +385,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
   wp_apply wp_slice_literal [vi.SignatureScript', pk]
   isplitr
   · ipureintro; rfl
-  iintro %scrPtr ⟨Hscripts, -⟩
+  iintro %scrPtr ⟨Hscripts, Hcap⟩
   have hsz : go.arrayLiteralSize
       [KeyedElement none (ElementExpression go.byte.SliceType #vi.SignatureScript'),
         KeyedElement none (ElementExpression go.byte.SliceType #pk)] = 2 := rfl
@@ -844,9 +866,25 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
     have hframe : NewEngineFrame flags inp.scriptSig.code.val pkBytes
         (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) sigCache hashCache idx amount lookup
         tx inp F := by
-      refine ⟨rfl, rfl, ?_, rfl, ?_, rfl, rfl, rfl, ?_, rfl, rfl, ?_, ?_, rfl, rfl, rfl⟩
+      refine ⟨rfl, rfl, ?_, rfl, ?_, rfl, rfl, rfl, ?_, rfl, rfl, ?_, ?_, rfl, rfl, rfl,
+        hok0, hok1, ?_, ?_⟩
       · change (hasFlagBit flags (W32 1) && _) = _
         rw [hfb]
+      rotate_left 4
+      · intro hb
+        change (hasFlagBit flags (W32 1) && _) = true at hb
+        rw [Bool.and_eq_true] at hb
+        by_contra hpo
+        exact hbad ⟨hb.1, hb.2, by simpa using hpo⟩
+      · intro hW
+        have hW' : hasFlagBit flags (W32 4096) = true := hW
+        unfold recordedProgram
+        simp only [hW, ↓reduceIte]
+        change buildOutcome (hasFlagBit flags flagBip16 &&
+          _root_.BtcVerified.Script.isPayToScriptHash (toU8 pkBytes)) _ _ _ = _
+        split
+        · rename_i o ho; rw [ho]
+        · rename_i u ho; exact absurd ⟨hW', ho⟩ hwerr
       rotate_left
       · change TokenizerState.init (W16 0) fbs = _
         rw [hfbsEq]
@@ -874,8 +912,29 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
           (toU8 pkBytes)) :=
       { flags := rfl, sigVersion := hsv.symm, script := hfbsU.symm,
         dstackMinimal := hMD.symm, checker := ⟨rfl, hcons⟩ }
+    icases typedPointsto_not_null_dup _ _ _ $$ HvTok with ⟨HvTok, %Htnn⟩
     iexists F
-    isplitl
+    isplitl []
+    · ipureintro; exact hframe
+    unfold ownStarted
+    isplitl [HvVer]
+    · iExactEq HvVer; rfl
+    isplitl [HvStep]
+    · iExactEq HvStep; rfl
+    isplitr [Hcap]
+    swap
+    · isplitl [Hcap]
+      · iexact Hcap
+      isplitl []
+      · iexists vi.SignatureScript', pk
+        isplitl []
+        · ipureintro; rfl
+        isplitl []
+        · iexact Hsig
+        · iexact Hpk
+      ipureintro
+      exact ⟨Htnn, rfl⟩
+    iintro HvVer HvStep
     · unfold ownEngine
       simp only [F, md, _root_.BtcVerified.Script.ExecState.initial]
       isplitl [Hvf HvVer HvB16 HvSI HvWV HvWP HvTap]
@@ -975,7 +1034,6 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
           itrivial
         · ipureintro; exact ⟨hagreeE, fun h => absurd rfl h⟩
       · ipureintro; exact hrel
-    · ipureintro; exact hframe
 
 end
 
