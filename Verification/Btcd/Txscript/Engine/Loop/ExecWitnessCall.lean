@@ -48,6 +48,7 @@ open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 open TxscriptCrypto (toU8 ofU8 ScriptCryptoContracts)
 open TxscriptTokenizer (TokenizerState)
 open _root_.BtcVerified.Script (SpendContext)
+open _root_.BtcVerified.Script.Interpreter (run)
 
 namespace TxscriptEngine
 namespace Exec
@@ -95,6 +96,128 @@ def tapExtras [GooseExts] (ex : ExtrasState) (ss x a : GoSlice) (ab : List w8)
     annex := annex
     leaf := some h
     mustSucceed := false }
+
+/-- A witness program's version is at most 16. -/
+theorem version_le_of_witnessProgram? {s : List UInt8} {v : Nat} {p : List UInt8}
+    (h : _root_.BtcVerified.Script.witnessProgram? s = some (v, p)) : v ≤ 16 := by
+  unfold _root_.BtcVerified.Script.witnessProgram? at h
+  rcases s with _ | ⟨op, _ | ⟨size, program⟩⟩
+  · cases h
+  · cases h
+  simp only at h
+  split at h
+  · rename_i hc
+    simp only [Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, -⟩ := h
+    obtain ⟨-, -, hop, -⟩ := hc
+    split
+    · omega
+    · rename_i h0
+      rcases hop with h1 | h1
+      · exact absurd h1 h0
+      · omega
+  · cases h
+
+/-- **The verdict at the call.** For a mode holding the spend's flag word and
+the recorded program `(v, p)`, when the verdict is the rule's
+`verifyWitnessProgram` succeeding, each outcome of `callOutcome` decides the
+verdict as in `verdict_of_outcome`. -/
+theorem verdict_call [GooseExts] (P : SpendParams) (sc : SpendContext) (hsc : P.sc = sc)
+    (ops : Sig.SigOps)
+    (hP : ∀ pk, ops.schnorrPubKeyParses pk =
+      (_root_.BtcVerified.Secp256k1.parseXOnly pk).isSome)
+    (hS : ops.schnorrSignatureParses = _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses)
+    (m : EngineMode) {v : Nat} {p : List UInt8} (hfl : m.flags = P.word)
+    (hwv : m.witnessVersion = W64 v) (hv16 : v ≤ 16) (hbytes : m.witnessProgramBytes = ofU8 p)
+    (st : List (List UInt8))
+    (hver : P.verdict =
+      okB (_root_.BtcVerified.Script.verifyWitnessProgram P.flags P.sc P.witness v p m.bip16)) :
+    match callOutcome sc ops m P.witness st with
+    | .reject => P.verdict = false
+    | .run script st' none => P.verdict = finishClean
+        (run ⟨P.flags, .witnessV0, P.sc.signatureChecker none none, script⟩ script
+          (_root_.BtcVerified.Script.ExecState.initial st' 0))
+    | .run script st' (some (annex, leaf, w)) =>
+        ∃ h : _root_.BtcVerified.Hash256, h.bytes = leaf ∧ P.verdict = finishClean
+          (run ⟨P.flags, .tapscript, P.sc.signatureChecker annex (some h), script⟩ script
+            (_root_.BtcVerified.Script.ExecState.initial st' w))
+    | _ => P.verdict = true := by
+  subst hsc
+  have hvn : m.witnessVersion.toNat = v := by
+    rw [hwv]
+    show (BitVec.ofInt 64 (v : Int)).toNat = v
+    rw [BitVec.toNat_ofInt]
+    omega
+  have e : callOutcome P.sc ops m P.witness st =
+      Setup.goWitnessOutcome P.flags.taproot v p m.bip16 P.witness st
+        (fun sig => Setup.keySpendVerdict ops P.sc.spentOutputs P.sc.tx P.sc.index
+          (_root_.BtcVerified.Script.Taproot.annex? P.witness) p sig) := by
+    unfold callOutcome
+    rw [hvn, hbytes, TxscriptCrypto.toU8_ofU8, hfl]
+    rfl
+  rw [e]
+  exact verdict_of_outcome P m.bip16 st
+    (fun sig => Setup.keySpendVerdict_eq ops hP hS P.sc _ p sig) hver
+
+/-- **The stack at a native call.** In the scriptPubKey stage without BIP16
+and with a recorded program `(v, p)`, the stage started on the empty stack of
+an empty scriptSig, the scripts are that scriptSig and the scriptPubKey, the
+version is at most 16, and a successful run leaves the program on top of the
+version push, which has at most one byte and is true exactly for a version
+other than 0. -/
+theorem native_stack [GooseExts] (P : SpendParams) (F : EngineFrame TokenizerState ExtrasState)
+    (ctx : _root_.BtcVerified.Script.Context) (BL st0 : List (List UInt8))
+    (s : _root_.BtcVerified.Script.ExecState) {v : Nat} {p : List UInt8}
+    (hrel : StageRel P (.pk st0) F ctx BL st0 0) (hb : P.bip16 = false)
+    (hw : P.wp = some (v, p))
+    (hfin : run ctx ctx.script (_root_.BtcVerified.Script.ExecState.initial st0 0) = .ok s) :
+    st0 = [] ∧ BL = [[], P.pk] ∧ v ≤ 16 ∧ ∃ x, s.stack = [p, x] ∧ x.length ≤ 1 ∧
+      _root_.BtcVerified.Script.castToBool x = decide (v ≠ 0) := by
+  obtain ⟨-, -, hBL, hctx, -, -, h0⟩ := hrel.facts
+  have hc := hrel.checks
+  rw [hw, hb] at hc
+  obtain ⟨hpk, hsig⟩ := native_of_checks hc
+  have h00 : st0 = [] := by
+    rw [hsig] at h0
+    simp [runScript, _root_.BtcVerified.Script.Interpreter.run_nil,
+      _root_.BtcVerified.Script.ExecState.initial, Except.map] at h0
+    exact h0
+  subst h00
+  rw [hctx] at hfin
+  have hr := runScript_of_run P _ _ _ hfin
+  obtain ⟨x, hx, hxl, hxb⟩ := runScript_witnessProgram_bottom P.flags P.chk hpk
+    (stack := []) (by simp)
+  rw [hr] at hx
+  simp only [Except.ok.injEq] at hx
+  exact ⟨rfl, by rw [hBL, hsig], version_le_of_witnessProgram? hpk, x, hx, hxl, hxb⟩
+
+/-- **The stack at a nested call.** In the redeem stage with a recorded
+program `(v, p)`, the saved stack is the redeem script alone, which is that
+witness program, the version is at most 16, and a successful run leaves the
+program on top of the version push. -/
+theorem nested_stack [GooseExts] (P : SpendParams) (F : EngineFrame TokenizerState ExtrasState)
+    (ctx : _root_.BtcVerified.Script.Context) (BL st0 rest : List (List UInt8))
+    (s : _root_.BtcVerified.Script.ExecState) {v : Nat} {p : List UInt8}
+    (hrel : StageRel P (.redeem st0) F ctx BL rest 0) (hw : P.wp = some (v, p))
+    (hfin : run ctx ctx.script (_root_.BtcVerified.Script.ExecState.initial rest 0) = .ok s) :
+    rest = [] ∧ v ≤ 16 ∧ (∃ redeem, BL = [P.sig, P.pk, redeem]) ∧
+      ∃ x, s.stack = [p, x] ∧ x.length ≤ 1 ∧
+        _root_.BtcVerified.Script.castToBool x = decide (v ≠ 0) := by
+  obtain ⟨-, -, hb, ⟨redeem, rest', hst0, hBL, hctx, hrest⟩, -, h0⟩ := hrel.facts
+  subst hrest
+  have hc := hrel.checks
+  rw [hw, hb] at hc
+  obtain ⟨redeem', hst, hwr, -⟩ := nested_of_checks (sc := P.sc) hc h0
+  rw [hst0] at hst
+  simp only [List.cons.injEq] at hst
+  obtain ⟨rfl, rfl⟩ := hst
+  rw [hctx] at hfin
+  have hr := runScript_of_run P _ _ _ hfin
+  obtain ⟨x, hx, hxl, hxb⟩ := runScript_witnessProgram_bottom P.flags P.chk hwr
+    (stack := []) (by simp)
+  rw [hr] at hx
+  simp only [Except.ok.injEq] at hx
+  exact ⟨rfl, version_le_of_witnessProgram? hwr, ⟨redeem, hBL⟩, x, hx, hxl, hxb⟩
 
 noncomputable section
 section
