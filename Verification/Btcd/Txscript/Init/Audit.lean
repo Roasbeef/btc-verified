@@ -1,11 +1,13 @@
 import Txscript.Init.LittleEndian
+import Txscript.Init.SigDeps
 import Lean
 
 /-!
   # Axiom audit for the package-state facts
 
   Checks the transitive axiom dependencies of the theorems below against the
-  repository's allowlist: `propext`, `Classical.choice`, `Quot.sound`
+  repository's allowlist: `propext`, `Classical.choice`, `Quot.sound`, plus
+  the natively checked `bv_decide` certificates of the codec proofs
   (`AGENTS.md`). The `FuncUnfold` and `TypeAssumptions` instances and the
   remaining contracts are parameters, never axioms.
 -/
@@ -15,8 +17,15 @@ run_cmd do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
   for name in [``Perennial.TxscriptInit.littleEndian_global,
       ``Perennial.TxscriptInit.littleEndianUint16Spec_of_ne_null,
-      ``Perennial.TxscriptInit.littleEndianUint32Spec_of_ne_null] do
+      ``Perennial.TxscriptInit.littleEndianUint32Spec_of_ne_null,
+      ``Perennial.TxscriptEngine.Sig.SigDeps.littleEndian_global,
+      ``Perennial.TxscriptEngine.Sig.SigDeps.littleEndianUint16Spec,
+      ``Perennial.TxscriptEngine.Sig.SigDeps.littleEndianUint32Spec] do
     let axioms ← liftCoreM (collectAxioms name)
-    let extra := axioms.filter fun ax => !allowed.contains ax
+    -- The repository's codec laws carry `bv_decide` certificates; they reach
+    -- the `SigDeps` corollaries through the `Codec` instances `SigDeps`
+    -- mentions and are on the repository allowlist.
+    let extra := axioms.filter fun ax =>
+      !allowed.contains ax && !(ax.toString.splitOn "_native.bv_decide.ax").length > 1
     unless extra.isEmpty do
       throwError "{name} uses unexpected axioms {extra}"
