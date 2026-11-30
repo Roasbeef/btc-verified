@@ -157,6 +157,132 @@ theorem between_sig (P : SpendParams) (sc : SpendContext)
       checker := hchk
       saved := fun st0 h hb => by cases h; exact hsaved hb }
 
+/-- **Past the last script.** With the script index at the number of scripts
+(at most three), no taproot context or witness program, the clean-stack bit
+clear, and the verdict a true top of the stack, the state satisfies
+`Between`. -/
+theorem between_last (P : SpendParams) (sc : SpendContext) (m : EngineMode)
+    (ex : ExtrasState) (s : ExecState) (BL : List (List UInt8)) (items : List (List w8))
+    (hidx : m.scriptIdx = W64 (BL.length : Int)) (hlen : BL.length ≤ 3)
+    (htap : m.taprootCtx = null) (hwp : m.witnessProgram = slice.nil)
+    (hcl : hasFlagBit m.flags flagCleanStack = false) (hver : P.verdict = topTrue s.stack)
+    (hsz : s.stack.length < 2 ^ 31) :
+    Between P sc m ex s BL items := by
+  have hz : (sint.Z m.scriptIdx).toNat = BL.length := by
+    rw [hidx, sint_W64_small _ (by omega)]; simp
+  have hsk : skipIdx BL BL.length = BL.length := by simp [skipIdx]
+  unfold Between
+  rw [hz, hsk]
+  refine ⟨by rw [hidx, sint_W64_small _ (by omega)]; omega, le_refl _, by omega, ?_,
+    fun h => absurd h (lt_irrefl _)⟩
+  intro _
+  refine ⟨?_, hsz⟩
+  rw [hver]
+  exact (checkErrorB_legacy { m with scriptIdx := W64 (BL.length : Int) } _ _ _ htap hwp hcl
+    (le_refl _)).symm
+
+/-- The scriptSig's stack has at most 1,000 elements. -/
+theorem runScript_sig_count {flags : _root_.BtcVerified.Script.Flags}
+    {checker : _root_.BtcVerified.Script.SignatureChecker} {sig : List UInt8}
+    {st0 : List (List UInt8)} (hs : sig.length ≤ 10000)
+    (h0 : runScript flags checker sig [] = .ok st0) : st0.length ≤ 1000 := by
+  rw [← eval_eq_runScript _ _ _ hs] at h0
+  exact (_root_.BtcVerified.Script.Interpreter.eval_fits (by simp) (by simp) h0).1
+
+/-- **The end of the scriptPubKey under BIP16.** For a spend without a
+witness program, after the scriptPubKey left a true top and the redeem script
+(the top of the saved stack `redeem :: rest`) parses, the state `Step`
+reaches (index 2, `redeem` appended, the data stack `rest`) satisfies
+`Between`. -/
+theorem between_pk_bip16 (P : SpendParams) (sc : SpendContext)
+    (F : EngineFrame TokenizerState ExtrasState) (ctx : Context) (s : ExecState)
+    (BL : List (List UInt8)) (redeem : List UInt8) (rest : List (List UInt8))
+    (ss : GoSlice) (x : GoSlice) (items : List (List w8))
+    (hrel : StageRel P (.pk (redeem :: rest)) F ctx BL (redeem :: rest) 0) (hnw : P.wp = none)
+    (hb : P.bip16 = true) (htop : topTrue s.stack = true)
+    (htok : (Token.tokenize redeem).isSome = true)
+    (hver : P.verdict = (Stage.pk (redeem :: rest)).cont P (.ok s))
+    (hchk : extrasChecker sc F.extra ctx.checker)
+    (hdmin : F.mode.dstackMinimal = hasFlagBit F.mode.flags flagMinimalData)
+    (s' : ExecState) (hs' : s'.stack = rest ∧ s'.altStack = [] ∧ s'.conditions = [] ∧
+      s'.opCount = 0) :
+    Between P sc { F.mode with scriptIdx := W64 2 }
+      { F.extra with
+        sig := { F.extra.sig with
+          scripts := ss
+          scriptList := F.extra.sig.scriptList ++ [x] } }
+      s' (BL ++ [redeem]) items := by
+  obtain ⟨hidx1, htap, hBL, hctx, -, -, h0⟩ := hrel.facts
+  subst hBL hctx
+  have hwpn : F.mode.witnessProgram = slice.nil := by
+    have := hrel.witness; rw [hnw] at this; exact this.1
+  have hchecks := hrel.checks
+  have hcl : hasFlagBit F.mode.flags flagCleanStack = false := by
+    rw [hrel.word]; exact hrel.cleanOff
+  have hfits := runScript_sig_fits hchecks.sigSize h0
+  have hcnt := runScript_sig_count hchecks.sigSize h0
+  have hrl : redeem.length ≤ 520 := hfits redeem (by simp)
+  have hver' : P.verdict = (Stage.redeem (redeem :: rest)).cont P
+      (run (P.legacyCtx redeem) redeem (ExecState.initial rest 0)) :=
+    hver.trans (cont_pk_bip16 P hb redeem rest s htop htok)
+  have h2 : (sint.Z (W64 2)).toNat = 2 := rfl
+  unfold Between
+  dsimp only
+  rw [h2]
+  refine ⟨by decide, by simp, by simp, ?_, ?_⟩
+  · intro hk
+    have hr : redeem = [] := by
+      by_contra hne
+      simp [skipIdx, hne] at hk
+    have hsk : skipIdx [P.sig, P.pk, redeem] 2 = 3 := by simp [skipIdx, hr]
+    simp only [List.cons_append, List.nil_append]
+    rw [hsk]
+    refine ⟨?_, by rw [hs'.1]; simp at hcnt; omega⟩
+    rw [hver', hr, run_nil_initial, cont_redeem_ok, hnw, hs'.1]
+    refine (checkErrorB_legacy { F.mode with scriptIdx := W64 ((3 : Nat) : Int) } _ _ _ htap hwpn
+      hcl ?_).symm
+    simp
+  · intro hk
+    have hr : redeem ≠ [] := by
+      intro h; simp [skipIdx, h] at hk
+    have hsk : skipIdx [P.sig, P.pk, redeem] 2 = 2 := by simp [skipIdx, hr]
+    simp only [List.cons_append, List.nil_append]
+    rw [hsk]
+    refine ⟨.redeem (redeem :: rest), P.legacyCtx redeem, redeem, rest, 0, ?_⟩
+    exact {
+      scriptAt := rfl
+      ctxScript := rfl
+      stack := hs'.1
+      alt := hs'.2.1
+      cond := hs'.2.2.1
+      ops := hs'.2.2.2
+      weight := fun h => absurd htap h
+      codeSep := fun h => absurd htap h
+      rel := {
+        word := hrel.word
+        bip16 := hrel.bip16
+        version := hrel.version
+        dmin := hrel.dmin
+        amin := hrel.amin
+        witness := hrel.witness
+        checks := hrel.checks
+        progTrue := hrel.progTrue
+        witnessEq := hrel.witnessEq
+        cleanOff := hrel.cleanOff
+        wpNone := fun _ => htap
+        facts := ⟨rfl, htap, hb, ⟨redeem, rest, rfl, rfl, rfl, rfl⟩, rfl, h0⟩ }
+      verdict := hver'
+      stackSize := by simp at hcnt; omega
+      budget := by norm_num
+      scriptShort := by omega
+      tokenizes := htok
+      flags := by simp [SpendParams.legacyCtx, SpendParams.flags, hrel.word]
+      sigVersion := (sigVersion_legacy { F.mode with scriptIdx := W64 ((2 : Nat) : Int) } htap
+        hwpn).symm
+      dmin := hdmin
+      checker := hchk
+      saved := fun st0 h _ => by cases h }
+
 end Exec
 end TxscriptEngine
 end Perennial
