@@ -162,3 +162,33 @@ refinement of one opcode step of the fork's engine, with the generic checks
 in the fork's order shown to give the rule's verdict; the script loop, and
 with it the agreement of script validation used by the fork-choice stack,
 is built on this step.
+
+## `Execute` and the top-level statement for spends without a witness program
+
+| Module | Content |
+| --- | --- |
+| `ExecMid.lean` | `refines_step_mid`: `Step` inside a script, in the loop state. |
+| `ExecLoop.lean` | `refines_step_loop`, `wpExecuteLoop`, `wpExecute`. |
+| `ExecHyps.lean` | `ExecHyps`: the remaining assumptions in one structure. |
+| `ExecTop.lean` | `newEngine_execute`, `newEngine_execute_scriptCheck`. |
+
+Checked claims:
+
+* `wpExecute`: from the engine `NewEngine` returns, `Execute` returns `nil`
+  exactly when the spend's verdict holds.
+* `newEngine_execute`: for a spend whose engine records no witness program
+  (legacy and P2SH), `NewEngine` either returns an error and `verifyScript`
+  fails, or returns an engine on which `Execute` returns `nil` exactly when
+  `verifyScript` accepts. It assumes `ExecHyps` (the signature and tapscript
+  package facts, the cryptographic and sighash contracts, array equality on
+  hashes, the lock-time threshold constant, the unused builder contract and
+  `getStack`), the caller facts of `wpNewEngine`, `PolicyOff`, and the
+  witness bit only with the P2SH bit.
+* `newEngine_execute_scriptCheck`: the same against `scriptCheck` for coins
+  matching the inputs.
+
+The triples are partial-correctness statements. Not yet covered: spends with
+a witness program.
+
+Why it matters: for legacy and P2SH spends the fork's script check returns
+`nil` exactly when the Lean rule accepts.
