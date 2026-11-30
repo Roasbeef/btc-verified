@@ -1,4 +1,5 @@
 import Txscript.Engine.Trivial
+import Txscript.Crypto.Contracts
 import Txscript.Engine.Sig.Error
 
 /-!
@@ -59,6 +60,74 @@ theorem idx0_inBounds {sl : GoSlice} {α : Type} {b : α} {rest : List α}
   have h3 : sint.Z sl.len = BitVec.toInt sl.len := rfl
   rw [h0, h3]
   omega
+
+/-- An in-bounds natural index `n` of a slice, as a word `i`: the bounds Go
+checks hold, and the slice's element there is the list's. -/
+theorem sliceIdx {sl : GoSlice} {xs : List w8}
+    (h : xs.length = sint.nat sl.len ∧ 0 ≤ sint.Z sl.len) (i : w64) (n : Nat)
+    (hi : sint.Z i = n) (hn : n < xs.length) :
+    (0 ≤ sint.Z i ∧ sint.Z i < sint.Z sl.len) ∧ xs[(sint.Z i).toNat]? = some (xs.getD n 0) := by
+  obtain ⟨h1, h2⟩ := h
+  unfold sint.nat at h1
+  have h3 : sint.Z sl.len = BitVec.toInt sl.len := rfl
+  refine ⟨⟨by omega, by rw [hi]; omega⟩, ?_⟩
+  rw [hi, Int.toNat_natCast, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hn]
+  rfl
+
+/-- A slice's signed length is its list's length. -/
+theorem sliceLen_Z {sl : GoSlice} {α : Type} {xs : List α}
+    (h : xs.length = sint.nat sl.len ∧ 0 ≤ sint.Z sl.len) : sint.Z sl.len = (xs.length : Int) := by
+  obtain ⟨h1, h2⟩ := h
+  unfold sint.nat at h1
+  have h3 : sint.Z sl.len = BitVec.toInt sl.len := rfl
+  omega
+
+/-- A small natural literal as an `int` word has its value. -/
+theorem sint_W64_nat (n : Nat) (h : n < 2 ^ 63) : sint.Z (W64 (n : Int)) = (n : Int) := by
+  simp only [sint.Z, W64, BitVec.toInt_ofInt]
+  apply Int.bmod_eq_of_le <;> omega
+
+/-- A byte zero-extended to `int` keeps its value. -/
+theorem sint_W64_uint_w8 (b : w8) : sint.Z (W64 (uint.Z b)) = (b.toNat : Int) := by
+  have h : uint.Z b = (b.toNat : Int) := rfl
+  have hlt := b.isLt
+  rw [h]
+  word
+
+/-- A subslice from `a` of length `n`. -/
+theorem subslice_add {α : Type} (xs : List α) (a n : Nat) :
+    subslice a (a + n) xs = (xs.drop a).take n := by
+  simp [subslice, List.drop_take]
+
+/-- Two `int` words are equal exactly when their signed values are. -/
+theorem w64_eq_iff_sint (a b : w64) : a = b ↔ sint.Z a = sint.Z b := by
+  constructor
+  · rintro rfl; rfl
+  · intro h; exact BitVec.toInt_inj.mp h
+
+/-- The sum of two small non-negative `int` words is exact. -/
+theorem sint_add_small (a b : w64) (ha : 0 ≤ sint.Z a ∧ sint.Z a < 2 ^ 61)
+    (hb : 0 ≤ sint.Z b ∧ sint.Z b < 2 ^ 61) : sint.Z (a + b) = sint.Z a + sint.Z b := by
+  word
+
+/-- The difference of two small non-negative `int` words is exact. -/
+theorem sint_sub_small (a b : w64) (ha : 0 ≤ sint.Z a ∧ sint.Z a < 2 ^ 61)
+    (hb : 0 ≤ sint.Z b ∧ sint.Z b < 2 ^ 61) : sint.Z (a - b) = sint.Z a - sint.Z b := by
+  word
+
+/-- Reading a Go byte list as Lean bytes keeps each byte's value. -/
+theorem toU8_getD_toNat (xs : List w8) (i : Nat) :
+    ((TxscriptCrypto.toU8 xs).getD i 0).toNat = (xs.getD i 0).toNat := by
+  simp only [TxscriptCrypto.toU8, List.getD_eq_getElem?_getD, List.getElem?_map]
+  cases xs[i]? <;> rfl
+
+/-- An `if` whose condition holds is its first branch. -/
+theorem ite_of_pos {α : Type} {c : Prop} [Decidable c] (h : c) (a b : α) :
+    (if c then a else b) = a := by simp [h]
+
+/-- An `if` whose condition fails is its second branch. -/
+theorem ite_of_neg {α : Type} {c : Prop} [Decidable c] (h : ¬c) (a b : α) :
+    (if c then a else b) = b := by simp [h]
 
 /-- A Go byte read as a Lean byte equals `c` exactly when it is `c`'s bits. -/
 theorem ofBitVec_eq_iff (b : w8) (c : UInt8) : UInt8.ofBitVec b = c ↔ b = c.toBitVec := by
