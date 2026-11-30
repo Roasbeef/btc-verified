@@ -1,0 +1,92 @@
+# Signature hashes: the Go triples
+
+Perennial triples for the fork's signature-hash code (`sighash.go`,
+`hashcache.go`, commit `bfb9708`), each stated against the Lean signature
+hashes of `BtcVerified/Script/Sighash/` (`legacy`, `witnessV0`, `taproot`) and
+the BIP341 sub-hashes. What the code calls and the proofs cannot follow is
+bundled as `SighashContracts`; nothing here is an axiom. Finding numbers below
+are those of the [findings register](../../findings.md).
+
+| Module | Content |
+| --- | --- |
+| `Repr.lean`, `Struct.lean` | `ownMsgTx`, `ownPrevOuts` and the other predicates relating a Go `*wire.MsgTx` to a Lean `Tx`; struct points-to instances. |
+| `Bytes.lean`, `Writer.lean`, `Serialize.lean` | Go words as codec bytes; writers, buffers and small hashing helpers; the `wire/v2` serialization wrappers. |
+| `Contracts.lean` | `SighashContracts`: the trusted contracts for the writers, the standard library, `DoubleHashRaw` and the `wire/v2` workers. |
+| `Hashcache.lean` | The five hash-cache helpers. |
+| `WitnessV0.lean` | `calcWitnessSignatureHashRaw`, the BIP143 hash. |
+| `NewTxSigHashes.lean` | `newTxSigHashes`, the cache constructor. |
+| `TaprootOpts.lean`, `TaprootSighash.lean` | The Taproot options and `calcTaprootSignatureHashRaw`, the BIP341/BIP342 hash. |
+| `ShallowCopy.lean` | `shallowCopyTx`, the legacy hash's private copy of the transaction. |
+| `LegacyBody.lean` | The legacy copy as a Lean `TxBody`, and the proof that its encoding is the rule's legacy preimage. |
+| `LegacySighash.lean` | `calcSignatureHash` for `SIGHASH_SINGLE` with no output at the index. |
+| `LegacyHash.lean` | `calcSignatureHash` for every hash type. |
+| `Audit.lean` | Axiom audit. |
+
+Checked claims:
+
+* `wpCalcHashPrevOuts`, `wpCalcHashSequence`, `wpCalcHashOutputs`,
+  `wpCalcHashInputAmounts`, `wpCalcHashInputScripts` (`Hashcache.lean`): each
+  helper returns the BIP341 sub-hash of the Lean rule (`Taproot.shaPrevouts`,
+  `shaSequences`, `shaOutputs`, `shaAmounts`, `shaScriptPubKeys`). The
+  spent-output helpers assume one spent output per input.
+* `wpCalcWitnessSignatureHashRaw`: for an input index naming an input,
+  `calcWitnessSignatureHashRaw` returns the Lean `witnessV0` digest and `nil`
+  from a cache holding the BIP143 midstate (`sigHashesV0`), and otherwise the
+  package's `errSigHashInputIndex` value. It assumes a non-negative index, and
+  the script code it serializes is `witnessScriptCode` of the one given
+  (register 18 and 19). `ofU8_serializeScriptCode_p2wpkh` and
+  `serializeScriptCode_not_p2wpkh` give the serialized script code byte by
+  byte.
+* `wpNewTxSigHashes`: from a represented transaction and fully resolved
+  previous outputs, `newTxSigHashes` returns a pointer to a cache satisfying
+  `ownTxSigHashes`. It assumes `HashEqualsSemantics` (`==` on two `[32]byte`
+  values returns whether they are equal), `ScriptCryptoContracts`,
+  `SighashContracts` and one spent output per input.
+  `ownTxSigHashes_sigHashesV0` and `ownTxSigHashes_sigHashesV1`: the cache
+  holds the BIP143 midstate when some input counts as version 0, and the BIP341
+  sub-hashes when some input counts as version 1.
+* `wpCalcTaprootSignatureHashRaw`: `calcTaprootSignatureHashRaw` returns the
+  Lean `Sighash.taproot` hash with the annex and extension the options
+  describe, and `nil`; where the rule returns `none` it returns the error of
+  the first failed check (`errInvalidTaprootSigHashType`,
+  `errSigHashInputIndex`, `errSigHashSingleNoOutput`). It assumes a
+  non-negative index, a hash type below 256, one spent output per input, a
+  cache holding the BIP341 sub-hashes (`sigHashesV1`), and that `prevOuts`
+  holds the signed input's spent output (register 21).
+* `wpShallowCopyTx`: on a represented transaction, `shallowCopyTx` returns a
+  copy (`copyRepr`) of its body; `ownSlice_elems`, `bigSepL_zip_set` and
+  `bigSepL_zip_snoc` are the supporting list facts.
+* `legacyPreimage_eq_encode`, `serializeScriptCode_removeCodeSeparators`
+  (`LegacyBody.lean`): for a script that tokenizes to its end, the encoding of
+  the legacy copy followed by the hash type is the rule's `legacyPreimage`,
+  and the script code with its `OP_CODESEPARATOR` tokens removed serializes as
+  `serializeLegacyScriptCode`.
+* `wpCalcSignatureHashSingleNoOutput`: for `SIGHASH_SINGLE` and a
+  non-negative index with no output at it, `calcSignatureHash` returns a fresh
+  slice holding the bytes of the Lean `Sighash.legacy`, which are
+  `Sighash.one`.
+* `wpCalcSignatureHashMain`, `wpCalcSignatureHash` (`LegacyHash.lean`): for
+  every hash type, `calcSignatureHash` returns a fresh slice holding the bytes
+  of the Lean `Sighash.legacy`, and the transaction stays represented.
+  `removeOpcodeRawCodeSepContract` proves the `removeOpcodeRaw` call from
+  `wpRemoveOpcodeRaw` (`../FindAndDelete/`). `wpCalcSignatureHash` assumes
+  `SighashContracts`, the opcode table (`isOpcodeTable`), the
+  `LittleEndian.Uint16` and `Uint32` specifications, a script code shorter
+  than `2 ^ 31` bytes that tokenizes to its end, a non-negative index naming
+  an input, and a represented transaction (register 20).
+
+`SighashContracts` (`Contracts.lean`, hypotheses, no axioms) assumes: the
+`Write` behavior of `bytes.Buffer` and of a SHA-256 digest; `binary.Write` of
+the fixed-size types the code passes; `chainhash.DoubleHashRaw` returns
+`sha256d` of the bytes its closure writes; the `wire/v2` workers
+`WriteTxOutBuf`, `writeOutPointBuf`, `WriteVarBytesBuf` and the
+`SerializeNoWitness` wrapper write the `Codec` encodings; and the free-list
+`Borrow` and `Return`. They are added to the trusted set alongside
+`ScriptCryptoContracts`.
+
+Why it matters: the signature check of every spend hashes the transaction
+with one of these three functions, so a Go signature handler can equal the
+Lean rule only if each hash equals the rule's digest. These triples give that
+equality for the BIP143, BIP341 and legacy hashes, and for the cache
+constructor they read from, with each precondition stated, so the
+engine-level proof knows what it still has to discharge.

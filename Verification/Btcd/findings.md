@@ -27,7 +27,7 @@ The fork's port of Core's signature parser (findings 3 to 5) is checked against 
 | 9 | Goose and `int32` slice bounds | Tool gap | Fork uses `int` bounds since `c0e786e`; the stack proofs no longer assume `SliceInt32Semantics` |
 | 10 | `RotN` wraps in `int32` | Precondition | Bound stated as a hypothesis; the engine calls it with 1 or 2 |
 | 11 | `scriptNum.Bytes` panics on the minimum 64-bit integer | Precondition | On `wpBytes` and `wpPushInt`; open: handler proofs must show operands cannot reach it |
-| 12 | Signature removal follows Core's `FindAndDelete` | Specification alignment | In the fork (`bfb9708`): a port of Core's `FindAndDelete` |
+| 12 | Signature removal follows Core's `FindAndDelete` | Specification alignment | In the fork (`bfb9708`): a port of Core's `FindAndDelete`; proved equal to the Lean rule at Go level (`wpFindAndDelete`, `wpRemoveSignature`) |
 | 13 | The opcode tables are not in the snapshot | Tool gap | Transcribed and checked for all 256 bytes; table contents are a heap hypothesis |
 | 14 | MINIMALIF mode of `popIfBool` | Proof obligation | Handlers proved under `IfModeAgrees`; the spend-mode proof must discharge it |
 | 15 | Order of the per-opcode checks | Proof obligation | Verdicts agree; obligation of the `executeOpcode` proof |
@@ -35,8 +35,11 @@ The fork's port of Core's signature parser (findings 3 to 5) is checked against 
 | 17 | `OP_CHECKMULTISIG`: position of the dummy-element check | Proof obligation | Obligation of the `OP_CHECKMULTISIG` proof |
 | 18 | BIP143 sighash: the input index must name an input | Precondition | Proved in `wpCalcWitnessSignatureHashRaw` |
 | 19 | BIP143 sighash: the script code of a P2WPKH program | Precondition | Stated through `witnessScriptCode` |
-| 20 | Legacy sighash: the input index must name an input | Precondition | For the `calcSignatureHash` triple, not yet written |
+| 20 | Legacy sighash: the input index must name an input | Precondition | Assumed by the `calcSignatureHash` triple (`wpCalcSignatureHash`) |
 | 21 | Taproot sighash: one spent output per input | Precondition | Obligation of the engine-setup proof |
+| 22 | Taproot sighash: the hash type fits in a byte | Precondition | Assumed by `wpCalcTaprootSignatureHashRaw` |
+| 23 | Taproot hash cache: some input spends a version 1 output | Precondition | Assumed by the Taproot triple through `sigHashesV1`; obligation of the engine-setup proof |
+| 24 | Witness v0 signature check: the script code is not of P2WPKH shape | Precondition | Assumed by `wpOpcodeCheckSigWitnessV0` and the witness v0 refinement theorems |
 
 ## 1 · Range check on Schnorr `s`, per BIP340
 
@@ -84,7 +87,7 @@ For `n = -2^63`, negation overflows, the loop does not run, and the code indexes
 
 ## 12 · Signature removal follows Core's `FindAndDelete`
 
-Before a legacy signature check, Core removes every occurrence of the pushed signature from the script code with `FindAndDelete`; the Lean rule does the same (`Script.findAndDelete code (pushEncoding sig)`). Since `bfb9708` the fork removes signatures with `findAndDelete` and `pushEncoding`, a port of Core's functions that Goose translates with bodies, so they can be proved equal to the Lean `findAndDelete` outright; that proof is not yet written. The fork matches the 6,735-spend verdict corpus, and a 300,000-case differential test compares the port with a second rendering of Core's C++.
+Before a legacy signature check, Core removes every occurrence of the pushed signature from the script code with `FindAndDelete`; the Lean rule does the same (`Script.findAndDelete code (pushEncoding sig)`). Since `bfb9708` the fork removes signatures with `findAndDelete` and `pushEncoding`, a port of Core's functions that Goose translates with bodies, so they can be proved equal to the Lean `findAndDelete` outright. That proof is written: `wpFindAndDelete` shows the translated `findAndDelete` returns the Lean `findAndDelete` of the script and pattern, and `wpRemoveSignature` shows `removeSignature` returns it for `pushEncoding sig`, with `wpPushEncoding` and `wpScriptOpEnd` under them. They assume `BytesEqualContract` and a signature shorter than `2 ^ 63 - 5` bytes. The fork matches the 6,735-spend verdict corpus, and a 300,000-case differential test compares the port with a second rendering of Core's C++.
 
 The related `OP_CODESEPARATOR` removal, `removeOpcodeRaw`, agrees with Core's script-code serialisation on every script that tokenizes; the engine executes only such scripts, which is a precondition of its proof. Where signature removal sits relative to the other checks is the subject of findings 16 and 17. Found while stating the triple for the earlier signature-removal function, `removeOpcodeByData`. [Lean rule](../../BtcVerified/Script/Interpreter/FindAndDelete.lean) · [Tokenizer proofs](Txscript/Tokenizer/)
 
@@ -118,8 +121,20 @@ The Go function accepts either the 22-byte P2WPKH program or its 25-byte P2PKH s
 
 ## 20 · Legacy sighash: the input index must name an input
 
-For an index past the last input, outside the SIGHASH_SINGLE case both sides define, the Go function has no meaningful result and the Lean `legacy` returns `one`. The triple for `calcSignatureHash`, not yet written, will assume the index names an input, as the engine guarantees. Read from the Go source; not machine-checked.
+The Lean `legacy` is total and returns `one` for an index past the last input. The triple for `calcSignatureHash`, `wpCalcSignatureHash`, assumes a non-negative index that names an input; the engine passes its own input index. The triple also assumes the script code tokenizes and is shorter than `2 ^ 31` bytes. [Triple](Txscript/Sighash/LegacyHash.lean)
 
 ## 21 · Taproot sighash: one spent output per input
 
 The Lean `taproot` returns `none` unless the list of spent outputs has one entry per input. The Go function does not check the length; it relies on the prevout fetcher supplying every entry. The triples take `ownPrevOuts` with a list of that length as a precondition, which the engine-setup proof must establish. Read from the Go source; not machine-checked. [Predicates](Txscript/Sighash/Repr.lean)
+
+## 22 · Taproot sighash: the hash type fits in a byte
+
+The Go function `calcTaprootSignatureHashRaw` takes a 32-bit hash type and checks it, returning an error for a value that is not valid; the Lean `Sighash.taproot` takes a byte. `wpCalcTaprootSignatureHashRaw` assumes the hash type is below 256 and compares the Go function with the rule on `UInt8.ofNat hashType`. The engine reads the hash type from one signature byte, so the engine-level proof must supply the bound. [Triple](Txscript/Sighash/TaprootSighash.lean)
+
+## 23 · Taproot hash cache: some input spends a version 1 output
+
+`newTxSigHashes` stores the BIP341 spent-output sub-hashes only if some input counts as version 1, that is, if its previous output is a pay-to-taproot program. The Taproot triple reads those fields through `sigHashesV1`, and `ownTxSigHashes_sigHashesV1` gives that predicate when some input counts as version 1, so the Taproot triple assumes that some input spends a version 1 output. The engine-setup proof must establish it for each Taproot spend. [Cache](Txscript/Sighash/NewTxSigHashes.lean)
+
+## 24 · Witness v0 signature check: the script code is not of P2WPKH shape
+
+BIP143 specifies the script code for a pay-to-witness-pubkey-hash program as the pay-to-pubkey-hash script of its key hash. `calcWitnessSignatureHashRaw` applies that rule inside the hash function (finding 19), while the engine runs the pay-to-pubkey-hash script directly and passes it as the script code. `wpOpcodeCheckSigWitnessV0`, `refines_opcodeCheckSig_witnessV0` and `refines_opcodeCheckSigVerify_witnessV0` assume the script code is not of pay-to-witness-pubkey-hash shape (`isP2WPKHProgram … = false`, in `WitnessV0SigPre`), so the hash commits to it as given. The engine-level proof must establish the shape condition for each witness v0 spend. [Handler](Txscript/Engine/Sig/Go/RefinesCheckSigWitnessV0.lean)

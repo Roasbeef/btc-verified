@@ -121,29 +121,40 @@ no build was run for this documentation change.
   `wpECDSAVerify` shows the ECDSA path returns `Ecdsa.verifyEncoded false`
   given one leaf contract, `ECDSAVerifyRSContract`; `wpDoubleHashH`,
   `wpHash160`, `wpHash256`, `wpNormalizeS`, `wpScalarInRange` and
-  `wpScalarBelowOrder` are proved. For the sighash, the five hash-cache
-  helpers (`wpCalcHashPrevOuts` and four more) and the BIP143 sighash
-  `wpCalcWitnessSignatureHashRaw`, over the contracts bundled in
-  `SighashContracts`. The hypotheses `SliceInt32Semantics`,
-  `SliceInt32LowSemantics`, `VerifyNegSInvariant` and `DoubleHashHContract` no
-  longer exist.
+  `wpScalarBelowOrder` are proved. For the sighash
+  ([README](Txscript/Sighash/README.md)), the five hash-cache helpers
+  (`wpCalcHashPrevOuts` and four more), the cache constructor
+  `wpNewTxSigHashes`, the BIP143 sighash `wpCalcWitnessSignatureHashRaw`, the
+  Taproot sighash `wpCalcTaprootSignatureHashRaw` and the legacy sighash
+  `wpCalcSignatureHash` for all hash types, over the contracts bundled in
+  `SighashContracts`; each states its preconditions.
+* Signature removal ([`Txscript/FindAndDelete/`](Txscript/FindAndDelete/README.md)):
+  `wpPushEncoding`, `wpScriptOpEnd`, `wpFindAndDelete`, `wpRemoveSignature`
+  and `wpRemoveOpcodeRaw` against the Lean `findAndDelete` and
+  `removeCodeSeparators`.
+* The hypotheses `SliceInt32Semantics`, `SliceInt32LowSemantics`,
+  `VerifyNegSInvariant` and `DoubleHashHContract` no longer exist.
 * Opcode handlers ([`Txscript/Engine/`](Txscript/Engine/README.md)): 64 of
   the 69 handlers have a `HandlerRefines` or `HandlerRefinesOn` theorem
   against the rule (18 numeric handlers in `Arith/`, 16 rearrangements and
   inspections in `Rearrange/`, 10 pushes, hashes and lock-time handlers in
-  `Push/`, and 20 earlier ones). The five signature opcodes have Go-order
-  models proved equal to the rule ([`Engine/Sig/`](Txscript/Engine/Sig/README.md))
-  but no Go triple yet.
+  `Push/`, and 20 earlier ones). The signature opcodes have Go-order
+  models proved equal to the rule ([`Engine/Sig/`](Txscript/Engine/Sig/README.md)),
+  and `OP_CHECKSIG` and `OP_CHECKSIGVERIFY` have Go-level refinement theorems
+  for legacy scripts (`refines_opcodeCheckSig_legacy`, its `…_legacyProved`
+  variants) and witness v0 scripts (`refines_opcodeCheckSig_witnessV0` and the
+  `…Verify…` counterparts); their preconditions are registered as findings 18
+  to 24 ([Go triples](Txscript/Engine/Sig/Go/README.md)).
 
-Still open: Go triples for the signature handlers and the signature verifiers;
-Go `findAndDelete` equal to the Lean `findAndDelete`; `newTxSigHashes` and the
-Taproot and legacy sighash triples; Taproot verification; `NewEngine`,
-`dispatchOpcode`, `executeOpcode`, `Step` and `Execute`; and the top-level
-theorem that the fork's `NewEngine` and `Execute` equal `scriptCheck`. Cases
-the handler theorems leave open are the MINIMALDATA-on cases of the numeric
-and lock-time handlers and `OP_0` on non-empty data; the lock-time threshold
-constant is a hypothesis, and the opcode tables are a heap hypothesis
-([register](findings.md)). The full `lake lint` runs out of memory on the
+Still open: Go triples for tapscript `OP_CHECKSIG`, `OP_CHECKSIGADD` and
+`OP_CHECKMULTISIG` (in progress); the Taproot verification helpers; witness
+program verification; `NewEngine`, `dispatchOpcode`, `executeOpcode`, `Step`
+and `Execute`; the top-level theorem that the fork's `NewEngine` and `Execute`
+equal `scriptCheck`; and discharging the stated preconditions at engine
+level. Cases the handler theorems leave open are the MINIMALDATA-on cases of
+the numeric and lock-time handlers and `OP_0` on non-empty data; the
+lock-time threshold constant is a hypothesis, and the opcode tables are a heap
+hypothesis ([register](findings.md)). The full `lake lint` runs out of memory on the
 shared machine and passes module by module
 ([issue #9](https://github.com/Roasbeef/btc-verified/issues/9)).
 

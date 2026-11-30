@@ -8,8 +8,10 @@ statement every handler proves, `HandlerRefines`. 64 of the 69 handlers have a
 `refines_opcode…` theorem against the rule (count: the distinct
 `theorem refines_opcode…` declarations under `Verification/Btcd/Txscript/`, by
 `grep`; not rebuilt in this documentation change). The five signature opcodes
-have Go-order models proved equal to the rule in `Sig/`, but no Go triple yet.
-The partition of what is left is at the end.
+have Go-order models proved equal to the rule in `Sig/`; `OP_CHECKSIG` and
+`OP_CHECKSIGVERIFY` also have `SigHandlerRefines` theorems against the Go
+source for legacy and witness v0 scripts (`Sig/Go/`), counted separately. The
+partition of what is left is at the end.
 
 | Module | Content |
 | --- | --- |
@@ -30,7 +32,7 @@ The partition of what is left is at the end.
 | `Rearrange/` | 16 handlers: `Shuffle.lean` (`OP_2DROP`, `OP_2DUP`, `OP_3DUP`, `OP_2OVER`, `OP_2ROT`, `OP_2SWAP`, `OP_NIP`, `OP_OVER`, `OP_ROT`, `OP_SWAP`, `OP_TUCK`), `Inspect.lean` (`OP_IFDUP`, `OP_DEPTH`, `OP_SIZE`), `PickRoll.lean` (`OP_PICK`, `OP_ROLL`). |
 | `Arith/` | 18 numeric handlers: `Unary.lean` (`OP_1SUB`, `OP_NEGATE`, `OP_ABS`, `OP_NOT`, `OP_0NOTEQUAL`), `Binary.lean` (11 binary handlers, `OP_SUB` to `OP_MAX`), `NumEqualVerify.lean`, `Within.lean`. |
 | `Push/` | 10 handlers: `Data.lean` (`OP_0`, data pushes, `OP_1NEGATE`, `OP_1`–`OP_16`), `Hashes.lean` (`OP_RIPEMD160`, `OP_SHA1`, `OP_HASH160`, `OP_HASH256`), `Cltv.lean`, `Csv.lean`; the lifts `StackHandlerData` and `HandlerRefinesOn` (`Lift.lean`) and the `LockTimeRep` interface (`LockTime.lean`). |
-| `Sig/` | Go-order models of the five signature opcodes and their agreement with the rule, and the `SigRep` interface. Has its own [README](Sig/README.md). |
+| `Sig/` | Go-order models of the five signature opcodes and their agreement with the rule, and the `SigRep` interface. Has its own [README](Sig/README.md). `Sig/Go/` has the Go triples for `OP_CHECKSIG(VERIFY)` in legacy and witness v0 scripts ([README](Sig/Go/README.md)). |
 | `Audit.lean` | Axiom audit of the theorems in this directory's top-level modules; each subdirectory has its own `Audit.lean`. |
 
 Build one module with `lake build Txscript.Engine.<Name>`. `lake build
@@ -300,8 +302,12 @@ numbered entries have the full text.
   position of the dummy-element check in `OP_CHECKMULTISIG`, are stated as
   Go-order models in `Sig/` and proved to give the rule's verdict
   (`checkSig_agrees`, `checkMultiSig_agrees`), under the conditions listed in
-  its [README](Sig/README.md). A later triple has to show the Go handlers
-  return those models.
+  its [README](Sig/README.md). `Sig/Go/` shows the Go `opcodeCheckSig` returns
+  the model for legacy and witness v0 scripts (`refines_opcodeCheckSig_legacy`,
+  `refines_opcodeCheckSig_witnessV0` and the `…Verify…` and `…_legacyProved`
+  variants), under the preconditions in its [README](Sig/Go/README.md) and
+  findings 18 to 24. A later triple has to show the same for tapscript
+  `OP_CHECKSIG`, `OP_CHECKSIGADD` and the two `OP_CHECKMULTISIG` handlers.
 * **Lock-time threshold constant.** `LockTimeThreshold` is an opaque value in
   the snapshot because Goose does not translate the untyped constant `5e8`.
   `refines_opcodeCheckLockTimeVerify` and its sequence counterpart take its
@@ -327,26 +333,22 @@ None in `BtcVerified/`. Local facts: `CondRel` and its lemmas, the
 ## What is left
 
 Proved here: the `HandlerRefines` or `HandlerRefinesOn` theorem for 64 of the
-69 handlers. Not proved here:
+69 handlers; `SigHandlerRefines` for `OP_CHECKSIG` and `OP_CHECKSIGVERIFY` in
+legacy and witness v0 scripts (in `Sig/Go/`). Not proved here:
 
-* **Go triples for the five signature handlers** (`opcodeCheckSig`,
-  `opcodeCheckSigVerify`, `opcodeCheckSigAdd`, `opcodeCheckMultiSig`,
-  `opcodeCheckMultiSigVerify`). `Sig/` proves the Go-order models equal the
-  rule; a triple must show the translated handler returns the model, using
-  `SigRep`, `ownNumOps` (multisig keys count towards the opcode limit) and
-  `ownTapBudget` (Tapscript validation weight). Add open/close lemmas
-  `ownEngine_numOps`, `ownEngine_tapBudget` and an `ownEngine_extras` in
-  `State.lean`'s style. The signature verifiers (`sigvalidate.go`), which
-  the models take as `SigOps`, also have no Go triple.
-* **Go `findAndDelete` equal to the Lean `findAndDelete`** (register 12), and
-  with it `pushEncoding`.
-* **Sighash:** `newTxSigHashes`, the Taproot sighash and the legacy sighash
-  (`calcSignatureHash`; register 20 and 21 are its preconditions). Proved so
-  far in `../Sighash/`: the hash-cache helpers (`wpCalcHashPrevOuts`,
-  `wpCalcHashSequence`, `wpCalcHashOutputs`, `wpCalcHashInputAmounts`,
-  `wpCalcHashInputScripts`) and the BIP143 sighash
-  (`wpCalcWitnessSignatureHashRaw`), with the `SighashContracts` hypotheses.
-* **Taproot verification** (`taproot_verify.go`).
+* **Go triples for the remaining signature handlers**: tapscript
+  `OP_CHECKSIG` (the taproot parse and `verifyTapscript`), `OP_CHECKSIGADD`
+  and `OP_CHECKMULTISIG(VERIFY)` (in progress). `Sig/` proves the Go-order
+  models equal the rule; a triple must show the translated handler returns the
+  model, using `SigRep`, `ownNumOps` (multisig keys count towards the opcode
+  limit) and `ownTapBudget` (Tapscript validation weight). Add open/close
+  lemmas `ownEngine_numOps`, `ownEngine_tapBudget` and an `ownEngine_extras`
+  in `State.lean`'s style.
+* **Discharging the stated preconditions at engine level**: findings 18 to
+  24 and the hypotheses of the signature triples (`SigDeps`,
+  `ScriptCryptoContracts`, `SighashContracts`, `HashEqualsSemantics`,
+  `LegacyProvedPre`, `WitnessV0SigPre`).
+* **Taproot verification helpers** (`taproot_verify.go`) and **witness program verification**.
 * **`NewEngine`**, which also has to produce `ExtrasRep`, `LockTimeRep` and
   `SigRep` and discharge the opcode-table hypothesis.
 * **`dispatchOpcode`** (one lemma per `case` over these theorems, including the

@@ -642,7 +642,7 @@ function bodies are absent (`Ripemd160`, `ECDSAPubKeyParses`,
 **Handlers.** Counting the distinct `theorem refines_opcode…` declarations
 under `Verification/Btcd/Txscript/` gives 64 of the 69 handlers: 20 in the
 top-level `Engine/` modules, 18 in `Engine/Arith/`, 16 in `Engine/Rearrange/`
-and 10 in `Engine/Push/`. The five signature opcodes have none. Two lifts were
+and 10 in `Engine/Push/`. The signature opcodes are counted separately below. Two lifts were
 added for the new families: `StackHandlerData` with `HandlerRefinesOn`
 (`Push/Lift.lean`), for stack functions that depend on the opcode's data or
 value byte, and the interface `LockTimeRep` (`Push/LockTime.lean`) for the two
@@ -673,8 +673,24 @@ the one leaf contract `ECDSAVerifyRSContract`. The hypotheses
 translated `chainhash.DoubleHashH` (`wpDoubleHashH`). The fork follows Core's
 lax DER parser (`d423ffd`) and Core's `FindAndDelete` (`bfb9708`).
 
-**Open.** Go triples for the signature handlers and the signature verifiers;
-Go `findAndDelete` equal to the Lean one; `newTxSigHashes`, Taproot and legacy
-sighash triples; Taproot verification; `NewEngine`, `dispatchOpcode`,
-`executeOpcode`, `Step`, `Execute`; the top-level theorem; the MINIMALDATA-on
-cases; the opcode tables as a heap hypothesis. [Engine guide](Txscript/Engine/README.md) · [Signature models](Txscript/Engine/Sig/README.md) · [Register](findings.md)
+**Later landings.** The `FindAndDelete/` triples: `wpPushEncoding`,
+`wpScriptOpEnd`, `wpFindAndDelete`, `wpRemoveSignature` and
+`wpRemoveOpcodeRaw`, so the Go `findAndDelete` equals the Lean one (register
+12). The sighash triples in `Sighash/`: the BIP143 hash
+(`wpCalcWitnessSignatureHashRaw`), the cache constructor `wpNewTxSigHashes`
+(assumes `HashEqualsSemantics`), the Taproot hash
+(`wpCalcTaprootSignatureHashRaw`) and the legacy hash for every hash type
+(`wpCalcSignatureHash`, with `shallowCopyTx` and the legacy copy model under
+it). The legacy-mode refinements `refines_opcodeCheckSig_legacy` and
+`refines_opcodeCheckSigVerify_legacy`, their `…_legacyProved` variants, which
+take signature removal and the legacy hash from the triples above, and the
+witness v0 refinements `refines_opcodeCheckSig_witnessV0` and
+`refines_opcodeCheckSigVerify_witnessV0`. Their preconditions are registered
+as findings 18 to 24; [Sighash](Txscript/Sighash/README.md) and
+[FindAndDelete](Txscript/FindAndDelete/README.md) list the claims.
+
+**Open.** Tapscript `OP_CHECKSIG`, `OP_CHECKSIGADD` and `OP_CHECKMULTISIG`
+(in progress); Taproot verification helpers; witness program verification;
+`NewEngine`, `dispatchOpcode`, `executeOpcode`, `Step`, `Execute`; the
+top-level theorem; discharging the stated preconditions at engine level; the
+MINIMALDATA-on cases; the opcode tables as a heap hypothesis. [Engine guide](Txscript/Engine/README.md) · [Signature models](Txscript/Engine/Sig/README.md) · [Register](findings.md)
