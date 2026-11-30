@@ -85,6 +85,10 @@ structure StageRel [GooseExts] (P : SpendParams) (stage : Stage)
   progTrue : ∀ v p, P.wp = some (v, p) → _root_.BtcVerified.Script.castToBool p = true
   /-- The witness is the spend's. -/
   witnessEq : P.witness = P.sc.tx.inputWitness P.sc.index
+  /-- The clean-stack policy bit is clear. -/
+  cleanOff : hasFlagBit P.word flagCleanStack = false
+  /-- Without a recorded program there is no taproot context. -/
+  wpNone : P.wp = none → F.mode.taprootCtx = null
   /-- The stage's own facts. -/
   facts : StageFacts P F ctx BL stInit wInit stage
 

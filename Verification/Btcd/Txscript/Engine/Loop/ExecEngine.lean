@@ -2,9 +2,10 @@ import Txscript.Engine.Loop.ExecStage
 import Txscript.Engine.Loop.ExecCheckError
 import Txscript.Engine.Setup.NewEngineFullFrame
 import Txscript.Engine.Setup.WitnessStack
+import Txscript.Engine.Setup.WitnessProgramStack
 
 /-!
-  # The engine between scripts, and the `verifyWitnessProgram` hypothesis
+  # The engine between scripts
 
   Between two scripts `Step` changes fields `ownEngine` keeps fixed for an
   opcode handler: the script index, the `scripts` slice (P2SH and witness
@@ -20,18 +21,7 @@ import Txscript.Engine.Setup.WitnessStack
     `scripts[j]`; `j` is the running script, which while `Step` moves on may
     lag the script index by one).
 
-  `WitnessOutcome` and `WitnessProgramSpec` state what this development
-  assumes of `vm.verifyWitnessProgram(witness)`, whose proof is separate. On a
-  non-nil error the rule's `verifyWitnessProgram` fails. On nil the engine is
-  in one of three states: a witness script appended to `scripts` with the
-  data stack, taproot context and budget the rule starts it with
-  (`WitnessOutcome.run`); a taproot context with `mustSucceed` set and the
-  rule's verdict a success (`success`); or no script appended, no taproot
-  context, the rule's verdict a success, and a data stack whose top is true
-  when the stack before was (`final`).
-
-  Checked claims: none; this module fixes predicates and states a
-  hypothesis.
+  Checked claims: none; this module fixes predicates.
 -/
 
 set_option linter.unusedSectionVars false
@@ -48,45 +38,6 @@ namespace TxscriptEngine
 namespace Exec
 
 open Setup (ExtrasState ownExtras extrasChecker)
-
-/-- The witness outcome (module header) of `verifyWitnessProgram` for the
-mode `m` before the call (script index already advanced), data stack `st`
-before the call, script bytes `BL`, the rule's verdict `ok` of
-`verifyWitnessProgram`, and the state after: mode `m'`, extras index `j`,
-extras `ex'`, Lean state `s'`, script bytes `BL'`. -/
-inductive WitnessOutcome [GooseExts] (sc : SpendContext) (m : EngineMode)
-    (st : List (List UInt8)) (BL : List (List UInt8)) (ok : Bool)
-    (m' : EngineMode) (j : w64) (ex' : ExtrasState) (s' : ExecState)
-    (BL' : List (List UInt8)) : Prop
-  /-- A witness script runs next, from the state the rule starts it in. -/
-  | run (script : List UInt8) (c : SignatureChecker)
-      (hBL : BL' = BL ++ [script]) (hj : j = m.scriptIdx)
-      (htok : (_root_.BtcVerified.Script.Token.tokenize script).isSome = true)
-      (hlen : script.length ≤ 10000)
-      (hchk : extrasChecker sc ex' c)
-      (hver : m'.sigVersion ≠ .base)
-      (hok : ok = finishClean (run ⟨flagsOf m.flags, m'.sigVersion, c, script⟩ script
-        (ExecState.initial s'.stack s'.validationWeight)))
-      (hinit : s' = ExecState.initial s'.stack s'.validationWeight)
-      (hmust : m'.taprootCtx ≠ null → ex'.mustSucceed = false)
-      (hsize : s'.stack.length ≤ 1000)
-      (hweight : -2 ^ 31 + 50 ≤ s'.validationWeight)
-  /-- The spend succeeds without running a script (a taproot context with
-  `mustSucceed`). -/
-  | success (hBL : BL' = BL) (hj : j = m.scriptIdx - 1) (htap : m'.taprootCtx ≠ null)
-      (hmust : ex'.mustSucceed = true) (hok : ok = true)
-  /-- No script runs; the final check applies to the stack left. -/
-  | final (hBL : BL' = BL) (hj : j = m.scriptIdx - 1) (htap : m'.taprootCtx = null)
-      (hok : ok = true) (hv0 : ¬ m'.witnessActive (W64 0))
-      (htop : topTrue st = true → topTrue s'.stack = true)
-
-/-- The rule's verdict of `verifyWitnessProgram` for the program `(v, p)`
-recorded by the engine in mode `m` (P2SH-wrapped exactly under the P2SH
-bit). -/
-def witnessOk [GooseExts] (sc : SpendContext) (m : EngineMode) (v : Nat) (p : List UInt8) :
-    Bool :=
-  okB (_root_.BtcVerified.Script.verifyWitnessProgram (flagsOf m.flags) sc
-    (sc.tx.inputWitness sc.index) v p m.bip16)
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
@@ -120,36 +71,6 @@ noncomputable def ownEngineAt (sc : SpendContext) (vm : Loc) (m : EngineMode) (j
     ownCodeSep vm m s.codeSeparator ∗ ownTapBudget m s.validationWeight ∗
     (∃ tst, ownTokenizer (tokenizerRef vm) tst) ∗
     ownExtras GF sc vm { m with scriptIdx := j } ex)
-
-/-- **The `verifyWitnessProgram` hypothesis** (module header). For the
-engine of the spend `sc` after `Step` has advanced the script index past the
-script that recorded the program `(v, p)` (no taproot context yet, the
-extras still at the previous index), and the input's witness `w` held by
-`witSl`: `vm.verifyWitnessProgram(witSl)` returns a non-nil error exactly
-when the rule's `verifyWitnessProgram` fails, and on nil leaves the engine
-in a state of `WitnessOutcome`. -/
-def WitnessProgramSpec (sc : SpendContext) : Prop :=
-  ∀ (vm : Loc) (m : EngineMode) (ex : ExtrasState) (st : List (List UInt8))
-    (cs : Option _root_.BtcVerified.Script.CodeSeparator) (wgt : Int)
-    (BL : List (List UInt8)) (witSl : GoSlice) (w : _root_.BtcVerified.WitnessStack)
-    (v : Nat) (p : List UInt8) (tbl : Loc),
-    m.taprootCtx = null → Setup.WitnessModeRel (some (v, p)) m → m.version = W16 0 →
-    m.dstackMinimal = false → m.astackMinimal = false →
-    BL.length = (sint.Z m.scriptIdx).toNat → sc.tx.witnesses[sc.index]? = some w →
-    st.length ≤ 1000 →
-    {{ (ownEngineAt sc vm m (m.scriptIdx - 1) ex ⟨st, [], [], 0, 0, cs, wgt⟩ ∗
-        ownSliceCap GoSlice ex.sig.scripts (DFrac.own 1) ∗ ownScripts ex.sig.scriptList BL ∗
-        TxscriptSighash.ownWitness witSl w ∗ isOpcodeTable tbl : IProp GF) }}
-      (App (Val (vm @!! go.GoType.PointerType txscript.v2.Engine.ty @!!
-          go!"verifyWitnessProgram")) (Val #witSl))
-    {{ (err : GoInterface), RET #err;
-        (⌜err ≠ interface.nil ∧ witnessOk sc m v p = false⌝ ∗ ∃ m' j ex' s', ownEngineAt sc vm m' j ex' s') ∨
-        (⌜err = interface.nil⌝ ∗ ∃ (m' : EngineMode) (j : w64) (ex' : ExtrasState)
-          (s' : ExecState) (BL' : List (List UInt8)),
-          ownEngineAt sc vm m' j ex' s' ∗ ownSliceCap GoSlice ex'.sig.scripts (DFrac.own 1) ∗
-          ownScripts ex'.sig.scriptList BL' ∗
-          ⌜m' = { m with taprootCtx := m'.taprootCtx } ∧
-            WitnessOutcome sc m st BL (witnessOk sc m v p) m' j ex' s' BL'⌝) }}
 
 end
 

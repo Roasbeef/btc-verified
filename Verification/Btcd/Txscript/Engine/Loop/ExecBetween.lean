@@ -66,7 +66,7 @@ structure NextOK [GooseExts] (P : SpendParams) (sc : SpendContext) (m : EngineMo
   alt : s.altStack = []
   cond : s.conditions = []
   ops : s.opCount = 0
-  weight : s.validationWeight = wInit
+  weight : m.taprootCtx ≠ null → s.validationWeight = wInit
   /-- With a taproot context no code separator is recorded. -/
   codeSep : m.taprootCtx ≠ null → s.codeSeparator = none
   /-- The stage's facts. -/
