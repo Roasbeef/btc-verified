@@ -105,7 +105,7 @@ theorem between_sig_w (P : SpendParams) (sc : SpendContext)
         exact this.2)
       tapVersion := fun h => absurd htap h }
     verdict := hver.trans (cont_sig_ok P s)
-    stackSize := hsize
+    stackSize := by omega
     budget := by norm_num
     scriptShort := by have := hchecks.pkSize; omega
     tokenizes := hchecks.pkParses
@@ -236,7 +236,7 @@ theorem between_witness_run (P : SpendParams) (sc : SpendContext)
       (sv = .tapscript ∧ t ≠ null ∧ ex.mustSucceed = false))
     (hver : P.verdict =
       finishClean (run ⟨P.flags, sv, chk, script⟩ script (ExecState.initial st w)))
-    (hst : st.length ≤ 1000) (hwt : -2 ^ 31 + 50 ≤ w) (hshort : script.length < 2 ^ 31)
+    (hst : st.length + 4 ≤ 2 ^ 30) (hwt : -2 ^ 31 + 50 ≤ w) (hshort : script.length < 2 ^ 31)
     (htok : (Token.tokenize script).isSome = true) (hchk : extrasChecker sc ex chk)
     (hkb : k = if P.bip16 then 3 else 2) (htv : t ≠ null → F.mode.witnessVersion = W64 1)
     (hready : P.wp ≠ none → ex.sig.hashCache ≠ null ∧

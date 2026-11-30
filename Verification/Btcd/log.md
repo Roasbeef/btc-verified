@@ -826,3 +826,14 @@ the witness's last element read as true. From it the rule rejects the program
 (`okB_verifyWitnessProgram_v0`, through `run_payToWitnessKeyHashScript_error`
 for P2WPKH), and the loop state carries `StageRel.falseProg` in place of
 `progTrue`. `lake build GoProof` passes (3,097 jobs).
+
+**Witness items.** `StepInv` and `NextOK` now admit a stage starting on up to
+`2 ^ 30 - 4` elements instead of 1,000; a successful rule step still leaves at
+most 1,000, and the handler template's `2 ^ 30` bound is unchanged. A version
+0 witness script may therefore start on more than 1,000 witness items, and
+the first step's stack-size check applies in Go as in the rule. `SpendKinds`
+loses `items`, `refines_step_end_witness` and `witness_join` lose `hwl`, and
+`newEngine_execute_any_scriptCheck` loses `hitems`. The witness size bound
+becomes `goWitnessSize + 50 < 2 ^ 30` (it was `2 ^ 31`), which bounds the
+item count below the `2 ^ 30` of the handler template. `lake build GoProof`
+passes (3,097 jobs).

@@ -89,7 +89,9 @@ Checked claims:
   non-negative. `read_countedNoData`: `Token.read` of an opcode above
   `OP_16` gives no data.
 * `StepInv.initial`, `StepInv.step`, `StepInv.run` (`StepInv.lean`): the
-  invariant (operation count at most 201, at most 1,000 stack elements, the
+  invariant (operation count at most 201, at most `2 ^ 30 - 4` stack
+  elements, which admits a witness script starting on more than 1,000
+  witness items, the
   code separator within the script, budget at least `-2 ^ 31 + 50`) holds
   initially and along every successful run; `StepInv.small`,
   `StepInv.opCount_lt`, `StepInv.dispatch_small`, `StepInv.countOpcode`
@@ -317,8 +319,8 @@ Checked claims:
   SHA-256 and HASH160 of the witness's last element read as true.
 
 It assumes, besides the assumptions of `refines_step_end`, the callee
-contracts of `verifyWitnessProgram`, `PolicyOff`, a witness of at most 1,000
-items with Go size below `2 ^ 31 - 50`, the signed input's previous output
+contracts of `verifyWitnessProgram`, `PolicyOff`, a witness with Go size
+below `2 ^ 30 - 50`, the signed input's previous output
 resolved, a built hash cache with some version 1 input under the key path's
 inputs, and the witness script's index in the witness stage.
 
@@ -380,8 +382,8 @@ program a passed hash
 cache or every previous output resolving through the fetcher, and the
 signed input's resolving, and `SpendKinds` (an input index below `2 ^ 63`,
 some input counting as version 0 for a version 0 program and as version 1
-for an unwrapped 32-byte version 1 program, at most 1,000 witness items for a
-version 0 program, a witness Go size below `2 ^ 31 - 50`). `ExecHyps` carries the cryptographic,
+for an unwrapped 32-byte version 1 program, a witness Go size below
+`2 ^ 30 - 50`). `ExecHyps` carries the cryptographic,
 sighash, signature and Taproot contracts; the assumptions are listed in
 the [proof guide](../../../README.md#the-go-source-statement).
 

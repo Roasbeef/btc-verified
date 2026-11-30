@@ -82,7 +82,7 @@ structure NextOK [GooseExts] (P : SpendParams) (sc : SpendContext) (m : EngineMo
   /-- The verdict is the stage's continuation of the run of its script. -/
   verdict : P.verdict = stage.cont P (run ctx script (ExecState.initial stInit wInit))
   /-- The initial state satisfies `StepInv`. -/
-  stackSize : stInit.length ≤ 1000
+  stackSize : stInit.length + 4 ≤ 2 ^ 30
   /-- The initial weight satisfies `StepInv`. -/
   budget : -2 ^ 31 + 50 ≤ wInit
   /-- The script is short. -/

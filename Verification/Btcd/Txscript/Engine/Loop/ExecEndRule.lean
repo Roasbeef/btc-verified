@@ -154,7 +154,7 @@ theorem between_sig (P : SpendParams) (sc : SpendContext)
         tame := fun h => absurd hnw h
         tapVersion := fun h => absurd htap h }
       verdict := hver.trans (cont_sig_ok P s)
-      stackSize := hsize
+      stackSize := by omega
       budget := by norm_num
       scriptShort := by have := hchecks.pkSize; omega
       tokenizes := hchecks.pkParses

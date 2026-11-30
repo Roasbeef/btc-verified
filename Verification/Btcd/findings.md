@@ -87,7 +87,7 @@ For an ECDSA hash that is not 32 bytes, the library uses the first `min(len, 32)
 
 ## 10 · `RotN` wraps in `int32`
 
-`entry := 3*n - 1` wraps for `n` between 1,431,655,766 and 2^31 - 1, giving a small positive index, so Go rotates a short stack and returns nil where the list rule fails. The engine calls `RotN` only with 1 and 2. `wpRotN` assumes `3n ≤ 2^31`, which `OP_ROT` and `OP_2ROT` meet. The operation-count and stack-size bounds the handlers and signature covers need are derived in the loop proof: `StepInv.initial`, `StepInv.step` and `StepInv.run` keep the count at most 201 and the stack at most 1,000 elements, `dispatch_bound` states what one rule step may change, and `codeSepInScript_of_count`, `multiSigPre_of_count` and `tapBudgetFits_of_count` give the covers' state preconditions. The corresponding `2n - 1` in `SwapN` and `OverN` also wraps, but to a negative value on which Go errors, as the rule does; `sint_two_mul_sub_one` proves that. [Proof](Txscript/Stack/Loops.lean)
+`entry := 3*n - 1` wraps for `n` between 1,431,655,766 and 2^31 - 1, giving a small positive index, so Go rotates a short stack and returns nil where the list rule fails. The engine calls `RotN` only with 1 and 2. `wpRotN` assumes `3n ≤ 2^31`, which `OP_ROT` and `OP_2ROT` meet. The operation-count and stack-size bounds the handlers and signature covers need are derived in the loop proof: `StepInv.initial`, `StepInv.step` and `StepInv.run` keep the count at most 201 and the stack at most `2 ^ 30 - 4` elements (at most 1,000 after every successful step), `dispatch_bound` states what one rule step may change, and `codeSepInScript_of_count`, `multiSigPre_of_count` and `tapBudgetFits_of_count` give the covers' state preconditions. The corresponding `2n - 1` in `SwapN` and `OverN` also wraps, but to a negative value on which Go errors, as the rule does; `sint_two_mul_sub_one` proves that. [Proof](Txscript/Stack/Loops.lean)
 
 ## 11 · `scriptNum.Bytes` panics on the minimum 64-bit integer
 
@@ -161,7 +161,7 @@ The theorem `newEngine_execute_any` assumes, for a spend whose engine records a 
 
 ## 28 · Size bounds on the scriptSig, the input index and the witness
 
-`newEngine_execute_any` assumes: a scriptSig shorter than `2 ^ 31` bytes (`hsiglen`); an index that is not negative, names input `inp` (`hpos`, `hinp`) and is below `2 ^ 63` (`SpendKinds.index`); a witness of at most 1,000 items (`SpendKinds.items`); and a witness whose Go size plus 50 is below `2 ^ 31` (`SpendKinds.size`, with `Setup.goWitnessSize` the transcription of `TxWitness.SerializeSize`, which uses the `wire.VarIntSerializeSize` contract). `wpVerifyWitnessProgram` assumes the witness has fewer than `2 ^ 31` items. [Theorem](Txscript/Engine/Loop/ExecWitnessLoop.lean) · [Witness program](Txscript/Engine/Setup/README.md)
+`newEngine_execute_any` assumes: a scriptSig shorter than `2 ^ 31` bytes (`hsiglen`); an index that is not negative, names input `inp` (`hpos`, `hinp`) and is below `2 ^ 63` (`SpendKinds.index`); and a witness whose Go size plus 50 is below `2 ^ 30` (`SpendKinds.size`, with `Setup.goWitnessSize` the transcription of `TxWitness.SerializeSize`, which uses the `wire.VarIntSerializeSize` contract). `wpVerifyWitnessProgram` assumes the witness has fewer than `2 ^ 31` items. [Theorem](Txscript/Engine/Loop/ExecWitnessLoop.lean) · [Witness program](Txscript/Engine/Setup/README.md)
 
 ## 29 · Flag conditions: policy flags off; witness bit only with the P2SH bit
 

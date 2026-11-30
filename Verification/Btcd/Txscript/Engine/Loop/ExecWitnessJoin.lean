@@ -182,8 +182,8 @@ scriptPubKey (native, `k = 2`) or redeem script (nested, `k = 3`) stage of a
 spend recording `(pv, pp)`, with the finished script's state `s1` holding the
 program on its version push, the scripts `BL` (`k` of them, held by the
 `scripts` slice of length `k`), the verdict being the rule's
-a true top and `verifyWitnessProgram` succeeding, a version 0 program's
-witness of at most 1,000 items, the witness's Go size below `2 ^ 31 - 50`,
+a true top and `verifyWitnessProgram` succeeding, the witness's Go size below
+`2 ^ 30 - 50`,
 and `StageRel.falseProg` for a program reading as false:
 what `wpWitnessCall` leaves, with the alt stack,
 condition stack and counter reset and the rest of the engine, is a non-`nil`
@@ -203,7 +203,7 @@ theorem witness_join (ops : Sig.SigOps)
     (hlen : F.extra.sig.scripts.len = W64 (k : Int)) (hcond : s1.conditions = [])
     (x : List UInt8) (hst : s1.stack = [pp, x]) (hxl : x.length ≤ 1)
     (hxb : castToBool x = decide (pv ≠ 0)) (hv16 : pv ≤ 16)
-    (hwl : pv = 0 → P.witness.length ≤ 1000) (hsize : Setup.goWitnessSize P.witness + 50 < 2 ^ 31)
+    (hsize : Setup.goWitnessSize P.witness + 50 < 2 ^ 30)
     (hverW : P.verdict = (topTrue s1.stack &&
       okB (_root_.BtcLean.Script.verifyWitnessProgram P.flags P.sc P.witness pv pp P.bip16)))
     (hchk : extrasChecker sc F.extra (P.sc.signatureChecker none none)) (err : GoInterface) :
@@ -392,7 +392,7 @@ theorem witness_join (ops : Sig.SigOps)
       (by simp [hlen]) (by rw [hxb]; simpa using hv0)).symm
   · -- a witness v0 run
     obtain ⟨hpv0, htok, hslen, hstl⟩ := outcome_run_v0 hO0.symm
-    have hwl0 := hwl hpv0
+    have hwl0 := length_le_goWitnessSize P.witness
     unfold callPost
     icases Hcp with ⟨%Herr, %ss, %xs, Hm, Hds, Hx, Hcap, #Hxs⟩
     iright
@@ -516,7 +516,7 @@ theorem witness_join (ops : Sig.SigOps)
         validationWeight := w' }
       (BL ++ [script]) items k script st' .tapscript (P.sc.signatureChecker annex (some h)) w'
       (by simp [hBL]) (by rw [← hBL]; simp) hk4 ⟨rfl, rfl, hcond, rfl⟩
-      (fun _ => ⟨rfl, rfl⟩) (Or.inr ⟨rfl, Ht, rfl⟩) hver' hstl (by rw [hw']; omega)
+      (fun _ => ⟨rfl, rfl⟩) (Or.inr ⟨rfl, Ht, rfl⟩) hver' (by omega) (by rw [hw']; omega)
       (by omega) htok (extrasChecker_tap P.sc F.extra _ ss xs a ab l annex h hchk Hann hhb)
       hk (fun _ => by rw [hwv, hpv1]; rfl) hrel.ready
 

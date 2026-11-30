@@ -7,13 +7,15 @@ import Txscript.Engine.Loop.RuleBounds
   state that the Go step theorem's numeric preconditions follow from:
 
   * the operation count is at most 201;
-  * the stack and altstack together hold at most 1,000 elements;
+  * the stack and altstack together hold at most `2 ^ 30 - 4` elements (a
+    successful rule step leaves at most 1,000; the bound is larger so that
+    a witness script can start on more than 1,000 witness items);
   * the byte offset after the last executed code separator lies within the
     script (`codeSepEnd s ≤ ctx.script.length`);
   * the tapscript validation weight is at least `-2 ^ 31 + 50`.
 
-  It holds of an initial state whose stack has at most 1,000 elements and
-  whose weight is in range (`StepInv.initial`), and every successful rule
+  It holds of an initial state whose stack has at most `2 ^ 30 - 4` elements
+  and whose weight is in range (`StepInv.initial`), and every successful rule
   `step` whose token ends within the script preserves it (`StepInv.step`),
   so it holds along every successful `Interpreter.run` (`StepInv.run`,
   where the token ends are within the script by construction).
@@ -41,8 +43,8 @@ open BtcLean.Script.Interpreter
 structure StepInv (ctx : Context) (s : ExecState) : Prop where
   /-- The operation count is at most 201. -/
   opCount : s.opCount ≤ 201
-  /-- The stack and altstack together hold at most 1,000 elements. -/
-  stackSize : s.stack.length + s.altStack.length ≤ 1000
+  /-- The stack and altstack together hold at most `2 ^ 30 - 4` elements. -/
+  stackSize : s.stack.length + s.altStack.length + 4 ≤ 2 ^ 30
   /-- The last executed code separator lies within the script. -/
   codeSep : codeSepEnd s ≤ ctx.script.length
   /-- The validation weight is at least `-2 ^ 31 + 50`. -/
@@ -52,9 +54,9 @@ namespace StepInv
 
 variable {ctx : Context}
 
-/-- An initial state with at most 1,000 stack elements and a validation
-weight of at least `-2 ^ 31 + 50` satisfies the invariant. -/
-theorem initial {stack : List (List UInt8)} {w : Int} (hs : stack.length ≤ 1000)
+/-- An initial state with at most `2 ^ 30 - 4` stack elements and a
+validation weight of at least `-2 ^ 31 + 50` satisfies the invariant. -/
+theorem initial {stack : List (List UInt8)} {w : Int} (hs : stack.length + 4 ≤ 2 ^ 30)
     (hw : -2 ^ 31 + 50 ≤ w) : StepInv ctx (ExecState.initial stack w) :=
   ⟨by simp [ExecState.initial], by simpa [ExecState.initial] using hs,
     by simp [ExecState.initial, codeSepEnd], hw⟩
@@ -107,7 +109,7 @@ theorem step {s s' : ExecState} {token : Token} {nb : Nat} (h : StepInv ctx s)
     split at hs
     · cases hs
     · cases hs
-      refine ⟨hop h.opCount, hcount, ?_, ?_⟩
+      refine ⟨hop h.opCount, by omega, ?_, ?_⟩
       · change codeSepEnd s1 ≤ _
         rcases hcs with hcs | hcs <;> rw [hcs]
         · exact h.codeSep

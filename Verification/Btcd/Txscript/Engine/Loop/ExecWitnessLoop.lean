@@ -16,9 +16,11 @@ import Txscript.Engine.Loop.ExecWitnessStep
   `SpendKinds P` is what the witness theorems assume of the spend itself:
   with the spend context's index below `2 ^ 63`, a version 0 program has some
   input counting as version 0 for the hash cache, an unwrapped 32-byte
-  version 1 program some input counting as version 1, a version 0 program's
-  witness has at most 1,000 items, and the witness's Go size is below
-  `2 ^ 31 - 50`.
+  version 1 program some input counting as version 1, and the witness's Go
+  size is below `2 ^ 30 - 50`. A version 0 witness may hold more than 1,000
+  items: the witness script then starts on an over-full stack, which
+  `StepInv` admits up to `2 ^ 30 - 4` elements, and the first step's
+  stack-size check applies as in the rule.
 
   Checked claims:
   * `refines_step_mid_any`, `refines_step_loop_any`, `wpExecuteLoop_any`,
@@ -54,10 +56,8 @@ structure SpendKinds [GooseExts] (P : SpendParams) : Prop where
   /-- An unwrapped 32-byte version 1 program: some input counts as version 1. -/
   v1 : ∀ v p, P.wp = some (v, p) → W64 (v : Int) = W64 1 → p.length = 32 → P.bip16 = false →
     TxscriptSighash.hasV1Inputs P.sc.tx.body P.sc.spentOutputs = true
-  /-- A version 0 program has at most 1,000 witness items. -/
-  items : ∀ p, P.wp = some (0, p) → P.witness.length ≤ 1000
-  /-- The witness's Go size is below `2 ^ 31 - 50`. -/
-  size : Setup.goWitnessSize P.witness + 50 < 2 ^ 31
+  /-- The witness's Go size is below `2 ^ 30 - 50`. -/
+  size : Setup.goWitnessSize P.witness + 50 < 2 ^ 30
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
@@ -239,7 +239,7 @@ theorem refines_step_loop_any (le16 : LittleEndianUint16Spec (GF := GF))
         rw [hbytes] at h32
         simpa [TxscriptCrypto.ofU8] using h32
       iapply (refines_step_end_witness le16 le32 hgs C K Tv SD TSD W P P.sc hw rfl hf.rel.policy
-        hk.items hk.size hk.index vm tbl stagL stagB F ctx s stage BL stInit wInit hf hres hkey
+        hk.size hk.index vm tbl stagL stagB F ctx s stage BL stInit wInit hf hres hkey
         hf.rel.widx hnext (refines_dispatchOpcode_table T _) (execCover_loop hf)
         (fun s1 hc => dispatchCover_loop P P.sc rfl hk.index hk.v0 F ctx s stage BL stInit wInit
           hf Hrel hnext (scriptIdx_nonneg hf) s1 hc) hd) $$ [$He $Hres]

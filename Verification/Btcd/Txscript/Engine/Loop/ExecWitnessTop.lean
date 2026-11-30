@@ -36,7 +36,7 @@ import Txscript.Engine.Loop.ExecWitnessLoop
     corollary its version 0 and version 1 parts are derived from the
     scriptPubKey being the coin's script and an outpoint that is not
     coinbase-shaped (`kinds_of_coin`); the index bound holds of every
-    index; the witness bounds stay assumptions.
+    index; the witness size bound stays an assumption.
 
   `ready_of_frame` derives the stage facts' readiness from `NewEngineFrame`
   and the resolution assumption.
@@ -691,10 +691,7 @@ theorem newEngine_execute_any_scriptCheck (H : ExecHyps GF)
         coin.output.scriptPubKey.code.val (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) ≠ none →
       (hashCache ≠ null ∨ Setup.AllResolve lookup tx) ∧ (lookup inp.prevout).isSome)
     (hnn : TxscriptSighash.isNullOutPoint inp.prevout = false)
-    (hitems : ∀ p, Setup.recordedProgram flags inp.scriptSig.code.val
-      coin.output.scriptPubKey.code.val (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) =
-        some (0, p) → (tx.inputWitness (sint.Z idx).toNat).length ≤ 1000)
-    (hsize : Setup.goWitnessSize (tx.inputWitness (sint.Z idx).toNat) + 50 < 2 ^ 31) :
+    (hsize : Setup.goWitnessSize (tx.inputWitness (sint.Z idx).toNat) + 50 < 2 ^ 30) :
     {{ (TxscriptSighash.ownMsgTx m tx ∗ pk ↦*□ ofU8 coin.output.scriptPubKey.code.val ∗
         Setup.ownWitnessGlobals tbl stagL stagB H.taproot H.deps H.tapDeps ∗
         Setup.FetcherSpec ii lookup ∗
@@ -720,7 +717,7 @@ theorem newEngine_execute_any_scriptCheck (H : ExecHyps GF)
     obtain ⟨hv0, hv1⟩ := kinds_of_coin flags
       ⟨coins.map _root_.BtcLean.Coin.output, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val
       inp coin.output hinp (by simp [hcoin]) hnn
-    refine ⟨?_, hv0, hv1, hitems, hsize⟩
+    refine ⟨?_, hv0, hv1, hsize⟩
     change (sint.Z idx).toNat < 2 ^ 63
     have h1 : sint.Z idx = idx.toInt := rfl
     have h2 : idx.toInt < 2 ^ 63 := by simpa using BitVec.toInt_lt (x := idx)

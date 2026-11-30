@@ -238,8 +238,10 @@ a field of the structure `ExecHyps`
   are clear, MINIMALDATA and CONST_SCRIPTCODE among them. The witness bit is
   set only with the P2SH bit.
 * **Size bounds.** A scriptSig shorter than `2 ^ 31` bytes; an input index
-  below `2 ^ 63`; a witness of at most 1,000 items whose Go size plus 50 is
-  below `2 ^ 31`.
+  below `2 ^ 63`; a witness whose Go size plus 50 is below `2 ^ 30`. A
+  version 0 witness may hold more than 1,000 items: the witness script then
+  starts on an over-full stack, and the first step's stack-size check
+  applies in Go as in the rule.
 * **Recorded witness programs that read as false.** For every `(v, p)` that
   `recordedProgram` gives for the flags, scriptSig, scriptPubKey and witness
   presence: for an unwrapped 32-byte version 1 program under the TAPROOT
