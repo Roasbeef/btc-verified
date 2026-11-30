@@ -53,7 +53,8 @@ open BtcVerified.Serialize
 
 /-- `y` is what `Token.read` leaves after one token of `x`. -/
 def ReadStep (x y : List UInt8) : Prop :=
-  ∃ (op : UInt8) (tail : List UInt8) (t : Token), x = op :: tail ∧ Token.read op tail = some (t, y)
+  ∃ (op : UInt8) (tail : List UInt8) (t : Token),
+    x = op :: tail ∧ Token.read op tail = some (t, y)
 
 /-- `y` is the suffix of `x` after some whole tokens. -/
 abbrev Reaches : List UInt8 → List UInt8 → Prop := Relation.ReflTransGen ReadStep

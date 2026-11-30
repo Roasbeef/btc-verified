@@ -23,6 +23,12 @@ pass), `executeOpcode` against the rule's `dispatch` of the token.
 | `ExecuteTable.lean` | `refines_executeOpcode_table`: `executeOpcode` from the table. |
 | `StepRep.lean` | `StepRep`: the tokenizer and extras facts `Step` uses, as hypotheses. |
 | `Step.lean` | `refines_step`: `Step` on a token that is not the last of its script. |
+| `StepRepProved.lean` | `stepRep`: `StepRep` from the tokenizer triples and the concrete extras; `wpCheckValidPC`. |
+| `RuleBounds.lean` | `StepBound`, `dispatch_bound`: what one rule step may change of the stack size, operation count, code separator and budget. |
+| `StepInv.lean` | `StepInv`: the rule-state invariant, initial and preserved by `step` and `run`. |
+| `StepOfInv.lean` | `refines_step_inv`, `refines_step_concrete`: `Step` under `StepInv`, abstract and concrete. |
+| `CodeReach.lean` | `Reaches`, `CodeInv`: whole-token suffixes of the script and the script code; signature removal keeps tokenization. |
+| `SigCodePre.lean` | The script-code preconditions of the legacy and witness v0 signature handlers from `StepInv` and `CodeInv`. |
 | `Audit.lean` | Axiom audit. |
 
 Build with `lake build Txscript.Engine.Loop.Audit`. The eight
@@ -69,6 +75,50 @@ Checked claims:
   advanced; otherwise a non-nil error. With `run_cons_of_read` this is one
   iteration of the rule's `Interpreter.run`.
 
+* `stepRep le16 le32 sc` (`StepRepProved.lean`): the tokenizer worker's
+  `ownTokenizer` and the concrete extras `extrasRep sc` form a `StepRep`,
+  given the two `LittleEndian` width specs `wpNext` takes; its `ValidPC` is
+  `True` (`wpCheckValidPC`: the signature view records an element of
+  `scripts` at `scriptIdx`, so `checkValidPC()` returns nil).
+  `TokenizerState.next_script`, `TokenizerState.next_last`,
+  `ownTokenizer_openOp`, `ownExtras_openOpcodeIdx` are its fields.
+* `dispatch_bound` (`RuleBounds.lean`, with one lemma per operation): every
+  successful rule `dispatch` adds at most three stack elements, keeps an
+  operation count of at most 201 at most 201, keeps the code separator or
+  sets it to the token's end, and keeps the validation weight or leaves it
+  non-negative. `read_countedNoData`: `Token.read` of an opcode above
+  `OP_16` gives no data.
+* `StepInv.initial`, `StepInv.step`, `StepInv.run` (`StepInv.lean`): the
+  invariant (operation count at most 201, at most 1,000 stack elements, the
+  code separator within the script, budget at least `-2 ^ 31 + 50`) holds
+  initially and along every successful run; `StepInv.small`,
+  `StepInv.opCount_lt`, `StepInv.dispatch_small`, `StepInv.countOpcode`
+  give the `2 ^ 30` and `2 ^ 62` bounds before and after `dispatch` and
+  counting.
+* `refines_step_inv` (`StepOfInv.lean`): `refines_step` with
+  `ExecPre.small`, `ExecPre.opCountSmall` and the post-dispatch stack bound
+  replaced by `StepInv`; `refines_step_concrete`: for `stepRep`, also without
+  the `checkValidPC` and `CountedNoData` hypotheses (`countedNoData_next`)
+  and with the offset bound from a script shorter than `2 ^ 31` bytes
+  (`offset_next_le`). `codeSepInScript_of_count`, `multiSigPre_of_count`,
+  `tapBudgetFits_of_count`: the signature covers' `CodeSepInScript`,
+  `MultiSigPre` and `TapBudgetFits` after counting, from `StepInv`.
+* `CodeInv.initial`, `CodeInv.step` (`CodeReach.lean`): the remaining bytes
+  and the script code are whole-token suffixes of the script, and the
+  remaining bytes of the script code, at the start and after every
+  successful rule step. `tokenize_of_reaches`, `tokenize_findAndDelete`,
+  `pushEncoding_token`: such suffixes of a tokenizing script tokenize, and
+  deleting a signature push of at most `0xffff` bytes keeps them tokenizing.
+  `not_p2wpkhShape_of_reaches`: from the P2WPKH program shape only `OP_0`
+  and `OP_DATA_20` are reached.
+* `removalFits_of_tokenize`, `legacyProvedPre_of`,
+  `legacyProvedPre_of_count`, `witnessV0SigPre_of_count`,
+  `multiSigWitnessV0Pre_of_count` (`SigCodePre.lean`): `RemovalFits`,
+  `LegacyProvedPre`, `WitnessV0SigPre` and `MultiSigWitnessV0Pre` from
+  `StepInv`, `CodeInv` for the executing signature opcode, the rule's
+  520-byte element bound, and a running script that tokenizes to its end
+  and is shorter than `2 ^ 31` bytes.
+
 The covers, as stated:
 
 * `DispatchCover n` is the cover of the handler of `n`: MINIMALDATA off for
@@ -89,18 +139,23 @@ The covers, as stated:
   `LockTimeThreshold` value, `LockTimeRep`, `HashEqualsSemantics`, `SigDeps`,
   `TapSigDeps`, `SighashContracts`, `SigRep`, `HashCacheRep`, `TapSigRep`.
 
-* `refines_step` takes `StepRep` (the tokenizer's `Next`, `Done`, `Data` and
-  `op` field over its abstract state, `Next` keeping the script, the extras'
-  `opcodeIdx`, and `checkValidPC` returning nil under the invariant
-  `ValidPC`), that `Next()` reads a token and `Done()` is false after it, the
-  assumptions of `refines_executeOpcode`, and that a successful `dispatch`
-  leaves fewer than `2 ^ 30` stack items.
+* `refines_step` takes `StepRep` (the tokenizer's `Next`, `Done`, `Data` and,
+  after a `Next()` that read a token, `op` field over its abstract state,
+  `Next` keeping the script, the extras' `opcodeIdx`, and `checkValidPC`
+  returning nil under the invariant `ValidPC`), that `Next()` reads a token
+  and `Done()` is false after it, the assumptions of `refines_executeOpcode`,
+  and that a successful `dispatch` leaves fewer than `2 ^ 30` stack items.
+  `refines_step_concrete` takes, of these, the dispatch refinement and its
+  precondition after counting, `ExecCover`, `StepInv`, the tokenizer's
+  position agreeing with the Lean opcode position and below `2 ^ 31`, a
+  script shorter than `2 ^ 31` bytes, `Next()` reading a token and `Done()`
+  false after it, and the two `LittleEndian` width specs.
 
 Not yet covered here: the end-of-script branch of `Step` (balanced
 conditionals, the alt stack and counter resets, the P2SH and witness-program
-transitions, the move to the next script), an instance of `StepRep` from the
-tokenizer proofs and `NewEngine`, and the loop of `execute` with the final
-`CheckErrorCondition`.
+transitions, the move to the next script), the loop of `execute` with the
+final `CheckErrorCondition`, and the link of `StepInv` and `CodeInv` to the
+engine's tokenizer position across iterations.
 
 Why it matters: these theorems turn the per-handler refinements into a
 refinement of one opcode step of the fork's engine, with the generic checks

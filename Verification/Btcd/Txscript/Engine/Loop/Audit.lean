@@ -1,6 +1,8 @@
 import Txscript.Engine.Loop.TableProved
 import Txscript.Engine.Loop.ExecuteTable
 import Txscript.Engine.Loop.Step
+import Txscript.Engine.Loop.StepOfInv
+import Txscript.Engine.Loop.SigCodePre
 import Lean
 
 /-!
@@ -60,7 +62,54 @@ run_cmd do
       ``Perennial.TxscriptEngine.ownStack_minimal,
       ``Perennial.TxscriptEngine.refines_executeOpcode,
       ``Perennial.TxscriptEngine.refines_executeOpcode_table,
-      ``Perennial.TxscriptEngine.refines_step] do
+      ``Perennial.TxscriptEngine.refines_step,
+      ``Perennial.TxscriptTokenizer.TokenizerState.next_script,
+      ``Perennial.TxscriptTokenizer.TokenizerState.next_last,
+      ``Perennial.TxscriptEngine.Setup.wpCheckValidPC,
+      ``Perennial.TxscriptEngine.Setup.ownTokenizer_openOp,
+      ``Perennial.TxscriptEngine.Setup.ownExtras_openOpcodeIdx,
+      ``Perennial.TxscriptEngine.Setup.stepRep,
+      ``Perennial.TxscriptEngine.shuffle_length,
+      ``Perennial.TxscriptEngine.checkSignature_fields,
+      ``Perennial.TxscriptEngine.checkMultiSig_bound,
+      ``Perennial.TxscriptEngine.execute_bound,
+      ``Perennial.TxscriptEngine.countOpcode_fields,
+      ``Perennial.TxscriptEngine.dispatch_bound,
+      ``Perennial.TxscriptEngine.read_countedNoData,
+      ``Perennial.TxscriptEngine.StepInv.initial,
+      ``Perennial.TxscriptEngine.StepInv.small,
+      ``Perennial.TxscriptEngine.StepInv.opCount_lt,
+      ``Perennial.TxscriptEngine.StepInv.dispatch_small,
+      ``Perennial.TxscriptEngine.StepInv.countOpcode,
+      ``Perennial.TxscriptEngine.StepInv.step,
+      ``Perennial.TxscriptEngine.StepInv.run,
+      ``Perennial.TxscriptEngine.countedNoData_next,
+      ``Perennial.TxscriptEngine.offset_next_le,
+      ``Perennial.TxscriptEngine.codeSepInScript_of_count,
+      ``Perennial.TxscriptEngine.multiSigPre_of_count,
+      ``Perennial.TxscriptEngine.tapBudgetFits_of_count,
+      ``Perennial.TxscriptEngine.refines_step_inv,
+      ``Perennial.TxscriptEngine.refines_step_concrete,
+      ``Perennial.TxscriptEngine.readStep_suffix,
+      ``Perennial.TxscriptEngine.reaches_suffix,
+      ``Perennial.TxscriptEngine.tokenize_of_readStep,
+      ``Perennial.TxscriptEngine.tokenize_of_reaches,
+      ``Perennial.TxscriptEngine.CodeInv.initial,
+      ``Perennial.TxscriptEngine.CodeInv.step,
+      ``Perennial.TxscriptEngine.Token.read_truncate,
+      ``Perennial.TxscriptEngine.Token.read_replace,
+      ``Perennial.TxscriptEngine.tokenize_dropRepeatedPrefix,
+      ``Perennial.TxscriptEngine.tokenize_findAndDeleteFrom,
+      ``Perennial.TxscriptEngine.tokenize_findAndDelete,
+      ``Perennial.TxscriptEngine.pushEncoding_token,
+      ``Perennial.TxscriptEngine.reaches_p2wpkhShape,
+      ``Perennial.TxscriptEngine.not_p2wpkhShape_of_reaches,
+      ``Perennial.TxscriptEngine.removalFits_of_tokenize,
+      ``Perennial.TxscriptEngine.isP2WPKHProgram_false_of_reaches,
+      ``Perennial.TxscriptEngine.legacyProvedPre_of,
+      ``Perennial.TxscriptEngine.legacyProvedPre_of_count,
+      ``Perennial.TxscriptEngine.witnessV0SigPre_of_count,
+      ``Perennial.TxscriptEngine.multiSigWitnessV0Pre_of_count] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax =>
       !allowed.contains ax && !(ax.toString.splitOn "_native.bv_decide.ax").length > 1
