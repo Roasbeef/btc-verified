@@ -25,14 +25,13 @@ import Txscript.Engine.Compare
     witness v0 scripts with `ScriptVerifyMinimalIf` off (in particular under
     `PolicyOff`).
 
-  It fails, and the Go and Lean verdicts can differ, in two places
-  (`README.md`, findings E1 and E2): witness v0 with the MINIMALIF policy
-  bit (policy, the Lean rule models it off), and the legacy scripts of a
-  witness v1 spend (the scriptSig and scriptPubKey, and a P2SH redeem
-  script), where btcd applies the tapscript rule to a base-sig-version
-  script. The second is not reachable through `Execute`: those scripts are
-  empty, push-only or the fixed witness-program template, none of which
-  contains `OP_IF`.
+  It does not hold in two places, which the spend-mode proof must exclude
+  (`README.md`, findings E1 and E2; findings register, entry 14): witness
+  v0 with the MINIMALIF policy bit (policy, the Lean rule models it off),
+  and the legacy scripts of a witness v1 spend (the scriptSig and
+  scriptPubKey, and a P2SH redeem script). The proof obligation for the
+  second is that those scripts never execute `OP_IF`: they are empty,
+  push-only or the fixed witness-program template.
 
   Snapshot bodies unfolded: `opcodeIf`, `popIfBool` (`Opcode.lean`),
   `Engine.isWitnessVersionActive`, `Engine.isBranchExecuting`,
