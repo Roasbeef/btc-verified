@@ -1,4 +1,6 @@
 import Txscript.Engine.Sig.Go.MultiSigRefines
+import Txscript.Engine.Sig.Go.MultiSigWitnessV0Refines
+import Txscript.Engine.Sig.Go.MultiSigTapscript
 import Lean
 
 /-!
@@ -8,8 +10,10 @@ import Lean
   modules of `Engine/Sig/Go/` against the repository's allowlist: `propext`,
   `Classical.choice`, `Quot.sound`, plus the natively checked `bv_decide`
   certificates that the repository's `Codec` laws record (as in `Audit.lean`).
-  The dependencies (`SigDeps`), the crypto contracts (`ScriptCryptoContracts`)
-  and the signature view (`SigRep`) are parameters, never axioms.
+  The dependencies (`SigDeps`), the crypto and sighash contracts
+  (`ScriptCryptoContracts`, `SighashContracts`, `HashEqualsSemantics`) and
+  the signature and hash cache views (`SigRep`, `HashCacheRep`) are
+  parameters, never axioms.
 -/
 
 open Lean Elab Command in
@@ -35,7 +39,14 @@ run_cmd do
       ``Perennial.TxscriptEngine.Sig.checkMultiSig_ok_shape,
       ``Perennial.TxscriptEngine.Sig.legacyEnv_facts,
       ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckMultiSig_legacy,
-      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckMultiSigVerify_legacy] do
+      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckMultiSigVerify_legacy,
+      ``Perennial.TxscriptEngine.Sig.wpOpcodeCheckMultiSigWitnessV0,
+      ``Perennial.TxscriptEngine.Sig.witnessV0Env_facts,
+      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckMultiSig_witnessV0,
+      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckMultiSigVerify_witnessV0,
+      ``Perennial.TxscriptEngine.Sig.wpOpcodeCheckMultiSig_tapscript,
+      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckMultiSig_tapscript,
+      ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckMultiSigVerify_tapscript] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax =>
       !allowed.contains ax && !(ax.toString.splitOn "_native.bv_decide.ax").length > 1
