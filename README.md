@@ -4,51 +4,76 @@
 
 [![CI](https://github.com/ProofOfKeags/btc-verified/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/ProofOfKeags/btc-verified/actions/workflows/ci.yml?query=branch%3Amaster)
 
-Machine-checked components of the Bitcoin protocol, in Lean 4, and proofs that
-node software computes them.
+btclean proves, in Lean 4, that Bitcoin node software computes Bitcoin's
+consensus rules.
 
-Consensus code is the kind of software testing alone cannot secure: every
-node must reach the same verdict on every byte, a divergence between
-implementations is a chain split, and the failures that matter are exactly
-the inputs no test suite thought to include. This repository builds Bitcoin's
-core in a proof assistant instead — the data structures, their serialization,
-the hash commitments that link them, the ledger they act on, and, ahead, the
-validity rules, the monetary guarantee, and fork choice — so that the
-properties Bitcoin depends on are theorems a machine re-checks on every
-build, not claims a reader has to take on trust.
+**What it is.** Two things live in this repository. The first is a
+specification: Bitcoin's transactions, blocks, hashes, Script and ledger rules,
+written as executable Lean definitions with theorems about them. The second is
+a set of proofs that real implementations return the same answer as that
+specification, starting with the Script engine of
+[btcd](https://github.com/btcsuite/btcd).
 
-The repo grows as small "proof leaves": each module builds cleanly, states
-exactly what it proves, and makes the next claim easier to state. The proofs
-stay anchored to the real network — the verified decoders and computable
-hashes run against actual mainnet blocks at build time, and an axiom audit
-fails CI if any headline theorem depends on an unproved assumption.
+**Why.** Every node has to reach the same verdict on every transaction and
+every block. If two implementations disagree on a single input, the network
+can split. Tests only cover the inputs someone thought to write down, and the
+inputs that cause trouble are the ones nobody thought of. A proof covers every
+input, and Lean rechecks it on each build.
 
-The consensus model is a separate, executable reasoning substrate: Core's
-design strongly influences its initial boundaries, but Core's C++ is not the
-definition. Implementation-shaped models live under `Impl/`; the intended
-connection is a proved equivalence over accepted raw block extensions and their
-state transitions. This keeps the model useful to Bitcoin Core and its forks
-while giving other implementations one common protocol object to compare
-against.
+**How.** The work goes in four steps, each one closer to the code that runs.
 
-The ambition, laid out in the roadmap below, is machine-checked proofs of
+1. **Write the rule.** The rule is written in Lean from the BIPs and from
+   Bitcoin Core's behaviour, independent of any client's source. It is run
+   against Core's own test vectors and against real mainnet blocks at build
+   time, and an axiom audit fails the build if a headline theorem rests on an
+   unproved assumption.
+2. **Prove the source.** For btcd, [Goose](https://github.com/goose-lang/goose)
+   translates the Go source into a form that
+   [Perennial](https://github.com/mit-pdos/perennial) gives a semantics to
+   inside Lean. The proofs then show that the engine's `NewEngine` and
+   `Execute` return the rule's verdict. This is proved today for every kind of
+   spend, under a stated list of assumptions, on a fork of btcd with small
+   changes that make the code translatable.
+3. **Prove the binary.** A source-level proof trusts the compiler and the
+   language runtime. The end goal is a proof at the instruction set (ISA)
+   level: the RISC-V machine code of the node computes the same verdict. ARM64
+   and x86-64 follow as separate proofs against the same rule.
+4. **Cover Bitcoin Core.** There is no program logic for C++ in Lean, and this
+   project does not build one. Core's path is the binary: its RISC-V build
+   proved against the same rule, possibly with LLVM IR as a shared layer for
+   Clang output. Until then Core is covered two ways. Transcription proofs
+   restate Core algorithms in Lean and prove them against the specification
+   (the merkle root is done). Differential testing runs a pinned Core build and
+   the Lean implementation through the same kernel C interface on fuzzed
+   inputs and compares the results.
+
+The repository grows as small "proof leaves". Each module builds cleanly,
+states exactly what it proves, and makes the next claim easier to state.
+
+The consensus model is its own executable object. Core's design shapes its
+initial boundaries, but Core's C++ is not the definition. Models shaped like
+an implementation live under `Impl/`, and the intended connection is a proved
+equivalence over accepted raw block extensions and their state transitions.
+That gives Bitcoin Core, its forks and other implementations one common
+protocol object to compare against.
+
+The long-term aim, laid out in the roadmap below, is machine-checked proofs of
 the guarantees Bitcoin is valued for: that its rules cap issuance below 21
-million coins, and that the fork-choice rule selects the valid chain backed
-by the most work.
+million coins, and that the fork-choice rule selects the valid chain backed by
+the most work.
 
 ## What this fork is
 
 `btclean` is a fork of [btc-verified](https://github.com/ProofOfKeags/btc-verified).
-It keeps everything upstream proves and adds one line of work: connecting the
-Lean consensus rules to the code real nodes run, starting with
-[btcd](https://github.com/btcsuite/btcd)'s Script engine. The Lean library is
-named `BtcLean` here (`BtcVerified` upstream).
+It keeps everything upstream proves and adds steps 2 and 3 above: connecting
+the Lean rules to the code nodes run. The Lean library is named `BtcLean` here
+(`BtcVerified` upstream).
 
-The question the fork answers is: for one spend (a transaction input, the
-output it spends and a set of flags), does the program a node runs return the
-verdict the rule gives? It is answered as a ladder. The bottom rung is a rule
-written in Lean independently of any client. Each higher rung proves a more
-concrete artifact against that same rule, and trusts less.
+The question is asked one spend at a time: given a transaction input, the
+output it spends and a set of flags, does the program return the verdict the
+rule gives? The answer is built as a ladder. The bottom rung is the Lean rule.
+Each higher rung proves a more concrete artifact against that same rule and
+trusts less.
 
 ```mermaid
 flowchart TD
@@ -200,40 +225,40 @@ What is proved so far, by directory. Each directory's README carries the
 precise checked claims, theorem by theorem; each line here is the plain
 statement of what stands.
 
-- [`Serialize/`](BtcLean/Serialize/README.md) — Every encoder/decoder
+- [`Serialize/`](BtcLean/Serialize/README.md): Every encoder/decoder
   pair carries machine-checked proofs that decoding inverts encoding and that
   each value has exactly one accepted encoding, including Bitcoin's
   CompactSize integers.
-- [`Crypto/`](BtcLean/Crypto/README.md) — Computable SHA-256, SHA-1,
+- [`Crypto/`](BtcLean/Crypto/README.md): Computable SHA-256, SHA-1,
   RIPEMD-160 and HASH160 checked against published test vectors, the secp256k1
   curve with public-key parsing, BIP340 Schnorr verification and ECDSA
   verification with both DER parsers checked against the official and
   Wycheproof vectors, and Bitcoin's merkle tree with proofs of
   exactly what a merkle root does and does not commit to, including the
   defense against the CVE-2012-2459 duplication attack.
-- [`Transaction/`](BtcLean/Transaction/README.md) — Bitcoin transactions,
+- [`Transaction/`](BtcLean/Transaction/README.md): Bitcoin transactions,
   including the degenerate empty object Core decodes plus ordinary legacy and
   SegWit forms, with verified serialization in both directions and proofs that
   transaction ids are binding commitments to the transaction.
-- [`Block/`](BtcLean/Block/README.md) — Every byte of a block parses
+- [`Block/`](BtcLean/Block/README.md): Every byte of a block parses
   through a verified codec (checked against real mainnet blocks), block
   hashes are proved binding, the coinbase's SegWit witness commitment
   provably binds every witness in the block, and a chain's tip hash provably
   commits to the entire history behind it.
-- [`Script/`](BtcLean/Script/README.md) — Raw Bitcoin scripts with proofs
+- [`Script/`](BtcLean/Script/README.md): Raw Bitcoin scripts with proofs
   of token boundaries, Boolean and signed-number stack values, executed code
   separator positions and when a Tapscript success opcode ends validation, plus
   an independent spend rule, with signature hashes, interpreter and spend
   modes, that agrees with Bitcoin Core's script, transaction and Taproot test
   vectors.
-- [`Chainstate/`](BtcLean/Chainstate/README.md) — The set of spendable
+- [`Chainstate/`](BtcLean/Chainstate/README.md): The set of spendable
   coins and the single action every transaction performs on it, with the
   accounting identity the supply-limit theorem will be built on.
-- [`Consensus/`](BtcLean/Consensus/README.md) — The reusable transaction
+- [`Consensus/`](BtcLean/Consensus/README.md): The reusable transaction
   requirements, composable height-activated checks, and guarded transition
   step that block-extension validity composes, with proofs connecting executable
   decisions to the facts the ledger accounting needs.
-- [`Impl/`](BtcLean/Impl/README.md) — Bitcoin Core’s merkle-root algorithm
+- [`Impl/`](BtcLean/Impl/README.md): Bitcoin Core’s merkle-root algorithm
   and btcd’s Linux/riscv64 instructions for transaction finality, Script
   tokenization through one-byte returns, and an executed code separator
   agree with their Lean rules on their stated domains.
@@ -246,11 +271,11 @@ statement of what stands.
   top-level theorem that the fork's `NewEngine` and `Execute` agree with the
   Lean `verifyScript` is proved under stated assumptions, which the directory's
   README lists.
-- [`Packed/`](BtcLean/Packed/README.md) — A fast packed-byte form of
+- [`Packed/`](BtcLean/Packed/README.md): A fast packed-byte form of
   every serializer, proved to compute exactly what the specification
   computes and measured at hundreds of times the spec decoder's speed on a
   real mainnet block.
-- [`BitVM/`](BtcLean/BitVM/README.md) — An abstract model of BitVM's bit
+- [`BitVM/`](BtcLean/BitVM/README.md): An abstract model of BitVM's bit
   commitments, with a proof that equivocating on a committed bit yields a
   hash collision.
 
@@ -261,29 +286,29 @@ The trail toward the larger artifacts is tracked as
 in dependency order. Each milestone page states its claims precisely and
 tracks the work items; in outline:
 
-1. [Consensus guards: transaction and block validity](https://github.com/ProofOfKeags/btc-verified/milestone/1)
-   — Write down the rules that decide whether a transaction or block is
+1. [Consensus guards: transaction and block validity](https://github.com/ProofOfKeags/btc-verified/milestone/1):
+   Write down the rules that decide whether a transaction or block is
    valid, and prove that every valid block updates the set of spendable
    coins exactly as specified.
-2. [The supply limit theorem](https://github.com/ProofOfKeags/btc-verified/milestone/2)
-   — Prove that under those validity rules, the total number of bitcoins
+2. [The supply limit theorem](https://github.com/ProofOfKeags/btc-verified/milestone/2):
+   Prove that under those validity rules, the total number of bitcoins
    that can ever exist stays below 21 million.
-3. [Proof of work and cumulative work](https://github.com/ProofOfKeags/btc-verified/milestone/3)
-   — Define what it means for a block to prove work — the hash target its
-   header must meet — and prove how that work adds up along a chain.
-4. [The block tree and fork choice](https://github.com/ProofOfKeags/btc-verified/milestone/4)
-   — Prove that when competing chains exist, Bitcoin's rule for choosing
+3. [Proof of work and cumulative work](https://github.com/ProofOfKeags/btc-verified/milestone/3):
+   Define what it means for a block to prove work, namely the hash target
+   its header must meet, and prove how that work adds up along a chain.
+4. [The block tree and fork choice](https://github.com/ProofOfKeags/btc-verified/milestone/4):
+   Prove that when competing chains exist, Bitcoin's rule for choosing
    between them selects the valid chain backed by the most total work.
-5. [The Core transcription track](https://github.com/ProofOfKeags/btc-verified/milestone/5)
-   — Translate consensus-critical functions from Bitcoin Core's actual
+5. [The Core transcription track](https://github.com/ProofOfKeags/btc-verified/milestone/5):
+   Translate consensus-critical functions from Bitcoin Core's actual
    source code into Lean and prove they satisfy the specification, as is
    already done for its merkle-root computation.
-6. [Script: tokenization and the execution core](https://github.com/ProofOfKeags/btc-verified/milestone/6)
-   — Build a verified interpreter for the core of Bitcoin's Script
+6. [Script: tokenization and the execution core](https://github.com/ProofOfKeags/btc-verified/milestone/6):
+   Build a verified interpreter for the core of Bitcoin's Script
    language, and prove the standard payment types accept exactly the
    spends that present a correct signature.
-7. [ByteArray transport and the full-chain demo](https://github.com/ProofOfKeags/btc-verified/milestone/7)
-   — Make the verified components efficient enough for real use, and
+7. [ByteArray transport and the full-chain demo](https://github.com/ProofOfKeags/btc-verified/milestone/7):
+   Make the verified components efficient enough for real use, and
    demonstrate it by checking actual Bitcoin mainnet history with them.
 
 ## Build
@@ -325,20 +350,20 @@ contribution workflow.
 
 ## License
 
-Licensed under the Apache License, Version 2.0 — matching the Lean and Mathlib
-ecosystem this builds on, and carrying an explicit patent grant. See
+Licensed under the Apache License, Version 2.0, which matches the Lean and Mathlib
+ecosystem this builds on and carries an explicit patent grant. See
 [`LICENSE`](LICENSE).
 
 ## About
 
 `btclean` is a fork of `btc-verified`, which is built by Keagan McClelland
 ([@ProofOfKeags](https://x.com/ProofOfKeags),
-[proofofkeags.com](https://proofofkeags.com)) — an independent Bitcoin/Lightning
+[proofofkeags.com](https://proofofkeags.com)), an independent Bitcoin/Lightning
 engineer working toward verified cores for the protocol's correctness-critical
 surfaces. The Go-source and binary verification work in this fork is by
 Olaoluwa Osuntokun ([@roasbeef](https://github.com/Roasbeef)).
 
-The thesis behind the work — why AI-assisted authorship is making formal
+The thesis behind the work, why AI-assisted authorship is making formal
 verification the defensible posture for protocol engineering, rather than a
-luxury — is laid out in
+luxury, is laid out in
 [Formal Vibefication](https://proofofkeags.com/research/2026-05-12-formal-vibefication.html).
