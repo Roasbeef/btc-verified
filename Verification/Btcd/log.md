@@ -837,3 +837,41 @@ loses `items`, `refines_step_end_witness` and `witness_join` lose `hwl`, and
 becomes `goWitnessSize + 50 < 2 ^ 30` (it was `2 ^ 31`), which bounds the
 item count below the `2 ^ 30` of the handler template. `lake build GoProof`
 passes (3,097 jobs).
+
+## 2026-11-30 — MINIMALDATA on, from `OP_CHECKSIG` to `NewEngine`
+
+**What the rule says.** The Lean rule's `Flags` carries only consensus bits;
+it reads every number with `ScriptNum.read false` and has no minimal-push
+check. btcd with MINIMALDATA set also rejects non-minimal pushes and number
+operands, so the statements with the bit set are accept-only.
+
+**`OP_CHECKSIG(VERIFY)`.** The handlers pop byte arrays and never read the
+bit. `wpOpcodeCheckSigLegacy(Proved)`, `wpOpcodeCheckSigWitnessV0`,
+`wpOpcodeCheckSigTapscript` and `checkSig_agrees` now assume
+`PolicyOffMinimal`. `refines_opcodeCheckSig(Verify)_{legacy,witnessV0,
+tapscript}_minimal` are the exact refinements under the `…Minimal` covers
+(`TapSigCoverMinimal` is new). `HandlerTableMinimal` gains these six fields;
+no byte of `DispatchCoverMinimal` asks for the bit clear.
+
+**`NewEngine`.** `Setup.wpNewEngine` assumes `PolicyOffMinimal`; with the bit
+set it stores `true` in both stacks' minimal-data flags (a `wp_join` over the
+`hasFlag` branch), and `NewEngineFrame.dstackMinimal`/`astackMinimal` record
+the bit. `ExecTop`/`ExecWitnessTop` pass `hpol.toMinimal` and
+`hpol.minimalData`.
+
+**The loop and the top level.** `StepMinimal.lean` has the accept-only
+`Step` (`refines_step_strict` and its `StepInv` and concrete forms). The
+`Exec…Minimal` modules restate the loop in the namespace `Exec.Minimal`
+over a `StageRel` with the minimal-data flags equal to the bit and
+`PolicyOffMinimal`; the proofs are the originals with the accept-only
+`executeOpcode`, one more branch where it fails on a rule success, the post
+`EndPostStrict` and `DispatchCoverMinimal`. `Exec.Minimal.newEngine_execute_any`:
+under the assumptions of `newEngine_execute_any` with `PolicyOffMinimal`,
+`NewEngine` errs only when `verifyScript` fails, and `Execute` returns `nil`
+only when `verifyScript` accepts; `…_scriptCheck` likewise;
+`newEngine_execute_any_minimal_iff` adds the converse when the bit is clear.
+`lake build GoProof` passes (3,117 jobs).
+
+**Open.** Which spends btcd rejects with the bit set beyond the rule's
+rejections (needs a Lean model of MINIMALDATA); the other policy bits (flag
+table in the loop README).

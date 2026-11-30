@@ -188,8 +188,11 @@ Checked claims:
   `SighashContracts`), the opcode table, a non-`nil` fetcher meeting
   `FetcherSpec` and agreeing with the spent outputs (`FetcherAgrees`), one
   spent output per input, a passed cache built for the spend, `inputAmount`
-  the spent amount, a scriptSig shorter than `2 ^ 31` bytes, `PolicyOff`, and
-  the witness bit only with the P2SH bit.
+  the spent amount, a scriptSig shorter than `2 ^ 31` bytes,
+  `PolicyOffMinimal` (every policy bit but MINIMALDATA clear; with
+  MINIMALDATA set, both stacks' minimal-data flags are set, and
+  `NewEngineFrame` records them as the bit), and the witness bit only with
+  the P2SH bit.
 * `recordedProgram_rule`, `recordedProgram_eq_rule`, `verifyScript_native`: the
   program the engine records is the one the rule verifies (native: the
   scriptPubKey's, with an empty scriptSig; nested: the stack top the

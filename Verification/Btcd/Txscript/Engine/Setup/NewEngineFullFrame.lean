@@ -96,10 +96,12 @@ structure NewEngineFrame [GooseExts] (word : w32) (sig : List UInt8) (pkBytes : 
   witness : WitnessModeRel (recordedProgram word sig (toU8 pkBytes) hasWitness) F.mode
   /-- No taproot context. -/
   taprootCtx : F.mode.taprootCtx = null
-  /-- The data stack does not check minimal numbers. -/
-  dstackMinimal : F.mode.dstackMinimal = false
-  /-- The alt stack does not check minimal numbers. -/
-  astackMinimal : F.mode.astackMinimal = false
+  /-- The data stack checks minimal numbers exactly when the MINIMALDATA bit
+  is set. -/
+  dstackMinimal : F.mode.dstackMinimal = hasFlagBit word flagMinimalData
+  /-- The alt stack checks minimal numbers exactly when the MINIMALDATA bit
+  is set. -/
+  astackMinimal : F.mode.astackMinimal = hasFlagBit word flagMinimalData
   /-- A fresh tokenizer over the first script. -/
   tok : F.tok = TokenizerState.init (W16 0) (ofU8 (firstScript sig (toU8 pkBytes)))
   /-- No annex. -/

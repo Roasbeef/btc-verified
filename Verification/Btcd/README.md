@@ -195,6 +195,19 @@ coins matching the inputs one for one. Both are in
 `Engine/Loop/ExecWitnessAudit.lean`, which checks their axioms; no build was
 run for this documentation change.
 
+**MINIMALDATA allowed on.** The Lean rule models MINIMALDATA as off: it has
+no minimal-push check and reads numbers without the minimality requirement
+(`ScriptNum.read false`). btcd with the bit set also rejects an executed push
+that is not minimal (`checkMinimalDataPush`) and a number operand that is not
+minimally encoded. For flag words with every policy bit but MINIMALDATA clear
+(`PolicyOffMinimal`), `Exec.Minimal.newEngine_execute_any`
+([`ExecWitnessTopMinimal.lean`](Txscript/Engine/Loop/ExecWitnessTopMinimal.lean))
+is therefore accept-only: `NewEngine` returns an error only when
+`verifyScript` fails, and `Execute` returns `nil` only when `verifyScript`
+accepts. `Exec.Minimal.newEngine_execute_any_minimal_iff` adds the converse
+when the bit is clear. Both take the other assumptions below unchanged and are
+audited in `Engine/Loop/ExecMinimalAudit.lean`.
+
 The theorems assume the following. Each item is a hypothesis of the theorem or
 a field of the structure `ExecHyps`
 ([`ExecHyps.lean`](Txscript/Engine/Loop/ExecHyps.lean)); none is an axiom.
@@ -236,8 +249,13 @@ a field of the structure `ExecHyps`
   counts as version 0, and for an unwrapped 32-byte version 1 program some
   input counts as version 1.
 * **Flag conditions.** `PolicyOff`: the fourteen policy bits of the flag word
-  are clear, MINIMALDATA and CONST_SCRIPTCODE among them. The witness bit is
-  set only with the P2SH bit.
+  are clear, MINIMALDATA and CONST_SCRIPTCODE among them (the `Exec.Minimal`
+  theorems: `PolicyOffMinimal`, the thirteen others). The witness bit is set
+  only with the P2SH bit. The fork's `blockchain` package only builds flag
+  words from P2SH, DERSIG, CHECKLOCKTIMEVERIFY, CHECKSEQUENCEVERIFY, WITNESS,
+  STRICTMULTISIG (NULLDUMMY) and TAPROOT, so its words satisfy `PolicyOff`;
+  the per-flag status is in the
+  [loop README](Txscript/Engine/Loop/README.md#flag-words-beyond-policyoff).
 * **Size bounds.** A scriptSig shorter than `2 ^ 31` bytes; an input index
   below `2 ^ 63`; a witness whose Go size plus 50 is below `2 ^ 30`. A
   version 0 witness may hold more than 1,000 items: the witness script then
@@ -261,10 +279,14 @@ Not proved:
 
 * **Termination.** The triples are Iris weakest-precondition statements, which
   give partial correctness: the postcondition holds if the call returns.
-* **MINIMALDATA on at the engine level.** `PolicyOff` clears the bit. The
-  accept-only handler, dispatch and `executeOpcode` statements exist for
-  every opcode (`refines_executeOpcode_tableMinimal`); the loop and the
-  top-level theorems are not lifted to them.
+* **That btcd with MINIMALDATA on accepts every spend the rule accepts.** It
+  does not: it rejects non-minimal pushes and numbers, which the rule does
+  not model. With the bit on, the top-level statement is accept-only
+  (`Exec.Minimal.newEngine_execute_any`), and nothing characterises the
+  spends btcd rejects beyond the rule's rejections.
+* **Policy bits other than MINIMALDATA, and the witness bit without P2SH.**
+  The theorems assume them clear; see the
+  [flag table](Txscript/Engine/Loop/README.md#flag-words-beyond-policyoff).
 * **The assumptions above.** Each is a hypothesis; the stretch goals that
   would discharge them are in
   [issue #10](https://github.com/Roasbeef/btclean/issues/10): the

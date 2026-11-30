@@ -162,7 +162,8 @@ theorem loopFacts_initial_any [GooseExts] {flags : BitVec 32} {sc : SpendContext
       rw [newEngineContext_eq]; simp [Setup.firstScript, hs, hP, spendParamsOf]
   have hrel : StageRel P (firstStage sig) F (Setup.newEngineContext flags sc sig (toU8 pkBytes))
       [sig, toU8 pkBytes] [] 0 :=
-    ⟨hfr.flags, hfr.bip16, hfr.version, hfr.dstackMinimal, hfr.astackMinimal, hfr.witness,
+    ⟨hfr.flags, hfr.bip16, hfr.version, hfr.dstackMinimal.trans hpol.minimalData,
+      hfr.astackMinimal.trans hpol.minimalData, hfr.witness,
       hchecks, hprog, rfl,
       (hpol flagCleanStack (by decide)), hpol, (fun _ => hfr.taprootCtx), hfacts,
       hready, (fun h => by unfold firstStage at h; split at h <;> cases h),
@@ -601,7 +602,7 @@ theorem newEngine_execute (H : ExecHyps GF)
     Setup.isWitnessProgramScriptContract_holds Setup.extractWitnessProgramInfoContract_holds
     hEqual H.crypto H.sighash pk pkBytes m tbl tx idx
     flags sigCache hashCache amount ii lookup H.deps.le inp spent hspent hagree hpos hinp
-    hsiglen hamount hpol hwb) $$ [$Htx $Hpk $Htbl $Hf $Hhc $Hle]
+    hsiglen hamount hpol.toMinimal hwb) $$ [$Htx $Hpk $Htbl $Hf $Hhc $Hle]
   inext
   iintro %vm %err Hpost
   iapply HΦ

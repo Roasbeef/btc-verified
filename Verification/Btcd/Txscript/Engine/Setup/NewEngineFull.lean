@@ -1,4 +1,5 @@
 import Txscript.Engine.Setup.WitnessRule
+import Txscript.Engine.FlagsMinimal
 import Txscript.Engine.Setup.WitnessFetch
 import Txscript.Engine.Setup.NewEngineFlags
 import Txscript.Engine.Setup.Views
@@ -59,8 +60,11 @@ import Txscript.Engine.Setup.NewEngineFullFrame
     (`FetcherAgrees`); a passed hash cache satisfies `ownHashCache` for this
     transaction and spent outputs; `inputAmount` is the signed input's spent
     amount; a scriptSig shorter than `2 ^ 31` bytes;
-  * flag words: every policy bit clear (`PolicyOff`), and the witness bit
-    only with the P2SH bit.
+  * flag words: every policy bit other than MINIMALDATA clear
+    (`PolicyOffMinimal`), and the witness bit only with the P2SH bit. With
+    MINIMALDATA set, `NewEngine` sets the minimal-data flag of both stacks;
+    the frame records it (`NewEngineFrame.dstackMinimal`,
+    `NewEngineFrame.astackMinimal`).
 
   Snapshot bodies unfolded: `NewEngine`, `Engine.hasFlag`, `scriptError`,
   `IsPushOnlyScript`, `checkScriptParses`, `MakeScriptTokenizer`, and those
@@ -220,7 +224,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
     (hsiglen : inp.scriptSig.code.val.length < 2 ^ 31)
     (hamount : amount =
       (⟨spent, (sint.Z idx).toNat, tx⟩ : _root_.BtcLean.Script.SpendContext).amount.toBitVec)
-    (hpol : PolicyOff flags)
+    (hpol : PolicyOffMinimal flags)
     (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true) :
     {{ (ownMsgTx m tx ∗ pk ↦*□ pkBytes ∗ isOpcodeTable tbl ∗ FetcherSpec ii lookup ∗
         Sig.ownHashCache hashCache tx spent ∗
@@ -307,7 +311,6 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
     HvSFS, HvD, HvA, HvCS, HvNO, HvWV, HvWP, HvIA, HvTap, HvStep⟩ := Engine_fields vm_ptr _ _ $$ vm
   have hCS : hasFlagBit flags (W32 32) = false := hpol _ (by decide)
   have hSPO : hasFlagBit flags (W32 1024) = false := hpol _ (by decide)
-  have hMD : hasFlagBit flags (W32 256) = false := hpol _ (by decide)
   simp only [txscript.v2.ScriptVerifyCleanStack, txscript.v2.ScriptBip16,
     txscript.v2.ScriptVerifyWitness, txscript.v2.ScriptVerifySigPushOnly,
     txscript.v2.ScriptVerifyMinimalData]
@@ -526,12 +529,22 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
         wp_auto
         rw [ite_eq_right hse]
         wp_join_done
-    wp_apply wpHasFlag vm_ptr _ (W32 256) $$ [Hvf] as Hvf
-    · iexact Hvf
-    rw [hMD]
-    wp_auto
     ihave ⟨HdStk, HdMin⟩ := stack_fields _ _ _ $$ HvD
     ihave ⟨HaStk, HaMin⟩ := stack_fields _ _ _ $$ HvA
+    -- MINIMALDATA: both stacks' minimal-data flags become the flag bit
+    wp_join (iprop(engineField go!"flags" vm_ptr ↦ flags ∗
+        structFieldRef txscript.v2.stack go!"verifyMinimalData"
+          (engineField go!"dstack" vm_ptr) ↦ hasFlagBit flags (W32 256) ∗
+        structFieldRef txscript.v2.stack go!"verifyMinimalData"
+          (engineField go!"astack" vm_ptr) ↦ hasFlagBit flags (W32 256) : IProp GF))
+      at next with [Hvf HdMin HaMin] as ⟨Hvf, HdMin, HaMin⟩
+    · wp_apply wpHasFlag vm_ptr _ (W32 256) $$ [Hvf] as Hvf
+      · iexact Hvf
+      cases hMD : hasFlagBit flags (W32 256)
+      · wp_auto
+        wp_join_done
+      · wp_auto
+        wp_join_done
     wp_apply wp_slice_make3 (V := GoSlice) (W64 0) (W64 1003) ⟨by word, by word⟩
       as %dsl ⟨Hdsl, Hdcap, -⟩
     wp_apply wp_slice_make3 (V := GoSlice) (W64 0) (W64 1000) ⟨by word, by word⟩
@@ -833,8 +846,8 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
         witnessProgram := wsl
         witnessProgramBytes := wb
         taprootCtx := null
-        dstackMinimal := false
-        astackMinimal := false }
+        dstackMinimal := hasFlagBit flags (W32 256)
+        astackMinimal := hasFlagBit flags (W32 256) }
     let sv : SigView :=
       { txIdx := idx
         inputAmount := amount
@@ -925,7 +938,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
         (newEngineContext flags ⟨spent, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val
           (toU8 pkBytes)) :=
       { flags := rfl, sigVersion := hsv.symm, script := hfbsU.symm,
-        dstackMinimal := hMD.symm, checker := ⟨rfl, hcons⟩ }
+        dstackMinimal := rfl, checker := ⟨rfl, hcons⟩ }
     icases typedPointsto_not_null_dup _ _ _ $$ HvTok with ⟨HvTok, %Htnn⟩
     iexists F
     isplitl []

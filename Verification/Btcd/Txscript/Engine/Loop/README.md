@@ -214,8 +214,8 @@ Checked claims:
 * `refines_executeOpcode_tableMinimal`: the same from the two tables, under
   `ExecPre` and `DispatchCoverMinimal` of the opcode's byte.
 
-Not proved: `refines_step`, the loop (`Step`, `execute`, `Execute`) and the
-top-level theorems with MINIMALDATA on. They use `ExecCover` and `PolicyOff`.
+The loop and the top-level statement with MINIMALDATA on are in the last
+section.
 
 Why it matters: these theorems are the per-opcode statement of the engine
 with the MINIMALDATA bit set, in the accept-only form the rule can support.
@@ -385,9 +385,81 @@ for an unwrapped 32-byte version 1 program, a witness Go size below
 sighash, signature and Taproot contracts; the assumptions are listed in
 the [proof guide](../../../README.md#the-go-source-statement).
 
-Not proved: termination (the triples are partial-correctness statements), the
-loop and the two top-level theorems with MINIMALDATA on (they assume
-`PolicyOff`), and the assumptions above.
+Not proved: termination (the triples are partial-correctness statements) and
+the assumptions above. With MINIMALDATA on, see the next section.
 
 Why it matters: this is the fork's script check for one input agreeing with
 the Lean rule for every kind of spend the fork-choice stack validates.
+
+## The loop and the statement for every spend, MINIMALDATA free
+
+What the rule says about MINIMALDATA: nothing. `Flags` (`BtcLean/Script/
+Interpreter/Flags.lean`) carries only the consensus bits, and the rule reads
+every number with `ScriptNum.read false` and has no minimal-push check. btcd
+with the bit set rejects, besides the rule's failures, an executed push that
+is not the minimal one (`checkMinimalDataPush`, Core's `CheckMinimalPush`)
+and a number operand that is not minimally encoded (`MakeScriptNum(…, true,
+…)`). So the statement with the bit set is accept-only: `Execute` returns
+`nil` only when the rule accepts; a rejection by btcd says nothing about the
+rule.
+
+The modules below restate the loop of the sections above in the namespace
+`Exec.Minimal`, over a loop state whose `StageRel` records each stack's
+minimal-data flag as the MINIMALDATA bit and `PolicyOffMinimal` in place of
+`PolicyOff`. The proofs are those of the `Exec*` modules; the changes are the
+accept-only `executeOpcode` (`refines_executeOpcode_minimal`), one more
+branch where it fails on a rule success (`Step` returns that error), the
+dispatch precondition `DispatchCoverMinimal`, and the post `EndPostStrict`.
+`NewEngine` (`Setup.wpNewEngine`) now assumes `PolicyOffMinimal`: with the
+bit set it sets both stacks' minimal-data flags, which `NewEngineFrame`
+records.
+
+| Module | Content |
+| --- | --- |
+| `StepMinimal.lean` | `StepPostStrict`, `refines_step_strict`, `refines_step_inv_strict`, `refines_step_concrete_strict`. |
+| `ExecLoopStateMinimal.lean` | `StageRel`, `LoopFacts`, `LoopState`, `EndPost`, `EndPostStrict` with the minimal-data fields free. |
+| `ExecBetweenMinimal.lean`, `ExecEndRuleMinimal.lean` | `NextOK`, `Between`, `ownBetween`; `between_sig`, `between_last`, `between_pk_bip16`. |
+| `ExecStepEndMinimal.lean` | `refines_step_end`. |
+| `ExecMidMinimal.lean` | The loop-state lemmas, `constScriptCode_loop`, `dispatchCover_legacy` (to `DispatchCoverMinimal`). |
+| `ExecWitnessBetweenMinimal.lean`, `ExecWitnessCallMinimal.lean`, `ExecWitnessJoinMinimal.lean` | The witness transitions; `wpWitnessCall` under `PolicyOffMinimal`; `witness_join`. |
+| `ExecWitnessStepMinimal.lean`, `ExecWitnessMidMinimal.lean` | `refines_step_end_witness`; `dispatchCover_loop` (to `DispatchCoverMinimal`). |
+| `ExecLoopMinimal.lean`, `ExecWitnessLoopMinimal.lean` | `ownReady`; `refines_step_mid_any`, `refines_step_loop_any`, `wpExecuteLoop_any`, `wpExecute_any`. |
+| `ExecTopMinimal.lean`, `ExecWitnessTopMinimal.lean` | `loopFacts_initial_any`, `ownReady_of_started_any`, `verdict_iff_any`; `newEngine_execute_any`, `newEngine_execute_any_scriptCheck`. |
+| `ExecWitnessTopMinimalIff.lean` | `newEngine_execute_any_minimal_iff`. |
+| `ExecMinimalAudit.lean` | Axiom audit. |
+
+Checked claims (names in `Exec.Minimal` unless stated):
+
+* `refines_step_strict`, `refines_step_inv_strict`,
+  `refines_step_concrete_strict` (namespace `TxscriptEngine`): `vm.Step()` on
+  a token that is not the last of its script returns `(false, nil)` only
+  when the rule's `step` succeeds, the engine then representing the new
+  state, and an error whenever it fails, given an accept-only dispatch
+  refinement and CONST_SCRIPTCODE off.
+* `refines_step_end`, `refines_step_end_witness`: `Step` on the last token of
+  a script returns a non-nil error, `(true, nil)` with the verdict being
+  `CheckErrorCondition(true)`'s decision, or `(false, nil)` with the loop
+  state of the next stage (`EndPostStrict`); `endPost_strict`: `EndPost`
+  entails `EndPostStrict`.
+* `dispatchCover_legacy`, `dispatchCover_loop`: in the loop state of every
+  spend, after counting, `DispatchCoverMinimal` holds; no part of it needs
+  the MINIMALDATA bit clear.
+* `wpExecuteLoop_any`, `wpExecute_any`: `execute` and `Execute` return `nil`
+  only when the spend's engine-order verdict is true.
+* `newEngine_execute_any`: under `ExecHyps`, the caller facts,
+  `PolicyOffMinimal`, the witness bit only with the P2SH bit, a recorded
+  program reading as true, the cache and resolution facts and `SpendKinds`,
+  `NewEngine` returns an error only when `verifyScript` fails the spend, and
+  otherwise `Execute` returns `nil` only when `verifyScript` accepts;
+  `newEngine_execute_any_scriptCheck`: the same against `scriptCheck`.
+* `newEngine_execute_any_minimal_iff`: both of the above, and with the
+  MINIMALDATA bit clear also `Execute` returning `nil` whenever
+  `verifyScript` accepts (from `newEngine_execute_any` and
+  `PolicyOffMinimal.toPolicyOff`).
+
+Not proved: which spends btcd rejects with the bit set beyond the rule's
+rejections (that needs a Lean model of MINIMALDATA); termination; the
+assumptions of `newEngine_execute_any`.
+
+Why it matters: the fork's script check with MINIMALDATA on never accepts a
+spend the Lean rule rejects, for every kind of spend.
