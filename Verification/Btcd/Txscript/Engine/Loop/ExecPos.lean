@@ -193,8 +193,6 @@ theorem dispatch_opcodePosition {ctx : Context} {token : Token} {nb : Nat} {s s'
       | cases h
       | exact (execute_pos h).trans h1
       | exact (conditional_pos h).trans h1
-      | (cases h; exact h1)
-      | exact h1
     all_goals exact h1
 
 /-- A successful `step` advances the position by one. -/

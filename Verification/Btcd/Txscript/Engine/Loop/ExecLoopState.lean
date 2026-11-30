@@ -123,6 +123,10 @@ structure LoopFacts [GooseExts] (P : SpendParams) (stage : Stage)
   tokenizes : (_root_.BtcVerified.Script.Token.tokenize ctx.script).isSome = true
   /-- The extras' signature view names the running script. -/
   viewScript : toU8 F.extra.sig.scriptBytes = ctx.script
+  /-- Some bytes are left. -/
+  pending : F.tok.remaining ≠ []
+  /-- The bytes left tokenize. -/
+  remTok : (_root_.BtcVerified.Script.Token.tokenize (toU8 F.tok.remaining)).isSome = true
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]

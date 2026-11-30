@@ -128,6 +128,7 @@ theorem between_sig (P : SpendParams) (sc : SpendContext)
     exact {
       scriptAt := rfl
       ctxScript := rfl
+      nonempty := by assumption
       stack := rfl
       alt := rfl
       cond := hcond
@@ -255,6 +256,7 @@ theorem between_pk_bip16 (P : SpendParams) (sc : SpendContext)
     exact {
       scriptAt := rfl
       ctxScript := rfl
+      nonempty := by assumption
       stack := hs'.1
       alt := hs'.2.1
       cond := hs'.2.2.1
