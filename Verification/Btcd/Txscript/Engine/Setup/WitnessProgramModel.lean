@@ -29,9 +29,9 @@ import Txscript.Tokenizer.OpSuccess
   (`runWitnessScript`: `eval`, then exactly one true element), under
   `SigVersion.witnessV0` for witness v0 and `SigVersion.tapscript` with the
   annex, the tapleaf hash and the weight `witnessSerializedSize witness + 50`
-  for tapscript. `rejectStack` is a rule success too: the method's rejection
-  there reads the data stack, which the rule has already checked before
-  witness verification (`rejectStack_cases` states when it happens).
+  for tapscript. `rejectStack` is paired with the rule's `verifyWitnessProgram`
+  returning `ok`; `rejectStack_cases` states the data-stack condition under
+  which the method returns it.
 
   Checked claims:
   * `scan_ne_malformed_of_tokenize`: a script that tokenizes is not
