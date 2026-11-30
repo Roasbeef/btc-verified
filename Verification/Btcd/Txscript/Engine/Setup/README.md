@@ -149,3 +149,37 @@ verifies.
 Why it matters: these are the decisions that pick which script the engine
 runs on a witness spend and on what stack; with them, the engine-level proof
 can replace each Go check by the rule's definition.
+
+## The whole `NewEngine` triple
+
+| Module | Content |
+| --- | --- |
+| `NewEngineFullRule.lean` | `firstScript`, `newEngineContext`, `recordedProgram`, `FetcherAgrees`, `expectedEntries`; the rule-side lemmas. |
+| `NewEngineFullFrame.lean` | `WitnessModeRel`, `NewEngineFrame`: the Go values of the returned engine. |
+| `NewEngineFull.lean` | `ownWitnessFields_open`, **`wpNewEngine`**. |
+| `NewEngineFullAudit.lean` | Axiom audit (`lake build Txscript.Engine.Setup.NewEngineFullAudit`). |
+
+Checked claims:
+
+* `wpNewEngine`: for an index naming input `inp` of a represented transaction,
+  `NewEngine` either returns a non-`nil` error, and the Lean rule
+  `verifyScript` fails the spend; or returns `nil` and an engine with
+  `ownEngine (tokenizerRep GF) (extrasRep GF sc)` in the rule's initial state
+  for the first script (`newEngineContext`, `ExecState.initial [] 0`), with
+  `NewEngineFrame`: mode fields, a fresh tokenizer, the witness fields of
+  `recordedProgram`, the previous-output entries (`expectedEntries`) and the
+  hash cache by case. It assumes the callee contracts (tokenizer
+  `LittleEndian` specs, `standard.go`/`scriptbuilder.go` contracts,
+  `BytesEqualContract`, `HashEqualsSemantics`, `ScriptCryptoContracts`,
+  `SighashContracts`), the opcode table, a non-`nil` fetcher meeting
+  `FetcherSpec` and agreeing with the spent outputs (`FetcherAgrees`), one
+  spent output per input, a passed cache built for the spend, `inputAmount`
+  the spent amount, a scriptSig shorter than `2 ^ 31` bytes, `PolicyOff`, and
+  the witness bit only with the P2SH bit.
+* `recordedProgram_rule`, `recordedProgram_eq_rule`, `verifyScript_native`: the
+  program the engine records is the one the rule verifies (native: the
+  scriptPubKey's, with an empty scriptSig; nested: the stack top the
+  push-only scriptSig leaves, of which the scriptSig is the canonical push).
+* `scriptCheck_eq_false_of_error`: a failing `verifyScript` fails `scriptCheck`.
+
+Not yet proved here: `NewEngine` with a `nil` fetcher.
