@@ -1,3 +1,4 @@
+import Txscript.Engine.FlagsMinimal
 import Txscript.Engine.HandlerMinimal
 import Txscript.Engine.LiftMinimal
 import Txscript.Engine.NumericMinimal
@@ -7,16 +8,21 @@ import Lean
   # Axiom audit for the MINIMALDATA-on templates and numeric handlers
 
   Checks the transitive axiom dependencies of every theorem in
-  `HandlerMinimal.lean`, `LiftMinimal.lean` and `NumericMinimal.lean`
-  against the repository's allowlist: `propext`, `Classical.choice`,
-  `Quot.sound`. Go semantics (type assumptions, `FuncUnfold`) are
-  hypotheses of each theorem, never axioms.
+  `FlagsMinimal.lean`, `HandlerMinimal.lean`, `LiftMinimal.lean` and
+  `NumericMinimal.lean` against the repository's allowlist: `propext`,
+  `Classical.choice`, `Quot.sound`. Go semantics (type assumptions,
+  `FuncUnfold`) are hypotheses of each theorem, never axioms.
 -/
 
 open Lean Elab Command in
 run_cmd do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
-  for name in [``Perennial.TxscriptEngine.handlerPost_strict,
+  for name in [``Perennial.TxscriptEngine.PolicyOff.toMinimal,
+      ``Perennial.TxscriptEngine.PolicyOffMinimal.toPolicyOff,
+      ``Perennial.TxscriptEngine.PolicyOffMinimal.discourageUpgradableNops,
+      ``Perennial.TxscriptEngine.PolicyOffMinimal.minimalIf,
+      ``Perennial.TxscriptEngine.PolicyOffMinimal.constScriptCode,
+      ``Perennial.TxscriptEngine.handlerPost_strict,
       ``Perennial.TxscriptEngine.handlerPostStrict_ok,
       ``Perennial.TxscriptEngine.handlerPostStrict_error,
       ``Perennial.TxscriptEngine.handlerPostStrict_of_error,

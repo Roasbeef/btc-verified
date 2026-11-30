@@ -1,0 +1,30 @@
+import Txscript.Engine.Sig.StackMinimal
+import Txscript.Engine.Sig.EncodingMinimal
+import Txscript.Engine.Sig.MultiSigMinimal
+import Txscript.Engine.Sig.CheckSigAddMinimal
+import Lean
+
+/-!
+  # Axiom audit for the signature models with MINIMALDATA free
+
+  Checks the transitive axiom dependencies of every theorem in the
+  `…Minimal` modules of this directory against the repository's allowlist:
+  `propext`, `Classical.choice`, `Quot.sound`.
+-/
+
+open Lean Elab Command in
+run_cmd do
+  let allowed := [``propext, ``Classical.choice, ``Quot.sound]
+  for name in [``Perennial.TxscriptEngine.Sig.Agrees.strict,
+      ``Perennial.TxscriptEngine.Sig.AgreesStrict.eq_ok,
+      ``Perennial.TxscriptEngine.Sig.AgreesStrict.eq_error,
+      ``Perennial.TxscriptEngine.Sig.checkSignatureEncoding_of_policyOffMinimal,
+      ``Perennial.TxscriptEngine.Sig.checkHashTypeEncoding_of_policyOffMinimal,
+      ``Perennial.TxscriptEngine.Sig.checkPubKeyEncoding_of_policyOffMinimal,
+      ``Perennial.TxscriptEngine.Sig.multiSigLoop_agrees_policyMinimal,
+      ``Perennial.TxscriptEngine.Sig.checkMultiSig_agrees_minimal,
+      ``Perennial.TxscriptEngine.Sig.checkSigAdd_agrees_minimal] do
+    let axioms ← liftCoreM (collectAxioms name)
+    let extra := axioms.filter fun ax => !allowed.contains ax
+    unless extra.isEmpty do
+      throwError "{name} uses unexpected axioms {extra}"
