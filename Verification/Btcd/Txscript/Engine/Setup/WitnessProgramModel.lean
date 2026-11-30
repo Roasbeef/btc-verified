@@ -46,7 +46,8 @@ import Txscript.Tokenizer.OpSuccess
     (and, in tapscript, the scan does not find an OP_SUCCESSx),
     `executeWitnessScript` fails.
   * `verifyWitnessProgram_of_outcome`: the link above.
-  * `of_elementsOk`, `of_not_elementsOk`: what `elementsOk` says.
+  * `of_elementsOk`, `of_not_elementsOk`, `elementsOk_of_le`,
+    `elementsOk_false_of_mem`: what `elementsOk` says.
   * `rejectStack_cases`: `rejectStack` happens only for a version or length
     without rules (or a P2SH-nested Taproot program) whose data stack is
     empty, has a false top, or, under version 1, a bottom element over 520
@@ -236,6 +237,29 @@ theorem of_not_elementsOk {v : Nat} {stack : List (List UInt8)} (hv : v ≤ 1)
   simp only [hv, decide_true, Bool.true_and, Bool.not_eq_false', Bool.or_eq_true,
     Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at h
   exact h
+
+/-- A stack with no element over 520 bytes, and under version 1 at most
+1,000 elements, passes `elementsOk`. -/
+theorem elementsOk_of_le {v : Nat} {stack : List (List UInt8)}
+    (h1 : v = 1 → stack.length ≤ 1000) (h2 : ∀ e ∈ stack, e.length ≤ 520) :
+    elementsOk v stack = true := by
+  by_cases hv : v ≤ 1
+  · cases he : elementsOk v stack
+    · rcases of_not_elementsOk hv he with ⟨hv1, hl⟩ | ⟨e, hm, hl⟩
+      · have := h1 hv1; omega
+      · have := h2 e hm; omega
+    · rfl
+  · unfold elementsOk
+    simp [hv]
+
+/-- Under a version `v ≤ 1`, a stack with an element over 520 bytes fails
+`elementsOk`. -/
+theorem elementsOk_false_of_mem {v : Nat} {stack : List (List UInt8)} (hv : v ≤ 1)
+    {e : List UInt8} (hm : e ∈ stack) (hl : 520 < e.length) : elementsOk v stack = false := by
+  unfold elementsOk
+  have : stack.any (fun e => decide (520 < e.length)) = true :=
+    List.any_eq_true.mpr ⟨e, hm, by simpa using hl⟩
+  simp [hv, this]
 
 /-- **The link to the rule.** For a key-path verdict that is the rule's
 `checkSchnorrSignature` with the witness's annex and no extension, every
