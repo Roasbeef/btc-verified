@@ -111,7 +111,7 @@ theorem wpVerifyWitnessProgram_other
   rw [hmodel]
   wp_auto
   wp_apply wpIsWitnessVersionActive vm wp wv (W64 0) $$ [$Hwp $Hwv] as ⟨Hwp, Hwv⟩
-  rw [show decide (wp ≠ slice.nil ∧ wv = W64 0) = false by simp; exact fun _ => hv]
+  rw [decide_eq_false (show ¬ (wp ≠ slice.nil ∧ wv = W64 0) from fun h => hv h.2)]
   wp_auto
   wp_apply wpIsWitnessVersionActive vm wp wv (W64 1) $$ [$Hwp $Hwv] as ⟨Hwp, Hwv⟩
   by_cases hw1 : wv = W64 1
@@ -269,7 +269,8 @@ theorem wpVerifyWitnessProgram_other
             omega
         · have hend : (sint.Z k).toNat = 1 := by
             simp only [List.length_singleton] at Hwsl2; omega
-          have hsmall : (stack.getLast?.getD []).length ≤ 520 := hall 0 (stack.getLast?.getD []) (by omega) rfl
+          have hsmall : (stack.getLast?.getD []).length ≤ 520 :=
+            hall 0 (stack.getLast?.getD []) (by omega) rfl
           have hc : ¬ (wv.toNat = 1 ∧ 520 < ((stack.map toU8).getLast?.getD []).length) := by
             rintro ⟨-, h⟩
             rw [hlast] at h
@@ -287,7 +288,7 @@ theorem wpVerifyWitnessProgram_other
       · rw [decide_eq_false (show ¬ (wp ≠ slice.nil ∧ wv = W64 1) from fun h => hw1 h.2)]
         wp_auto
         wp_apply wpIsWitnessVersionActive vm wp wv (W64 0) $$ [$Hwp $Hwv] as ⟨Hwp, Hwv⟩
-        rw [show decide (wp ≠ slice.nil ∧ wv = W64 0) = false by simp; exact fun _ => hv]
+        rw [decide_eq_false (show ¬ (wp ≠ slice.nil ∧ wv = W64 0) from fun h => hv h.2)]
         wp_auto
         iapply HΦ
         isplitl [Hwp Hwv Hfl Hver Hb16]
