@@ -17,6 +17,12 @@ import Txscript.Engine.Loop.ExecLoopState
   Checked claims:
   * `ownExtras_reindex`: the concrete extras for one script index give the
     extras for any other index whose script bytes `ownScripts` holds.
+  * `ownExtras_scripts`, `ownExtras_saved`, `ownExtras_setScripts`,
+    `ownExtras_must`: the concrete extras lend out `scripts`,
+    `savedFirstStack` and `mustSucceed`, and close around the values `Step`
+    writes.
+  * `w64_eq_of_sint`: a word whose signed value is a small natural number is
+    that number.
 -/
 
 set_option linter.unusedSectionVars false

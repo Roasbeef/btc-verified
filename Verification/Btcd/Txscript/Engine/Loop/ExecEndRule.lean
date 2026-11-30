@@ -17,6 +17,8 @@ import Txscript.Engine.Loop.ExecBetween
     check is a true top.
   * `between_sig`, `between_pk_bip16`, `between_last`: the three
     transitions.
+  * `run_nil_initial`, `sint_W64_small`, `runScript_of_run`,
+    `sigVersion_legacy`, `runScript_sig_count`: their small steps.
 -/
 
 set_option linter.unusedSectionVars false

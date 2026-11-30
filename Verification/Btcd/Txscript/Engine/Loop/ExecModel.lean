@@ -32,6 +32,8 @@ import Txscript.Engine.Setup.NewEngineFullRule
   * `runScript_witnessProgram`: a witness program script leaves its program
     on top of the stack.
   * `runScript_p2sh_nil`: a P2SH scriptPubKey fails on an empty stack.
+  * `read_noData`, `step_pushNumber`, `verifyLegacyStacks_of_runs`, `okB_map`,
+    `runScript_sig_fits`, `buildOutcome_none`: the steps of `goVerify_eq`.
   * `goVerify_eq`: the engine-order verdict is the rule's.
 -/
 
