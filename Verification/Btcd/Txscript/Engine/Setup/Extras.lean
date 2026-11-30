@@ -32,9 +32,10 @@ import Txscript.Engine.Sig.Go.TapscriptRep
   * `ownHashCache st.sig.hashCache sc.tx sc.spentOutputs`: the cache is
     `nil` or the one `newTxSigHashes` builds for the spend; with a taproot
     context it is that cache (`ownTxSigHashes`);
-  * `ownExtrasRest vm m`: the remaining fields no opcode handler reads,
-    owned in full with any value: `opcodeIdx`, `savedFirstStack`,
-    `stepCallback` and, with a taproot context, its `mustSucceed`;
+  * `ownExtrasRest vm m st`: the remaining fields no opcode handler reads,
+    owned in full: `opcodeIdx` and `stepCallback` with any value,
+    `savedFirstStack` and, with a taproot context, its `mustSucceed` with
+    the values `st` records;
   * the pure facts `ExtrasFacts sc m st`: every resolved previous-output
     entry is the spent output of its input (`PrevOutsAgree`), and with a
     taproot context the state carries a tapleaf hash and some input of the
@@ -151,13 +152,14 @@ local notation "engineField" => structFieldRef txscript.v2.Engine
 local notation "tapField" => structFieldRef txscript.v2.taprootExecutionCtx
 
 open Classical in
-/-- The engine fields no opcode handler reads, owned in full with any value
-(module header). -/
-noncomputable def ownExtrasRest (vm : Loc) (m : EngineMode) : IProp GF :=
+/-- The engine fields no opcode handler reads (module header): `opcodeIdx`
+and `stepCallback` with any value, `savedFirstStack` and, with a taproot
+context, `mustSucceed` with the values the state records. -/
+noncomputable def ownExtrasRest (vm : Loc) (m : EngineMode) (st : ExtrasState) : IProp GF :=
   iprop((∃ w : w64, engineField go!"opcodeIdx" vm ↦ w) ∗
-    (∃ s : GoSlice, engineField go!"savedFirstStack" vm ↦ s) ∗
+    engineField go!"savedFirstStack" vm ↦ st.saved ∗
     (∃ f : GoFunc, engineField go!"stepCallback" vm ↦ f) ∗
-    (if m.taprootCtx = null then True else ∃ b : Bool, tapField go!"mustSucceed" m.taprootCtx ↦ b))
+    (if m.taprootCtx = null then True else tapField go!"mustSucceed" m.taprootCtx ↦ st.mustSucceed))
 
 open Classical in
 /-- With a taproot context, the hash cache is the one `newTxSigHashes` builds
@@ -182,7 +184,7 @@ noncomputable def ownExtras (sc : SpendContext) (vm : Loc) (m : EngineMode)
     TxscriptSighash.ownPrevOuts st.sig.prevOuts st.prevOutEntries ∗
     Sig.ownHashCache st.sig.hashCache sc.tx sc.spentOutputs ∗
     ownTapHashCache GF m st.sig.hashCache sc ∗
-    ownExtrasRest GF vm m ∗
+    ownExtrasRest GF vm m st ∗
     ⌜ExtrasFacts sc m st⌝)
 
 /-- **The concrete `ExtrasRep`** of the engine verifying the spend `sc`
