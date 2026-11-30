@@ -15,12 +15,16 @@ import Txscript.Engine.Loop.ExecWitnessTame
   * `StageRel`: the mode fields the stages keep (flag word, P2SH bit, script
     version, minimal-data flags clear, the recorded witness program), the
     checks `NewEngine` made (`NewEngineChecks`), the recorded program reading
-    as true, the witness of the spend, and the facts of the stage (its script
-    index, its script and context, the stack it started on);
+    as true, the witness of the spend, the facts of the stage (its script
+    index, its script and context, the stack it started on), and for a
+    recorded program a hash cache that is not `nil` with the signed input's
+    entry holding its spent output, the witness script's index, version 1
+    under a taproot context, and `Tame` scripts before the witness script;
   * the run of the stage's whole script from its initial state equals the run
     of the tokenizer's remaining bytes from `s`;
   * the spend's engine-order verdict is the stage's continuation of that run;
-  * `StepInv`, and the tokenizer's position, error flag and length bounds.
+  * `StepInv`, `CodeInv`, and the tokenizer's position, error flag and
+    length bounds.
 
   `EndPost` is what `Step` leaves at the end of a script
   (`ExecStepEnd.lean`): an error with a false verdict, the end of the last

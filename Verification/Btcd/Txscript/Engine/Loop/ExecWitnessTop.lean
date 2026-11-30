@@ -322,7 +322,6 @@ variable [FuncUnfold txscript.v2.tapscriptRootHash [] txscript.v2.tapscriptRootH
 variable [FuncUnfold txscript.v2.tapLeafHash [] txscript.v2.tapLeafHash.impl]
 variable [FuncUnfold txscript.v2.tapBranchHash [] txscript.v2.tapBranchHash.impl]
 variable [FuncUnfold scriptcrypto.TaggedHash [] scriptcrypto.TaggedHash.impl]
-variable [FuncUnfold scriptcrypto.Sha256 [] scriptcrypto.Sha256.impl]
 variable [FuncUnfold txscript.v2.IsPayToAnchorWitnessProgram []
   txscript.v2.IsPayToAnchorWitnessProgram.impl]
 variable [FuncUnfold txscript.v2.isAnnexedWitness [] txscript.v2.isAnnexedWitness.impl]

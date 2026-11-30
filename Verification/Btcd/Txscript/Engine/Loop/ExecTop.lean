@@ -25,9 +25,13 @@ import Txscript.Engine.Setup.WitnessContractsProved
   Checked claims:
   * `newEngineContext_eq`: `NewEngine`'s context is the legacy context of the
     first script.
-  * `loopFacts_initial`: the loop facts of the engine `NewEngine` returns.
-  * `ownReady_of_started`: what `NewEngine` returns gives `ownReady`.
-  * `verdict_iff`: the engine-order verdict is true exactly when
+  * `tame_first`: with a recorded program the first script is `Tame`.
+  * `loopFacts_initial_any`, `loopFacts_initial`: the loop facts of the
+    engine `NewEngine` returns (for any spend, given a recorded program that
+    reads as true and the readiness of its hash cache and entries).
+  * `ownReady_of_started_any`, `ownReady_of_started`: what `NewEngine`
+    returns gives `ownReady`.
+  * `verdict_iff_any`, `verdict_iff`: the engine-order verdict is true exactly when
     `verifyScript` succeeds.
   * `newEngine_execute`, `newEngine_execute_scriptCheck`: the statements
     above.

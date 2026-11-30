@@ -1,11 +1,12 @@
-import Txscript.Engine.Loop.ExecWitnessStep
+import Txscript.Engine.Loop.ExecWitnessTop
 import Lean
 
 /-!
-  # Axiom audit for the end of a script with a witness program
+  # Axiom audit for the witness program theorems
 
   Checks the transitive axiom dependencies of every theorem of the
-  `ExecWitness*` modules of this directory against the repository's
+  `ExecWitness*` and `ExecNextRead` modules of this directory, and of the
+  witness program `NewEngine` exports and top-level theorems, against the repository's
   allowlist: `propext`, `Classical.choice`, `Quot.sound`, plus the natively
   checked `bv_decide` certificates that the repository's `Codec` laws record.
   The callee contracts (`Setup.GetStackContract`, the tokenizer width specs,
@@ -57,7 +58,31 @@ run_cmd do
       ``Perennial.TxscriptEngine.Exec.ownCodeSep_W,
       ``Perennial.TxscriptEngine.Exec.ownScripts_len,
       ``Perennial.TxscriptEngine.Exec.witness_join,
-      ``Perennial.TxscriptEngine.Exec.refines_step_end_witness] do
+      ``Perennial.TxscriptEngine.Exec.refines_step_end_witness,
+      ``Perennial.TxscriptEngine.Exec.tame_of_closed,
+      ``Perennial.TxscriptEngine.Exec.isPushOnly_cons,
+      ``Perennial.TxscriptEngine.Exec.isPushOnly_reaches,
+      ``Perennial.TxscriptEngine.Exec.tame_of_pushOnly,
+      ``Perennial.TxscriptEngine.Exec.read_field0,
+      ``Perennial.TxscriptEngine.Exec.read_direct,
+      ``Perennial.TxscriptEngine.Exec.isPushOnly_of_witnessProgram,
+      ``Perennial.TxscriptEngine.Exec.tame_of_p2sh,
+      ``Perennial.TxscriptEngine.Exec.read_of_next,
+      ``Perennial.TxscriptEngine.Exec.tame_head,
+      ``Perennial.TxscriptEngine.Exec.dispatchCover_loop,
+      ``Perennial.TxscriptEngine.Exec.refines_step_mid_any,
+      ``Perennial.TxscriptEngine.Exec.refines_step_loop_any,
+      ``Perennial.TxscriptEngine.Exec.wpExecuteLoop_any,
+      ``Perennial.TxscriptEngine.Exec.wpExecute_any,
+      ``Perennial.TxscriptEngine.Exec.tame_first,
+      ``Perennial.TxscriptEngine.Exec.loopFacts_initial_any,
+      ``Perennial.TxscriptEngine.Exec.ownReady_of_started_any,
+      ``Perennial.TxscriptEngine.Exec.verdict_iff_any,
+      ``Perennial.TxscriptEngine.Exec.ready_of_frame,
+      ``Perennial.TxscriptEngine.Exec.newEngine_execute_any,
+      ``Perennial.TxscriptEngine.Exec.newEngine_execute_any_scriptCheck,
+      ``Perennial.TxscriptEngine.Setup.expectedEntries_signed,
+      ``Perennial.TxscriptEngine.Setup.inputLookups_allResolve] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax =>
       !allowed.contains ax && !(ax.toString.splitOn "_native.bv_decide.ax").length > 1

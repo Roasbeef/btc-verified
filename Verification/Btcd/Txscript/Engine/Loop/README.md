@@ -224,5 +224,56 @@ items with Go size below `2 ^ 31 - 50`, the signed input's previous output
 resolved, a built hash cache with some version 1 input under the key path's
 inputs, and the witness script's index in the witness stage.
 
-Not yet covered: steps inside a witness script, and the `execute` loop and
-top-level statement for spends with a witness program.
+The readiness assumptions are now carried by the loop state (next section).
+
+## Witness scripts in the loop, and the statement for every spend
+
+| Module | Content |
+| --- | --- |
+| `ExecWitnessTame.lean` | `Tame`: the scripts run before a witness script reach only pushes, small numbers, `OP_HASH160` and `OP_EQUAL`. |
+| `ExecNextRead.lean` | `read_of_next`: the token `next` reads as a `Token.read` of the remaining bytes. |
+| `ExecWitnessMid.lean` | `dispatchCover_loop`: the dispatch precondition in the loop state of every spend. |
+| `ExecWitnessLoop.lean` | `SpendKinds`; `refines_step_mid_any`, `refines_step_loop_any`, `wpExecuteLoop_any`, `wpExecute_any`. |
+| `ExecWitnessTop.lean` | `ready_of_frame`; `newEngine_execute_any`, `newEngine_execute_any_scriptCheck`. |
+
+The loop facts now carry `CodeInv` (`LoopFacts.codeInv`), and the stage facts
+the readiness of a witness program spend (`StageRel.ready`: a hash cache that
+is not `nil` and the signed input's previous-output entry holding its spent
+output), the witness script's index (`StageRel.widx`), the program version
+under a taproot context (`StageRel.tapVersion`) and `Tame` of the scripts
+before the witness script (`StageRel.tame`). `NewEngine` exports the cache it
+builds (`NewEngineFrame.cacheBuilt`); `ExecHyps` gains the Taproot
+verification contracts, the `wire.VarIntSerializeSize` contract and the key
+path's parse checks. `loopFacts_initial`, `ownReady_of_started` and
+`verdict_iff` are now corollaries of their `_any` forms.
+
+Checked claims:
+
+* `dispatchCover_loop`: after counting, `DispatchCover` holds in the loop
+  state of every spend: before the witness script by `Tame` (`tame_head`); in
+  a witness v0 script with `WitnessV0SigCover` and `WitnessV0SigPre` or
+  `MultiSigWitnessV0Pre`; in a tapscript with `TapSigCover` or
+  `CheckSigAddCover`, `TapBudgetFits` and `IfModeAgrees`.
+* `refines_step_mid_any`, `refines_step_loop_any`, `wpExecuteLoop_any`,
+  `wpExecute_any`: `Step`, `execute` and `Execute` for every spend, `Step` at
+  the end of a script dispatching to `refines_step_end` or
+  `refines_step_end_witness`.
+* `newEngine_execute_any`: for every spend (legacy, P2SH, native and nested
+  P2WPKH and P2WSH, Taproot key and script path, witness versions without
+  rules), `NewEngine` either returns an error and `verifyScript` fails, or
+  returns an engine on which `Execute` returns `nil` exactly when
+  `verifyScript` accepts; `newEngine_execute_any_scriptCheck`: the same
+  against `scriptCheck`.
+
+`newEngine_execute_any` assumes, besides the assumptions of
+`newEngine_execute` without the restriction to no recorded program: the
+globals `verifyWitnessProgram` reads (`Setup.ownWitnessGlobals`), a recorded
+program whose bytes read as true, with a recorded program a passed hash
+cache or every previous output resolving through the fetcher, and the
+signed input's resolving, and `SpendKinds` (an input index below `2 ^ 63`,
+some input counting as version 0 for a version 0 program and as version 1
+for an unwrapped 32-byte version 1 program, at most 1,000 witness items, a
+witness Go size below `2 ^ 31 - 50`).
+
+Why it matters: this is the fork's script check for one input agreeing with
+the Lean rule for every kind of spend the fork-choice stack validates.
