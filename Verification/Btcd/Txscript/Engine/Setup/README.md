@@ -199,3 +199,57 @@ Checked claims:
 * `scriptCheck_eq_false_of_error`: a failing `verifyScript` fails `scriptCheck`.
 
 Not yet proved here: `NewEngine` with a `nil` fetcher.
+
+## `verifyWitnessProgram`
+
+| Module | Content |
+| --- | --- |
+| `WitnessProgramOutcome.lean` | `WitnessOutcome`: reject, accept, succeed (taproot context marked to succeed), keep-bottom, run (script, stack, tapscript inputs). |
+| `WitnessProgramModel.lean` | `goWitnessOutcome`, the method in Go's order with the DISCOURAGE flags off, and its link to the rule. |
+| `WitnessProgramContracts.lean` | `VarIntSerializeSize`, `getStack`; `goVarIntSize_eq`, `goWitnessSize_eq`. |
+| `WitnessProgramStack.lean` | `GetStack`, `SerializeSize`, `witnessProgramAcceptStack`, `IsPayToAnchorWitnessProgram`; witness-slice ownership. |
+| `WitnessProgramTapCtx.lean` | `taprootExecutionCtx` points-to; `newTaprootExecutionCtx`. |
+| `WitnessProgramDeps.lean`, `WitnessProgramSpec.lean` | The hypotheses bundle (`WitnessProgramDeps`, `WitnessProgramDeps.ofSnapshot`), the ownership, `witnessPost`, `VerifyWitnessProgramSpec`. |
+| `WitnessProgramV0.lean`, `WitnessProgramOther.lean`, `WitnessProgramTaproot.lean` | The three case triples. |
+| `WitnessProgram.lean` | `wpVerifyWitnessProgram`, `witnessOutcome_rule`. |
+| `WitnessProgramAudit.lean` | Axiom audit (`lake build Txscript.Engine.Setup.WitnessProgramAudit`). |
+
+Two callees are assumed as contracts: `getStack`, whose body passes
+`Depth()`'s `int32` to `make` without a conversion, for which the Go
+semantics here has no rule; and `wire.VarIntSerializeSize`, which the
+snapshot does not translate, stated against `goVarIntSize` and proved equal
+to the CompactSize length. `WitnessProgramDeps.ofSnapshot` fills the
+`isAnnexedWitness`, `extractAnnex` and `payToPubKeyHashScript` fields with
+the contracts proved in `WitnessContractsProved.lean`; the leaf-version
+constant and comparison are the translated ones.
+
+Checked claims:
+
+* `wpVerifyWitnessProgram`: with the three DISCOURAGE bits the method reads
+  clear, a recorded program, a data stack and a witness of fewer than `2 ^ 31`
+  items, a witness Go size below `2 ^ 31 - 50`, and the input's own witness at
+  an index naming the input, `vm.verifyWitnessProgram(w)` leaves the engine as
+  `witnessPost` of `goWitnessOutcome` says: on a run, the script appended to
+  `vm.scripts`, the stack set, and for tapscript a taproot context with the
+  annex, tapleaf hash, budget `50 + SerializeSize` and `codeSepPos`
+  `0xFFFFFFFF`; on the key path, an OP_SUCCESSx leaf or a leaf version
+  without rules, a context marked to succeed. The cases:
+  `wpVerifyWitnessProgram_v0`, `_taproot`, `_other`.
+* `verifyWitnessProgram_of_outcome`, `witnessOutcome_rule`: every outcome is
+  the rule's `verifyWitnessProgram`: a rejection fails it, a run is
+  `runWitnessScript` (eval, then one true element) under witness v0 or
+  tapscript with the annex, the tapleaf hash and the weight
+  `witnessSerializedSize witness + 50`, the other outcomes succeed;
+  `rejectStack_cases` states the data-stack condition of `rejectStack`.
+* `goWitnessSize_eq`: the Go witness size is `witnessSerializedSize`.
+* `wpSerializeSize`, `wpWitnessProgramAcceptStack`,
+  `wpIsPayToAnchorWitnessProgram`, `wpNewTaprootExecutionCtx`,
+  `wpEngineGetStack`.
+
+Not yet proved here: the bridge from these field-level points-tos to
+`ownEngine`/`extrasRep` in the end-of-script branch of `Step` (the extras
+must also own `vm.scripts`' capacity).
+
+Why it matters: this is the step that picks the witness script, its stack,
+signature version, budget, annex and tapleaf hash; with it, the engine's
+witness spends reduce to the rule's `executeWitnessScript`.

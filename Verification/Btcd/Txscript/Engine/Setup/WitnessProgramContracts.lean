@@ -5,8 +5,8 @@ import BtcVerified.Script.Spend.WitnessProgram
 /-!
   # What the `verifyWitnessProgram` triple assumes
 
-  Beyond the contracts of `WitnessContracts.lean`, the method reaches four
-  things the snapshot leaves without a usable body. Each is assumed here as a
+  Beyond the contracts of `WitnessContracts.lean`, the method reaches two
+  functions whose bodies are not unfolded here. Each is assumed here as a
   hypothesis (never an `axiom`), stated against a Lean function:
 
   * `VarIntSerializeSizeContract`: `wire.VarIntSerializeSize(v)` returns
@@ -18,11 +18,6 @@ import BtcVerified.Script.Spend.WitnessProgram
     slots, bottom first. The snapshot's body passes the `int32` result of
     `Depth()` to `make` without a conversion, and the Go semantics here has
     a rule for `make` on `int` lengths only, so the body is not unfolded.
-  * `BaseLeafVersionContract`: the constant `BaseLeafVersion` (declared in
-    `taproot.go`, which the snapshot does not translate) is the leaf version
-    of the byte `0xc0`.
-  * `LeafVersionEqualsContract`: `==` on two `TapscriptLeafVersion` values
-    (an opaque type in the snapshot) compares their bytes.
 
   Checked claims:
   * `goVarIntSize_eq`: `goVarIntSize n` is the length of
@@ -113,20 +108,6 @@ def GetStackContract : Prop :=
     {{ (ownStack s minimal items : IProp GF) }}
       (App (Val #(functions txscript.v2.getStack [])) (Val #s))
     {{ (out : GoSlice), RET #out; ownStack s minimal items ∗ ownElements out items.reverse }}
-
-variable [txscript.v2.TapscriptLeafVersion.TypeAssumptions]
-
-/-- `BaseLeafVersion` is the leaf version of the byte `0xc0`. -/
-def BaseLeafVersionContract (T : TxscriptTaproot.TaprootVerifyContracts GF) : Prop :=
-  txscript.v2.BaseLeafVersion = #(T.leafOfByte (W8 0xc0))
-
-/-- `==` on two `TapscriptLeafVersion` values compares their bytes. -/
-def LeafVersionEqualsContract (T : TxscriptTaproot.TaprootVerifyContracts GF) : Prop :=
-  ∀ a b : txscript.v2.TapscriptLeafVersion,
-    {{ (True : IProp GF) }}
-      (App (Val (GoInstruction (GoOp GoEquals txscript.v2.TapscriptLeafVersion.ty)))
-        (Val (PairV #a #b)))
-    {{ RET #(decide (T.leafByte a = T.leafByte b)); True }}
 
 end
 
