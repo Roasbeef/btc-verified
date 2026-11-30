@@ -6,7 +6,7 @@ import Txscript.Engine.Sig.Go.CheckSigLegacy
 
   `wpOpcodeCheckSigTapscript`: with a taproot context and a witness program
   of a version other than 0, the translated `opcodeCheckSig` (`opcode.go`,
-  commit `adf3176`) on a data stack holding `s.stack` and a signature-operation
+  commit `b2f0ec5`) on a data stack holding `s.stack` and a signature-operation
   budget holding `s.validationWeight` returns nil exactly when the Go-order
   model `Sig.checkSig ops env s` succeeds, and then the data stack and the
   budget hold the model's new values; otherwise a non-nil error

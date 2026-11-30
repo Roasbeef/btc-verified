@@ -7,7 +7,7 @@ import Txscript.Crypto.Hashes
 /-!
   # `verifyWitnessProgram` on witness version 0
 
-  The witness v0 cases of the method (`engine.go`, fork commit `b544d11`):
+  The witness v0 cases of the method (`engine.go`, fork commit `47c2e87`):
   a 20-byte program (P2WPKH) needs exactly two witness elements and runs the
   P2PKH script of the program (`payToPubKeyHashScript`) on the witness; a
   32-byte program (P2WSH) needs a non-empty witness whose last element, at

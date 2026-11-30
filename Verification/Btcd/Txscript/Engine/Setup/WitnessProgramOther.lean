@@ -4,7 +4,7 @@ import Txscript.Engine.Setup.WitnessProgramV0
   # `verifyWitnessProgram` on programs without rules
 
   For a witness version other than 0 that is not an unwrapped 32-byte
-  version 1 program, the method (`engine.go`, fork commit `b544d11`) checks
+  version 1 program, the method (`engine.go`, fork commit `47c2e87`) checks
   for a pay-to-anchor program (`IsPayToAnchorWitnessProgram`), then, with the
   DISCOURAGE_UPGRADABLE_WITNESS_PROGRAM flag off, accepts in both cases with
   `witnessProgramAcceptStack`: the data stack the previous script left must

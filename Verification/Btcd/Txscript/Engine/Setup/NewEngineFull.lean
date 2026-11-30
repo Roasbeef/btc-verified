@@ -13,7 +13,7 @@ import Txscript.Engine.Setup.NewEngineFullFrame
 
   `wpNewEngine` is the triple of the translated `NewEngine(scriptPubKey, tx,
   txIdx, flags, sigCache, hashCache, inputAmount, prevOutFetcher)` (snapshot
-  of fork commit `b544d11`) against the Lean rule, for an index naming input
+  of fork commit `47c2e87`) against the Lean rule, for an index naming input
   `inp` of a represented transaction. It walks the whole body in order: the
   empty-scripts check, the engine struct and the flag checks, the P2SH
   push-only check (setting `vm.bip16`), the script list and its size and

@@ -1,7 +1,7 @@
 /-!
   # The result of one signature verification
 
-  `verifyResult` (`txscript/sigvalidate.go`, fork commit `adf3176`): whether
+  `verifyResult` (`txscript/sigvalidate.go`, fork commit `b2f0ec5`): whether
   the signature verified, and, for the legacy verifier, whether removing the
   signature from the script code removed anything (`sigMatch`, which only
   the CONST_SCRIPTCODE policy reads).

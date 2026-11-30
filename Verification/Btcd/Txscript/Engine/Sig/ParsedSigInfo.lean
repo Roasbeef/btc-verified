@@ -1,7 +1,7 @@
 /-!
   # A multisig signature with its parse status
 
-  `parsedSigInfo` (`txscript/opcode.go`, fork revision `adf3176`): a raw
+  `parsedSigInfo` (`txscript/opcode.go`, fork revision `b2f0ec5`): a raw
   signature popped by `OP_CHECKMULTISIG`, whether its encoding has been
   checked and parsed yet, and whether it parses. `opcodeCheckMultiSig`
   checks and parses each signature at most once, the first time it is the

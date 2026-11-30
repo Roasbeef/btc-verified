@@ -86,7 +86,7 @@ dependency package, `Base` (names, type descriptors, constants), one module of
 function bodies per Go file, and `Types` (structures and per-type
 assumptions); `TxscriptGoose.lean` is the umbrella. [Snapshot](TxscriptGoose.lean) · [Left out](TxscriptGoose/Dropped.txt)
 
-The snapshot is of the fork at `8d0f154`: about 26.9K lines, 251 txscript
+The snapshot is of the fork at `730d3af`: about 26.9K lines, 251 txscript
 function bodies and 20 modules, with 38 declarations dropped by the generator
 and listed in `Dropped.txt`. Besides the spend-path files, the generator
 translates the `standard.go`, `pkscript.go`, `consensus.go` and `taproot.go`
@@ -139,7 +139,7 @@ no build was run for this documentation change.
   `VerifyNegSInvariant` and `DoubleHashHContract` no longer exist.
 * `getStack`, `wire.VarIntSerializeSize`, the null-outpoint test of
   `newTxSigHashes` and `LockTimeThreshold` are proved from the snapshot at
-  `8d0f154` (`getStackContract_holds`, `varIntSerializeSizeContract_holds`,
+  `730d3af` (`getStackContract_holds`, `varIntSerializeSizeContract_holds`,
   `wpNewTxSigHashes` through `bytes.Equal`, and the translated constant); the
   hypotheses `HashEqualsSemantics`, the threshold value, `GetStackContract`
   and `VarIntSerializeSizeContract` are no longer assumed by the top-level
@@ -183,7 +183,7 @@ no build was run for this documentation change.
 ## The Go-source statement
 
 `newEngine_execute_any` ([`Engine/Loop/ExecWitnessTop.lean`](Txscript/Engine/Loop/ExecWitnessTop.lean))
-states, for the fork at `8d0f154`, that for a spend meeting the assumptions
+states, for the fork at `730d3af`, that for a spend meeting the assumptions
 below, `NewEngine` either returns a non-nil error and the Lean rule
 `verifyScript` fails the spend, or returns `nil` and an engine on which
 `vm.Execute()` returns `nil` exactly when `verifyScript` accepts it. The spend

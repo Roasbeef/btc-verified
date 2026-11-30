@@ -2,7 +2,7 @@
 
 The snapshot-independent half of the five signature handlers
 (`opcodeCheckSig`, `opcodeCheckSigVerify`, `opcodeCheckSigAdd`,
-`opcodeCheckMultiSig`, `opcodeCheckMultiSigVerify`, fork revision `adf3176`).
+`opcodeCheckMultiSig`, `opcodeCheckMultiSigVerify`, fork revision `b2f0ec5`).
 Each handler is a pure Lean function that follows the Go control flow
 statement by statement, over the Lean `ExecState`, with the cryptography and
 sighash calls as a record of pure functions (`SigOps`). A theorem then shows

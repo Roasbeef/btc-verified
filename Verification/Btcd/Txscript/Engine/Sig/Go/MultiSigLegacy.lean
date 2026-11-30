@@ -8,7 +8,7 @@ import Txscript.Engine.Rearrange.PickRoll
 
   `wpOpcodeCheckMultiSigLegacy`: with no witness program and no taproot
   context, under `PolicyOff`, the translated `opcodeCheckMultiSig`
-  (`opcode.go`, commit `adf3176`) on a data stack holding `s.stack` and an
+  (`opcode.go`, commit `b2f0ec5`) on a data stack holding `s.stack` and an
   operation count `s.opCount` returns nil exactly when the Go-order model
   `Sig.checkMultiSig ops (legacyEnv m v) s` succeeds, and then the data stack
   and `numOps` hold the model's (`MultiSigPost`); otherwise a non-nil error.

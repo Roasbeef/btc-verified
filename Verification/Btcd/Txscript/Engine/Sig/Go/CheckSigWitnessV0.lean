@@ -6,7 +6,7 @@ import Txscript.Engine.Sig.Go.VerifySegwitV0
 
   `wpOpcodeCheckSigWitnessV0`: with a version 0 witness program and no
   taproot context, the translated `opcodeCheckSig` (`opcode.go`, commit
-  `adf3176`) on a data stack holding `s.stack` returns nil exactly when the
+  `b2f0ec5`) on a data stack holding `s.stack` returns nil exactly when the
   Go-order model `Sig.checkSig ops env s` succeeds, and then the data stack
   holds the model's new stack; otherwise a non-nil error. `ops` is any
   instantiation whose ECDSA fields are the Lean functions the Go calls compute

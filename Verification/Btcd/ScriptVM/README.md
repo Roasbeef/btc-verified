@@ -117,38 +117,38 @@ no model for 13 of the 28 imported packages and no total-correctness logic.
 [Notebook entry](../log.md#2026-11-29--goose-spike-and-the-strategy-change)
 
 Ten refactors prepare the engine, and two specification alignments follow
-them. All twelve commits are pushed, ending at `51ba396`. Every step kept
+them. All twelve commits are pushed, ending at `ebe90b4`. Every step kept
 txscript's tests green, and Goose still translates the package with zero
 errors. The branch has moved on since: the snapshot the proofs use is the fork
-at `8d0f154`. The later commits named in the
-[findings register](../findings.md) are `ebf2341` (`int` instead of `int32`
-slice bounds, which Goose translates), `252e175` and `9f3184a` (BIP341's
+at `730d3af`. The later commits named in the
+[findings register](../findings.md) are `c15308e` (`int` instead of `int32`
+slice bounds, which Goose translates), `fa77fb7` and `a94a61e` (BIP341's
 infinity check on the tweaked key, and the exported Taproot helpers following
-BIP341), `da6e196` (signature parsing follows Bitcoin Core's lax DER parser,
-`parseDERLax`, with low-S normalisation as in Core) and `adf3176`
-(signature removal follows Core's `FindAndDelete`), then `b544d11`
+BIP341), `06a0fee` (signature parsing follows Bitcoin Core's lax DER parser,
+`parseDERLax`, with low-S normalisation as in Core) and `b2f0ec5`
+(signature removal follows Core's `FindAndDelete`), then `47c2e87`
 (the fork's `NewEngine` builds the sighash cache when none is supplied), then
-`4b87887` (the spend path builds the canonical push of a nested witness program
-and the P2PKH template directly), `aa707e2` (witness programs are recognised
-byte by byte) and `8d0f154` (the integer lock-time threshold, `bytes.Equal` on
+`a7338a8` (the spend path builds the canonical push of a nested witness program
+and the P2PKH template directly), `9c0c0db` (witness programs are recognised
+byte by byte) and `730d3af` (the integer lock-time threshold, `bytes.Equal` on
 the outpoint hash and an `int` length in `getStack`). The verdict corpus test
 and the 300,000-case comparisons with a second rendering of Core's code are
 the fork's own checks, recorded there; they were not rerun for this page.
 
 | Step | Change | Commit |
 | --- | --- | --- |
-| 1 | `halfOrder` as a 32-byte constant | `5400f8d` |
-| 2 | Remove trace logging from the engine | `361fa54` |
-| 3 | OP_SUCCESS set as a static `[256]bool` | `ccb51f1` |
-| 4 | Switch dispatch instead of the opcode function field | `2f9b9f6` |
-| 5 | Signature verifiers as tagged structs instead of an interface | `92e170e` |
-| 6 | Crypto routed through `internal/scriptcrypto`, a narrow byte-slice boundary | `fd8d203` |
-| 7 | Prevouts resolved once into a slice instead of the fetcher interface | `5e39892` |
-| 8 | Signature cache confined to one wrapper | `834f4a8` |
-| 9 | Error descriptions without `fmt` | `967f730` |
-| 10 | Preallocated stacks | `27d9bad` |
-| Alignment | Range check on Schnorr `s` at the boundary, per BIP340 | `b981380` |
-| Alignment | TapTweak range check at the boundary, per BIP341 | `51ba396` |
+| 1 | `halfOrder` as a 32-byte constant | `4280bd2` |
+| 2 | Remove trace logging from the engine | `7b28b5b` |
+| 3 | OP_SUCCESS set as a static `[256]bool` | `f1ee5a7` |
+| 4 | Switch dispatch instead of the opcode function field | `42b28e3` |
+| 5 | Signature verifiers as tagged structs instead of an interface | `496a2aa` |
+| 6 | Crypto routed through `internal/scriptcrypto`, a narrow byte-slice boundary | `80fb320` |
+| 7 | Prevouts resolved once into a slice instead of the fetcher interface | `66feeb9` |
+| 8 | Signature cache confined to one wrapper | `e1f3aee` |
+| 9 | Error descriptions without `fmt` | `d177732` |
+| 10 | Preallocated stacks | `204a597` |
+| Alignment | Range check on Schnorr `s` at the boundary, per BIP340 | `ef77b52` |
+| Alignment | TapTweak range check at the boundary, per BIP341 | `ebe90b4` |
 
 A verdict corpus test records the exact verdict of all 6,735 spends in Core's
 `script_tests.json`, `tx_valid.json` and `tx_invalid.json` and in the Taproot

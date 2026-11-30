@@ -32,7 +32,7 @@ import TxscriptScriptNum
   rejected by `dataLen < 0`; `Token.read` rejects the same lengths because
   they exceed the script. On these inputs the two agree: no finding.
 
-  Since fork commit `ebf2341` the slice bounds are `int` conversions of the
+  Since fork commit `c15308e` the slice bounds are `int` conversions of the
   `int32` offset and length (`t.script[int(t.offset):]`, `data[:int(dataLen)]`),
   so Perennial's own slice rule steps every slice expression; the conversion
   keeps the signed value (`sint_W64_sint_w32`).

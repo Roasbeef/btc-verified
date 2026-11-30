@@ -10,7 +10,7 @@ import Txscript.Engine.Setup.WitnessProgramTaproot
   `WitnessProgramTaproot.lean`; every other program,
   `WitnessProgramOther.lean`) into one triple for the fork's
   `Engine.verifyWitnessProgram(witness)` (`engine.go`, fork commit
-  `b544d11`): from the fields it touches, the data stack, the input's own
+  `47c2e87`): from the fields it touches, the data stack, the input's own
   witness, the globals and the key path's inputs, it returns an error and
   leaves the engine as `witnessPost` of `goWitnessOutcome` says.
   `witnessOutcome_rule` restates `verifyWitnessProgram_of_outcome` for the

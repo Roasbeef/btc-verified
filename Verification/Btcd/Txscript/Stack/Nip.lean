@@ -20,7 +20,7 @@ import Txscript.Stack.ListLemmas
   (overlapping `append`), and `ownSlice_slice_with_cap` to hand the cut-off
   slots back to the capacity, which `ownStack` owns in full.
 
-  Since fork commit `ebf2341` every index and slice bound is an `int`, so
+  Since fork commit `c15308e` every index and slice bound is an `int`, so
   Perennial's own slice rule steps each slice expression; the bounds check
   on the `int32` arguments makes `n-i-1`, `n-i` and `n-1` the exact values.
   (Before that commit the bounds were `int32`, which Goose passes to the

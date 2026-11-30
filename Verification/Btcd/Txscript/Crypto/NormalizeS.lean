@@ -3,7 +3,7 @@ import Txscript.Crypto.HighS
 /-!
   # `normalizeS` is low-S normalisation
 
-  The fork's `normalizeS(s)` (`ecdsalax.go`, commit da6e196) is
+  The fork's `normalizeS(s)` (`ecdsalax.go`, commit 06a0fee) is
   `secp256k1_ecdsa_signature_normalize` on a 32-byte `s` below `n`. Its first
   loop compares `s` with the package array `halfOrder` (the bytes of
   `⌊n / 2⌋`) from the most significant byte and breaks at the first

@@ -328,9 +328,9 @@ def SerializeNoWitnessContract : Prop :=
 The script template matchers of `standard.go` that `script.go`
 (`IsPayToTaproot`) and `sighash.go` call. They are byte comparisons, stated
 here against `isP2WPKHProgram` and `isP2TRProgram`. The snapshot translates
-them from fork commit `aa707e2` on, and `ContractsProved.lean` proves the
+them from fork commit `9c0c0db` on, and `ContractsProved.lean` proves the
 three contracts from the bodies (`SighashContracts.ofSnapshot`).
-Go (`standard.go`, fork 51ba396):
+Go (`standard.go`, fork ebe90b4):
 `extractWitnessPubKeyHash(s)` is `s[2:22]` when `len(s) == 22 && s[0] == OP_0
 && s[1] == OP_DATA_20`, else `nil`; `isWitnessPubKeyHashScript(s)` is
 `extractWitnessPubKeyHash(s) != nil`; `isWitnessTaprootScript(s)` is

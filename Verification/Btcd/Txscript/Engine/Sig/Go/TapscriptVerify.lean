@@ -5,7 +5,7 @@ import Txscript.Engine.Sig.Go.TapscriptDeps
   # `Verify` of the tapscript verifier
 
   The call chain of `sigVerifier.Verify()` on a verifier of kind
-  `sigVerifierTapscript` (`sigvalidate.go`, commit `adf3176`):
+  `sigVerifierTapscript` (`sigvalidate.go`, commit `b2f0ec5`):
 
   * `verifySigCheck(c)` on a Schnorr check returns `SchnorrVerify(pubKey, sig,
     sigHash)`, the Lean `Schnorr.verify` on a 32-byte hash (the contract);

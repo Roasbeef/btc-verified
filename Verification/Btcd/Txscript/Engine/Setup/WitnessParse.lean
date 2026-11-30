@@ -9,7 +9,7 @@ import BtcLean.Script.Spend.Properties
   `NewEngine` and `buildWitnessProgram` recognise scripts with helpers of
   `standard.go` and `script.go`. This module transcribes the ones whose
   bodies the snapshot does not translate (`standard.go`) as Lean functions
-  over bytes, following the Go source of fork commit `b544d11` line by line,
+  over bytes, following the Go source of fork commit `47c2e87` line by line,
   and proves each equal to the Lean rule's test.
 
   * `goIsScriptHash` is `isScriptHashScript` (`extractScriptHash(s) != nil`:

@@ -4,7 +4,7 @@ import Txscript.Engine.Sig.Go.Deps
   # `Verify` of the legacy ECDSA verifier
 
   The call chain of `sigVerifier.Verify()` on a verifier of kind
-  `sigVerifierBase` (`sigvalidate.go`, commit `adf3176`):
+  `sigVerifierBase` (`sigvalidate.go`, commit `b2f0ec5`):
 
   * `verifySigCheck(c)` on an ECDSA check returns `ECDSAVerify(pubKey, sig,
     sigHash)`, the Lean `Ecdsa.verifyEncoded false` (`wpECDSAVerify`) on a

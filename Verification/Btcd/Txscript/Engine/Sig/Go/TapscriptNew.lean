@@ -5,7 +5,7 @@ import Txscript.Engine.Sig.Go.Struct
   # The tapscript verifier constructors
 
   `newTaprootSigVerifier(pk, sig, tx, idx, prevOuts, sigCache, hashCache,
-  annex)` (`sigvalidate.go`, commit `adf3176`) calls
+  annex)` (`sigvalidate.go`, commit `b2f0ec5`) calls
   `parseTaprootSigAndPubKey` and, on success, returns a pointer to a fresh
   `taprootSigVerifier` holding its arguments, the 64-byte signature and the
   hash type (`TapRep`). `newBaseTapscriptSigVerifier(pk, sig, vm)` fails on

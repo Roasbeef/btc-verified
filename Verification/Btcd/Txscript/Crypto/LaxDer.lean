@@ -7,7 +7,7 @@ import TxscriptGooseProof
   # `parseDERLax` is Core's lax DER parser
 
   The fork's `parseDERLax` (`txscript/internal/scriptcrypto/ecdsalax.go`,
-  commit da6e196) is a clause-by-clause Go port of Bitcoin Core's
+  commit 06a0fee) is a clause-by-clause Go port of Bitcoin Core's
   `ecdsa_signature_parse_der_lax`. `Der.parseLax` (`BtcLean`) is an
   independent functional transcription of the same C function. This module
   proves that the translated Go returns exactly `Der.parseLax`, for every

@@ -8,7 +8,7 @@ import Txscript.Tokenizer.OpSuccess
   # `verifyWitnessProgram` in the Lean rule's vocabulary
 
   `goWitnessOutcome` is the fork's `Engine.verifyWitnessProgram` (`engine.go`,
-  fork commit `b544d11`) read as a pure function of what it inspects, in Go's
+  fork commit `47c2e87`) read as a pure function of what it inspects, in Go's
   order of checks and with the three DISCOURAGE policy flags off: the TAPROOT
   flag, the witness version and program, whether the program came from a
   P2SH redeem script, the witness (bottom element first), the data stack the

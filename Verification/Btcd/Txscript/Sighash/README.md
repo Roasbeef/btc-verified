@@ -1,7 +1,7 @@
 # Signature hashes: the Go triples
 
 Perennial triples for the fork's signature-hash code (`sighash.go`,
-`hashcache.go`, commit `adf3176`), each stated against the Lean signature
+`hashcache.go`, commit `b2f0ec5`), each stated against the Lean signature
 hashes of `BtcLean/Script/Sighash/` (`legacy`, `witnessV0`, `taproot`) and
 the BIP341 sub-hashes. What the code calls and the proofs cannot follow is
 bundled as `SighashContracts`; nothing here is an axiom. Finding numbers below

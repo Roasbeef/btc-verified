@@ -7,7 +7,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
   # The engine's signature and public-key encoding checks
 
-  Three engine methods of the fork (`txscript/engine.go`, commit `adf3176`)
+  Three engine methods of the fork (`txscript/engine.go`, commit `b2f0ec5`)
   that the ECDSA signature opcodes call before any cryptography, transcribed
   check for check:
 

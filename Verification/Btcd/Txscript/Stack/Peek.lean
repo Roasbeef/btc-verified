@@ -7,7 +7,7 @@ import TxscriptScriptNum
   `PeekByteArray(idx)` computes `sz := int32(len(s.stk))`, rejects
   `idx < 0 || idx >= sz` with `scriptError(ErrInvalidStackOperation, …)`, and
   otherwise returns the slot `s.stk[len(s.stk)-int(idx)-1]`, indexed with an
-  `int` since fork commit `ebf2341`. In the interpreter's top-first
+  `int` since fork commit `c15308e`. In the interpreter's top-first
   list that is `items[idx]`; `stackItem items idx` is that lookup with the
   signed check. The triple assumes fewer than `2 ^ 31` items, so `sz` is the
   exact count the bounds check compares `idx` against.

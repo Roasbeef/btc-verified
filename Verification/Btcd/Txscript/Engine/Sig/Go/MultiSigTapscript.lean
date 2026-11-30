@@ -4,7 +4,7 @@ import Txscript.Engine.Sig.Go.CheckSigAddRefines
   # `OP_CHECKMULTISIG` and `OP_CHECKMULTISIGVERIFY` in tapscripts
 
   BIP342 disables the two multisig opcodes in tapscript. The fork's
-  `opcodeCheckMultiSig` (`opcode.go`, commit `adf3176`) tests
+  `opcodeCheckMultiSig` (`opcode.go`, commit `b2f0ec5`) tests
   `vm.taprootCtx != nil` first and returns `ErrTapscriptCheckMultisig`;
   `opcodeCheckMultiSigVerify` returns that error unchanged. The Lean rule's
   `checkMultiSig` fails with `tapscriptCheckMultiSig` when the context's

@@ -6,7 +6,7 @@ import Txscript.Engine.Numeric
   # `opcodeCheckSigAdd` in a tapscript returns the Go-order model
 
   `wpOpcodeCheckSigAdd`: with a taproot context and MINIMALDATA off on the data
-  stack, the translated `opcodeCheckSigAdd` (`opcode.go`, commit `adf3176`)
+  stack, the translated `opcodeCheckSigAdd` (`opcode.go`, commit `b2f0ec5`)
   returns nil exactly when the Go-order model `Sig.checkSigAdd ops env s`
   succeeds, and then the data stack and the budget hold the model's new
   values; otherwise a non-nil error (`TapModelPost`). `ops` and `env` are as

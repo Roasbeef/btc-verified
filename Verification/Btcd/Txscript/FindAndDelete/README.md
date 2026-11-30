@@ -1,7 +1,7 @@
 # Signature removal: the Go triples
 
 Perennial triples for the fork's `findanddelete.go` and the
-`OP_CODESEPARATOR` removal in `script.go` (commit `adf3176`), against the Lean
+`OP_CODESEPARATOR` removal in `script.go` (commit `b2f0ec5`), against the Lean
 `findAndDelete` of `BtcLean/Script/Interpreter/FindAndDelete.lean` and
 `Sighash.removeCodeSeparators`. Finding numbers are those of the
 [findings register](../../findings.md).

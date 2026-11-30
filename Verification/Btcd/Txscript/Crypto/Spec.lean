@@ -7,7 +7,7 @@ import BtcLean.Script.Taproot.Tweak
 /-!
   # The fork's cryptographic boundary as Lean functions
 
-  `txscript/internal/scriptcrypto` (btcd fork, commit ebf2341) documents the
+  `txscript/internal/scriptcrypto` (btcd fork, commit c15308e) documents the
   exact accept/reject behaviour of every primitive it exposes. Most of them
   are already Lean definitions in `BtcLean`: `parseSec1`, `parseXOnly`,
   `Schnorr.verify`, `Ecdsa.verify`, `Der.parseLax`, `Taproot.tapTweak`, the
@@ -285,7 +285,7 @@ theorem parseXOnly_isSome_of_verify {pubkey msg sig : List UInt8}
 
 /-- The fork's serialisation of `Q = P + t⋅G` in `taprootOutputKeyFromTweak`:
 `bytes(x(Q))` and whether `y(Q)` is odd. The fork fails at infinity with
-`ErrTapTweakInfinity`, per BIP341 (fork commit `252e175`), so the contracts use
+`ErrTapTweakInfinity`, per BIP341 (fork commit `fa77fb7`), so the contracts use
 only the finite case; the `infinity` value, 32 zero bytes and even, keeps the
 function total. -/
 def outputKeyOfPoint : Point → List UInt8 × Bool

@@ -9,7 +9,7 @@ import Txscript.Engine.CondStack
   # The Engine representation predicate `ownEngine`
 
   This module is the contract every opcode-handler proof codes against. It
-  relates the fork's `Engine` struct (`engine.go:255-339`, commit 51ba396)
+  relates the fork's `Engine` struct (`engine.go:255-339`, commit ebe90b4)
   to the Lean interpreter's fixed `Context` and mutable `ExecState`
   (`BtcLean/Script/Interpreter/{Context,ExecState}.lean`).
 

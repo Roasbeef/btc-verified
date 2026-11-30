@@ -5,7 +5,7 @@ import Perennial.Std.LittleEndian
   # The fork's opcode tables against the Lean tokenizer
 
   The fork's tokenizer looks up each opcode byte in two fixed 256-entry
-  tables of `txscript/opcode.go` at 51ba396:
+  tables of `txscript/opcode.go` at ebe90b4:
 
   * `opcodeArray[b].length` is the opcode's encoded length metadata: `1` for
     an opcode without a payload, `n + 1` for `OP_DATA_n` (`n` from 1 to 75),
@@ -37,7 +37,7 @@ import Perennial.Std.LittleEndian
 namespace Perennial.TxscriptTokenizer
 
 /-- `opcodeArray[b].length` for `b` from 0 to 255, transcribed from the
-fork's `txscript/opcode.go` (51ba396, lines 304-581). -/
+fork's `txscript/opcode.go` (ebe90b4, lines 304-581). -/
 def opcodeLengths : List Int := [
   1, 2, 3, 4, 5, 6, 7, 8,
   9, 10, 11, 12, 13, 14, 15, 16,
@@ -74,7 +74,7 @@ def opcodeLengths : List Int := [
 ]
 
 /-- `successOpcodes[b]` for `b` from 0 to 255, transcribed from the fork's
-`txscript/opcode.go` (51ba396, lines 613-702). -/
+`txscript/opcode.go` (ebe90b4, lines 613-702). -/
 def successOpcodeTable : List Bool := [
   false, false, false, false, false, false, false, false,
   false, false, false, false, false, false, false, false,

@@ -89,7 +89,7 @@ import BtcLean.Script.Sighash.Taproot
 
   ## Previous outputs
 
-  Since fork commit `5e39892` the engine resolves the outputs spent by the
+  Since fork commit `66feeb9` the engine resolves the outputs spent by the
   transaction once, in `NewEngine`, into `vm.prevOuts []*wire.TxOut`, indexed
   by input. Depending on the spend, every entry is resolved
   (`fetchPrevOuts`), or only the entry of the input being verified

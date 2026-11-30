@@ -1,7 +1,7 @@
 # The spend path's cryptographic boundary
 
 Decision D10 routes every cryptographic operation of the fork's Script engine
-through `txscript/internal/scriptcrypto` (btcd fork, commit ebf2341). This
+through `txscript/internal/scriptcrypto` (btcd fork, commit c15308e). This
 directory states what the proofs *assume* about that package, in one place,
 and proves the rest of it. The assumptions are hypotheses, never axioms:
 the fields of `ScriptCryptoContracts` ([Contracts.lean](Contracts.lean)),
@@ -44,7 +44,7 @@ Perennial's proofs of `crypto/sha256` and `crypto/sha1` are not built in the
 shared package directory, so these contracts restate them rather than import
 them.
 
-Until the snapshot at ebf2341 the trusted set also held btcec's two ECDSA
+Until the snapshot at c15308e the trusted set also held btcec's two ECDSA
 signature parsers, the ECDSA verifier with btcec's parsing, and
 `chainhash.DoubleHashH` (whose body the snapshot then omitted). The parsers
 are replaced by the proved `parseDERLax`; `DoubleHashH` is proved below.
@@ -86,11 +86,11 @@ Status on the Lean side, by register number:
 
 * **3, 4 (pre-BIP66 parsing).** Every signature goes through `parseDERLax`,
   a port of Bitcoin Core's `ecdsa_signature_parse_der_lax` (fork commit
-  `da6e196`), proved equal to `Der.parseLax` (`wpParseDERLax`).
+  `06a0fee`), proved equal to `Der.parseLax` (`wpParseDERLax`).
 * **5 (strict DER).** The strict path is the engine's BIP66 check in front of
   the same parser, as in Core.
 * **6 (tweaked key at infinity).** The contracts state the fork's
-  `ErrTapTweakInfinity`, per BIP341 (fork commit `252e175`); the nil-error
+  `ErrTapTweakInfinity`, per BIP341 (fork commit `fa77fb7`); the nil-error
   outcome is exactly `tweakPubKey` succeeding (`tweakOutcome_iff_tweakPubKey`).
 * **7 (low-S normalisation).** Closed: `wpECDSAVerify` returns
   `Ecdsa.verifyEncoded false` without `VerifyNegSInvariant`.

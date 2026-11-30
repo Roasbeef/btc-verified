@@ -1,6 +1,6 @@
 # Taproot commitment verification: the Go triples
 
-Perennial triples for the fork's `taproot_verify.go` (commit `adf3176`), the
+Perennial triples for the fork's `taproot_verify.go` (commit `b2f0ec5`), the
 script-path commitment check of BIP341, and for the key-path verifier's
 `Verify` in `sigvalidate.go`. Each is stated against the Lean rule of
 `BtcLean/Script/Taproot/` (`tapLeafHash`, `tapBranchHash`,
@@ -70,7 +70,7 @@ Checked claims:
 `33`, `32` and `4129`; a `TapscriptLeafVersion` value is a byte; and the two
 `scriptcrypto` tweak errors are two different pointers of one type. The
 snapshot translates the constants and the type from `taproot.go` (fork commit
-`aa707e2`), so `ContractsProved.lean` proves those fields
+`9c0c0db`), so `ContractsProved.lean` proves those fields
 (`controlBlockBaseSize_eq`, `controlBlockNodeSize_eq`,
 `controlBlockMaxSize_eq`, `val_tapscriptLeafVersion`) and
 `TaprootVerifyContracts.ofSnapshot` builds the structure from `bytes.Compare`

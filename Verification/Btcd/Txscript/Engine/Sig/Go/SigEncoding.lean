@@ -6,7 +6,7 @@ import Txscript.Tokenizer.State
   # `checkSignatureEncoding`: Go against its transcription
 
   The fork's `Engine.checkSignatureEncoding(sig)` (`engine.go`, commit
-  `adf3176`) returns the error the transcription `Sig.checkSignatureEncoding`
+  `b2f0ec5`) returns the error the transcription `Sig.checkSignatureEncoding`
   gives, in the sense of `ScriptErrRel`. The signature is owned read-only (the
   engine passes a subslice of a stack item); the LOW_S branch hands a further
   subslice to `isHighS`, whose triple (`wpIsHighS`) needs the package variable

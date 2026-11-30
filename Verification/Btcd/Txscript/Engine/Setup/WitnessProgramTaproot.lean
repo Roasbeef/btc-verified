@@ -4,7 +4,7 @@ import Txscript.Taproot.Commitment
 /-!
   # `verifyWitnessProgram` on Taproot programs
 
-  An unwrapped 32-byte version 1 program (`engine.go`, fork commit `b544d11`):
+  An unwrapped 32-byte version 1 program (`engine.go`, fork commit `47c2e87`):
   with the TAPROOT flag off the method returns `nil`; otherwise an empty
   witness is rejected, the taproot context is allocated with the budget
   `50 + int32(witness.SerializeSize())`, and an annex

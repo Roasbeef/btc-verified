@@ -4,7 +4,7 @@ import BtcLean.Script.Spend.WitnessProgram
   # What `verifyWitnessProgram` leaves the engine with
 
   `WitnessOutcome` names the outcomes of the fork's
-  `Engine.verifyWitnessProgram` (`engine.go`, fork commit `b544d11`), in the
+  `Engine.verifyWitnessProgram` (`engine.go`, fork commit `47c2e87`), in the
   Lean rule's vocabulary, so that the Go triple
   (`WitnessProgram.lean`) and its link to the rule's `verifyWitnessProgram`
   (`WitnessProgramModel.lean`) share one statement:

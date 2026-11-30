@@ -5,7 +5,7 @@ import BtcLean.Script.Taproot.ScriptPath
 /-!
   # What the Taproot commitment triples assume
 
-  The fork's `taproot_verify.go` (commit `adf3176`) computes the BIP341
+  The fork's `taproot_verify.go` (commit `b2f0ec5`) computes the BIP341
   script-path commitment from raw bytes. Its bodies are in the snapshot; what
   they reach and the snapshot leaves undetermined is stated here, as fields
   of one hypothesis structure `TaprootVerifyContracts`, taken by every
@@ -21,7 +21,7 @@ import BtcLean.Script.Taproot.ScriptPath
     `ControlBlockNodeSize` and `ControlBlockMaxSize` are declared in
     `taproot.go`; the structure states the untyped integer constants `33`,
     `32` and `4129` they denote (`33 + 32 * 128`). The snapshot translates
-    them from fork commit `aa707e2` on, and `ContractsProved.lean` proves
+    them from fork commit `9c0c0db` on, and `ContractsProved.lean` proves
     the three fields.
   * **`TapscriptLeafVersion`.** The named type (`uint8` underneath) is also
     declared in `taproot.go`, and the translated bodies pass its values where

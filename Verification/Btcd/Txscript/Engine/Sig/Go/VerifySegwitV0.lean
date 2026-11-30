@@ -5,7 +5,7 @@ import Txscript.Sighash.NewTxSigHashes
   # `Verify` of the witness v0 ECDSA verifier
 
   The call chain of `sigVerifier.Verify()` on a verifier of kind
-  `sigVerifierSegwitV0` (`2`, `sigvalidate.go`, commit `adf3176`):
+  `sigVerifierSegwitV0` (`2`, `sigvalidate.go`, commit `b2f0ec5`):
 
   * `baseSigVerifier.verifySegwitV0()` takes the hash cache `vm.hashCache`
     when it is set and builds one with `newTxSigHashes(&vm.tx, vm.prevOuts)`

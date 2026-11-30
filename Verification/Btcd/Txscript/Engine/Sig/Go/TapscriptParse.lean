@@ -5,7 +5,7 @@ import Txscript.Engine.Sig.Verifier
   # `parseTaprootSigAndPubKey`: Go against its transcription
 
   `parseTaprootSigAndPubKey(pkBytes, rawSig)` (`sigvalidate.go`, commit
-  `adf3176`) returns the 64-byte signature and the hash type, or the first
+  `b2f0ec5`) returns the 64-byte signature and the hash type, or the first
   failing check's error, as the transcription `Sig.parseTaprootSigAndPubKey`
   does, for every `SigOps` whose two Schnorr parse fields are the contracts'
   (`parseXOnly` success, `schnorrSigParses`). On success the returned slice

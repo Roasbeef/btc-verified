@@ -7,7 +7,7 @@ import Txscript.Engine.Sig.ParsedSigInfo
   ## The Go-order model
 
   `checkMultiSig ops env s` is `opcodeCheckMultiSig` (`txscript/opcode.go`,
-  fork revision `adf3176`) statement by statement:
+  fork revision `b2f0ec5`) statement by statement:
 
   1. fail in tapscript (`ErrTapscriptCheckMultisig`);
   2. `PopInt` the key count, clamp it with `Int32()`, fail outside

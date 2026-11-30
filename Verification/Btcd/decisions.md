@@ -114,10 +114,10 @@ revision has no model for 13 of the 28 imported packages. Ten refactors close
 that gap; each carries an equivalence test and keeps the replay of Core's
 `script_tests.json` green. All ten are done and pushed, with two conformance
 fixes ([D14](#d14--align-the-fork-with-the-bips-where-the-library-differs)):
-twelve commits ending at `51ba396`, and Goose still translates the package
+twelve commits ending at `ebe90b4`, and Goose still translates the package
 with zero errors. Update, November 30: the fork is now seventeen commits
-ending at `adf3176`; the later five follow BIP341, Bitcoin Core's lax DER
-parser and Core's `FindAndDelete`, and change the Go slice bounds to `int`. Update, November 30: the snapshot is now of `b544d11`, eighteen commits; the added commit makes the fork's `NewEngine` build the sighash cache when none is supplied. Update, November 30: the snapshot is now of `aa707e2`, twenty commits; the added two build the canonical push and the P2PKH template of the spend path directly and recognise witness programs byte by byte, so the `standard.go` and `taproot.go` declarations the spend path calls are translated with their bodies. Update, November 30: the snapshot is now of `8d0f154`, twenty-one commits; the added commit writes `LockTimeThreshold` as the integer `500000000`, tests the null outpoint's hash with `bytes.Equal` and converts `Depth()` to `int` in `getStack`, so the constant, the hash test and `getStack` are proved from the translation. D3 stays in the register as the record of the
+ending at `b2f0ec5`; the later five follow BIP341, Bitcoin Core's lax DER
+parser and Core's `FindAndDelete`, and change the Go slice bounds to `int`. Update, November 30: the snapshot is now of `47c2e87`, eighteen commits; the added commit makes the fork's `NewEngine` build the sighash cache when none is supplied. Update, November 30: the snapshot is now of `9c0c0db`, twenty commits; the added two build the canonical push and the P2PKH template of the spend path directly and recognise witness programs byte by byte, so the `standard.go` and `taproot.go` declarations the spend path calls are translated with their bodies. Update, November 30: the snapshot is now of `730d3af`, twenty-one commits; the added commit writes `LockTimeThreshold` as the integer `500000000`, tests the null outpoint's hash with `bytes.Equal` and converts `Depth()` to `int` in `getStack`, so the constant, the hash test and `getStack` are proved from the translation. D3 stays in the register as the record of the
 earlier choice. Consequence: results about the fork are not results about the
 release until the changes are upstreamed or the equivalence is proved. Revisit
 if a refactor cannot be kept behaviour-preserving. [Fork route](ScriptVM/README.md#the-fork-route)
@@ -131,7 +131,7 @@ proof assumes each returns what its Lean specification says. This keeps the
 engine proof from descending into field arithmetic. Discharging the
 assumption is [issue #5](https://github.com/Roasbeef/btclean/issues/5).
 The boundary is now concrete: ten function bodies (eight since the snapshot
-at `adf3176`, where the signature parser is translated and proved) of the translated
+at `b2f0ec5`, where the signature parser is translated and proved) of the translated
 spend path are absent because they call btcec, secp256k1 or ripemd160, and a
 proof takes a contract for each as a hypothesis. Where writing the contracts
 for the Schnorr and Taproot functions showed the library and the BIPs to
@@ -194,8 +194,8 @@ reading of BIP340 and BIP341, checks the library functions against those
 specifications. Where a library function and the specification differ, the
 fork follows the specification, so the theorem that the fork equals the Lean
 rule can be stated without exceptions instead of carrying a model of the
-library's behaviour. Two commits do this: `b981380`, range check on Schnorr
-`s` at the boundary, per BIP340; and `51ba396`, TapTweak range check at the
+library's behaviour. Two commits do this: `ef77b52`, range check on Schnorr
+`s` at the boundary, per BIP340; and `ebe90b4`, TapTweak range check at the
 boundary, per BIP341. Behaviour is aligned with the specification; see the
 fork commits. The exported Taproot helpers off the engine path are tracked in
 [issue #9](https://github.com/Roasbeef/btclean/issues/9). Consequence:

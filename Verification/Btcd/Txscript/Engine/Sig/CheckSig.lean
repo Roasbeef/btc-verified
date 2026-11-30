@@ -6,7 +6,7 @@ import Txscript.Engine.Sig.Link
   ## The Go-order model
 
   `checkSig ops env s` is `opcodeCheckSig` (`txscript/opcode.go`, fork commit
-  `adf3176`) statement by statement:
+  `b2f0ec5`) statement by statement:
 
   1. pop the public key, then the signature (`PopByteArray` twice);
   2. outside tapscript, an empty signature: `checkPubKeyEncoding` (policy),

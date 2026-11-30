@@ -6,7 +6,7 @@ import Txscript.Engine.Sig.Link
   ## The Go-order model
 
   `checkSigAdd ops env s` is `opcodeCheckSigAdd` (`txscript/opcode.go`, fork
-  revision `adf3176`) statement by statement:
+  revision `b2f0ec5`) statement by statement:
 
   1. outside tapscript (no taproot context) fail with `ErrReservedOpcode`;
   2. pop the public key, `PopInt` the accumulator, pop the signature;

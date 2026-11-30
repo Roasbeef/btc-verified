@@ -567,8 +567,8 @@ against external vectors. All 19 official BIP340 vectors pass for Schnorr
 verification. All 500 rows of Bitcoin Core's `sighash.json` and every worked
 BIP143 example agree with the legacy and BIP143 sighash definitions. The
 interpreter core, ECDSA with strict and lax DER and BIP341 are in progress and
-have no results yet. Fork refactors 1 to 4 are pushed (`5400f8d`, `361fa54`,
-`ccb51f1`, `2f9b9f6`); 5 to 10 are in progress.
+have no results yet. Fork refactors 1 to 4 are pushed (`4280bd2`, `7b28b5b`,
+`f1ee5a7`, `42b28e3`); 5 to 10 are in progress.
 
 The strategy changed: write the independent `ScriptCheck` first, move the
 primary btcd claim to Go source of the fork, and treat the binary proofs as
@@ -596,7 +596,7 @@ merge, `lake build` (1,494 jobs, with the axiom audit), `lake exe module-audit`
 (66 types, no violations) and `lake test` passed on Lean 4.34.1.
 
 **Fork corpus.** The fork's ten refactors and two specification alignments
-are twelve commits ending at `51ba396`. A verdict corpus test records the exact verdict of all
+are twelve commits ending at `ebe90b4`. A verdict corpus test records the exact verdict of all
 6,735 spends in `script_tests.json`, `tx_valid.json`, `tx_invalid.json` and the
 Taproot reference tests, against a golden file generated from untouched
 v0.26.0. Every commit matches it, and txscript's own tests stayed green at each
@@ -605,8 +605,8 @@ step. Goose still translates the package with zero errors.
 **Specification alignment at the boundary.** Exact accept and reject
 contracts for the crypto boundary were tested against an independent reading
 of BIP340 and BIP341. Where the library and the specification differed, the
-fork follows the specification: `b981380`, range check on Schnorr `s` at the
-boundary, per BIP340; `51ba396`, TapTweak range check at the boundary, per
+fork follows the specification: `ef77b52`, range check on Schnorr `s` at the
+boundary, per BIP340; `ebe90b4`, TapTweak range check at the boundary, per
 BIP341. Behaviour is aligned with the specification; see the fork commits. The
 decision is
 [D14](decisions.md#d14--align-the-fork-with-the-bips-where-the-library-differs).
@@ -617,7 +617,7 @@ decision is
 The Perennial subset of `lake build GoProof` took 1,503 jobs in about 9.3
 minutes on 4 cores, with about 4.2 GB peak memory.
 
-**Snapshot.** The Goose snapshot of the spend path at `51ba396` has about 25.3K
+**Snapshot.** The Goose snapshot of the spend path at `ebe90b4` has about 25.3K
 lines, 235 txscript function bodies and 18 modules. The generator drops 40
 declarations (`TxscriptGoose/Dropped.txt`). Goose rejected nothing. Ten
 boundary function bodies are absent because they call btcec, secp256k1 or
@@ -633,7 +633,7 @@ build was run in the documentation change that wrote it; the build and axiom
 status of each module is whatever its own commit recorded.
 
 **Snapshot.** `Verification/Btcd/TxscriptGoose/` is the Goose translation of
-the fork at `adf3176`: about 26.3K lines, 238 txscript function bodies, 19
+the fork at `b2f0ec5`: about 26.3K lines, 238 txscript function bodies, 19
 modules, 38 declarations dropped (`Dropped.txt`, 40 lines). Eight boundary
 function bodies are absent (`Ripemd160`, `ECDSAPubKeyParses`,
 `ECDSAVerifyRS`, `SchnorrPubKeyParse`, `SchnorrSignatureParse`,
@@ -671,7 +671,7 @@ the one leaf contract `ECDSAVerifyRSContract`. The hypotheses
 `SliceInt32Semantics`, `SliceInt32LowSemantics`, `VerifyNegSInvariant` and
 `DoubleHashHContract` no longer exist; `OP_HASH256` goes through the
 translated `chainhash.DoubleHashH` (`wpDoubleHashH`). The fork follows Core's
-lax DER parser (`da6e196`) and Core's `FindAndDelete` (`adf3176`).
+lax DER parser (`06a0fee`) and Core's `FindAndDelete` (`b2f0ec5`).
 
 **Later landings.** The `FindAndDelete/` triples: `wpPushEncoding`,
 `wpScriptOpEnd`, `wpFindAndDelete`, `wpRemoveSignature` and
@@ -703,15 +703,15 @@ the documentation change; the statements are in the tree, and each directory's
 (64 of the 69 handlers with a `HandlerRefines` or `HandlerRefinesOn` theorem)
 was not recounted.
 
-**Fork commits.** `b544d11`: `NewEngine` builds the sighash cache when none is
-supplied. `4b87887`: the spend path builds the canonical push of a nested
-witness program and the P2PKH template directly. `aa707e2`: witness programs
+**Fork commits.** `47c2e87`: `NewEngine` builds the sighash cache when none is
+supplied. `a7338a8`: the spend path builds the canonical push of a nested
+witness program and the P2PKH template directly. `9c0c0db`: witness programs
 are recognised byte by byte. With the last two, the `standard.go` and
 `taproot.go` declarations the spend path calls are translated with their
 bodies.
 
-**Snapshot.** The Goose snapshot was regenerated at `b544d11` and again at
-`aa707e2`: about 26.8K lines, 251 txscript function bodies and 20 modules, with
+**Snapshot.** The Goose snapshot was regenerated at `47c2e87` and again at
+`9c0c0db`: about 26.8K lines, 251 txscript function bodies and 20 modules, with
 38 declarations dropped and listed in `TxscriptGoose/Dropped.txt`. Goose
 rejected nothing. The `standard.go` contracts and the control-block constants
 and leaf-version byte of `taproot.go` are proved from the translated bodies
@@ -788,14 +788,14 @@ bounds, the recorded-program condition), MINIMALDATA on in the loop, and the
 binary rung. [Issue #10](https://github.com/Roasbeef/btclean/issues/10) ·
 [Issue #7](https://github.com/Roasbeef/btclean/issues/7)
 
-## 2026-11-30 — Four assumptions proved at `8d0f154`
+## 2026-11-30 — Four assumptions proved at `730d3af`
 
-**Fork commit.** `8d0f154` writes `LockTimeThreshold` as the integer
+**Fork commit.** `730d3af` writes `LockTimeThreshold` as the integer
 `500000000`, tests the null outpoint's hash in `newTxSigHashes` with
 `bytes.Equal(outpoint.Hash[:], zeroHash[:])`, and converts `Depth()` to `int`
 before `make` in `getStack`.
 
-**Snapshot.** Regenerated at `8d0f154`: about 26.9K lines, 251 txscript
+**Snapshot.** Regenerated at `730d3af`: about 26.9K lines, 251 txscript
 function bodies and 20 modules, 38 declarations dropped. The generator now
 also translates `LockTimeThreshold` (`consensus.go`) and the body of
 `wire.VarIntSerializeSize`.

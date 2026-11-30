@@ -4,7 +4,7 @@ import Txscript.Crypto.HighS
 /-!
   # `ScalarInRange` is the 32-byte range check `[1, n - 1]`
 
-  The fork's `ScalarInRange(b)` (`ecdsalax.go`, commit da6e196) returns false
+  The fork's `ScalarInRange(b)` (`ecdsalax.go`, commit 06a0fee) returns false
   unless `ScalarBelowOrder(b)` holds (32 bytes, below `n`), then scans `b` for
   a nonzero byte: the first one returns true, and a scan that finds none
   returns false. It is the range check Core's `secp256k1_ecdsa_verify`

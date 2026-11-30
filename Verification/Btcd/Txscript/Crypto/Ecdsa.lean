@@ -3,7 +3,7 @@ import Txscript.Crypto.LaxDer
 /-!
   # `ECDSASignatureParses` and `ECDSAVerify`
 
-  Since fork commit `da6e196` both ECDSA entry points of the spend path are
+  Since fork commit `06a0fee` both ECDSA entry points of the spend path are
   plain Go over the proved parser `parseDERLax` (`LaxDer.lean`):
 
   * `ECDSASignatureParses(sig)` is `p.parsed && ScalarInRange(p.r[:]) &&

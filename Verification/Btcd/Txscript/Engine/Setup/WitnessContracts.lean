@@ -12,7 +12,7 @@ import Txscript.Engine.Compare
   `axiom`; every theorem that uses one takes it as a hypothesis.
 
   The snapshot now translates the `standard.go` helpers (from fork commit
-  `aa707e2`), and `WitnessContractsProved.lean` proves every contract below
+  `9c0c0db`), and `WitnessContractsProved.lean` proves every contract below
   except `ScriptBuilderContract` from the translated bodies. The script
   builder is not translated; `NewEngine` builds its canonical push with
   `canonicalDataPushScript` instead (`CanonicalPush.lean`).

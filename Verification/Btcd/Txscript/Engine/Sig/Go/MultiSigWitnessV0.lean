@@ -6,7 +6,7 @@ import Txscript.Engine.Sig.Go.VerifySegwitV0
 
   `wpOpcodeCheckMultiSigWitnessV0`: with a version 0 witness program and no
   taproot context, under `PolicyOff`, the translated `opcodeCheckMultiSig`
-  (`opcode.go`, commit `adf3176`) on a data stack holding `s.stack` and an
+  (`opcode.go`, commit `b2f0ec5`) on a data stack holding `s.stack` and an
   operation count `s.opCount` returns nil exactly when the Go-order model
   `Sig.checkMultiSig ops (witnessV0Env m v) s` succeeds, and then the data
   stack and `numOps` hold the model's (`MultiSigPost`); otherwise a non-nil

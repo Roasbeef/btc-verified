@@ -3,7 +3,7 @@ import Txscript.Engine.Sig.Go.TapscriptVerify
 /-!
   # `taprootSigVerifier.Verify` checks a BIP341 key-path signature
 
-  The key-path verifier's `Verify()` (`sigvalidate.go`, commit `adf3176`)
+  The key-path verifier's `Verify()` (`sigvalidate.go`, commit `b2f0ec5`)
   builds the option list `WithAnnex(annex)` when the verifier holds an annex
   (none otherwise), computes `calcTaprootSignatureHashRaw` from the
   verifier's cache, hash type, transaction, index and previous outputs

@@ -5,7 +5,7 @@ import Txscript.Engine.Setup.WitnessContracts
   # The Taproot key path: `verifyTaprootKeySpend`
 
   `verifyTaprootKeySpend(witnessProgram, rawSig, tx, idx, prevOuts,
-  hashCache, sigCache)` (`taproot_verify.go`, fork commit `b544d11`) reads
+  hashCache, sigCache)` (`taproot_verify.go`, fork commit `47c2e87`) reads
   the annex of input `idx`'s witness (`isAnnexedWitness`, `extractAnnex`),
   builds the key-path verifier with `newTaprootSigVerifier` from the program
   as key, and returns `nil` exactly when its `Verify()` reports a valid

@@ -7,7 +7,7 @@ import Txscript.Engine.Sig.VerifyResult
   # The signature verifiers
 
   The fork's concrete verifier `sigVerifier` (`txscript/sigvalidate.go`,
-  commit `adf3176`): a kind and the fields that kind uses. `SigVerifier` has
+  commit `b2f0ec5`): a kind and the fields that kind uses. `SigVerifier` has
   one constructor per kind, carrying exactly those fields:
 
   * `base`: ECDSA over the legacy sighash, after removing the signature from

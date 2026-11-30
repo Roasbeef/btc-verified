@@ -6,7 +6,7 @@ import Txscript.Crypto.Spec
   # The trusted contracts of the spend path's cryptography
 
   Decision D10 routes all spend-path cryptography through the fork's package
-  `txscript/internal/scriptcrypto` (commit ebf2341). Eight of its functions
+  `txscript/internal/scriptcrypto` (commit c15308e). Eight of its functions
   call btcec, secp256k1 or ripemd160, which have no Lean model, and the
   snapshot keeps their names but not their bodies. A proof can only *assume* what they
   do: each is given here a contract, a Texan triple about the function value
@@ -52,7 +52,7 @@ import Txscript.Crypto.Spec
   (`Verification/Btcd/findings.md`) by number; the contracts follow the Go,
   and `Spec.lean` proves where the two meet.
 
-  Since fork commit `da6e196` the ECDSA path has two trusted leaves only, the
+  Since fork commit `06a0fee` the ECDSA path has two trusted leaves only, the
   key parse and `ECDSAVerifyRS` on range-checked `(r, s)`; the signature
   parser, the range checks and the low-S normalisation are plain Go with
   bodies in the snapshot, proved in `LaxDer.lean`, `ScalarRange.lean`,
@@ -253,7 +253,7 @@ def SchnorrPubKeyParseContract : Prop :=
 Cross-check. Go doc: nil exactly when `len = 64`, `int(sig[0:32]) < p`,
 `int(sig[32:64]) < n`; else the first failure's error (length, `r ≥ p`, then
 `errSchnorrSTooBig`). The fork makes the BIP340 range check on `s` itself,
-through `ScalarBelowOrder` (fork commit `b981380`). The fork's tests
+through `ScalarBelowOrder` (fork commit `ef77b52`). The fork's tests
 (`TestSchnorr`, `TestSchnorrRejectsHighS`) check `s = n - 1` passes and
 `s ≥ n` fails. Lean: the same three checks inside `Schnorr.verify` (BIP340
 steps 2–3), packaged as `schnorrSigParses` (`schnorrSigParses_of_verify`).
@@ -334,11 +334,11 @@ key; otherwise, with `t = int(tapTweak key root)`, zeros and
 read from their addresses, so the engine's `err == scriptcrypto.…`
 comparisons see the same values.
 
-Cross-check. Go doc (commit ebf2341): exactly this ("if Q is the point at
+Cross-check. Go doc (commit c15308e): exactly this ("if Q is the point at
 infinity it returns ErrTapTweakInfinity (BIP 341: fail)"). The parse error is
 btcec's (a `fmt.Errorf` pointer or a `secp256k1.Error` value), never one of
 the two `errors.New` pointers. The fork's tests `TestTaprootTweakRange` and
-the infinity test of `252e175` (constructed key `d`, tweak `n - d`) check
+the infinity test of `fa77fb7` (constructed key `d`, tweak `n - d`) check
 the two failures. Lean rule: `Taproot.tweakPubKey`, which agrees on every
 input: it returns `some` exactly in the nil-error case, with the same key
 and parity (`tweakPubKey_eq_some_iff`; finding 6). -/

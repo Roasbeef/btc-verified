@@ -5,7 +5,7 @@ import Txscript.Engine.Sig.Go.Struct
   # The ECDSA verifier constructors
 
   `newBaseSigVerifier` and `newBaseSegwitSigVerifier` (`sigvalidate.go`,
-  commit `adf3176`) call `parseBaseSigVerifier`, which calls
+  commit `b2f0ec5`) call `parseBaseSigVerifier`, which calls
   `parseBaseSigAndPubkey` and then `vm.subScript()`, and wrap the result in a
   `sigVerifier` of kind `sigVerifierBase` (`1`) or `sigVerifierSegwitV0`
   (`2`). On a non-empty signature each returns, on success, a verifier whose

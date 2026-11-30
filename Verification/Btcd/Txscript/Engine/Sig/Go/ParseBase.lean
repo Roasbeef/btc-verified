@@ -7,7 +7,7 @@ import Txscript.Crypto.Ecdsa
   # `parseBaseSigAndPubkey`: Go against its transcription
 
   `parseBaseSigAndPubkey(pkBytes, fullSigBytes, vm)` (`sigvalidate.go`, commit
-  `adf3176`) on a non-empty signature returns the hash type (the last byte,
+  `b2f0ec5`) on a non-empty signature returns the hash type (the last byte,
   widened) or the first failing check's error, as the transcription
   `Sig.parseBaseSigAndPubkey` does, for any `SigOps` whose two parse fields are
   the contracts' (`parseSec1` success, the lax DER parse with both values
