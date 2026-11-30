@@ -863,11 +863,20 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
         split <;> split <;> decide
       simp only [EngineMode.sigVersion, F, md, ne_eq, not_true_eq_false, ite_false]
       rw [ite_eq_right (fun h => hne h.2)]
+    have hne1 : firstScript inp.scriptSig.code.val (toU8 pkBytes) ≠ [] := by
+      unfold firstScript
+      split
+      · rename_i hs
+        intro h
+        apply hboth
+        refine ⟨hs, ?_⟩
+        simpa [TxscriptCrypto.toU8] using h
+      · assumption
     have hframe : NewEngineFrame flags inp.scriptSig.code.val pkBytes
         (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) sigCache hashCache idx amount lookup
         tx inp F := by
       refine ⟨rfl, rfl, ?_, rfl, ?_, rfl, rfl, rfl, ?_, rfl, rfl, ?_, ?_, rfl, rfl, rfl,
-        hok0, hok1, ?_, ?_⟩
+        hok0, hok1, ?_, ?_, hfbsEq, hne1⟩
       · change (hasFlagBit flags (W32 1) && _) = _
         rw [hfb]
       rotate_left 4

@@ -96,6 +96,10 @@ structure NewEngineFrame [GooseExts] (word : w32) (sig : List UInt8) (pkBytes : 
   built : hasFlagBit word flagWitness = true →
     buildOutcome F.mode.bip16 sig (toU8 pkBytes) hasWitness =
       .ok (recordedProgram word sig (toU8 pkBytes) hasWitness)
+  /-- The signature view's script bytes are the first script's. -/
+  scriptBytes : F.extra.sig.scriptBytes = ofU8 (firstScript sig (toU8 pkBytes))
+  /-- The first script is not empty. -/
+  nonempty : firstScript sig (toU8 pkBytes) ≠ []
 
 end Setup
 end TxscriptEngine

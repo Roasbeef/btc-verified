@@ -1,15 +1,16 @@
-import Txscript.Engine.Loop.ExecStepEnd
+import Txscript.Engine.Loop.ExecTop
 import Lean
 
 /-!
-  # Axiom audit for the script sequence and the end of a script
+  # Axiom audit for the script sequence, `Step`, `execute` and the top theorem
 
   Checks the transitive axiom dependencies of every theorem of the `Exec*`
   modules of this directory against the repository's allowlist: `propext`,
   `Classical.choice`, `Quot.sound`, plus the natively checked `bv_decide`
   certificates that the repository's `Codec` laws record. The callee
-  contracts (`Setup.GetStackContract`, the tokenizer width specs) and the
-  dispatch refinement are hypotheses of the theorems, never axioms.
+  contracts (`Setup.GetStackContract`, the tokenizer width specs, the
+  handler table, the fields of `ExecHyps`) are hypotheses of the theorems,
+  never axioms.
 -/
 
 open Lean Elab Command in
@@ -52,7 +53,48 @@ run_cmd do
       ``Perennial.TxscriptEngine.Exec.between_pk_bip16,
       ``Perennial.TxscriptEngine.Exec.ownTokenizer_whole,
       ``Perennial.TxscriptEngine.Exec.cont_error,
-      ``Perennial.TxscriptEngine.Exec.refines_step_end] do
+      ``Perennial.TxscriptEngine.Exec.refines_step_end,
+      ``Perennial.TxscriptEngine.Exec.applyShuffle_pos,
+      ``Perennial.TxscriptEngine.Exec.verifyTop_pos,
+      ``Perennial.TxscriptEngine.Exec.unary_pos,
+      ``Perennial.TxscriptEngine.Exec.binary_pos,
+      ``Perennial.TxscriptEngine.Exec.within_pos,
+      ``Perennial.TxscriptEngine.Exec.pickOrRoll_pos,
+      ``Perennial.TxscriptEngine.Exec.equal_pos,
+      ``Perennial.TxscriptEngine.Exec.hashTop_pos,
+      ``Perennial.TxscriptEngine.Exec.conditional_pos,
+      ``Perennial.TxscriptEngine.Exec.checkSignature_pos,
+      ``Perennial.TxscriptEngine.Exec.checkSig_pos,
+      ``Perennial.TxscriptEngine.Exec.checkSigAdd_pos,
+      ``Perennial.TxscriptEngine.Exec.checkMultiSig_pos,
+      ``Perennial.TxscriptEngine.Exec.checkLockTimeVerify_pos,
+      ``Perennial.TxscriptEngine.Exec.checkSequenceVerify_pos,
+      ``Perennial.TxscriptEngine.Exec.execute_pos,
+      ``Perennial.TxscriptEngine.Exec.dispatch_opcodePosition,
+      ``Perennial.TxscriptEngine.Exec.step_opcodePosition,
+      ``Perennial.TxscriptEngine.Exec.lastData_of_zero,
+      ``Perennial.TxscriptEngine.Exec.ite_intro,
+      ``Perennial.TxscriptEngine.Exec.failed_next,
+      ``Perennial.TxscriptEngine.Exec.offset_position_next,
+      ``Perennial.TxscriptEngine.Exec.remTok_next,
+      ``Perennial.TxscriptEngine.Exec.StageRel.retok,
+      ``Perennial.TxscriptEngine.Exec.scriptIdx_nonneg,
+      ``Perennial.TxscriptEngine.Exec.execCover_loop,
+      ``Perennial.TxscriptEngine.Exec.pos_next_loop,
+      ``Perennial.TxscriptEngine.Exec.posSmall_loop,
+      ``Perennial.TxscriptEngine.Exec.loopFacts_step,
+      ``Perennial.TxscriptEngine.Exec.dispatchCover_legacy,
+      ``Perennial.TxscriptEngine.Exec.refines_step_mid,
+      ``Perennial.TxscriptEngine.Exec.next_of_loop,
+      ``Perennial.TxscriptEngine.Exec.refines_step_loop,
+      ``Perennial.TxscriptEngine.Exec.wpExecuteLoop,
+      ``Perennial.TxscriptEngine.Exec.wpExecute,
+      ``Perennial.TxscriptEngine.Exec.newEngineContext_eq,
+      ``Perennial.TxscriptEngine.Exec.loopFacts_initial,
+      ``Perennial.TxscriptEngine.Exec.ownReady_of_started,
+      ``Perennial.TxscriptEngine.Exec.verdict_iff,
+      ``Perennial.TxscriptEngine.Exec.newEngine_execute,
+      ``Perennial.TxscriptEngine.Exec.newEngine_execute_scriptCheck] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax =>
       !allowed.contains ax && !(ax.toString.splitOn "_native.bv_decide.ax").length > 1
