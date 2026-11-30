@@ -8,9 +8,10 @@ import Txscript.Sighash.LegacyBody
   the `SIGHASH_SINGLE` case without an output at the index, returning the
   constant `01 00 … 00` (`Sighash.one`), as the Lean `Sighash.legacy` does.
   Otherwise it removes `OP_CODESEPARATOR` from the script code with
-  `removeOpcodeRaw`, which another proof covers; this file states that call as
-  the named hypothesis `RemoveOpcodeRawCodeSepContract`, against the Lean
-  `removeCodeSeparators`, for scripts that tokenize to their end.
+  `removeOpcodeRaw`; this file states that call as the named hypothesis
+  `RemoveOpcodeRawCodeSepContract`, against the Lean `removeCodeSeparators`,
+  for scripts that tokenize to their end, and `LegacyHash.lean` proves it from
+  the translated function.
 
   Checked claims:
   * `wpCalcSignatureHashSingleNoOutput`: for `SIGHASH_SINGLE` and a
@@ -42,16 +43,17 @@ variable [wire.v2.TxIn.TypeAssumptions] [wire.v2.TxOut.TypeAssumptions]
 variable [wire.v2.MsgTx.TypeAssumptions]
 variable [txscript.v2.SigHashType.TypeAssumptions]
 
-/-- `removeOpcodeRaw(script, OP_CODESEPARATOR)` on a read-only script that
-tokenizes to its end returns a read-only slice holding the script with every
-`OP_CODESEPARATOR` token removed (`removeCodeSeparators`). Go
-(`script.go`): it walks the script with the tokenizer, copying every token
-whose opcode differs from the one removed, and returns the script itself
-when nothing was removed. A named hypothesis: the function is proved
-elsewhere. -/
-def RemoveOpcodeRawCodeSepContract : Prop :=
-  ∀ (s : GoSlice) (code : List w8), parsesFully (toU8 code) = true →
-    {{ (s ↦*□ code : IProp GF) }}
+/-- `removeOpcodeRaw(script, OP_CODESEPARATOR)`, given the resource `P`, on a
+read-only script shorter than `2 ^ 31` bytes that tokenizes to its end returns
+a read-only slice holding the script with every `OP_CODESEPARATOR` token
+removed (`removeCodeSeparators`). Go (`script.go`): it walks the script with
+the tokenizer, copying every token whose opcode differs from the one removed,
+and returns the script itself when nothing was removed. A named hypothesis
+here; `removeOpcodeRawCodeSepContract` (`LegacyHash.lean`) proves it from the
+translated function with `P` the opcode table. -/
+def RemoveOpcodeRawCodeSepContract (P : IProp GF) : Prop :=
+  ∀ (s : GoSlice) (code : List w8), parsesFully (toU8 code) = true → code.length < 2 ^ 31 →
+    {{ P ∗ (s ↦*□ code : IProp GF) }}
       (App (App (Val #(functions txscript.v2.removeOpcodeRaw [])) (Val #s)) (Val #(W8 0xab)))
     {{ (r : GoSlice), RET #r; r ↦*□ ofU8 (Script.Sighash.removeCodeSeparators (toU8 code)) }}
 

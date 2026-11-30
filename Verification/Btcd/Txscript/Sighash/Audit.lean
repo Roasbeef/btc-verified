@@ -4,6 +4,7 @@ import Txscript.Sighash.NewTxSigHashes
 import Txscript.Sighash.TaprootOpts
 import Txscript.Sighash.TaprootSighash
 import Txscript.Sighash.LegacySighash
+import Txscript.Sighash.LegacyHash
 import Lean
 
 /-!
@@ -13,9 +14,11 @@ import Lean
   against the repository's allowlist: `propext`, `Classical.choice`,
   `Quot.sound`, plus the natively checked `bv_decide` certificates that the
   repository's own codec proofs record (`AGENTS.md`). The trusted contracts
-  (`SighashContracts`, `ScriptCryptoContracts`) and the semantic hypothesis
-  `HashEqualsSemantics` and `RemoveOpcodeRawCodeSepContract` are parameters of
-  the theorems that use them, never axioms.
+  (`SighashContracts`, `ScriptCryptoContracts`), the semantic hypothesis
+  `HashEqualsSemantics`, the tokenizer's `LittleEndian` specs and
+  `RemoveOpcodeRawCodeSepContract` are parameters of the theorems that use
+  them, never axioms; `wpCalcSignatureHash` discharges the last from
+  `wpRemoveOpcodeRaw` (`removeOpcodeRawCodeSepContract`).
 -/
 
 open Lean Elab Command in
@@ -71,7 +74,21 @@ run_cmd do
       ``Perennial.TxscriptSighash.serializeScriptCode_removeCodeSeparators,
       ``Perennial.TxscriptSighash.encode_txIn,
       ``Perennial.TxscriptSighash.legacyPreimage_eq_encode,
-      ``Perennial.TxscriptSighash.wpCalcSignatureHashSingleNoOutput] do
+      ``Perennial.TxscriptSighash.wpCalcSignatureHashSingleNoOutput,
+      ``Perennial.TxscriptSighash.ownSlice_elems,
+      ``Perennial.TxscriptSighash.bigSepL_zip_set,
+      ``Perennial.TxscriptSighash.bigSepL_zip_snoc,
+      ``Perennial.TxscriptSighash.wpShallowCopyTx,
+      ``Perennial.TxscriptSighash.prefixMap_succ,
+      ``Perennial.TxscriptSighash.prefixMap_all,
+      ``Perennial.TxscriptSighash.prefixMap_const_take,
+      ``Perennial.TxscriptSighash.parsesFully_eq_isSome_tokenize,
+      ``Perennial.TxscriptSighash.bigSepL_zip_take,
+      ``Perennial.TxscriptSighash.inputs_elems,
+      ``Perennial.TxscriptSighash.outputs_elems,
+      ``Perennial.TxscriptSighash.wpCalcSignatureHashMain,
+      ``Perennial.TxscriptSighash.removeOpcodeRawCodeSepContract,
+      ``Perennial.TxscriptSighash.wpCalcSignatureHash] do
     let axioms ← liftCoreM (collectAxioms name)
     -- The repository's codec laws (`BtcVerified.CompactSize`) carry
     -- `bv_decide` certificates; they reach these theorems through the `Codec`
