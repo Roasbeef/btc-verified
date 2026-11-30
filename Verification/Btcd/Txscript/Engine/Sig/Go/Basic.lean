@@ -115,6 +115,22 @@ theorem sint_sub_small (a b : w64) (ha : 0 ≤ sint.Z a ∧ sint.Z a < 2 ^ 61)
     (hb : 0 ≤ sint.Z b ∧ sint.Z b < 2 ^ 61) : sint.Z (a - b) = sint.Z a - sint.Z b := by
   word
 
+/-- Decrementing a positive `int` word is exact. -/
+theorem sint_sub_one (a : w64) (h : 1 ≤ sint.Z a) : sint.Z (a - W64 1) = sint.Z a - 1 := by
+  word
+
+/-- A byte widened to `uint32` (Go's `SigHashType(b)`) is the Lean widening. -/
+theorem ofBitVec_W32_uint (b : w8) :
+    UInt32.ofBitVec (W32 (uint.Z b)) = (UInt8.ofBitVec b).toUInt32 := by
+  apply UInt32.toNat_inj.mp
+  have h1 : (UInt32.ofBitVec (W32 (uint.Z b))).toNat = (W32 (uint.Z b)).toNat := rfl
+  have h2 : uint.Z b = (b.toNat : Int) := rfl
+  have hlt := b.isLt
+  rw [h1, UInt8.toNat_toUInt32, h2]
+  have : (W32 (b.toNat : Int)).toNat = b.toNat := by
+    simp only [W32, BitVec.toNat_ofInt]; omega
+  rw [this]; rfl
+
 /-- Reading a Go byte list as Lean bytes keeps each byte's value. -/
 theorem toU8_getD_toNat (xs : List w8) (i : Nat) :
     ((TxscriptCrypto.toU8 xs).getD i 0).toNat = (xs.getD i 0).toNat := by
