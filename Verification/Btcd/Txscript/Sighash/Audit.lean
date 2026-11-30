@@ -2,6 +2,7 @@ import Txscript.Sighash.Hashcache
 import Txscript.Sighash.WitnessV0
 import Txscript.Sighash.NewTxSigHashes
 import Txscript.Sighash.TaprootOpts
+import Txscript.Sighash.TaprootSighash
 import Lean
 
 /-!
@@ -53,7 +54,16 @@ run_cmd do
       ``Perennial.TxscriptSighash.wpHashB,
       ``Perennial.TxscriptSighash.wpWithAnnex,
       ``Perennial.TxscriptSighash.wpIsValidTaprootSigHash,
-      ``Perennial.TxscriptSighash.wpWriteDigestExtensions] do
+      ``Perennial.TxscriptSighash.wpWriteDigestExtensions,
+      ``Perennial.TxscriptSighash.w32_eq_ofNat,
+      ``Perennial.TxscriptSighash.acp_iff_aux,
+      ``Perennial.TxscriptSighash.single3_iff_aux,
+      ``Perennial.TxscriptSighash.none2_iff_aux,
+      ``Perennial.TxscriptSighash.single31_iff_aux,
+      ``Perennial.TxscriptSighash.byte_eq_aux,
+      ``Perennial.TxscriptSighash.uint32_ofBitVec_W32,
+      ``Perennial.TxscriptSighash.applyTapOpts_take_succ,
+      ``Perennial.TxscriptSighash.wpCalcTaprootSignatureHashRaw] do
     let axioms ← liftCoreM (collectAxioms name)
     -- The repository's codec laws (`BtcVerified.CompactSize`) carry
     -- `bv_decide` certificates; they reach these theorems through the `Codec`

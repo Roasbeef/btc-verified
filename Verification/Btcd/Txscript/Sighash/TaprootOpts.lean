@@ -110,7 +110,7 @@ theorem isValidHashType_ofNat :
   decide
 
 /-- A hash type other than the seven valid ones is not in their list. -/
-theorem notMem_validHashTypes [GooseExts] (h : w32) (h3 : ¬h = W32 3) (h2 : ¬h = W32 2)
+theorem notMem_validHashTypes (h : w32) (h3 : ¬h = W32 3) (h2 : ¬h = W32 2)
     (h1 : ¬h = W32 1) (h0 : ¬h = W32 0) (h131 : ¬h = W32 131) (h130 : ¬h = W32 130)
     (h129 : ¬h = W32 129) : h.toNat ∉ [0, 1, 2, 3, 129, 130, 131] := by
   simp only [List.mem_cons, List.not_mem_nil, or_false]
@@ -223,7 +223,8 @@ theorem wpWithAnnex [FuncUnfold txscript.v2.WithAnnex [] txscript.v2.WithAnnex.i
     (C : ScriptCryptoContracts GF) (K : SighashContracts GF) (sl : GoSlice) (annex : List w8) :
     {{ (sl ↦*□ annex : IProp GF) }}
       (App (Val #(functions txscript.v2.WithAnnex [])) (Val #sl))
-    {{ (f : GoFunc), RET #f; tapOptSpec f (fun opts => { opts with annex := some (toU8 annex) }) }} := by
+    {{ (f : GoFunc), RET #f;
+        tapOptSpec f (fun opts => { opts with annex := some (toU8 annex) }) }} := by
   wp_start as #Hsl
   wp_auto
   iapply HΦ
@@ -244,11 +245,10 @@ theorem wpWithAnnex [FuncUnfold txscript.v2.WithAnnex [] txscript.v2.WithAnnex.i
   imod ownSlice_persist $$ Hr with #Hr
   wp_auto
   iapply HΦ'
-  iexists _
+  iexists { v with annexHash' := r }
   simp only [annexRel]
   isplitl [Hv]
   · iexact Hv
-  dsimp only
   isplitr
   · isplitr
     · ipureintro; exact Hrnn
@@ -292,7 +292,8 @@ attribute [-instance] go.SliceSemantics.composite_literal_slice in
 /-- On options representing `opts`, any writer and the initialized
 `LittleEndian` variable, `o.writeDigestExtensions(w)` appends the extension's
 bytes (`extBytes opts.ext`) and returns `nil`. -/
-theorem wpWriteDigestExtensions [encoding.binary.ByteOrder.TypeAssumptions] (K : SighashContracts GF) (ii : GoInterfaceOk)
+theorem wpWriteDigestExtensions [encoding.binary.ByteOrder.TypeAssumptions]
+    (K : SighashContracts GF) (ii : GoInterfaceOk)
     (S : List w8 → IProp GF) (bs : List w8) (o : Loc) (opts : TapOpts)
     (le : encoding.binary.littleEndian) :
     {{ (writeSpec GF ii S ∗ S bs ∗ ownTapOpts o opts ∗
