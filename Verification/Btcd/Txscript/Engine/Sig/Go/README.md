@@ -92,8 +92,8 @@ The `errors.As` fields stay hypotheses: Perennial's `errors.As.spec` needs
 the `errors` package initialized and, for the no-match case, the value of
 `errECDSAParse` as a known `errors.New` error.
 
-Not yet covered here: the tapscript mode of `OP_CHECKSIG` (the taproot parse
-and `verifyTapscript`), `OP_CHECKSIGADD` and `OP_CHECKMULTISIG(VERIFY)`.
+The tapscript signature opcodes and `OP_CHECKMULTISIG(VERIFY)` are covered in
+the sections below.
 
 Why it matters: these are the first signature handlers whose Go source is
 proved to give the Lean rule's verdict, closing the opcode-handler layer of the
@@ -139,6 +139,21 @@ Checked claims:
 * `checkMultiSig_ok_shape`: a successful model run outside tapscript pushes a Boolean onto a stack at least three items shorter and adds to the operation count.
 * `refines_opcodeCheckMultiSig_legacy`, `refines_opcodeCheckMultiSigVerify_legacy`: `SigHandlerRefines` on `0xae` and `0xaf` under `LegacySigCover`, with the precondition `MultiSigPre` (`CodeSepInScript` and an operation count below `2 ^ 62`), given `SigDeps`, `ScriptCryptoContracts` and a `SigRep`.
 
-The witness v0 mode of the multisig handler is not yet proved.
-
 Why it matters: with these, `OP_CHECKSIG(VERIFY)` and `OP_CHECKMULTISIG(VERIFY)` are proved from Go source to the Lean rule for legacy scripts.
+
+## Multisig opcodes in witness v0 scripts and tapscripts
+
+| Module | Content |
+| --- | --- |
+| `MultiSigWitnessV0.lean` | `witnessV0Env`; `opcodeCheckMultiSig` in a witness v0 script returns `Sig.checkMultiSig` (`MultiSigPost`). |
+| `MultiSigWitnessV0Refines.lean` | `MultiSigWitnessV0Pre`; `OP_CHECKMULTISIG`, `OP_CHECKMULTISIGVERIFY` in witness v0 scripts. |
+| `MultiSigTapscript.lean` | `OP_CHECKMULTISIG`, `OP_CHECKMULTISIGVERIFY` with a taproot context. |
+
+Checked claims:
+
+* `wpOpcodeCheckMultiSigWitnessV0`: with a version 0 witness program and no taproot context, under `PolicyOff`, `opcodeCheckMultiSig` returns nil exactly when the Go-order model succeeds, with its data stack and operation count. The proof follows the legacy one with the same loop invariants; the signature-removal loop is skipped, and in each round that reaches the sighash the two hash cache branches (`vm.hashCache`, or `newTxSigHashes`) are joined on `ownTxSigHashes` before `calcWitnessSignatureHashRaw`. It assumes, besides the legacy triple's hypotheses, a hash cache that is `nil` or built for the represented transaction and spent outputs, some input counting as version 0, and a script code that is not a P2WPKH program.
+* `witnessV0Env_facts`: in a witness v0 frame the witness v0 `SigEnv` agrees with the rule's signature version and MINIMALDATA is clear.
+* `refines_opcodeCheckMultiSig_witnessV0`, `refines_opcodeCheckMultiSigVerify_witnessV0`: `SigHandlerRefines` on `0xae` and `0xaf` under `WitnessV0SigCover`, with the precondition `MultiSigWitnessV0Pre` (`WitnessV0SigPre` and an operation count below `2 ^ 62`), given `SigDeps`, `ScriptCryptoContracts`, `SighashContracts`, `HashEqualsSemantics`, a `SigRep` and a `HashCacheRep`.
+* `wpOpcodeCheckMultiSig_tapscript`, `refines_opcodeCheckMultiSig_tapscript`, `refines_opcodeCheckMultiSigVerify_tapscript`: with a taproot context the Go handlers return a non-nil error (`ErrTapscriptCheckMultisig`) and the rule fails (BIP342 disables both opcodes); `HandlerRefines` on `0xae` and `0xaf` with no hypotheses beyond the cover.
+
+Why it matters: with these, `OP_CHECKMULTISIG(VERIFY)` is proved from Go source to the Lean rule in all three script modes: legacy, witness v0 and tapscript.
