@@ -417,6 +417,87 @@ theorem newEngine_execute_any (H : ExecHyps GF)
   ipureintro
   exact ⟨rfl, He.trans (verdict_iff_any hf)⟩
 
+/-- **The `scriptCheck` corollary, for every spend.** With coins matching the inputs one for
+one, the spent outputs being the coins' outputs and the scriptPubKey being
+coin `i`'s, under the hypotheses of `newEngine_execute_any`: `NewEngine` either
+returns a non-`nil` error, and then `scriptCheck` fails input `i`; or returns
+`nil` and an engine on which `vm.Execute()` returns `nil` exactly when
+`scriptCheck` accepts input `i`. -/
+theorem newEngine_execute_any_scriptCheck (H : ExecHyps GF)
+    (pk : GoSlice) (m tbl : Loc) (stagL stagB : GoSlice) (coins : List _root_.BtcVerified.Coin)
+    (tx : _root_.BtcVerified.Tx) (idx : w64) (flags : w32) (sigCache hashCache : Loc)
+    (amount : w64) (ii : GoInterfaceOk)
+    (lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut)
+    (inp : _root_.BtcVerified.TxIn) (coin : _root_.BtcVerified.Coin)
+    (hlen : coins.length = tx.body.inputs.val.length)
+    (hcoin : coins[(sint.Z idx).toNat]? = some coin)
+    (hagree : Setup.FetcherAgrees lookup tx (coins.map _root_.BtcVerified.Coin.output))
+    (hpos : 0 ≤ sint.Z idx) (hinp : tx.body.inputs.val[(sint.Z idx).toNat]? = some inp)
+    (hsiglen : inp.scriptSig.code.val.length < 2 ^ 31)
+    (hamount : amount = (⟨coins.map _root_.BtcVerified.Coin.output, (sint.Z idx).toNat, tx⟩ :
+      SpendContext).amount.toBitVec)
+    (hpol : PolicyOff flags)
+    (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
+    (hprog : ∀ v p, Setup.recordedProgram flags inp.scriptSig.code.val
+      coin.output.scriptPubKey.code.val (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) =
+        some (v, p) → _root_.BtcVerified.Script.castToBool p = true)
+    (hres : Setup.recordedProgram flags inp.scriptSig.code.val
+        coin.output.scriptPubKey.code.val (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) ≠ none →
+      (hashCache ≠ null ∨ Setup.AllResolve lookup tx) ∧ (lookup inp.prevout).isSome)
+    (hkinds : SpendKinds (spendParamsOf flags
+      ⟨coins.map _root_.BtcVerified.Coin.output, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val
+      coin.output.scriptPubKey.code.val)) :
+    {{ (TxscriptSighash.ownMsgTx m tx ∗ pk ↦*□ ofU8 coin.output.scriptPubKey.code.val ∗
+        Setup.ownWitnessGlobals tbl stagL stagB H.taproot H.deps H.tapDeps ∗
+        Setup.FetcherSpec ii lookup ∗
+        Sig.ownHashCache hashCache tx (coins.map _root_.BtcVerified.Coin.output) : IProp GF) }}
+      (Setup.newEngineCall pk m idx flags sigCache hashCache amount (interface.ok ii))
+    {{ (vm : Loc) (err : GoInterface), RET (PairV #vm #err);
+        ⌜err ≠ interface.nil ∧
+          _root_.BtcVerified.Script.scriptCheck (flagsOf flags) coins (sint.Z idx).toNat tx =
+            false⌝ ∨
+        ⌜err = interface.nil⌝ ∗
+          WP (App (Val (vm @!! go.GoType.PointerType txscript.v2.Engine.ty @!! go!"Execute"))
+            (Val #())) {{ v, ∃ e : GoInterface, ⌜v = #e ∧ (e = interface.nil ↔
+              _root_.BtcVerified.Script.scriptCheck (flagsOf flags) coins (sint.Z idx).toNat tx =
+                true)⌝ }} }} := by
+  have hspent : (coins.map _root_.BtcVerified.Coin.output).length =
+      tx.body.inputs.val.length := by rw [List.length_map, hlen]
+  have hsc := _root_.BtcVerified.Script.scriptCheck_eq (flagsOf flags) hlen hinp hcoin
+  have hpkU : toU8 (ofU8 coin.output.scriptPubKey.code.val) = coin.output.scriptPubKey.code.val :=
+    TxscriptCrypto.toU8_ofU8 _
+  iintro %Φ Hpre HΦ
+  iapply (newEngine_execute_any H pk (ofU8 coin.output.scriptPubKey.code.val) m tbl stagL stagB
+    tx idx flags sigCache hashCache amount ii lookup inp _ hspent hagree hpos hinp hsiglen hamount
+    hpol hwb (by rw [hpkU]; exact hprog) (by rw [hpkU]; exact hres)
+    (by rw [hpkU]; exact hkinds)) $$ [$Hpre]
+  inext
+  iintro %vm %err Hpost
+  iapply HΦ
+  rw [hpkU]
+  icases Hpost with (%Herr | ⟨%Hnil, Hwp⟩)
+  · ileft; ipureintro
+    refine ⟨Herr.1, ?_⟩
+    rw [hsc]
+    obtain ⟨e, he⟩ := Herr.2
+    rw [he]; rfl
+  iright
+  isplitl []
+  · ipureintro; exact Hnil
+  ihave Hw := wp_wand $$ Hwp
+  iapply Hw
+  iintro %v %hv
+  obtain ⟨e, hv1, hv2⟩ := hv
+  iexists e
+  ipureintro
+  refine ⟨hv1, hv2.trans ?_⟩
+  rw [hsc]
+  cases _root_.BtcVerified.Script.verifyScript (flagsOf flags)
+    ⟨coins.map _root_.BtcVerified.Coin.output, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val
+    coin.output.scriptPubKey.code.val (tx.inputWitness (sint.Z idx).toNat) <;>
+    simp [_root_.BtcVerified.Script.spendVerdict]
+
+
 end
 
 end Exec
