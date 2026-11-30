@@ -323,12 +323,14 @@ def SerializeNoWitnessContract : Prop :=
         (Val #(interface.ok ii)))
     {{ RET #interface.nil; S (bs ++ ofU8 (Codec.encode body)) ∗ msgTxBodyAt (GF := GF) q m body }}
 
-/-! ### Group 4: `txscript/standard.go` helpers outside the snapshot
+/-! ### Group 4: `txscript/standard.go` helpers
 
-The snapshot translates `script.go` but not `standard.go`, whose script
-template matchers `script.go` (`IsPayToTaproot`) and `sighash.go` call. They
-are byte comparisons, assumed here against `isP2WPKHProgram` and
-`isP2TRProgram`. Go (`standard.go`, fork f437783):
+The script template matchers of `standard.go` that `script.go`
+(`IsPayToTaproot`) and `sighash.go` call. They are byte comparisons, stated
+here against `isP2WPKHProgram` and `isP2TRProgram`. The snapshot translates
+them from fork commit `c4632ee` on, and `ContractsProved.lean` proves the
+three contracts from the bodies (`SighashContracts.ofSnapshot`).
+Go (`standard.go`, fork f437783):
 `extractWitnessPubKeyHash(s)` is `s[2:22]` when `len(s) == 22 && s[0] == OP_0
 && s[1] == OP_DATA_20`, else `nil`; `isWitnessPubKeyHashScript(s)` is
 `extractWitnessPubKeyHash(s) != nil`; `isWitnessTaprootScript(s)` is
@@ -398,11 +400,11 @@ structure SighashContracts [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalC
   writeVarBytesBuf : WriteVarBytesBufContract GF
   /-- `wire.MsgTx.SerializeNoWitness`. -/
   serializeNoWitness : SerializeNoWitnessContract GF
-  /-- `txscript.isWitnessPubKeyHashScript` (not in the snapshot). -/
+  /-- `txscript.isWitnessPubKeyHashScript`. -/
   isWitnessPubKeyHashScript : IsWitnessPubKeyHashScriptContract GF
-  /-- `txscript.extractWitnessPubKeyHash` (not in the snapshot). -/
+  /-- `txscript.extractWitnessPubKeyHash`. -/
   extractWitnessPubKeyHash : ExtractWitnessPubKeyHashContract GF
-  /-- `txscript.isWitnessTaprootScript` (not in the snapshot). -/
+  /-- `txscript.isWitnessTaprootScript`. -/
   isWitnessTaprootScript : IsWitnessTaprootScriptContract GF
 
 end

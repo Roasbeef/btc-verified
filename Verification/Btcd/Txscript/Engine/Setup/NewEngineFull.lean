@@ -102,6 +102,8 @@ variable [FuncUnfold txscript.v2.checkScriptParses [] txscript.v2.checkScriptPar
 variable [FuncUnfold txscript.v2.MakeScriptTokenizer [] txscript.v2.MakeScriptTokenizer.impl]
 variable [txscript.v2.ScriptBuilder.TypeAssumptions]
 variable [txscript.v2.ScriptBuilderOpt.TypeAssumptions]
+variable [FuncUnfold txscript.v2.canonicalDataPushScript []
+  txscript.v2.canonicalDataPushScript.impl]
 variable [FuncUnfold txscript.v2.finalOpcodeData [] txscript.v2.finalOpcodeData.impl]
 variable [FuncUnfold txscript.v2.IsWitnessProgram [] txscript.v2.IsWitnessProgram.impl]
 variable [FuncUnfold txscript.v2.ExtractWitnessProgramInfo []
