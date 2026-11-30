@@ -37,6 +37,42 @@ def WitnessModeRel [GooseExts] (o : Option (Nat × List UInt8)) (m : EngineMode)
   | some (v, p) => m.witnessVersion = W64 v ∧ m.witnessProgramBytes = ofU8 p ∧
       m.witnessProgram ≠ slice.nil
 
+/-- Every input's previous outpoint resolves through the fetcher. -/
+def AllResolve (lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut)
+    (tx : _root_.BtcVerified.Tx) : Prop :=
+  ∀ inp ∈ tx.body.inputs.val, (lookup inp.prevout).isSome
+
+/-- When every lookup resolves, the lookups are the previous outputs of some
+list of spent outputs, one per input. -/
+theorem inputLookups_allResolve
+    (lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut)
+    (tx : _root_.BtcVerified.Tx) (h : AllResolve lookup tx) :
+    ∃ spent : List _root_.BtcVerified.TxOut, spent.length = tx.body.inputs.val.length ∧
+      inputLookups lookup tx = TxscriptSighash.allPrevOuts spent := by
+  unfold AllResolve at h
+  unfold inputLookups TxscriptSighash.allPrevOuts
+  generalize tx.body.inputs.val = L at h ⊢
+  induction L with
+  | nil => exact ⟨[], rfl, rfl⟩
+  | cons i l ih =>
+    obtain ⟨s, hs, he⟩ := ih (fun x hx => h x (List.mem_cons_of_mem _ hx))
+    obtain ⟨o, ho⟩ := Option.isSome_iff_exists.mp (h i (List.mem_cons_self))
+    exact ⟨o :: s, by simp [hs], by simp [ho, he]⟩
+
+/-- With a recorded program, the signed input's entry is its lookup. -/
+theorem expectedEntries_signed (program : Option (Nat × List UInt8)) (cp : Bool)
+    (lookup : _root_.BtcVerified.OutPoint → Option _root_.BtcVerified.TxOut)
+    (tx : _root_.BtcVerified.Tx) (k : Nat) (inp : _root_.BtcVerified.TxIn)
+    (hp : program ≠ none) (hinp : tx.body.inputs.val[k]? = some inp) :
+    (expectedEntries program cp lookup tx k inp)[k]? = some (lookup inp.prevout) := by
+  have hk := (List.getElem?_eq_some_iff.mp hinp).1
+  rcases program with _ | ⟨v, p⟩
+  · exact absurd rfl hp
+  unfold expectedEntries
+  cases cp
+  · simp [inputLookups, hinp]
+  · simp [onlyLookup, List.getElem?_set, hk]
+
 /-- The Go-side values of the engine `NewEngine` returns for the scriptSig
 `sig`, the scriptPubKey bytes `pkBytes`, the flag word `word`, whether the input has
 a witness, the caller's caches, index and amount, the fetcher's lookups, the
@@ -100,6 +136,10 @@ structure NewEngineFrame [GooseExts] (word : w32) (sig : List UInt8) (pkBytes : 
   scriptBytes : F.extra.sig.scriptBytes = ofU8 (firstScript sig (toU8 pkBytes))
   /-- The first script is not empty. -/
   nonempty : firstScript sig (toU8 pkBytes) ≠ []
+  /-- With a recorded program and no cache passed, the engine holds a cache
+  (built for the spend) when every previous outpoint resolves. -/
+  cacheBuilt : recordedProgram word sig (toU8 pkBytes) hasWitness ≠ none →
+    hashCachePtr = null → AllResolve lookup tx → F.extra.sig.hashCache ≠ null
 
 end Setup
 end TxscriptEngine

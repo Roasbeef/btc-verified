@@ -136,7 +136,7 @@ theorem wpVerifySegwitV0
       ownTxSigHashes sh tx spent))
     with [sigHashes s Hb] as ⟨%sh, sigHashes, s, Hb, #Hsh⟩
   · wp_apply (TxscriptSighash.wpNewTxSigHashes heq C K _ tx D.le po spent hspent) $$ []
-      as %sh #Hsh
+      as %sh ⟨#Hsh, -⟩
     · rw [← houts (by simpa using Hif)]
       isplitr; iexact Htx; isplitr; iexact Hprev; iexact Hle
     wp_join_done

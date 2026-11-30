@@ -843,7 +843,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0_minimal
         sigHashes_ptr ↦ sh ∗ vm_ptr ↦ vm ∗ ownTxSigHashes sh tx spent))
       with [sigHashes vm] as ⟨%sh, sigHashes, vm, #Hsh⟩
     · wp_apply (TxscriptSighash.wpNewTxSigHashes heq C K _ tx D.le v.prevOuts spent hspent) $$ []
-        as %sh #Hsh
+        as %sh ⟨#Hsh, -⟩
       · rw [← houts (by simpa using Hif)]
         isplitr; iexact Htx; isplitr; iexact Hprev; iexact Hle
       wp_join_done

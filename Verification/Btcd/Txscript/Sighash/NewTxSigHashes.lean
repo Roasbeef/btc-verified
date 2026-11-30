@@ -298,7 +298,7 @@ theorem wpNewTxSigHashes [encoding.binary.ByteOrder.TypeAssumptions]
     {{ (ownMsgTx m tx ∗ ownPrevOuts sl (allPrevOuts spent) ∗
         globalAddr encoding.binary.LittleEndian ↦□ le : IProp GF) }}
       (App (App (Val #(functions txscript.v2.newTxSigHashes [])) (Val #m)) (Val #sl))
-    {{ (sh : Loc), RET #sh; ownTxSigHashes sh tx spent }} := by
+    {{ (sh : Loc), RET #sh; ownTxSigHashes sh tx spent ∗ ⌜sh ≠ null⌝ }} := by
   wp_start as ⟨#Htx, #Hprev, #Hle⟩
   ihave #Htx' := Htx
   ihave #Hprev' := Hprev
@@ -450,6 +450,7 @@ theorem wpNewTxSigHashes [encoding.binary.ByteOrder.TypeAssumptions]
       obtain ⟨rfl, rfl⟩ := Hb
       rw [List.take_of_length_le hpairs]
       wp_join_done
+  icases typedPointsto_not_null_dup _ _ _ $$ sigHashes with ⟨sigHashes, %Hshnn⟩
   ihave ⟨Hseg, Htap⟩ := TxSigHashes_fields sigHashes_ptr _ _ $$ sigHashes
   icases typedPointsto_not_null_dup _ _ _ $$ Hseg with ⟨Hseg, %Hsegnn⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Htap with ⟨Htap, %Htapnn⟩
@@ -535,12 +536,15 @@ theorem wpNewTxSigHashes [encoding.binary.ByteOrder.TypeAssumptions]
     $$ T0 T1 T2 T3 T4
   wp_auto
   iapply HΦ
-  unfold ownTxSigHashes
-  iexists _, _
-  iframe Hseg Htap
+  isplitl []
+  · unfold ownTxSigHashes
+    iexists _, _
+    iframe Hseg Htap
+    ipureintro
+    rw [hv0, hv1]
+    exact ⟨Hx, rfl, rfl, rfl, Hy.1, Hy.2⟩
   ipureintro
-  rw [hv0, hv1]
-  refine ⟨Hx, rfl, rfl, rfl, Hy.1, Hy.2⟩
+  exact Hshnn
 
 end
 end

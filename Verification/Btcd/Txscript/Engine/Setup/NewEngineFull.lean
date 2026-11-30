@@ -688,7 +688,8 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
         hashCache_ptr ↦ hashCache ∗ prevOutFetcher_ptr ↦ interface.ok ii ∗
         ⌜entries = expectedEntries rec_ (decide (hashCache ≠ null)) lookup tx
             (sint.Z idx).toNat inp ∧
-          ((rec_ = none ∨ hashCache ≠ null) → hc = hashCache)⌝ : IProp GF))
+          ((rec_ = none ∨ hashCache ≠ null) → hc = hashCache) ∧
+          (rec_ ≠ none → hashCache = null → AllResolve lookup tx → hc ≠ null)⌝ : IProp GF))
       at next with [HvPO HvHC HvW tx txIdx hashCache prevOutFetcher]
     · rcases rec_ with _ | ⟨wv, wprog⟩
       · simp only [ownWitnessFields]
@@ -708,7 +709,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
           · iapply BigSepL.bigSepL_nil.2; itrivial
         iframe Hhc
         ipureintro
-        exact ⟨rfl, fun _ => rfl⟩
+        exact ⟨rfl, fun _ => rfl, fun h => absurd rfl h⟩
       · simp only [ownWitnessFields]
         icases HvW with ⟨HvWV, %r, HvWP, #Hr⟩
         ihave %Hrlen := ownSlice_len $$ Hr
@@ -745,10 +746,15 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
             iframe
             iframe Hhc Hfetched' Hr
             ipureintro
-            refine ⟨by simp [expectedEntries], fun h => ?_⟩
-            rcases h with h | h
-            · cases h
-            · exact absurd rfl h
+            refine ⟨by simp [expectedEntries], fun h => ?_, fun _ _ hall => ?_⟩
+            · rcases h with h | h
+              · cases h
+              · exact absurd rfl h
+            · exfalso
+              obtain ⟨s', hl', he'⟩ := inputLookups_allResolve lookup tx hall
+              have := (fetched_resolved _ ps _ Hpsl.1 Hpsl.2).mpr ⟨s', hl', he'⟩
+              rw [hres] at this
+              cases this
           · obtain ⟨spent', -, hsp'⟩ :=
               (fetched_resolved _ ps _ Hpsl.1 Hpsl.2).mp hres
             have hall := allPrevOuts_eq_of_agree hagree hspent hsp'
@@ -756,7 +762,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
             · rw [← hall]; iexact Hfetched'
             wp_auto
             wp_apply wpNewTxSigHashes heq C K m tx le sl spent hspent $$ [$HtxR $HpoAll $Hle]
-              as %sh #Hsh
+              as %sh ⟨#Hsh, %Hshnn⟩
             wp_join_done
             iexists sl, sh, inputLookups lookup tx
             iframe
@@ -767,7 +773,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
               · rw [ite_eq_left hsh]; itrivial
               · rw [ite_eq_right hsh]; iexact Hsh
             ipureintro
-            refine ⟨by simp [expectedEntries], fun h => ?_⟩
+            refine ⟨by simp [expectedEntries], fun h => ?_, fun _ _ _ => Hshnn⟩
             rcases h with h | h
             · cases h
             · exact absurd rfl h
@@ -782,7 +788,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
           iframe
           iframe Hhc Hr
           ipureintro
-          refine ⟨by simp [expectedEntries, hhc], fun _ => rfl⟩
+          refine ⟨by simp [expectedEntries, hhc], fun _ => rfl, fun _ h => absurd h hhc⟩
     -- assemble the engine
     iintro ⟨%po, %hc, %entries, HvPO, HvHC, Hpo, #Hhc', HvW, tx, txIdx, hashCache,
         prevOutFetcher, %Hent⟩
@@ -876,7 +882,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
         (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) sigCache hashCache idx amount lookup
         tx inp F := by
       refine ⟨rfl, rfl, ?_, rfl, ?_, rfl, rfl, rfl, ?_, rfl, rfl, ?_, ?_, rfl, rfl, rfl,
-        hok0, hok1, ?_, ?_, hfbsEq, hne1⟩
+        hok0, hok1, ?_, ?_, hfbsEq, hne1, by rw [hrec]; exact Hent.2.2⟩
       · change (hasFlagBit flags (W32 1) && _) = _
         rw [hfb]
       rotate_left 4
@@ -900,7 +906,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
       · change entries = _
         rw [hrec]; exact Hent.1
       · change _ → hc = hashCache
-        rw [hrec]; exact Hent.2
+        rw [hrec]; exact Hent.2.1
       rw [hrec]
       have hpl := fun v p (h : rec_ = some (v, p)) =>
         program_length_of_recordedProgram (hrec.trans h)
