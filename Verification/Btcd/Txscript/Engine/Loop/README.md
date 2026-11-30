@@ -192,3 +192,37 @@ a witness program.
 
 Why it matters: for legacy and P2SH spends the fork's script check returns
 `nil` exactly when the Lean rule accepts.
+
+## The end of a script with a witness program (`ExecWitness*`)
+
+| Module | Content |
+| --- | --- |
+| `ExecWitnessRule.lean`, `ExecWitnessBetween.lean` | The rule side of the end of a script with a witness program: the stack at the call, the outcomes' shapes and verdicts, `Between` after each transition. |
+| `ExecWitnessCall.lean` | `wpWitnessCall`: `verifyWitnessProgram` over `ownMode`/`ownExtras`, with `callPost` by outcome. |
+| `ExecWitnessJoin.lean` | `witness_join`: the call's outcome as an error, `ownBetweenW` with `Between`, or `ownDoneAt`. |
+| `ExecWitnessStep.lean` | `refines_step_end_witness`. |
+| `ExecWitnessAudit.lean` | Axiom audit. |
+
+Checked claims:
+
+* `refines_step_end_witness`: for a spend recording a witness program,
+  `vm.Step()` on the last token of a script returns a non-nil error only when
+  the engine-order verdict is false, `(true, nil)` with the verdict being
+  `CheckErrorCondition(true)`'s decision, or `(false, nil)` with the loop state
+  of the next stage. This covers the move from the scriptPubKey or redeem
+  script into the witness script through `verifyWitnessProgram`, and the end
+  of the witness script.
+* `wpWitnessCall`, `witness_join`: `verifyWitnessProgram` between two engine
+  representations, by outcome.
+* `between_witness_run`, `between_witness_end`, `between_sig_w`,
+  `between_pk_bip16_w`, `verdict_of_outcome`, `verdict_call`: the pure
+  transitions against `goVerify`.
+
+It assumes, besides the assumptions of `refines_step_end`, the callee
+contracts of `verifyWitnessProgram`, `PolicyOff`, a witness of at most 1,000
+items with Go size below `2 ^ 31 - 50`, the signed input's previous output
+resolved, a built hash cache with some version 1 input under the key path's
+inputs, and the witness script's index in the witness stage.
+
+Not yet covered: steps inside a witness script, and the `execute` loop and
+top-level statement for spends with a witness program.
