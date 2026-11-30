@@ -19,6 +19,10 @@ import Txscript.Engine.Handler
 
   Checked claims:
   * `handlerPost_strict`: `HandlerPost r err` entails `HandlerPostStrict r err`.
+  * `handlerPostStrict_ok`, `handlerPostStrict_error`: the post on a Lean
+    success and on a Lean failure.
+  * `handlerPostStrict_of_error`: a non-nil error with some represented
+    state meets the post, whatever the Lean result.
   * `HandlerRefines.strict`: a `HandlerRefines` theorem gives
     `HandlerRefinesStrict` under the same cover.
   * `HandlerRefinesStrict.or`, `HandlerRefinesStrict.mono`: covers combine
@@ -87,6 +91,36 @@ theorem handlerPost_strict (vm : Loc) (F : EngineFrame I.State X.State) (ctx : C
     iintro H
     unfold HandlerPostStrict
     iexact H
+
+/-- On a Lean success, the accept-only post is the nil error with the new
+state, or a non-nil error with some state. -/
+theorem handlerPostStrict_ok (vm : Loc) (F : EngineFrame I.State X.State) (ctx : Context)
+    (s' : ExecState) (err : GoInterface) :
+    HandlerPostStrict I X vm F ctx (.ok s') err =
+      iprop((⌜err = interface.nil⌝ ∗ ownEngine I X vm F ctx s') ∨
+        (⌜err ≠ interface.nil⌝ ∗ ∃ s'', ownEngine I X vm F ctx s'')) := rfl
+
+/-- On a Lean failure, the accept-only post is a non-nil error with some
+state. -/
+theorem handlerPostStrict_error (vm : Loc) (F : EngineFrame I.State X.State) (ctx : Context)
+    (e : ScriptError) (err : GoInterface) :
+    HandlerPostStrict I X vm F ctx (.error e) err =
+      iprop(⌜err ≠ interface.nil⌝ ∗ ∃ s', ownEngine I X vm F ctx s') := rfl
+
+/-- A non-nil error with the engine representing some state meets the
+accept-only post, whatever the Lean result. -/
+theorem handlerPostStrict_of_error (vm : Loc) (F : EngineFrame I.State X.State) (ctx : Context)
+    (r : Except ScriptError ExecState) (err : GoInterface) :
+    iprop(⌜err ≠ interface.nil⌝ ∗ ∃ s', ownEngine I X vm F ctx s') ⊢
+      HandlerPostStrict I X vm F ctx r err := by
+  cases r with
+  | ok s' =>
+    rw [handlerPostStrict_ok]
+    iintro H
+    iright
+    iexact H
+  | error e =>
+    rw [handlerPostStrict_error]
 
 variable {I X}
 

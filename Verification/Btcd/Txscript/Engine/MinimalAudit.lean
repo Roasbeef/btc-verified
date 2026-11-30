@@ -17,11 +17,15 @@ open Lean Elab Command in
 run_cmd do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
   for name in [``Perennial.TxscriptEngine.handlerPost_strict,
+      ``Perennial.TxscriptEngine.handlerPostStrict_ok,
+      ``Perennial.TxscriptEngine.handlerPostStrict_error,
+      ``Perennial.TxscriptEngine.handlerPostStrict_of_error,
       ``Perennial.TxscriptEngine.HandlerRefines.strict,
       ``Perennial.TxscriptEngine.HandlerRefinesStrict.or,
       ``Perennial.TxscriptEngine.HandlerRefinesStrict.mono,
       ``Perennial.TxscriptEngine.HandlerRefinesStrict.of_minimal,
       ``Perennial.TxscriptEngine.read_false_of_read_true,
+      ``Perennial.TxscriptEngine.read_false_of_read,
       ``Perennial.TxscriptEngine.read_true_eq_of_isMinimal,
       ``Perennial.TxscriptEngine.abs_lt_of_read_four,
       ``Perennial.TxscriptEngine.readNumber_of_readNumberMinimal,

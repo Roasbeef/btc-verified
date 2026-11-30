@@ -24,9 +24,10 @@ import Txscript.Engine.HandlerMinimal
   template `HandlerRefinesStrict` under the cover `dstackMinimal = true`.
 
   Checked claims:
-  * `read_false_of_read_true`, `read_true_eq_of_isMinimal`: a successful
-    minimal read is a successful plain read of the same value; on a minimal
-    encoding the two reads are equal.
+  * `read_false_of_read_true`, `read_false_of_read`,
+    `read_true_eq_of_isMinimal`: a successful minimal read (or a successful
+    read under either flag) is a successful plain read of the same value; on
+    a minimal encoding the two reads are equal.
   * `readNumber_of_readNumberMinimal`, `readNumberMinimal_eq_of_isMinimal`:
     the same for the 4-byte operand reads.
   * `abs_lt_of_read_four`: a value read from at most four bytes, either way,
@@ -58,6 +59,15 @@ theorem read_false_of_read_true {maxLength : Nat} {bytes : List UInt8} {n : Int}
   obtain ⟨hl, -, hd⟩ := (_root_.BtcVerified.Script.ScriptNum.read_eq_some_iff _ _ _ _).mp h
   exact (_root_.BtcVerified.Script.ScriptNum.read_eq_some_iff _ _ _ _).mpr
     ⟨hl, fun h => absurd h (by decide), hd⟩
+
+/-- A successful read, with or without the minimal-encoding requirement, is a
+successful read without it, of the same value. -/
+theorem read_false_of_read {m : Bool} {maxLength : Nat} {bytes : List UInt8} {n : Int}
+    (h : _root_.BtcVerified.Script.ScriptNum.read m maxLength bytes = some n) :
+    _root_.BtcVerified.Script.ScriptNum.read false maxLength bytes = some n := by
+  cases m
+  · exact h
+  · exact read_false_of_read_true h
 
 /-- On a minimal encoding, reading with and without the minimal-encoding
 requirement gives the same result. -/
