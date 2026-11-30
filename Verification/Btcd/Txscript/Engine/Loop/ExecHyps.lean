@@ -2,6 +2,8 @@ import Txscript.Engine.Loop.ExecLoop
 import Txscript.Engine.Loop.TableProved
 import Txscript.Engine.Setup.NewEngineFull
 import Txscript.Init.SigDeps
+import Txscript.Engine.Setup.WitnessProgramContracts
+import Txscript.Taproot.Contracts
 
 /-!
   # The hypotheses of the script-check theorem
@@ -12,7 +14,10 @@ import Txscript.Init.SigDeps
   specifications, and `Sig.TapSigDeps`), the cryptographic and sighash
   contracts, the hash comparison semantics, the value of
   `LockTimeThreshold`, the script builder contract `NewEngine`'s callee takes,
-  and the `GetStack` contract. The `bytes.Equal` contract and the three
+  the `GetStack` contract, and for witness programs the Taproot verification
+  contracts, the `wire.VarIntSerializeSize` contract and the key path's
+  signature-parse checks with their agreement with the rule. The
+  `bytes.Equal` contract and the three
   `standard.go` script-template contracts are proved from their translated
   bodies and are not fields.
 
@@ -265,6 +270,17 @@ structure ExecHyps where
   builderSpec : Setup.ScriptBuilderContract builder
   /-- The `GetStack` contract. -/
   getStack : Setup.GetStackContract (GF := GF)
+  /-- The Taproot verification contracts (`verifyWitnessProgram`). -/
+  taproot : TxscriptTaproot.TaprootVerifyContracts GF
+  /-- `wire.VarIntSerializeSize`, which the snapshot does not translate. -/
+  varIntSize : Setup.VarIntSerializeSizeContract (GF := GF)
+  /-- The key path's signature-parse checks. -/
+  ops : Sig.SigOps
+  /-- The x-only key parse check is the rule's. -/
+  schnorrPubKey : ∀ pk, ops.schnorrPubKeyParses pk =
+    (_root_.BtcVerified.Secp256k1.parseXOnly pk).isSome
+  /-- The signature parse check is the rule's. -/
+  schnorrSig : ops.schnorrSignatureParses = _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses
 
 end
 
