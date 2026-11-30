@@ -12,7 +12,7 @@ import Txscript.Taproot.Contracts
   code outside the proved snapshot bodies: the signature and tapscript
   dependencies (`Sig.SigDeps`, which also give the `binary.LittleEndian`
   specifications, and `Sig.TapSigDeps`), the cryptographic and sighash
-  contracts, the script builder contract `NewEngine`'s callee takes, and for
+  contracts, and for
   witness programs the Taproot verification contracts and the key path's
   signature-parse checks with their agreement with the rule. The
   `bytes.Equal` contract, the three `standard.go` script-template contracts,
@@ -259,10 +259,6 @@ structure ExecHyps where
   crypto : TxscriptCrypto.ScriptCryptoContracts GF
   /-- The sighash contracts. -/
   sighash : TxscriptSighash.SighashContracts GF
-  /-- The script builder's state predicate. -/
-  builder : Loc → List UInt8 → IProp GF
-  /-- The script builder's contract. -/
-  builderSpec : Setup.ScriptBuilderContract builder
   /-- The Taproot verification contracts (`verifyWitnessProgram`). -/
   taproot : TxscriptTaproot.TaprootVerifyContracts GF
   /-- The key path's signature-parse checks. -/

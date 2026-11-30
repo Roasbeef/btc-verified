@@ -6,16 +6,15 @@ import Txscript.Engine.Compare
   # What the witness-program triples assume
 
   `buildWitnessProgram` and `verifyWitnessProgram` call helpers of
-  `standard.go` and `scriptbuilder.go`. Each is stated here as a triple,
+  `standard.go`. Each is stated here as a triple,
   against the Lean transcription of its Go source in `WitnessParse.lean`,
   whose agreement with the Lean rule is proved there. Nothing here is an
   `axiom`; every theorem that uses one takes it as a hypothesis.
 
   The snapshot now translates the `standard.go` helpers (from fork commit
-  `9c0c0db`), and `WitnessContractsProved.lean` proves every contract below
-  except `ScriptBuilderContract` from the translated bodies. The script
-  builder is not translated; `NewEngine` builds its canonical push with
-  `canonicalDataPushScript` instead (`CanonicalPush.lean`).
+  `aa707e2`), and `WitnessContractsProved.lean` proves every contract below
+  from the translated bodies. `NewEngine` builds its canonical push with
+  `canonicalDataPushScript` (`CanonicalPush.lean`), not the script builder.
 
   * `IsScriptHashScriptContract`: `isScriptHashScript(s)` returns
     `goIsScriptHash` of the bytes.
@@ -30,11 +29,6 @@ import Txscript.Engine.Compare
   * `PayToPubKeyHashScriptContract`: on a 20-byte hash,
     `payToPubKeyHashScript(h)` returns a fresh slice holding
     `goPayToPubKeyHash h` and `nil`.
-  * `ScriptBuilderContract builder`: for an abstract builder state
-    `builder b bs` (the script `bs` built so far), `NewScriptBuilder()`
-    starts from the empty script, `AddData(d)` of 2 to 75 bytes appends
-    `goCanonicalPush d` to a script that stays below 10,000 bytes, and
-    `Script()` returns a fresh slice holding the script and `nil`.
 -/
 
 set_option linter.unusedSectionVars false
@@ -113,32 +107,6 @@ def PayToPubKeyHashScriptContract : Prop :=
     {{ (r : GoSlice), RET (PairV #r #interface.nil);
         r ↦* ofU8 (goPayToPubKeyHash (toU8 d)) ∗ s ↦*{dq} d }}
 
-variable [txscript.v2.ScriptBuilder.TypeAssumptions] [txscript.v2.ScriptBuilderOpt.TypeAssumptions]
-
-/-- The script builder, for an abstract state `builder b bs` meaning "the
-builder at `b` has built `bs`": `NewScriptBuilder()` (no options) builds the
-empty script; `AddData(d)`, for data of 2 to 75 bytes and a script that stays
-below 10,000 bytes, appends `goCanonicalPush d` and returns the same
-builder; `Script()` returns a fresh slice holding the script and `nil`. -/
-structure ScriptBuilderContract (builder : Loc → List UInt8 → IProp GF) : Prop where
-  /-- `NewScriptBuilder()` returns a builder holding the empty script. -/
-  newBuilder :
-    {{ (True : IProp GF) }}
-      (App (Val #(functions txscript.v2.NewScriptBuilder [])) (Val #slice.nil))
-    {{ (b : Loc), RET #b; builder b [] }}
-  /-- `b.AddData(d)` appends the canonical push of `d`. -/
-  addData : ∀ (b : Loc) (bs : List UInt8) (s : GoSlice) (d : List w8) (dq : DFrac),
-    2 ≤ d.length → d.length ≤ 75 → bs.length + d.length + 1 ≤ 10000 →
-    {{ (builder b bs ∗ s ↦*{dq} d : IProp GF) }}
-      (App (Val (b @!! go.GoType.PointerType txscript.v2.ScriptBuilder.ty @!! go!"AddData"))
-        (Val #s))
-    {{ RET #b; builder b (bs ++ goCanonicalPush (toU8 d)) ∗ s ↦*{dq} d }}
-  /-- `b.Script()` returns the script built and `nil`. -/
-  script : ∀ (b : Loc) (bs : List UInt8),
-    {{ (builder b bs : IProp GF) }}
-      (App (Val (b @!! go.GoType.PointerType txscript.v2.ScriptBuilder.ty @!! go!"Script"))
-        (Val #()))
-    {{ (r : GoSlice), RET (PairV #r #interface.nil); r ↦* ofU8 bs }}
 
 end
 

@@ -108,7 +108,7 @@ script judgment the fork-choice stack's block validity uses.
 | --- | --- |
 | `WitnessParse.lean` | Lean transcriptions of the `standard.go` template tests and their equality with the rule's tests. |
 | `NewEngineRule.lean` | The rule fails every spend `NewEngine`'s size, parse, P2SH push-only and native-malleation checks reject. |
-| `WitnessContracts.lean` | Contracts for the `standard.go`/`scriptbuilder.go` helpers, stated against the transcriptions. |
+| `WitnessContracts.lean` | Contracts for the `standard.go` helpers, stated against the transcriptions. |
 | `WitnessContractsProved.lean` | The `standard.go` contracts (and the sighash code's three template tests) proved from the translated bodies. |
 | `CanonicalPush.lean` | `canonicalDataPushScript`, the canonical push `NewEngine` compares a nested scriptSig with. |
 | `WitnessDetect.lean` | `IsWitnessProgram`, `ExtractWitnessProgramInfo`. |
@@ -124,10 +124,9 @@ transcriptions of the Go source (`WitnessContracts.lean`), and the
 transcriptions are proved equal to the rule's `witnessProgram?`,
 `isPayToScriptHash`, `Taproot.annex?`, `payToWitnessKeyHashScript` and
 `pushEncoding` (`WitnessParse.lean`). The snapshot translates those helpers
-(fork commit `9c0c0db`), and `WitnessContractsProved.lean` proves each
-contract from the bodies, except `ScriptBuilderContract`: the script builder
-is not translated, and `NewEngine` builds its canonical push with
-`canonicalDataPushScript` (`CanonicalPush.lean`).
+(fork commit `aa707e2`), and `WitnessContractsProved.lean` proves each
+contract from the bodies. `NewEngine` builds its canonical push with
+`canonicalDataPushScript` (`CanonicalPush.lean`), not the script builder.
 
 Checked claims:
 

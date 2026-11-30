@@ -275,8 +275,7 @@ Checked claims:
   (legacy and P2SH), `NewEngine` either returns an error and `verifyScript`
   fails, or returns an engine on which `Execute` returns `nil` exactly when
   `verifyScript` accepts. It assumes `ExecHyps` (the signature and tapscript
-  package facts, the cryptographic and sighash contracts and the unused
-  builder contract), the caller facts of `wpNewEngine`, `PolicyOff`, and the
+  package facts, the cryptographic and sighash contracts), the caller facts of `wpNewEngine`, `PolicyOff`, and the
   witness bit only with the P2SH bit.
 * `newEngine_execute_scriptCheck`: the same against `scriptCheck` for coins
   matching the inputs.

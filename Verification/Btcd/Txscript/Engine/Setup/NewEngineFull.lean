@@ -47,10 +47,10 @@ import Txscript.Engine.Setup.NewEngineFullFrame
   Assumptions (hypotheses of `wpNewEngine`):
 
   * the contracts the callees' triples assume: the tokenizer's
-    `LittleEndianUint16Spec`/`LittleEndianUint32Spec`, the `standard.go` and
-    `scriptbuilder.go` contracts (`IsScriptHashScriptContract`,
-    `IsWitnessProgramScriptContract`, `ExtractWitnessProgramInfoContract`,
-    `ScriptBuilderContract`), `BytesEqualContract`,
+    `LittleEndianUint16Spec`/`LittleEndianUint32Spec`, the `standard.go`
+    contracts (`IsScriptHashScriptContract`,
+    `IsWitnessProgramScriptContract`, `ExtractWitnessProgramInfoContract`),
+    `BytesEqualContract`,
     `ScriptCryptoContracts`, `SighashContracts`;
   * the opcode table (`isOpcodeTable`), the `binary.LittleEndian` variable,
     and a fetcher meeting `FetcherSpec` (a non-`nil` interface);
@@ -206,7 +206,6 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
     (hIsSH : IsScriptHashScriptContract (GF := GF))
     (hIsWit : IsWitnessProgramScriptContract (GF := GF))
     (hExtract : ExtractWitnessProgramInfoContract (GF := GF))
-    (builder : Loc → List UInt8 → IProp GF) (hBuilder : ScriptBuilderContract builder)
     (hEqual : BytesEqualContract (GF := GF))
     [FuncUnfold bytes.Equal [] bytes.Equal.impl] (C : TxscriptCrypto.ScriptCryptoContracts GF)
     (K : SighashContracts GF)
@@ -585,7 +584,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
       wp_apply wp_load_slice_index v.TxIn' (sint.Z idx) ins DFrac.discard p hpos $$ [] as -
       · iframe Hins; ipureintro; exact hp
       rw [hhasW]
-      wp_apply wpBuildWitnessProgram le16 le32 hIsWit hExtract builder hBuilder hEqual vm_ptr tbl
+      wp_apply wpBuildWitnessProgram le16 le32 hIsWit hExtract hEqual vm_ptr tbl
         vi.SignatureScript' pk _ pkBytes _ _ _ _ hsig31
         $$ [$Htbl $Hsig $Hpk $HvB16 $HvWV $HvWP] as %err ⟨HvB16, Hw⟩
       rw [hsigB, hwerr.2]
@@ -629,7 +628,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
         wp_apply wp_load_slice_index v.TxIn' (sint.Z idx) ins DFrac.discard p hpos $$ [] as -
         · iframe Hins; ipureintro; exact hp
         rw [hhasW]
-        wp_apply wpBuildWitnessProgram le16 le32 hIsWit hExtract builder hBuilder hEqual vm_ptr
+        wp_apply wpBuildWitnessProgram le16 le32 hIsWit hExtract hEqual vm_ptr
           tbl vi.SignatureScript' pk _ pkBytes _ _ _ _ hsig31
           $$ [$Htbl $Hsig $Hpk $HvB16 $HvWV $HvWP] as %err ⟨HvB16, Hw⟩
         rw [hsigB]

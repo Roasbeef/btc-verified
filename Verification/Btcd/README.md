@@ -224,8 +224,6 @@ a field of the structure `ExecHyps`
     strings, the tweak errors and the signature and Taproot globals
     (`Setup.ownWitnessGlobals`). The snapshot holds no package initialiser
     for these packages, so there is no program to prove them against.
-  * `ScriptBuilderContract`, which `NewEngine`'s callee takes and the proof
-    does not use.
 * **Caller facts.** The represented transaction and the script bytes; an index
   that is not negative and names input `inp`; one spent output per input; a
   non-nil previous-output fetcher meeting `FetcherSpec` and agreeing with the
@@ -263,8 +261,7 @@ Not proved:
   [issue #10](https://github.com/Roasbeef/btclean/issues/10): the
   cryptographic leaves, the standard-library facts, the caller obligations,
   the flag conditions, MINIMALDATA on in the loop, the standing hypotheses
-  (package initialisation, the signature cache), and dropping the unused
-  `ScriptBuilderContract` parameter.
+  (package initialisation, the signature cache).
 * **The binary.** Nothing here concerns a compiled executable
   ([issue #7](https://github.com/Roasbeef/btclean/issues/7)).
 

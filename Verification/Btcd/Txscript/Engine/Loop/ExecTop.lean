@@ -594,7 +594,7 @@ theorem newEngine_execute (H : ExecHyps GF)
   ihave #Hle := H.deps.littleEndian_global
   iapply (Setup.wpNewEngine le16 le32 Setup.isScriptHashScriptContract_holds
     Setup.isWitnessProgramScriptContract_holds Setup.extractWitnessProgramInfoContract_holds
-    H.builder H.builderSpec hEqual H.crypto H.sighash pk pkBytes m tbl tx idx
+    hEqual H.crypto H.sighash pk pkBytes m tbl tx idx
     flags sigCache hashCache amount ii lookup H.deps.le inp spent hspent hagree hpos hinp
     hsiglen hamount hpol hwb) $$ [$Htx $Hpk $Htbl $Hf $Hhc $Hle]
   inext

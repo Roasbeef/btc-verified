@@ -17,11 +17,6 @@ import Perennial.Golang.Theory
   (`extractWitnessProgramInfo`), the annex test on the last witness element,
   and the fixed P2PKH template.
 
-  `ScriptBuilderContract` describes the script builder of `scriptbuilder.go`,
-  which the snapshot does not translate; `NewEngine` now calls
-  `canonicalDataPushScript` instead (`CanonicalPush.lean`), so no proof
-  uses it.
-
   Checked claims:
   * `toU8_getElem?`, `ofBitVec_eq_iff`, `slice_ne_nil`: byte and slice
     facts the triples use.
@@ -37,7 +32,7 @@ import Perennial.Golang.Theory
     `extractWitnessProgramInfoContract_holds`,
     `isAnnexedWitnessContract_holds`, `extractAnnexContract_holds`,
     `payToPubKeyHashScriptContract_holds`: the contracts of
-    `WitnessContracts.lean` other than `ScriptBuilderContract` hold.
+    `WitnessContracts.lean` hold.
   * `isWitnessPubKeyHashScriptContract_holds`,
     `extractWitnessPubKeyHashContract_holds`,
     `isWitnessTaprootScriptContract_holds`: the `standard.go` contracts of

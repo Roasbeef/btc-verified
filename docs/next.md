@@ -51,7 +51,6 @@ The Go-source statement (rung 2) is proved under the assumptions listed in the [
 4. Flags: the policy bits and the witness bit condition.
 5. MINIMALDATA on: the accept-only form is proved up to `executeOpcode`; the loop is not lifted, and the `OP_CHECKSIG(VERIFY)` covers keep `PolicyOff`.
 6. The standing hypotheses: package initialisation and the signature cache.
-7. Drop the unused `ScriptBuilderContract` parameter of `ExecHyps`.
 
 `getStack`, `wire.VarIntSerializeSize`, the lock-time threshold constant and the hash comparison in `newTxSigHashes` are proved from the snapshot at `730d3af` and are no longer assumptions.
 

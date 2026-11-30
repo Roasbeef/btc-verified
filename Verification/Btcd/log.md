@@ -807,3 +807,11 @@ translated constant. `ExecHyps` loses `threshold`, `hashEquals`, `getStack`
 and `varIntSize`, and `HashEqualsSemantics` no longer exists.
 `GetStackContract` now asks for a stack of fewer than `2 ^ 31` items, which
 every caller has. `lake build GoProof` passes (3,097 jobs).
+
+## 2026-11-30 — Fewer hypotheses on the Go-source statement
+
+**Script builder.** `NewEngine` builds its canonical push with
+`canonicalDataPushScript` and no longer reaches the script builder. The
+`ScriptBuilderContract` structure, the `builder` and `builderSpec` fields of
+`ExecHyps` and the matching parameters of `wpBuildWitnessProgram` and
+`wpNewEngine` are removed. `lake build GoProof` passes (3,097 jobs).
