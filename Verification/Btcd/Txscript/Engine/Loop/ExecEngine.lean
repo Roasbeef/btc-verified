@@ -70,6 +70,7 @@ inductive WitnessOutcome [GooseExts] (sc : SpendContext) (m : EngineMode)
       (hinit : s' = ExecState.initial s'.stack s'.validationWeight)
       (hmust : m'.taprootCtx ≠ null → ex'.mustSucceed = false)
       (hsize : s'.stack.length ≤ 1000)
+      (hweight : -2 ^ 31 + 50 ≤ s'.validationWeight)
   /-- The spend succeeds without running a script (a taproot context with
   `mustSucceed`). -/
   | success (hBL : BL' = BL) (hj : j = m.scriptIdx - 1) (htap : m'.taprootCtx ≠ null)
