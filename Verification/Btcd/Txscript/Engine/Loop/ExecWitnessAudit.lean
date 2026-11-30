@@ -1,0 +1,64 @@
+import Txscript.Engine.Loop.ExecWitnessStep
+import Lean
+
+/-!
+  # Axiom audit for the end of a script with a witness program
+
+  Checks the transitive axiom dependencies of every theorem of the
+  `ExecWitness*` modules of this directory against the repository's
+  allowlist: `propext`, `Classical.choice`, `Quot.sound`, plus the natively
+  checked `bv_decide` certificates that the repository's `Codec` laws record.
+  The callee contracts (`Setup.GetStackContract`, the tokenizer width specs,
+  the contracts of `verifyWitnessProgram`'s callees) and the dispatch
+  refinement are hypotheses of the theorems, never axioms.
+-/
+
+open Lean Elab Command in
+run_cmd do
+  let allowed := [``propext, ``Classical.choice, ``Quot.sound]
+  for name in [
+      ``Perennial.TxscriptEngine.Exec.encode_small,
+      ``Perennial.TxscriptEngine.Exec.runScript_witnessProgram_bottom,
+      ``Perennial.TxscriptEngine.Exec.buildOutcome_of_checks,
+      ``Perennial.TxscriptEngine.Exec.native_of_checks,
+      ``Perennial.TxscriptEngine.Exec.bip16_of_checks,
+      ``Perennial.TxscriptEngine.Exec.nested_of_checks,
+      ``Perennial.TxscriptEngine.Exec.outcome_ne_rejectStack,
+      ``Perennial.TxscriptEngine.Exec.okB_runWitnessScript,
+      ``Perennial.TxscriptEngine.Exec.outcome_accept,
+      ``Perennial.TxscriptEngine.Exec.outcome_succeed,
+      ``Perennial.TxscriptEngine.Exec.outcome_keepBottom,
+      ``Perennial.TxscriptEngine.Exec.outcome_run_v0,
+      ``Perennial.TxscriptEngine.Exec.outcome_run_tap,
+      ``Perennial.TxscriptEngine.Exec.verdict_of_outcome,
+      ``Perennial.TxscriptEngine.Exec.checkErrorB_must,
+      ``Perennial.TxscriptEngine.Exec.checkErrorB_one,
+      ``Perennial.TxscriptEngine.Exec.checkErrorB_top,
+      ``Perennial.TxscriptEngine.Exec.sigVersion_base_of_idx,
+      ``Perennial.TxscriptEngine.Exec.between_sig_w,
+      ``Perennial.TxscriptEngine.Exec.between_pk_bip16_w,
+      ``Perennial.TxscriptEngine.Exec.sigVersion_witnessV0,
+      ``Perennial.TxscriptEngine.Exec.between_witness_run,
+      ``Perennial.TxscriptEngine.Exec.between_witness_end,
+      ``Perennial.TxscriptEngine.Exec.done_accept,
+      ``Perennial.TxscriptEngine.Exec.done_keepBottom,
+      ``Perennial.TxscriptEngine.Exec.done_succeed,
+      ``Perennial.TxscriptEngine.Exec.map_toU8_ofU8,
+      ``Perennial.TxscriptEngine.Exec.sint_ofNat_small,
+      ``Perennial.TxscriptEngine.Exec.version_le_of_witnessProgram?,
+      ``Perennial.TxscriptEngine.Exec.verdict_call,
+      ``Perennial.TxscriptEngine.Exec.native_stack,
+      ``Perennial.TxscriptEngine.Exec.nested_stack,
+      ``Perennial.TxscriptEngine.Exec.ownHashCache_built,
+      ``Perennial.TxscriptEngine.Exec.wpWitnessCall,
+      ``Perennial.TxscriptEngine.Exec.extrasChecker_run,
+      ``Perennial.TxscriptEngine.Exec.extrasChecker_tap,
+      ``Perennial.TxscriptEngine.Exec.ownCodeSep_W,
+      ``Perennial.TxscriptEngine.Exec.ownScripts_len,
+      ``Perennial.TxscriptEngine.Exec.witness_join,
+      ``Perennial.TxscriptEngine.Exec.refines_step_end_witness] do
+    let axioms ← liftCoreM (collectAxioms name)
+    let extra := axioms.filter fun ax =>
+      !allowed.contains ax && !(ax.toString.splitOn "_native.bv_decide.ax").length > 1
+    unless extra.isEmpty do
+      throwError "{name} uses unexpected axioms {extra}"
