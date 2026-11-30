@@ -101,3 +101,51 @@ struct shows those conditions can be met, and fixes the representation the
 `NewEngine` and `Step` proofs establish and maintain, on the way to the
 statement that the fork's script engine agrees with `scriptCheck`, the
 script judgment the fork-choice stack's block validity uses.
+
+## `NewEngine` script checks and witness programs
+
+| Module | Content |
+| --- | --- |
+| `WitnessParse.lean` | Lean transcriptions of the `standard.go` template tests and their equality with the rule's tests. |
+| `NewEngineRule.lean` | The rule fails every spend `NewEngine`'s size, parse, P2SH push-only and native-malleation checks reject. |
+| `WitnessContracts.lean` | Contracts for the `standard.go`/`scriptbuilder.go` helpers the snapshot lacks. |
+| `WitnessDetect.lean` | `IsWitnessProgram`, `ExtractWitnessProgramInfo`. |
+| `WitnessBuild.lean` | `buildOutcome` and `wpBuildWitnessProgram`. |
+| `WitnessRule.lean` | `buildWitnessProgram` rejections are rule failures; nested detection from the final push agrees with the stack top. |
+| `WitnessFetch.lean` | `fetchInputPrevOut`. |
+| `WitnessStack.lean` | `setStack`, `Engine.SetStack`. |
+| `WitnessKeySpend.lean` | `verifyTaprootKeySpend` and its agreement with `checkSchnorrSignature`. |
+| `WitnessAudit.lean` | Axiom audit (`lake build Txscript.Engine.Setup.WitnessAudit`). |
+
+The snapshot does not translate `standard.go` or `scriptbuilder.go`; their
+helpers are assumed as triples against Lean transcriptions of the Go source
+(`WitnessContracts.lean`), and the transcriptions are proved equal to the
+rule's `witnessProgram?`, `isPayToScriptHash`, `Taproot.annex?`,
+`payToWitnessKeyHashScript` and `pushEncoding` (`WitnessParse.lean`).
+
+Checked claims:
+
+* `goWitnessProgramInfo_eq`, `goIsScriptHash_eq`, `goIsAnnexed_eq`,
+  `goPayToPubKeyHash_eq`, `goCanonicalPush_eq`, `isPushOnly_eq_token`.
+* `verifyScript_scriptSig_tooBig`, `verifyScript_scriptPubKey_tooBig`,
+  `verifyScript_scriptSig_unparsed`, `verifyScript_scriptPubKey_unparsed`,
+  `verifyScript_p2sh_notPushOnly`, `verifyScript_witnessMalleated`.
+* `wpIsWitnessProgram`, `wpExtractWitnessProgramInfo`.
+* `wpBuildWitnessProgram`: the method computes `buildOutcome`;
+  `verifyScript_error_of_buildOutcome`: under WITNESS each of its rejections
+  fails the rule; `top_witnessProgram?_eq_finalData`: for a push-only
+  scriptSig the witness program read from the stack top is the one read
+  from the final push.
+* `wpFetchInputPrevOut`: one resolved entry at the index, the rest `nil`.
+* `wpSetStack`, `wpEngineSetStack`: the data stack becomes `data.reverse`.
+* `wpVerifyTaprootKeySpend`, `keySpendVerdict_eq`: the key-path wrapper
+  returns `nil` exactly when the rule's `checkSchnorrSignature` (annex, no
+  extension) accepts.
+
+Not yet proved here: the whole `NewEngine` and `verifyWitnessProgram`
+triples, and the agreement of an accepted program with the one the rule
+verifies.
+
+Why it matters: these are the decisions that pick which script the engine
+runs on a witness spend and on what stack; with them, the engine-level proof
+can replace each Go check by the rule's definition.
