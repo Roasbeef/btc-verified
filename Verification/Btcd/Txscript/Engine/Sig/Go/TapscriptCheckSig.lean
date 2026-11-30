@@ -168,7 +168,6 @@ theorem newBaseTapscript_ok_pk {ops : SigOps} {env : SigEnv}
 
 
 attribute [-instance] go.SliceSemantics.composite_literal_slice in
-
 /-- **`opcodeCheckSig` in a tapscript** (module header). -/
 theorem wpOpcodeCheckSigTapscript
     [FuncUnfold txscript.v2.opcodeCheckSig [] txscript.v2.opcodeCheckSig.impl]
