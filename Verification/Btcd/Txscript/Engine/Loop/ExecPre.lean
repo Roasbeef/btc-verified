@@ -30,7 +30,7 @@ variable (I : TokenizerRep GF) (X : ExtrasRep GF)
 structure ExecPre (F : EngineFrame I.State X.State) (s : ExecState) (v : w8) (data : List w8) :
     Prop where
   /-- The tokenizer's position is the Lean opcode position. -/
-  opcodePos : I.opcodePos F.tok = s.opcodePosition
+  opcodePos : I.opcodePos F.tok = (s.opcodePosition : Int)
   /-- Both stacks together hold fewer than `2 ^ 30` items. -/
   small : s.stack.length + s.altStack.length < 2 ^ 30
   /-- The byte offset fits an `int32`. -/

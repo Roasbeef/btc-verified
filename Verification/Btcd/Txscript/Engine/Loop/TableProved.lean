@@ -18,6 +18,8 @@ import Txscript.Engine.Rearrange.PickRoll
 import Txscript.Engine.Rearrange.Shuffle
 import Txscript.Engine.Sig.Go.CheckSigAddRefines
 import Txscript.Engine.Sig.Go.MultiSigRefines
+import Txscript.Engine.Sig.Go.MultiSigWitnessV0Refines
+import Txscript.Engine.Sig.Go.MultiSigTapscript
 import Txscript.Engine.Sig.Go.RefinesCheckSig
 import Txscript.Engine.Sig.Go.RefinesCheckSigWitnessV0
 import Txscript.Engine.Sig.Go.TapscriptRefines
@@ -36,9 +38,9 @@ import Txscript.Engine.Trivial
   (`SigDeps`, `TapSigDeps`), the sighash contracts, `HashEqualsSemantics`,
   and the extras' `SigRep`, `HashCacheRep` and `TapSigRep`.
 
-  Four fields have no proved theorem and are taken as hypotheses:
-  `OP_CHECKMULTISIG` and `OP_CHECKMULTISIGVERIFY` in witness v0 scripts and
-  with a taproot context. The legacy `OP_CHECKSIG(VERIFY)` fields use the
+  The multisig fields in witness v0 scripts and with a taproot context use
+  `refines_opcodeCheckMultiSig_witnessV0`, `refines_opcodeCheckMultiSig_tapscript`
+  and their `…Verify…` forms. The legacy `OP_CHECKSIG(VERIFY)` fields use the
   `SigDeps` forms (`refines_opcodeCheckSig_legacy`), not the
   `…_legacyProved` forms.
 
@@ -46,7 +48,7 @@ import Txscript.Engine.Trivial
   * `handlerTable_of_proved`: the statement above. With
     `refines_dispatchOpcode_table` and `refines_executeOpcode_table` it gives
     the dispatch and `executeOpcode` refinements from the proved handler
-    theorems and the four multisig hypotheses.
+    theorems.
 -/
 
 set_option linter.unusedSectionVars false
@@ -246,23 +248,13 @@ variable [FuncUnfold chainhash.v2.HashH [] chainhash.v2.HashH.impl]
 variable (I : TokenizerRep GF) (X : ExtrasRep GF)
 
 /-- **The table from the proved theorems.** Given the hypotheses of the
-handler theorems, and refinements of the multisig handlers in witness v0
-scripts and with a taproot context, every field of the handler table
-holds. -/
+handler theorems, every field of the handler table holds. -/
 theorem handlerTable_of_proved
     (beq : BytesEqualContract (GF := GF)) (C : ScriptCryptoContracts GF)
     (hthreshold : txscript.v2.LockTimeThreshold = #(mkRat 500000000 1)) (L : LockTimeRep X)
     (heq : TxscriptSighash.HashEqualsSemantics) (D : Sig.SigDeps GF) (T : Sig.TapSigDeps GF D)
     (K : TxscriptSighash.SighashContracts GF) (S : SigRep X) (H : Sig.HashCacheRep S)
-    (R : TapSigRep S)
-    (msW : Sig.SigHandlerRefines I X (Sig.WitnessV0SigCover I S) (Sig.MultiSigPre I S)
-      txscript.v2.opcodeCheckMultiSig (· = W8 0xae))
-    (msT : HandlerRefines I X (fun F _ => F.mode.taprootCtx ≠ null)
-      txscript.v2.opcodeCheckMultiSig (· = W8 0xae))
-    (msvW : Sig.SigHandlerRefines I X (Sig.WitnessV0SigCover I S) (Sig.MultiSigPre I S)
-      txscript.v2.opcodeCheckMultiSigVerify (· = W8 0xaf))
-    (msvT : HandlerRefines I X (fun F _ => F.mode.taprootCtx ≠ null)
-      txscript.v2.opcodeCheckMultiSigVerify (· = W8 0xaf)) :
+    (R : TapSigRep S) :
     HandlerTable I X S where
   opFalse := refines_opcodeFalse I X
   pushData := refines_opcodePushData I X
@@ -332,11 +324,12 @@ theorem handlerTable_of_proved
   checkSigVerifyWitnessV0 := Sig.refines_opcodeCheckSigVerify_witnessV0 I heq D C K S H
   checkSigVerifyTapscript := Sig.refines_opcodeCheckSigVerify_tapscript I D T C K S R
   checkMultiSigLegacy := Sig.refines_opcodeCheckMultiSig_legacy I D C S
-  checkMultiSigWitnessV0 := msW
-  checkMultiSigTapscript := msT
+  checkMultiSigWitnessV0 := Sig.refines_opcodeCheckMultiSig_witnessV0 I heq D C K S H
+  checkMultiSigTapscript := Sig.refines_opcodeCheckMultiSig_tapscript I
   checkMultiSigVerifyLegacy := Sig.refines_opcodeCheckMultiSigVerify_legacy I D C S
-  checkMultiSigVerifyWitnessV0 := msvW
-  checkMultiSigVerifyTapscript := msvT
+  checkMultiSigVerifyWitnessV0 :=
+    Sig.refines_opcodeCheckMultiSigVerify_witnessV0 I heq D C K S H
+  checkMultiSigVerifyTapscript := Sig.refines_opcodeCheckMultiSigVerify_tapscript I
   checkLockTimeVerify := refines_opcodeCheckLockTimeVerify hthreshold I X L
   checkSequenceVerify := refines_opcodeCheckSequenceVerify I X L
   checkSigAddTapscript := Sig.refines_opcodeCheckSigAdd I D T C K S R

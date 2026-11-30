@@ -45,9 +45,7 @@ Checked claims:
   it returns nil exactly when the Lean `runOpcode` succeeds on
   `Opcode.ofByte v`, and the engine then represents the new state.
 * `handlerTable_of_proved`: every field of the table follows from the proved
-  handler theorems and their hypotheses, except four, which are taken as
-  hypotheses: `OP_CHECKMULTISIG` and `OP_CHECKMULTISIGVERIFY` in witness v0
-  scripts and with a taproot context.
+  handler theorems and their hypotheses.
 * `wpIsOpcodeDisabled` (the result is the rule's `isDisabled`, by a
   kernel-checked table on all 256 bytes), `wpIsOpcodeAlwaysIllegal`,
   `wpIsOpcodeConditional`.
@@ -79,7 +77,7 @@ The covers, as stated:
   empty data for `OP_0`, and for the signature opcodes the disjunction over
   script modes of that mode's cover and state precondition (`LegacySigCover`
   with `CodeSepInScript` or `MultiSigPre`, `WitnessV0SigCover` with
-  `WitnessV0SigPre` or `MultiSigPre`, `TapSigCover` or `CheckSigAddCover`
+  `WitnessV0SigPre` or `MultiSigWitnessV0Pre`, `TapSigCover` or `CheckSigAddCover`
   with `TapBudgetFits`; a taproot context for the multisig handlers; no
   taproot context for `OP_CHECKSIGADD`).
 * `ExecCover`: MINIMALDATA and CONST_SCRIPTCODE off.

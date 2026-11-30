@@ -5,6 +5,8 @@ import Txscript.Engine.Sig.Go.RefinesCheckSigWitnessV0
 import Txscript.Engine.Sig.Go.TapscriptRefines
 import Txscript.Engine.Sig.Go.CheckSigAddRefines
 import Txscript.Engine.Sig.Go.MultiSigRefines
+import Txscript.Engine.Sig.Go.MultiSigWitnessV0Refines
+import Txscript.Engine.Sig.Go.MultiSigTapscript
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -293,7 +295,7 @@ structure HandlerTable : Prop where
     (Sig.MultiSigPre I S) txscript.v2.opcodeCheckMultiSig (· = W8 0xae)
   /-- `OP_CHECKMULTISIG` in witness v0 scripts. -/
   checkMultiSigWitnessV0 : Sig.SigHandlerRefines I X (Sig.WitnessV0SigCover I S)
-    (Sig.MultiSigPre I S) txscript.v2.opcodeCheckMultiSig (· = W8 0xae)
+    (Sig.MultiSigWitnessV0Pre I S) txscript.v2.opcodeCheckMultiSig (· = W8 0xae)
   /-- `OP_CHECKMULTISIG` with a taproot context. -/
   checkMultiSigTapscript : HandlerRefines I X (fun F _ => F.mode.taprootCtx ≠ null)
     txscript.v2.opcodeCheckMultiSig (· = W8 0xae)
@@ -302,7 +304,7 @@ structure HandlerTable : Prop where
     (Sig.MultiSigPre I S) txscript.v2.opcodeCheckMultiSigVerify (· = W8 0xaf)
   /-- `OP_CHECKMULTISIGVERIFY` in witness v0 scripts. -/
   checkMultiSigVerifyWitnessV0 : Sig.SigHandlerRefines I X (Sig.WitnessV0SigCover I S)
-    (Sig.MultiSigPre I S) txscript.v2.opcodeCheckMultiSigVerify (· = W8 0xaf)
+    (Sig.MultiSigWitnessV0Pre I S) txscript.v2.opcodeCheckMultiSigVerify (· = W8 0xaf)
   /-- `OP_CHECKMULTISIGVERIFY` with a taproot context. -/
   checkMultiSigVerifyTapscript : HandlerRefines I X (fun F _ => F.mode.taprootCtx ≠ null)
     txscript.v2.opcodeCheckMultiSigVerify (· = W8 0xaf)
@@ -313,7 +315,8 @@ structure HandlerTable : Prop where
   checkSequenceVerify : HandlerRefines I X (CsvCover I X)
     txscript.v2.opcodeCheckSequenceVerify (· = W8 178)
   /-- `OP_CHECKSIGADD` with a taproot context. -/
-  checkSigAddTapscript : Sig.SigHandlerRefines I X (Sig.CheckSigAddCover I) (Sig.TapBudgetFits I)
+  checkSigAddTapscript : Sig.SigHandlerRefines I X (Sig.CheckSigAddCover I S)
+    (Sig.TapBudgetFits I)
     txscript.v2.opcodeCheckSigAdd (· = W8 0xba)
   /-- `OP_CHECKSIGADD` without a taproot context. -/
   checkSigAddNoTaproot : HandlerRefines I X (fun F _ => F.mode.taprootCtx = null)
@@ -405,18 +408,18 @@ def DispatchCover (n : Nat) : StepPre I X :=
   else if n = 174 then
     fun F ctx s _ =>
       ((Sig.LegacySigCover I S F ctx ∧ Sig.MultiSigPre I S F ctx s) ∨
-        (Sig.WitnessV0SigCover I S F ctx ∧ Sig.MultiSigPre I S F ctx s)) ∨
+        (Sig.WitnessV0SigCover I S F ctx ∧ Sig.MultiSigWitnessV0Pre I S F ctx s)) ∨
       F.mode.taprootCtx ≠ null
   else if n = 175 then
     fun F ctx s _ =>
       ((Sig.LegacySigCover I S F ctx ∧ Sig.MultiSigPre I S F ctx s) ∨
-        (Sig.WitnessV0SigCover I S F ctx ∧ Sig.MultiSigPre I S F ctx s)) ∨
+        (Sig.WitnessV0SigCover I S F ctx ∧ Sig.MultiSigWitnessV0Pre I S F ctx s)) ∨
       F.mode.taprootCtx ≠ null
   else if n = 177 then fun F ctx _ _ => CltvCover I X F ctx
   else if n = 178 then fun F ctx _ _ => CsvCover I X F ctx
   else if n = 186 then
     fun F ctx s _ =>
-      (Sig.CheckSigAddCover I F ctx ∧ Sig.TapBudgetFits I F ctx s) ∨
+      (Sig.CheckSigAddCover I S F ctx ∧ Sig.TapBudgetFits I F ctx s) ∨
       F.mode.taprootCtx = null
   else fun _ _ _ _ => True
 
