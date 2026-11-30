@@ -32,6 +32,7 @@ import TxscriptScriptNum
     `buildOutcome` succeeds; on a recorded program the two fields hold its
     version and a read-only slice of its bytes, and otherwise they are
     unchanged.
+  * `length_of_witnessProgram?`: a witness program has 4 to 42 bytes.
 -/
 
 set_option linter.unusedSectionVars false

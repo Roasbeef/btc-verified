@@ -40,6 +40,8 @@ import BtcVerified.Script.Spend.Properties
     the rule's `pushEncoding`.
   * `isPushOnly_eq_token`: the tokenizer client's `Token.isPushOnly` is the
     rule's `isPushOnly`.
+  * `read_of_le_75`, `read_zero`, `read_of_goIsSmallInt`: how `Token.read`
+    reads a direct push and a small integer.
 -/
 
 namespace Perennial

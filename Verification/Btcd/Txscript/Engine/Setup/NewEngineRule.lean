@@ -16,8 +16,9 @@ import Txscript.Engine.Setup.WitnessParse
   Checked claims:
   * `run_error_of_tokenize_none`, `eval_error_of_tokenize_none`: the
     interpreter fails on a script that does not tokenize.
-  * `verifyScript_error_of_legacy`: `verifyScript` fails whenever its
-    scriptSig-then-scriptPubKey step does.
+  * `verifyScript_error_of_legacy`, `verifyLegacyStacks_error`:
+    `verifyScript` fails whenever its scriptSig-then-scriptPubKey step does,
+    which fails when either evaluation fails.
   * `verifyScript_scriptSig_tooBig`, `verifyScript_scriptPubKey_tooBig`: a
     scriptSig or scriptPubKey above 10,000 bytes fails the rule.
   * `verifyScript_scriptSig_unparsed`, `verifyScript_scriptPubKey_unparsed`:

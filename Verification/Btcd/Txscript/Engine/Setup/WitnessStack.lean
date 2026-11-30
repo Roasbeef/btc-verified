@@ -87,7 +87,7 @@ theorem wpSetStack [FuncUnfold txscript.v2.setStack [] txscript.v2.setStack.impl
       "i" ∷ i_ptr ↦ n ∗ "ki" ∷ ki_ptr ↦ k ∗
       "Hst" ∷ ownStack s minimal (data.take (sint.Z n).toNat).reverse ∗
       "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ sint.Z dsl.len⌝) $$ [i ki Hst]
-  · iexists (W64 0), _
+  · iexists (W64 0), zero_val w64
     simp only [show sint.Z (W64 0) = 0 from rfl, Int.toNat_zero, List.take_zero,
       List.reverse_nil]
     iframe
@@ -100,7 +100,8 @@ theorem wpSetStack [FuncUnfold txscript.v2.setStack [] txscript.v2.setStack.impl
     cleanup_bool_decide
     wp_auto
     have hk : (sint.Z n).toNat < ws.length := by omega
-    obtain ⟨w, hw⟩ : ∃ w, ws[(sint.Z n).toNat]? = some w := ⟨_, List.getElem?_eq_getElem hk⟩
+    obtain ⟨w, hw⟩ : ∃ w, ws[(sint.Z n).toNat]? = some w :=
+      ⟨_, List.getElem?_eq_getElem hk⟩
     obtain ⟨x, hx⟩ : ∃ x, data[(sint.Z n).toNat]? = some x :=
       ⟨_, List.getElem?_eq_getElem (by omega)⟩
     ihave Hw := BigSepL.bigSepL_lookup (Φ := fun _ y => (y.1 ↦*□ y.2 : IProp GF))

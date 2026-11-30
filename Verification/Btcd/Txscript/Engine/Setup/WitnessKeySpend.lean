@@ -1,0 +1,282 @@
+import Txscript.Taproot.KeySpend
+import Txscript.Engine.Setup.WitnessContracts
+
+/-!
+  # The Taproot key path: `verifyTaprootKeySpend`
+
+  `verifyTaprootKeySpend(witnessProgram, rawSig, tx, idx, prevOuts,
+  hashCache, sigCache)` (`taproot_verify.go`, fork commit `520cb47`) reads
+  the annex of input `idx`'s witness (`isAnnexedWitness`, `extractAnnex`),
+  builds the key-path verifier with `newTaprootSigVerifier` from the program
+  as key, and returns `nil` exactly when its `Verify()` reports a valid
+  signature.
+
+  `keySpendVerdict` is that verdict on the Lean side: the fork's signature
+  parse (`parseTaprootSigAndPubKey`) followed by `keySpendResult`, the BIP340
+  verdict over `Sighash.taproot` with the witness's annex
+  (`Taproot.annex?`) and no extension.
+
+  Snapshot bodies unfolded: `verifyTaprootKeySpend` (`TaprootVerify.lean`);
+  through their triples `newTaprootSigVerifier`
+  (`wpNewTaprootSigVerifier`), `taprootSigVerifier.Verify`
+  (`wpTaprootSigVerifierVerify`), `scriptError`. Assumed: the annex
+  contracts of `WitnessContracts.lean`, and what those two triples assume.
+
+  Checked claims:
+  * `wpVerifyTaprootKeySpend`: the wrapper returns the `nil` error exactly
+    when `keySpendVerdict` holds.
+  * `ownWitness_items`: a represented witness stack is a slice of its
+    elements' bytes.
+-/
+
+set_option linter.unusedSectionVars false
+
+namespace Perennial
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
+open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
+open TxscriptCrypto (toU8 ofU8 ScriptCryptoContracts)
+open TxscriptEngine.Sig TxscriptTaproot
+
+namespace TxscriptEngine
+namespace Setup
+
+/-- The key-path verdict on the Lean side: the fork's parse of the signature
+under the key, then `keySpendResult` with the annex `annex`. -/
+def keySpendVerdict (ops : SigOps) (spent : List _root_.BtcVerified.TxOut)
+    (tx : _root_.BtcVerified.Tx) (idx : Nat) (annex : Option (List UInt8))
+    (pk raw : List UInt8) : Bool :=
+  match parseTaprootSigAndPubKey ops pk raw with
+  | .ok (sig, ht) => (keySpendResult spent tx idx ht annex pk sig).sigValid
+  | .error _ => false
+
+section
+variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [go.Semantics]
+variable [txscript.v2.sigCheck.TypeAssumptions] [txscript.v2.sigCheckKind.TypeAssumptions]
+variable [bytes.Buffer.TypeAssumptions] [bytes.readOp.TypeAssumptions]
+variable [encoding.binary.littleEndian.TypeAssumptions]
+variable [wire.v2.OutPoint.TypeAssumptions] [chainhash.v2.Hash.TypeAssumptions]
+variable [wire.v2.TxWitness.TypeAssumptions]
+variable [wire.v2.TxIn.TypeAssumptions] [wire.v2.TxOut.TypeAssumptions]
+variable [wire.v2.MsgTx.TypeAssumptions]
+variable [txscript.v2.SegwitSigHashMidstate.TypeAssumptions]
+variable [txscript.v2.TaprootSigHashMidState.TypeAssumptions]
+variable [txscript.v2.TxSigHashes.TypeAssumptions]
+variable [encoding.binary.ByteOrder.TypeAssumptions] [io.Writer.TypeAssumptions]
+variable [txscript.v2.SigHashType.TypeAssumptions]
+variable [txscript.v2.taprootSigHashOptions.TypeAssumptions]
+variable [txscript.v2.sigHashExtFlag.TypeAssumptions]
+variable [txscript.v2.TaprootSigHashOption.TypeAssumptions]
+variable [hash.Hash.TypeAssumptions]
+variable [txscript.v2.taprootSigVerifier.TypeAssumptions]
+variable [txscript.v2.verifyResult.TypeAssumptions]
+variable [FuncUnfold txscript.v2.verifySigCheck [] txscript.v2.verifySigCheck.impl]
+variable [FuncUnfold txscript.v2.calcTaprootSignatureHashRaw []
+  txscript.v2.calcTaprootSignatureHashRaw.impl]
+variable [FuncUnfold txscript.v2.defaultTaprootSighashOptions []
+  txscript.v2.defaultTaprootSighashOptions.impl]
+variable [FuncUnfold txscript.v2.isValidTaprootSigHash [] txscript.v2.isValidTaprootSigHash.impl]
+variable [FuncUnfold wire.v2.WriteTxOut [] wire.v2.WriteTxOut.impl]
+variable [FuncUnfold wire.v2.WriteOutPoint [] wire.v2.WriteOutPoint.impl]
+variable [FuncUnfold txscript.v2.WithAnnex [] txscript.v2.WithAnnex.impl]
+variable [FuncUnfold wire.v2.WriteVarBytes [] wire.v2.WriteVarBytes.impl]
+variable [FuncUnfold chainhash.v2.HashB [] chainhash.v2.HashB.impl]
+
+variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
+variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]
+variable [FuncUnfold txscript.v2.parseTaprootSigAndPubKey []
+  txscript.v2.parseTaprootSigAndPubKey.impl]
+variable [FuncUnfold txscript.v2.newTaprootSigVerifier [] txscript.v2.newTaprootSigVerifier.impl]
+variable [FuncUnfold txscript.v2.verifyTaprootKeySpend [] txscript.v2.verifyTaprootKeySpend.impl]
+
+/-- A represented witness stack is a slice of its elements' bytes. -/
+theorem ownWitness_items (sl : GoSlice) (wit : _root_.BtcVerified.WitnessStack) :
+    TxscriptSighash.ownWitness (GF := GF) sl wit ⊢
+      ownWitnessItems sl (wit.val.map (·.val)) := by
+  unfold TxscriptSighash.ownWitness ownWitnessItems
+  iintro ⟨%items, #Hsl, %Hl, #H⟩
+  iexists items
+  iframe Hsl
+  isplitr
+  · ipureintro; simp [Hl]
+  ihave #H' := BigSepL.bigSepL_forall_intro $$ H
+  iapply BigSepL.bigSepL_forall_elim
+  iintro %k %x %hx
+  obtain ⟨y, z⟩ := x
+  obtain ⟨hy, hz⟩ := List.getElem?_zip_eq_some.mp hx
+  simp only [List.getElem?_map] at hz
+  obtain ⟨e, he, rfl⟩ := Option.map_eq_some_iff.mp hz
+  iapply H' $$ %k %(y, e)
+  ipureintro
+  exact List.getElem?_zip_eq_some.mpr ⟨hy, he⟩
+
+/-- The witness of input `k` of a represented transaction, as the code reaches
+it: `m.TxIn` holds a slice whose entry `k` is a `*TxIn` whose `Witness` field
+holds a slice of the witness elements' bytes. -/
+theorem ownMsgTx_witness (m : Loc) (tx : _root_.BtcVerified.Tx) (k : Nat)
+    (inp : _root_.BtcVerified.TxIn) (w : _root_.BtcVerified.WitnessStack)
+    (hinp : tx.body.inputs.val[k]? = some inp) (hw : tx.witnesses[k]? = some w) :
+    TxscriptSighash.ownMsgTx (GF := GF) m tx ⊢
+      ∃ (ts : GoSlice) (ins : List Loc) (p : Loc) (ws : GoSlice),
+        structFieldRef wire.v2.MsgTx go!"TxIn" m ↦□ ts ∗ ts ↦*□ ins ∗
+        ⌜ins[k]? = some p ∧ ins.length = tx.body.inputs.val.length⌝ ∗
+        structFieldRef wire.v2.TxIn go!"Witness" p ↦□ ws ∗
+        ownWitnessItems ws (w.val.map (·.val)) := by
+  unfold TxscriptSighash.ownMsgTx
+  iintro ⟨%v, %ins, %outs', #Hm, #Hins, #Houts, %Hrel, #Hinputs, #Houtputs⟩
+  ihave ⟨#Hver, #HtxIn, #HtxOut, #Hlock⟩ := TxscriptSighash.MsgTx_fields m v _ $$ Hm
+  obtain ⟨hk', -⟩ := List.getElem?_eq_some_iff.mp hinp
+  have hk : k < ins.length := by omega
+  obtain ⟨p, hp⟩ : ∃ p, ins[k]? = some p := ⟨_, List.getElem?_eq_getElem hk⟩
+  ihave Hinp := BigSepL.bigSepL_lookup
+    (Φ := fun _ x => (TxscriptSighash.ownTxIn (GF := GF) x.1 x.2.1 x.2.2))
+    (i := k) (x := (p, inp, w))
+    (by simp [List.getElem?_zip_eq_some, hp, hinp, hw]) $$ Hinputs
+  unfold TxscriptSighash.ownTxIn
+  icases Hinp with ⟨%vi, #Hp, #HsigF, #Hwit, %Hvi⟩
+  ihave ⟨#Hprev, #HsigF', #HwitF, #Hseq⟩ := TxscriptSighash.TxIn_fields p vi _ $$ Hp
+  ihave #Hitems := ownWitness_items vi.Witness' w $$ Hwit
+  iexists v.TxIn', ins, p, vi.Witness'
+  isplitr
+  · iexact HtxIn
+  isplitr
+  · iexact Hins
+  isplitr
+  · ipureintro; exact ⟨hp, Hrel.2.2.1⟩
+  isplitr
+  · iexact HwitF
+  iexact Hitems
+
+attribute [-instance] go.SliceSemantics.composite_literal_slice in
+/-- For a represented transaction whose input `idx` (non-negative) has
+witness `w`, read-only key and signature slices, the BIP341 sub-hashes in the
+cache, one spent output per input and `prevOuts` holding the signed input's
+spent output, `verifyTaprootKeySpend` returns the `nil` error exactly when
+`keySpendVerdict` holds for the witness's annex. -/
+theorem wpVerifyTaprootKeySpend
+    (D : SigDeps GF) (T : TapSigDeps GF D) (C : ScriptCryptoContracts GF)
+    (K : TxscriptSighash.SighashContracts GF)
+    (hIsAnn : IsAnnexedWitnessContract (GF := GF)) (hExtAnn : ExtractAnnexContract (GF := GF))
+    (ops : SigOps)
+    (hP : ∀ pk, ops.schnorrPubKeyParses pk =
+      (_root_.BtcVerified.Secp256k1.parseXOnly pk).isSome)
+    (hS : ops.schnorrSignatureParses = _root_.BtcVerified.Btcd.ScriptCrypto.schnorrSigParses)
+    (pkSl sigSl : GoSlice) (pk raw : List w8) (m : Loc) (tx : _root_.BtcVerified.Tx)
+    (idx : w64) (prevOuts : GoSlice) (outs : List (Option _root_.BtcVerified.TxOut))
+    (sigCache hashCache : Loc) (spent : List _root_.BtcVerified.TxOut)
+    (inp : _root_.BtcVerified.TxIn) (w : _root_.BtcVerified.WitnessStack)
+    (hidx : 0 ≤ sint.Z idx) (hinp : tx.body.inputs.val[(sint.Z idx).toNat]? = some inp)
+    (hw : tx.witnesses[(sint.Z idx).toNat]? = some w)
+    (hspent : spent.length = tx.body.inputs.val.length)
+    (hprev : ∀ o, spent[(sint.Z idx).toNat]? = some o →
+      outs[(sint.Z idx).toNat]? = some (some o)) :
+    {{ (TxscriptSighash.ownMsgTx m tx ∗ pkSl ↦*□ pk ∗ sigSl ↦*□ raw ∗
+        TxscriptSighash.sigHashesV1 hashCache tx.body spent ∗
+        TxscriptSighash.ownPrevOuts prevOuts outs ∗
+        ownSigGlobals GF D.ecdsaErr D.le D.errIdx ∗
+        ownTapGlobals GF T.errType T.errSingle T.stag : IProp GF) }}
+      (App (App (App (App (App (App (App
+        (Val #(functions txscript.v2.verifyTaprootKeySpend [])) (Val #pkSl)) (Val #sigSl))
+        (Val #m)) (Val #idx)) (Val #prevOuts)) (Val #hashCache)) (Val #sigCache))
+    {{ (err : GoInterface), RET #err;
+        ⌜err = interface.nil ↔ keySpendVerdict ops spent tx (sint.Z idx).toNat
+          (_root_.BtcVerified.Script.Taproot.annex? (w.val.map (·.val))) (toU8 pk)
+          (toU8 raw)⌝ }} := by
+  wp_start as ⟨#Htx, #Hpk, #Hsig, Hsh, #Hpo, #Hg, #Htg⟩
+  ihave ⟨%ts, %ins, %p, %ws, #HtxIn, #Hins, %Hin, #HwitF, #Hitems⟩ :=
+    ownMsgTx_witness m tx (sint.Z idx).toNat inp w hinp hw $$ Htx
+  ihave %Hlen := ownSlice_len $$ Hins
+  have e2 : sint.nat ts.len = (sint.Z ts.len).toNat := rfl
+  have hlt : sint.Z idx < sint.Z ts.len := by
+    have := (List.getElem?_eq_some_iff.mp hinp).1
+    omega
+  wp_auto
+  rw [ite_eq_left ⟨hidx, hlt⟩]
+  wp_apply wp_load_slice_index ts (sint.Z idx) ins DFrac.discard p hidx $$ [] as -
+  · iframe Hins; ipureintro; exact Hin.1
+  wp_apply hIsAnn ws (w.val.map (·.val)) $$ [$Hitems]
+  generalize hga : goIsAnnexed (w.val.map (·.val)) = ga
+  wp_join (iprop(∃ (a : GoSlice) (ab : List w8),
+      witness_ptr ↦ ws ∗ annex_ptr ↦ a ∗ a ↦*□ ab ∗
+      ⌜(if a = slice.nil then Option.none else some (toU8 ab)) =
+        _root_.BtcVerified.Script.Taproot.annex? (w.val.map (·.val))⌝))
+    with [witness annex] as ⟨%a, %ab, witness, annex, #Hab, %Hann⟩
+  · have hnone :
+        _root_.BtcVerified.Script.Taproot.annex? (w.val.map (·.val)) = Option.none := by
+      have := goIsAnnexed_eq (w.val.map (·.val))
+      rw [hga] at this
+      exact Option.not_isSome_iff_eq_none.mp (by rw [← this]; decide)
+    ihave Hnil := ownSlice_nil (V := w8) (GF := GF) DFrac.discard
+    iexists slice.nil, []
+    isplitl [witness]
+    · iexact witness
+    isplitl [annex]
+    · iExactEq annex; rfl
+    isplitr
+    · iexact Hnil
+    ipureintro
+    simp only [↓reduceIte]
+    exact hnone.symm
+  · obtain ⟨a', ha'⟩ : ∃ a', _root_.BtcVerified.Script.Taproot.annex? (w.val.map (·.val)) =
+        some a' := by
+      have := goIsAnnexed_eq (w.val.map (·.val))
+      rw [hga] at this
+      exact Option.isSome_iff_exists.mp this.symm
+    obtain ⟨-, hlast, hhead⟩ :=
+      (_root_.BtcVerified.Script.Taproot.annex?_eq_some_iff _ a').mp ha'
+    wp_apply hExtAnn ws (w.val.map (·.val)) a' hga hlast $$ [$Hitems] as %r #Hr
+    ihave %Hrlen := ownSlice_len $$ Hr
+    isplitr
+    · ipureintro; rfl
+    iexists r, ofU8 a'
+    iframe
+    isplitr
+    · iexact Hr
+    ipureintro
+    have hne : r ≠ slice.nil := by
+      intro h
+      rw [h] at Hrlen
+      have : a' ≠ [] := by rintro rfl; simp at hhead
+      have hz : sint.nat slice.nil.len = 0 := rfl
+      simp only [TxscriptCrypto.ofU8, List.length_map, hz] at Hrlen
+      exact this (List.eq_nil_of_length_eq_zero Hrlen.1)
+    rw [ite_eq_right hne, ha', TxscriptCrypto.toU8_ofU8]
+  wp_apply wpNewTaprootSigVerifier C ops hP hS pkSl sigSl pk raw
+    ⟨m, idx, prevOuts, sigCache, hashCache, a⟩ $$ [$Hpk $Hsig] as %l %err Hrel
+  unfold keySpendVerdict
+  rcases hparse : parseTaprootSigAndPubKey ops (toU8 pk) (toU8 raw) with e | ⟨sig, ht⟩
+  · icases Hrel with %Hne
+    cases err with
+    | nil => exact absurd rfl Hne
+    | ok i =>
+      wp_auto
+      iapply HΦ
+      ipureintro
+      simp
+  · icases Hrel with ⟨%Hok, %t, Ht, #Hrep⟩
+    subst Hok
+    wp_auto
+    wp_apply wpTaprootSigVerifierVerify D T C K l t pkSl sigSl pk
+      ⟨m, idx, prevOuts, sigCache, hashCache, a⟩ sig ht ab tx spent outs hidx hspent hprev
+      $$ [$Ht $Hrep $Hpk $Hab $Hsh $Htx $Hpo $Hg $Htg] as Ht
+    rw [Hann]
+    dsimp only
+    cases hv : (keySpendResult spent tx (sint.Z idx).toNat ht
+        (_root_.BtcVerified.Script.Taproot.annex? (w.val.map (·.val))) (toU8 pk) sig).sigValid
+    · wp_auto
+      simp only [txscript.v2.ErrTaprootSigInvalid]
+      wp_apply wpScriptError
+      iapply HΦ
+      ipureintro
+      simp [interface.mkOk]
+    · wp_auto
+      iapply HΦ
+      ipureintro
+      simp
+
+end
+
+end Setup
+end TxscriptEngine
+end Perennial
