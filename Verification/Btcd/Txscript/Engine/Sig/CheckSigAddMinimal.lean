@@ -1,0 +1,118 @@
+import Txscript.Engine.Sig.CheckSigAdd
+import Txscript.Engine.Sig.StackMinimal
+import Txscript.Engine.Sig.EncodingMinimal
+import Txscript.Engine.LiftMinimal
+
+/-!
+  # `OP_CHECKSIGADD` with MINIMALDATA on: the model against the rule
+
+  `CheckSigAdd.lean` proves the Go-order model `checkSigAdd` equal in verdict
+  and state to the rule under `PolicyOff` and `env.dstackMinimal = false`.
+  Here the flag word may have its MINIMALDATA bit set (`PolicyOffMinimal`)
+  and the data stack's minimal flag may be either value. The accumulator is
+  read with `popInt env.dstackMinimal`, the rule reads it with
+  `ScriptNum.read false 4`; a successful read under either flag is a
+  successful plain read of the same value (`read_false_of_read`), after
+  which both sides run the same steps, and a failed read makes the model
+  fail. The proof is that of `checkSigAdd_agrees` with the read under the
+  model's flag; the conclusion is the accept-only `AgreesStrict`.
+
+  Checked claims:
+  * `checkSigAdd_agrees_minimal`: the model agrees accept-only with the
+    rule's `checkSigAdd` under `PolicyOffMinimal`, for either value of the
+    data stack's minimal flag.
+-/
+
+namespace Perennial
+namespace TxscriptEngine
+namespace Sig
+
+open _root_.BtcVerified.Script (Context ExecState SigVersion)
+open _root_.BtcVerified.Script.Interpreter (readNumber)
+
+/-- With every policy bit but MINIMALDATA clear and either value of the data
+stack's minimal flag, `opcodeCheckSigAdd` agrees accept-only with the rule's
+`checkSigAdd`: a success of the model is the rule's success with the same
+state, and a failure of the rule is a failure of the model, under the mode
+correspondence and the checker link. -/
+theorem checkSigAdd_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecState)
+    (hpol : PolicyOffMinimal env.flags)
+    (hmode : env.ModeAgrees ctx.sigVersion) (hlink : SigLink ops ctx.checker ctx.sigVersion) :
+    AgreesStrict (checkSigAdd ops env s)
+        (_root_.BtcVerified.Script.Interpreter.checkSigAdd ctx s) := by
+  have hdisc' : env.hasFlag 524288#32 = false := hpol _ (by decide)
+  unfold _root_.BtcVerified.Script.Interpreter.checkSigAdd
+  by_cases htap : ctx.sigVersion = .tapscript
+  · rw [htap] at hmode
+    obtain ⟨_, _, h3⟩ := hmode
+    simp only [htap, ne_eq, not_true_eq_false, ↓reduceIte]
+    obtain ⟨stk, a, c, o, p, cs, w⟩ := s
+    simp only [checkSigAdd, h3, Bool.not_true, Bool.false_eq_true, ↓reduceIte, popInt,
+      popByteArray, bind, Except.bind]
+    match stk with
+    | [] => simp [AgreesStrict]
+    | [_] => simp [AgreesStrict]
+    | [_, num] =>
+      cases hr : _root_.BtcVerified.Script.ScriptNum.read env.dstackMinimal 4 num <;>
+        simp [hr, AgreesStrict]
+    | pk :: num :: sig :: rest =>
+      simp only [readNumber]
+      cases hr : _root_.BtcVerified.Script.ScriptNum.read env.dstackMinimal 4 num with
+      | none => simp [AgreesStrict]
+      | some n =>
+        simp only [read_false_of_read hr]
+        simp only [_root_.BtcVerified.Script.Interpreter.checkSignature, htap]
+        by_cases hs : sig = []
+        · subst hs
+          by_cases hp : pk = []
+          · subst hp
+            simp [AgreesStrict]
+          · have hpl : pk.length ≠ 0 := by simpa using hp
+            simp [hp, hpl, AgreesStrict, pushInt, pushByteArray]
+        · have hl : sig.length ≠ 0 := by simpa using hs
+          have hie : sig.isEmpty = false := by simpa using hs
+          simp only [hl, hie, bne_iff_ne, ne_eq, not_false_eq_true, ↓reduceIte,
+            Bool.not_false, Bool.true_and, tallySigOp]
+          by_cases hw : w - 50 < 0
+          · simp [hw, AgreesStrict]
+          · simp only [hw, decide_false, Bool.false_eq_true, ↓reduceIte]
+            by_cases hp : pk = []
+            · subst hp
+              simp [AgreesStrict]
+            · have hpl : pk.length ≠ 0 := by simpa using hp
+              have hpe : pk.isEmpty = false := by simpa using hp
+              simp only [hpl, hpe, ↓reduceIte, Bool.false_eq_true, newBaseTapscriptSigVerifier]
+              by_cases h32 : pk.length = 32
+              · have hsch := hlink.schnorr htap sig pk
+                  (_root_.BtcVerified.Script.Interpreter.codeSeparatorPosition
+                    ⟨pk :: num :: sig :: rest, a, c, o, p, cs, w - 50⟩) hs h32
+                simp only [h32, ↓reduceIte, decide_true, Bool.true_and, hsch, SigOps.schnorrOutcome]
+                cases hpar : parseTaprootSigAndPubKey ops pk sig with
+                | error e => simp [AgreesStrict, bind, Except.bind]
+                | ok r =>
+                  obtain ⟨body, ht⟩ := r
+                  have hpos : SigEnv.codeSepPos ⟨rest, a, c, o, p, cs, w - 50⟩ =
+                      _root_.BtcVerified.Script.Interpreter.codeSeparatorPosition
+                        ⟨pk :: num :: sig :: rest, a, c, o, p, cs, w - 50⟩ := rfl
+                  cases hT : ops.tapscriptSighash ht
+                      (_root_.BtcVerified.Script.Interpreter.codeSeparatorPosition
+                        ⟨pk :: num :: sig :: rest, a, c, o, p, cs, w - 50⟩) with
+                  | none =>
+                    simp [SigVerifier.verify, hpos, hT, AgreesStrict, bind, Except.bind]
+                  | some hh =>
+                    cases hV : ops.schnorrVerify pk body hh <;>
+                      simp [SigVerifier.verify, hpos, hT, hV, AgreesStrict, bind, Except.bind,
+                          pushInt,
+                        pushByteArray]
+              · simp [h32, hdisc', SigVerifier.verify, AgreesStrict, pushInt,
+                  pushByteArray]
+  · have h3 : env.taprootActive = false := by
+      cases hv : ctx.sigVersion with
+      | base => rw [hv] at hmode; exact hmode.2.2
+      | witnessV0 => rw [hv] at hmode; exact hmode.2.2
+      | tapscript => exact absurd hv htap
+    simp [checkSigAdd, h3, htap, AgreesStrict]
+
+end Sig
+end TxscriptEngine
+end Perennial
