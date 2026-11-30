@@ -72,8 +72,8 @@ may import both. [End-to-end theorem](EndToEnd.lean) · [Audit](GoAudit.lean) ·
 The spend-path snapshot covers every top-level declaration of the fork's
 `engine.go`, `opcode.go`, `opcode_dispatch.go`, `stack.go`, `scriptnum.go`,
 `tokenizer.go`, `script.go`, `sigvalidate.go`, `taproot_verify.go`,
-`sighash.go`, `hashcache.go` and `error.go`, the whole `internal/scriptcrypto`
-package, and the `wire/v2`, `chainhash/v2` and `encoding/hex` declarations
+`sighash.go`, `hashcache.go`, `error.go` and `findanddelete.go`, the whole
+`internal/scriptcrypto` package (`scriptcrypto.go` and `ecdsalax.go`), and the `wire/v2`, `chainhash/v2` and `encoding/hex` declarations
 those name. Goose's declarations are kept verbatim and in order; a
 declaration is left out only when it names a package with no Lean model here,
 or a left-out declaration, and `TxscriptGoose/Dropped.txt` lists each with the
@@ -85,14 +85,16 @@ dependency package, `Base` (names, type descriptors, constants), one module of
 function bodies per Go file, and `Types` (structures and per-type
 assumptions); `TxscriptGoose.lean` is the umbrella. [Snapshot](TxscriptGoose.lean) · [Left out](TxscriptGoose/Dropped.txt)
 
-The snapshot is of the fork at `f437783`: about 25.3K lines, 235 txscript
-function bodies and 18 modules, with 40 declarations dropped by the generator
-and listed in `Dropped.txt`. Goose rejected nothing. Exactly ten boundary
+The snapshot is of the fork at `bfb9708`: about 26.3K lines, 238 txscript
+function bodies and 19 modules, with 38 declarations dropped by the generator
+and listed in `Dropped.txt`. Goose rejected nothing. Exactly eight boundary
 function bodies are absent because they call btcec, secp256k1 or ripemd160:
-`Ripemd160`, `ECDSAPubKeyParses`, `ECDSASignatureParsesBER`,
-`ECDSASignatureParsesDER`, `ecdsaVerify`, `SchnorrPubKeyParse`,
+`Ripemd160`, `ECDSAPubKeyParses`, `ECDSAVerifyRS`, `SchnorrPubKeyParse`,
 `SchnorrSignatureParse`, `SchnorrVerify`, `TaprootOutputKey` and
-`taprootOutputKeyFromTweak`. These are the trusted leaves of decision D10. The
+`taprootOutputKeyFromTweak`. These are the trusted leaves of decision D10; the
+ECDSA signature parser (`parseDERLax`), the range checks and the low-S
+normalisation have bodies and are proved
+([cryptographic boundary](Txscript/Crypto/README.md)). The
 snapshot is generated once and shared by every proof, so parallel proofs never
 regenerate it ([D16](decisions.md#d16--snapshot-the-spend-path-once)). The
 Perennial subset builds in 1,503 jobs in about 9.3 minutes on four cores, with

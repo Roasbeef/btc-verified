@@ -6,10 +6,11 @@ import TxscriptScriptNum
 
   `PeekByteArray(idx)` computes `sz := int32(len(s.stk))`, rejects
   `idx < 0 || idx >= sz` with `scriptError(ErrInvalidStackOperation, …)`, and
-  otherwise returns the slot `s.stk[sz-idx-1]`. In the interpreter's top-first
+  otherwise returns the slot `s.stk[len(s.stk)-int(idx)-1]`, indexed with an
+  `int` since fork commit `c0e786e`. In the interpreter's top-first
   list that is `items[idx]`; `stackItem items idx` is that lookup with the
   signed check. The triple assumes fewer than `2 ^ 31` items, so `sz` is the
-  exact count and `sz - idx - 1` does not wrap.
+  exact count the bounds check compares `idx` against.
 
   The error is pinned: `stackError d` is the `error` interface holding the
   `Error` struct with code 28 (`ErrInvalidStackOperation`) and description
@@ -106,9 +107,9 @@ theorem wpPeekByteArray (s : Loc) (minimal : Bool) (items : List (List w8)) (idx
       rw [HszZ] at Hif
       have Hnonneg : 0 ≤ sint.Z idx := by simp at Hneg; omega
       have Hlt : (sint.Z idx).toNat < items.length := by omega
-      have Hk : sint.Z (W64 (sint.Z (W32 (sint.Z sl.len) - idx - W32 1))) =
+      have Hk : sint.Z (sl.len - W64 (sint.Z idx) - W64 1) =
           (items.length : Int) - 1 - sint.Z idx := by
-        rw [HlenZ]; word
+        have := HlenZ; word
       have Hbound : 0 ≤ (items.length : Int) - 1 - sint.Z idx ∧
           (items.length : Int) - 1 - sint.Z idx < sint.Z sl.len := by omega
       rw [Hk]

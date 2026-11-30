@@ -3,13 +3,17 @@ import Txscript.Crypto.Contracts
 /-!
   # The scriptcrypto hash wrappers compute the Lean hashes
 
-  Six of the nine `scriptcrypto` bodies the snapshot keeps are hash wrappers.
-  Each triple follows the translated body to the calls it makes and uses the
+  Six of the eleven `scriptcrypto` bodies the snapshot keeps are hash
+  wrappers, and `chainhash.DoubleHashH` is the body one of them calls. Each
+  triple follows the translated body to the calls it makes and uses the
   callee's contract from `Contracts.lean`; nothing else is assumed.
 
   * `Sha256`, `Sha1`: one call each to `crypto/sha256.Sum256` and
     `crypto/sha1.Sum` (`Sum256Contract`, `Sha1SumContract`).
-  * `Hash256`: one call to `chainhash.DoubleHashH` (`DoubleHashHContract`).
+  * `chainhash.DoubleHashH`: `Sum256`, then `Sum256` on the slice `first[:]`
+    of the local digest array, returned as a `chainhash.Hash`. Its body is in
+    the snapshot since commit c0e786e, so it is proved, not assumed.
+  * `Hash256`: one call to `chainhash.DoubleHashH` (`wpDoubleHashH`).
   * `Hash160`: `Sum256`, then `Ripemd160` (a trusted leaf) on the slice
     `h[:]` of the local digest array. The proof turns the array's
     points-to into the slice's (`slice_array`), so `Ripemd160` reads exactly
@@ -29,9 +33,9 @@ import Txscript.Crypto.Contracts
     wrap and `make` does not panic.
 
   Checked claims:
-  * `wpSha256`, `wpSha1`, `wpHash256`, `wpHash160`: each returns the Lean
-    digest (`Sha256.sha256`, `Sha1.sha1`, `Sha256.sha256d`,
-    `Hash160.hash160`) of the input bytes and gives the slice back.
+  * `wpSha256`, `wpSha1`, `wpDoubleHashH`, `wpHash256`, `wpHash160`: each
+    returns the Lean digest (`Sha256.sha256`, `Sha1.sha1`, `Sha256.sha256d`
+    twice, `Hash160.hash160`) of the input bytes and gives the slice back.
   * `wpTaggedHash`, `wpTaggedHash_string`: `TaggedHash` returns
     `taggedHashBytes tag msg`, which for a tag slice holding a `String`'s
     UTF-8 bytes is `Secp256k1.taggedHash`.
@@ -81,10 +85,38 @@ theorem wpSha1 [FuncUnfold scriptcrypto.Sha1 [] scriptcrypto.Sha1.impl]
   · iexact Hs
   iapply HΦ $$ Hs
 
+/-- Given read access to a slice holding `data`, the translated
+`chainhash.DoubleHashH` returns `sha256d` of its bytes as a `chainhash.Hash`
+value and gives the slice back. -/
+theorem wpDoubleHashH [FuncUnfold chainhash.v2.DoubleHashH [] chainhash.v2.DoubleHashH.impl]
+    [chainhash.v2.Hash.TypeAssumptions]
+    (C : ScriptCryptoContracts GF) (s : GoSlice) (data : List w8) (dq : DFrac) :
+    {{ (s ↦*{dq} data : IProp GF) }}
+      (App (Val #(functions chainhash.v2.DoubleHashH [])) (Val #s))
+    {{ RET #(array.mk 32 (ofU8 (Sha256.sha256d (toU8 data))) : chainhash.v2.Hash);
+        s ↦*{dq} data }} := by
+  wp_start as Hs
+  wp_auto
+  wp_apply (C.sum256 s data dq) $$ [Hs] as Hs
+  · iexact Hs
+  -- `first[:]` is a slice over the local array holding the first digest.
+  ihave Hsl := slice_array (GF := GF) first_ptr _ _ (by simp [Sha256.sha256_length]) $$ first
+  rw [show slice.mk (arrayIndexRef w8 (sint.Z (W64 0)) first_ptr) (W64 32 - W64 0)
+      (W64 32 - W64 0) = slice.mk first_ptr (W64 32) (W64 32) by
+    rw [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0]; rfl]
+  wp_apply (C.sum256 (slice.mk first_ptr (W64 32) (W64 32)) _ (DFrac.own 1)) $$ [Hsl] as Hsl
+  · iexact Hsl
+  dsimp only
+  rw [toU8_ofU8, show Sha256.sha256 (Sha256.sha256 (toU8 data)) = Sha256.sha256d (toU8 data)
+    from rfl]
+  iapply HΦ $$ Hs
+
 /-- Given read access to a slice holding `data`, the translated `Hash256`
 returns `sha256d` of its bytes as a `[32]byte` value and gives the slice
 back. -/
 theorem wpHash256 [FuncUnfold scriptcrypto.Hash256 [] scriptcrypto.Hash256.impl]
+    [FuncUnfold chainhash.v2.DoubleHashH [] chainhash.v2.DoubleHashH.impl]
+    [chainhash.v2.Hash.TypeAssumptions]
     (C : ScriptCryptoContracts GF) (s : GoSlice) (data : List w8) (dq : DFrac) :
     {{ (s ↦*{dq} data : IProp GF) }}
       (App (Val #(functions scriptcrypto.Hash256 [])) (Val #s))
@@ -92,7 +124,7 @@ theorem wpHash256 [FuncUnfold scriptcrypto.Hash256 [] scriptcrypto.Hash256.impl]
         s ↦*{dq} data }} := by
   wp_start as Hs
   wp_auto
-  wp_apply (C.doubleHashH s data dq) $$ [Hs] as Hs
+  wp_apply (wpDoubleHashH C s data dq) $$ [Hs] as Hs
   · iexact Hs
   iapply HΦ $$ Hs
 

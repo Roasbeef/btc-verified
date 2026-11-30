@@ -29,14 +29,13 @@ open github_com.btcsuite.btcd
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [go.Semantics] [SliceInt32Semantics]
+variable [go.Semantics]
 variable [txscript.v2.stack.TypeAssumptions]
 variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
 variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]
 
 attribute [-instance] go.SliceSemantics.composite_literal_slice
 
-omit [SliceInt32Semantics] in
 /-- On a represented stack of fewer than `2 ^ 31` items, `PickN(n)` returns the
 nil error and pushes a copy of item `n` when that item exists, and otherwise
 returns the `ErrInvalidStackOperation` error and leaves the stack unchanged. -/

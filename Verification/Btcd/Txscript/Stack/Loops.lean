@@ -56,7 +56,7 @@ theorem sint_two_mul_sub_one (n : w32) (h : 1 ≤ sint.Z n) :
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [go.Semantics] [SliceInt32Semantics]
+variable [go.Semantics]
 variable [txscript.v2.stack.TypeAssumptions]
 variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
 variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]
@@ -147,7 +147,6 @@ theorem wpDropN (s : Loc) (minimal : Bool) (items : List (List w8)) (n : w32)
     iframe
     ipureintro; rfl
 
-omit [SliceInt32Semantics] in
 /-- On a represented stack with `2 * length < 2 ^ 31`, `DupN(n)` returns
 `stackError "attempt to dup fewer than one stack item"` and leaves the stack
 unchanged when `n < 1`; pushes a copy of the top `n` items (in order) with the
@@ -254,7 +253,6 @@ theorem wpDupN (s : Loc) (minimal : Bool) (items : List (List w8)) (n : w32)
     iframe
     ipureintro; rfl
 
-omit [SliceInt32Semantics] in
 /-- On a represented stack with `2 * length < 2 ^ 31`, `OverN(n)` returns
 `stackError "attempt to perform over on fewer than one stack item"` and leaves
 the stack unchanged when `n < 1`; pushes copies of items `n .. 2n - 1` (in

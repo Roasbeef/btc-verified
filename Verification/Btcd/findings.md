@@ -18,13 +18,13 @@ The Go-side behaviour in findings 3 and 5 was confirmed by executing the fork. T
 | --- | --- | --- | --- |
 | 1 | Schnorr `s >= n` accepted | Only with a signature whose `s` is below about 2^128 | Fixed in the fork (`8bd1354`) |
 | 2 | TapTweak `>= n` reduced instead of failing | Needs a tweak hash above `n`, about 2^-128 | Fixed on the engine path (`f437783`) and in the exported helpers (`69a775c`) |
-| 3 | Pre-BIP66 parser rejects long-form lengths Core accepts | Yes, with strict DER off | Fixed in the fork (`d423ffd`): one port of Core's lax parser for every signature |
-| 4 | Pre-BIP66 parser rejects a mismatched sequence length Core ignores | Yes, with strict DER off | Fixed with finding 3 (`d423ffd`) |
+| 3 | Pre-BIP66 parser rejects long-form lengths Core accepts | Yes, with strict DER off | Fixed in the fork (`d423ffd`): one port of Core's lax parser for every signature; on the snapshot of `bfb9708` the port is proved equal to `Der.parseLax` for every input (`wpParseDERLax`) |
+| 4 | Pre-BIP66 parser rejects a mismatched sequence length Core ignores | Yes, with strict DER off | Fixed with finding 3 (`d423ffd`); proved with it (`wpParseDERLax`) |
 | 5 | DER parser accepts a trailing byte | No: the engine's BIP66 check rejects first | Gone since `d423ffd`: the strict path uses the lax parser behind the unchanged BIP66 check |
 | 6 | Tweaked key at infinity returned as a zero key | Needs a discrete logarithm | Fixed on the engine path (`ccd09aa`) and in the exported helpers (`69a775c`) |
-| 7 | Low-S normalisation differs between Go and the rule | No verdict differs if the curve group law holds | The fork normalises `s` like Core since `d423ffd`; the Lean triples still carry the hypothesis until they are re-proved on the new snapshot |
+| 7 | Low-S normalisation differs between Go and the rule | No verdict differs if the curve group law holds | The fork normalises `s` like Core since `d423ffd`; `wpECDSAVerify` returns `Ecdsa.verifyEncoded false` without the hypothesis, which is removed |
 | 8 | Hash and message length preconditions | No: the engine always passes 32 bytes | Stated as contract preconditions |
-| 9 | Goose passes `int32` slice bounds unconverted | Not a behaviour difference | Fork uses `int` bounds since `c0e786e`; the assumption stays until the proofs move to the new snapshot |
+| 9 | Goose passes `int32` slice bounds unconverted | Not a behaviour difference | Fork uses `int` bounds since `c0e786e`; the stack proofs on that snapshot no longer assume `SliceInt32Semantics`, which is removed |
 | 10 | `RotN` wraps in `int32` | No: the engine calls it with 1 or 2 | Bound stated as a hypothesis |
 | 11 | `scriptNum.Bytes` panics on the minimum 64-bit integer | Open: handler proofs must show operands cannot reach it | Precondition on `wpBytes` and `wpPushInt` |
 | 12 | `removeOpcodeByData` is not Core's `FindAndDelete` on three input classes | Argued not to change any verdict; not proved | Fixed in the fork (`bfb9708`): a port of Core's `FindAndDelete` |
