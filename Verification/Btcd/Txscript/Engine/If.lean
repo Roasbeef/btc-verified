@@ -93,7 +93,7 @@ def MinimalIfStrict (m : EngineMode) : Prop :=
   (m.witnessProgram ≠ slice.nil ∧ m.witnessVersion = W64 0 ∧
     hasFlagBit m.flags flagMinimalIf = true)
 
-variable [SliceInt32Semantics] [txscript.v2.ScriptFlags.TypeAssumptions]
+variable [txscript.v2.ScriptFlags.TypeAssumptions]
 variable [txscript.v2.stack.TypeAssumptions]
 variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
 variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]

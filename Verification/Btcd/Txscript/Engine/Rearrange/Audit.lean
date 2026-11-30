@@ -10,7 +10,7 @@ import Lean
   `Rearrange/`, the `scriptNum.Int32` triples and the `liftStack` and
   `shuffle` equations against the repository's allowlist: `propext`,
   `Classical.choice`, `Quot.sound`. Go semantics (type assumptions,
-  `FuncUnfold`, `SliceInt32Semantics`) are hypotheses of each theorem, never
+  `FuncUnfold`) are hypotheses of each theorem, never
   axioms.
 -/
 

@@ -10,7 +10,7 @@ import Lean
   Checks the transitive axiom dependencies of every handler theorem, the
   lifting lemmas and the helper triples of `Engine/Push/` against the
   repository's allowlist: `propext`, `Classical.choice`, `Quot.sound`. Go
-  semantics (type assumptions, `FuncUnfold`, `SliceInt32Semantics`), the
+  semantics (type assumptions, `FuncUnfold`), the
   crypto contracts, the `LockTimeThreshold` value and the `LockTimeRep`
   interface are hypotheses of each theorem, never axioms.
 -/

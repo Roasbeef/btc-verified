@@ -104,7 +104,7 @@ theorem shuffle_nipN (st : List (List UInt8)) :
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [go.Semantics] [SliceInt32Semantics]
+variable [go.Semantics]
 variable [txscript.v2.stack.TypeAssumptions] [txscript.v2.Engine.TypeAssumptions]
 variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
 variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]
@@ -143,7 +143,6 @@ theorem refines_opcode2Drop [FuncUnfold txscript.v2.opcode2Drop [] txscript.v2.o
     (by intro v hv; subst hv; decide)
     (by intro v hv ctx data nextByte s; subst hv; exact applyShuffle_eq_liftStack .twoDrop s)
 
-omit [SliceInt32Semantics] in
 /-- `opcode2Dup` computes `OP_2DUP`'s stack function. -/
 theorem stackHandler_opcode2Dup
     [FuncUnfold txscript.v2.opcode2Dup [] txscript.v2.opcode2Dup.impl] :
@@ -170,7 +169,6 @@ theorem stackHandler_opcode2Dup
     · ipureintro; subst Herr; exact stackError_ne_nil _
     · iexists _; iexact Hd
 
-omit [SliceInt32Semantics] in
 /-- `opcode2Dup` refines `OP_2DUP` for every flag word. -/
 theorem refines_opcode2Dup [FuncUnfold txscript.v2.opcode2Dup [] txscript.v2.opcode2Dup.impl]
     (I : TokenizerRep GF) (X : ExtrasRep GF) :
@@ -179,7 +177,6 @@ theorem refines_opcode2Dup [FuncUnfold txscript.v2.opcode2Dup [] txscript.v2.opc
     (by intro v hv; subst hv; decide)
     (by intro v hv ctx data nextByte s; subst hv; exact applyShuffle_eq_liftStack .twoDup s)
 
-omit [SliceInt32Semantics] in
 /-- `opcode3Dup` computes `OP_3DUP`'s stack function. -/
 theorem stackHandler_opcode3Dup
     [FuncUnfold txscript.v2.opcode3Dup [] txscript.v2.opcode3Dup.impl] :
@@ -206,7 +203,6 @@ theorem stackHandler_opcode3Dup
     · ipureintro; subst Herr; exact stackError_ne_nil _
     · iexists _; iexact Hd
 
-omit [SliceInt32Semantics] in
 /-- `opcode3Dup` refines `OP_3DUP` for every flag word. -/
 theorem refines_opcode3Dup [FuncUnfold txscript.v2.opcode3Dup [] txscript.v2.opcode3Dup.impl]
     (I : TokenizerRep GF) (X : ExtrasRep GF) :
@@ -215,7 +211,6 @@ theorem refines_opcode3Dup [FuncUnfold txscript.v2.opcode3Dup [] txscript.v2.opc
     (by intro v hv; subst hv; decide)
     (by intro v hv ctx data nextByte s; subst hv; exact applyShuffle_eq_liftStack .threeDup s)
 
-omit [SliceInt32Semantics] in
 /-- `opcode2Over` computes `OP_2OVER`'s stack function. -/
 theorem stackHandler_opcode2Over
     [FuncUnfold txscript.v2.opcode2Over [] txscript.v2.opcode2Over.impl] :
@@ -242,7 +237,6 @@ theorem stackHandler_opcode2Over
     · ipureintro; subst Herr; exact stackError_ne_nil _
     · iexists _; iexact Hd
 
-omit [SliceInt32Semantics] in
 /-- `opcode2Over` refines `OP_2OVER` for every flag word. -/
 theorem refines_opcode2Over [FuncUnfold txscript.v2.opcode2Over [] txscript.v2.opcode2Over.impl]
     (I : TokenizerRep GF) (X : ExtrasRep GF) :
@@ -319,7 +313,6 @@ theorem refines_opcode2Swap [FuncUnfold txscript.v2.opcode2Swap [] txscript.v2.o
     (by intro v hv; subst hv; decide)
     (by intro v hv ctx data nextByte s; subst hv; exact applyShuffle_eq_liftStack .twoSwap s)
 
-omit [SliceInt32Semantics] in
 /-- `opcodeOver` computes `OP_OVER`'s stack function. -/
 theorem stackHandler_opcodeOver
     [FuncUnfold txscript.v2.opcodeOver [] txscript.v2.opcodeOver.impl] :
@@ -346,7 +339,6 @@ theorem stackHandler_opcodeOver
     · ipureintro; subst Herr; exact stackError_ne_nil _
     · iexists _; iexact Hd
 
-omit [SliceInt32Semantics] in
 /-- `opcodeOver` refines `OP_OVER` for every flag word. -/
 theorem refines_opcodeOver [FuncUnfold txscript.v2.opcodeOver [] txscript.v2.opcodeOver.impl]
     (I : TokenizerRep GF) (X : ExtrasRep GF) :

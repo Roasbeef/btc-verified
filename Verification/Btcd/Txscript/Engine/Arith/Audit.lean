@@ -10,7 +10,7 @@ import Lean
   Checks the transitive axiom dependencies of every numeric handler theorem
   (and the helper stack-function equations) against the repository's
   allowlist: `propext`, `Classical.choice`, `Quot.sound`. Go semantics (type
-  assumptions, `FuncUnfold`, `SliceInt32Semantics`) are hypotheses of each
+  assumptions, `FuncUnfold`) are hypotheses of each
   theorem, never axioms.
 -/
 
