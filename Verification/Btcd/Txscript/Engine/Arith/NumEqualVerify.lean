@@ -68,7 +68,7 @@ theorem execute_numEqual_true (ctx : Context) (data : List UInt8) (nextByte : Na
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [go.Semantics] [SliceInt32Semantics]
+variable [go.Semantics]
 variable [txscript.v2.stack.TypeAssumptions] [txscript.v2.Engine.TypeAssumptions]
 variable [txscript.v2.opcode.TypeAssumptions]
 variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]

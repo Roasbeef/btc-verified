@@ -87,7 +87,6 @@ def BytesEqualContract : Prop :=
       (App (App (Val #(functions bytes.Equal [])) (Val #sl0)) (Val #sl1))
     {{ RET #(decide (b0 = b1)); sl0 ↦*{d0} b0 ∗ sl1 ↦*{d1} b1 }}
 
-variable [SliceInt32Semantics]
 variable [txscript.v2.stack.TypeAssumptions] [txscript.v2.Engine.TypeAssumptions]
 variable [txscript.v2.opcode.TypeAssumptions]
 variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]

@@ -1,7 +1,6 @@
 import TxscriptGooseProof
 import Perennial.Golang.Theory
 import Txscript.Tokenizer.Table
-import Txscript.Stack.SliceInt32
 
 /-!
   # The fork's `ScriptTokenizer` as a Lean tokenizer state
@@ -131,43 +130,9 @@ theorem sint_W32 (z : Int) (h : -2 ^ 31 ≤ z ∧ z < 2 ^ 31) : sint.Z (W32 z) =
   simp only [sint.Z, W32, BitVec.toInt_ofInt]
   apply Int.bmod_eq_of_le <;> omega
 
-/-- Go-semantics assumption completing `SliceInt32Semantics`
-(`Txscript/Stack/SliceInt32.lean`) with the one shape it lacks: a slice
-expression `s[low:high]` with an `int32` low bound and an `int` high bound,
-which Goose emits for the fork's `t.script[t.offset:]` and
-`t.script[t.offset+1:]` (the high bound is `len(s)`). It behaves as Perennial's
-`slice_slice_step_pure` on the low bound sign-extended to `int`, the Go
-specification's rule. Like `SliceInt32Semantics` it only gives behaviour to an
-instruction Perennial leaves stuck; both go away once the snapshot moves to
-fork commit `c0e786e`, which makes these bounds `int`. -/
-class SliceInt32LowSemantics [GooseExts] [GoLocalContext] [GoGlobalContext]
-    [GoSemanticsFunctions] : Prop where
-  /-- `s[low:high]` with an `int32` low bound and an `int` high bound. -/
-  slice_int32_int (elem_type : go.GoType) (s : GoSlice) (low : w32) (high : w64) {V : Type}
-    {zv : ZeroVal V} [TypeRepr elem_type V] :
-    ⟦Slice (go.SliceType elem_type), (#s, #low, #high)⟧ ⤳[under]
-    (if 0 ≤ sint.Z low ∧ sint.Z low ≤ sint.Z high ∧ sint.Z high ≤ sint.Z s.cap then
-       #(slice.slice s V (W64 (sint.Z low)) high)
-     else Panic "slice bounds out of range")
-
-attribute [instance] SliceInt32LowSemantics.slice_int32_int
-
-/-- The `SliceInt32Semantics` step for an `int` low and an `int32` high bound,
-with the sign extension of the high bound simplified away (an `int32` value
-is always an `int` value). Preferred over the original, so the tokenizer
-proofs see the simpler bound. -/
-instance (priority := high + 1) instSliceIntInt32Simplified [GooseExts] [GoLocalContext]
-    [GoGlobalContext] [GoSemanticsFunctions] [SliceInt32Semantics]
-    (elem_type : go.GoType) (s : GoSlice) (low : w64) (high : w32) {V : Type}
-    {zv : ZeroVal V} [TypeRepr elem_type V] :
-    ⟦Slice (go.SliceType elem_type), (#s, #low, #high)⟧ ⤳[under]
-    (if 0 ≤ sint.Z low ∧ sint.Z low ≤ sint.Z high ∧ sint.Z high ≤ sint.Z s.cap then
-       #(slice.slice s V low (W64 (sint.Z high)))
-     else Panic "slice bounds out of range") := by
-  have h : sint.Z (W64 (sint.Z high)) = sint.Z high := by word
-  have := SliceInt32Semantics.slice_int_int32 elem_type s low high (V := V)
-  rw [h] at this
-  exact this
+/-- Sign-extending a 32-bit word to 64 bits keeps its signed value: the
+`int(x)` conversion the fork applies to its `int32` slice bounds. -/
+theorem sint_W64_sint_w32 (x : w32) : sint.Z (W64 (sint.Z x)) = sint.Z x := by word
 
 /-- The Lean-side state of a `ScriptTokenizer`. -/
 structure TokenizerState where

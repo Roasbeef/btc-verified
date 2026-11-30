@@ -43,12 +43,12 @@ namespace TxscriptEngine
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [go.Semantics] [SliceInt32Semantics]
+variable [go.Semantics]
 variable [txscript.v2.stack.TypeAssumptions] [txscript.v2.Engine.TypeAssumptions]
 variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
 variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]
 
-omit [GooseSemantics] [GooseInterp] [SliceInt32Semantics] [txscript.v2.stack.TypeAssumptions]
+omit [GooseSemantics] [GooseInterp] [txscript.v2.stack.TypeAssumptions]
   [txscript.v2.Engine.TypeAssumptions] [txscript.v2.ErrorCode.TypeAssumptions]
   [txscript.v2.Error.TypeAssumptions]
   [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl] in
@@ -56,7 +56,6 @@ omit [GooseSemantics] [GooseInterp] [SliceInt32Semantics] [txscript.v2.stack.Typ
 theorem stackError_ne_nil (d : GoString) : stackError d ≠ interface.nil := by
   simp [stackError, interface.mkOk]
 
-omit [SliceInt32Semantics] in
 /-- `opcodeDup` computes `OP_DUP`'s stack function. -/
 theorem stackHandler_opcodeDup [FuncUnfold txscript.v2.opcodeDup [] txscript.v2.opcodeDup.impl] :
     StackHandler (GF := GF) (fun _ => True) txscript.v2.opcodeDup (shuffleStack .dup) := by
@@ -83,7 +82,6 @@ theorem stackHandler_opcodeDup [FuncUnfold txscript.v2.opcodeDup [] txscript.v2.
     · ipureintro; exact Herr
     · iExactEq Hd; simp
 
-omit [SliceInt32Semantics] in
 /-- `opcodeDup` refines `OP_DUP` for every flag word. -/
 theorem refines_opcodeDup [FuncUnfold txscript.v2.opcodeDup [] txscript.v2.opcodeDup.impl]
     (I : TokenizerRep GF) (X : ExtrasRep GF) :

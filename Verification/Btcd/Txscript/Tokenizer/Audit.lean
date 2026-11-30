@@ -11,8 +11,7 @@ import Lean
   Checks the transitive axiom dependencies of the tokenizer triples and their
   pure lemmas against the repository's allowlist: `propext`,
   `Classical.choice`, `Quot.sound`. The Go-side assumptions (the opcode and
-  OP_SUCCESS tables on the heap, `SliceInt32Semantics`,
-  `SliceInt32LowSemantics`, the `LittleEndian` width specs, the generated type
+  OP_SUCCESS tables on the heap, the `LittleEndian` width specs, the generated type
   layouts and function unfoldings) are hypotheses or typeclass parameters of
   each theorem, never axioms.
 -/

@@ -14,7 +14,7 @@ import Lean
   Checks the transitive axiom dependencies of every handler theorem, the
   helper triples and the lifting lemmas against the repository's allowlist:
   `propext`, `Classical.choice`, `Quot.sound`. Go semantics (type
-  assumptions, `FuncUnfold`, `SliceInt32Semantics`), the crypto contracts
+  assumptions, `FuncUnfold`), the crypto contracts
   and `BytesEqualContract` are hypotheses of each theorem, never axioms.
 -/
 

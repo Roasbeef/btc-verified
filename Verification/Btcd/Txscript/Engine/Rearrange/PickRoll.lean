@@ -115,7 +115,6 @@ theorem wpPtrInt32 (p : Loc) (n : w64) :
   iframe
   ipureintro; exact Hr
 
-variable [SliceInt32Semantics]
 variable [txscript.v2.stack.TypeAssumptions] [txscript.v2.Engine.TypeAssumptions]
 variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
 variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]
