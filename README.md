@@ -1,10 +1,11 @@
-# btc-verified
+# btclean
 
 [Code tour](docs/code-tour.md) · [Wiki index](wiki/) · [Verification ladder](wiki/verification-ladder.md) · [ISA models](wiki/isa-models.md) · [Current verification handoff](docs/next.md) · [Proof decisions](Verification/Btcd/decisions.md)
 
 [![CI](https://github.com/ProofOfKeags/btc-verified/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/ProofOfKeags/btc-verified/actions/workflows/ci.yml?query=branch%3Amaster)
 
-Machine-checked components of the Bitcoin protocol, in Lean 4.
+Machine-checked components of the Bitcoin protocol, in Lean 4, and proofs that
+node software computes them.
 
 Consensus code is the kind of software testing alone cannot secure: every
 node must reach the same verdict on every byte, a divergence between
@@ -35,50 +36,209 @@ the guarantees Bitcoin is valued for: that its rules cap issuance below 21
 million coins, and that the fork-choice rule selects the valid chain backed
 by the most work.
 
+## What this fork is
+
+`btclean` is a fork of [btc-verified](https://github.com/ProofOfKeags/btc-verified).
+It keeps everything upstream proves and adds one line of work: connecting the
+Lean consensus rules to the code real nodes run, starting with
+[btcd](https://github.com/btcsuite/btcd)'s Script engine. The Lean library is
+named `BtcLean` here (`BtcVerified` upstream).
+
+The question the fork answers is: for one spend (a transaction input, the
+output it spends and a set of flags), does the program a node runs return the
+verdict the rule gives? It is answered as a ladder. The bottom rung is a rule
+written in Lean independently of any client. Each higher rung proves a more
+concrete artifact against that same rule, and trusts less.
+
+```mermaid
+flowchart TD
+    bips["BIPs and Bitcoin Core test vectors"] --> rule
+    rule["Rung 1: independent Lean rule<br/>scriptCheck / verifyScript"]
+    rule --> go["Rung 2: Go source of a btcd fork<br/>NewEngine + Execute"]
+    rule --> fw["Rung 3: RISC-V binary framework"]
+    fw --> bin["Rung 4: btcd RISC-V binary"]
+    fw --> core["Rung 5: Bitcoin Core RISC-V binary"]
+    go -. "same verdict, more concrete artifact" .-> bin
+    bin --> isa["Rung 6: ARM64, x86-64"]
+    core --> isa
+    classDef done fill:#d5f5d5,stroke:#2b7a2b,color:#000
+    classDef part fill:#fff3c4,stroke:#a07a00,color:#000
+    classDef todo fill:#eeeeee,stroke:#777777,color:#000
+    class rule done
+    class go part
+    class fw,bin,core,isa todo
+```
+
+Green is complete, yellow is proved under stated assumptions, grey is not
+started. [The verification ladder](wiki/verification-ladder.md) says what each
+rung trusts.
+
+### How the Go-source proof is built
+
+The Go proof never leaves Lean. [Goose](https://github.com/goose-lang/goose)
+translates the fork's Go source into GooseLang terms; Perennial gives those
+terms a semantics and an Iris program logic in Lean; the proofs are
+weakest-precondition statements about the translated functions, and the same
+kernel that checks the rule checks them.
+
+```mermaid
+flowchart LR
+    subgraph gosrc["Go"]
+        fork["btcd fork<br/>branch script-verify"]
+    end
+    subgraph trans["Translation (trusted)"]
+        goose["Goose"]
+    end
+    subgraph lean["Lean 4, one kernel"]
+        snap["TxscriptGoose/<br/>251 translated bodies"]
+        per["Perennial<br/>Go semantics + Iris logic"]
+        proofs["Verification/Btcd/Txscript/<br/>function-by-function proofs"]
+        rule2["BtcLean/Script/<br/>the independent rule"]
+        top["newEngine_execute_any"]
+    end
+    fork --> goose --> snap
+    snap --> proofs
+    per --> proofs
+    rule2 --> proofs
+    proofs --> top
+```
+
+The fork changes btcd where the original source cannot be translated or
+reasoned about (function-valued opcode tables, maps built at start-up,
+logging, interface dispatch on the signature path). Each change is one commit
+on [`script-verify`](https://github.com/Roasbeef/btcd/tree/script-verify) and
+is recorded in [`decisions.md`](Verification/Btcd/decisions.md). The claim is
+about the fork, not about a btcd release.
+
+Inside the proof, the engine is layered the way the Go code is. Each layer is
+proved against the matching piece of the rule and the layer above uses it as a
+theorem.
+
+```mermaid
+flowchart BT
+    leaves["Leaves: stack, script numbers, tokenizer,<br/>lax DER, opcode handlers"]
+    sig["Signature paths: legacy, witness v0, tapscript<br/>CHECKSIG, CHECKSIGADD, CHECKMULTISIG, sighash"]
+    tap["Taproot: leaf and branch hashes,<br/>control block, commitment, key spend"]
+    step["One step: dispatch over all 256 opcodes,<br/>executeOpcode, Step"]
+    setup["Setup: NewEngine, witness program detection,<br/>verifyWitnessProgram"]
+    loop["Loop: Execute, script-to-script transitions,<br/>the final stack check"]
+    top["newEngine_execute_any:<br/>Execute returns nil exactly when verifyScript accepts"]
+    crypto["Assumed: hash and curve primitives<br/>(byte-slice contracts)"]
+    leaves --> step
+    sig --> step
+    tap --> setup
+    step --> loop
+    setup --> loop
+    loop --> top
+    crypto -.-> sig
+    crypto -.-> tap
+```
+
+### Progress
+
+| Rung | Status |
+| --- | --- |
+| 1. Independent Lean rule | Complete as a specification. Agrees with Bitcoin Core v28.0 data: every runnable row of `script_tests.json`, `tx_valid.json`, the script-decided rows of `tx_invalid.json`, and all of `script_assets_test.json`. |
+| 2. Go source of the btcd fork | The top-level statement is proved under stated assumptions. For legacy, P2SH, native and nested P2WPKH and P2WSH, Taproot key and script path, and witness versions without rules: `NewEngine` returns an error and the rule fails the spend, or `Execute` returns `nil` exactly when the rule accepts it. |
+| 3. RISC-V binary framework | Designed, not started. |
+| 4. btcd RISC-V binary | Finality and a set of Script leaves are checked on the unchanged v0.26.0 ELF. Nothing on the fork yet. |
+| 5, 6. Core binary, other ISAs | Not started. |
+
+The rung 2 theorems are `newEngine_execute_any` and
+`newEngine_execute_any_scriptCheck` in
+[`Engine/Loop/ExecWitnessTop.lean`](Verification/Btcd/Txscript/Engine/Loop/ExecWitnessTop.lean).
+They are checked by `lake build GoProof`, with an axiom audit that admits only
+Lean's three standard axioms and the `bv_decide` certificates of the codecs.
+
+What they assume, in short (the full list, hypothesis by hypothesis, is in
+[The Go-source statement](Verification/Btcd/README.md#the-go-source-statement)):
+
+- **Cryptography.** The hash functions and the secp256k1 operations are
+  contracts on byte slices: each is assumed to return what its Lean
+  specification says.
+- **Some standard-library and package state.** The SHA-256 digest object,
+  `binary.Write`, the `wire` serialisers, `errors.As`, and the values the
+  packages set at start-up.
+- **Caller facts.** The index names an input, the previous outputs resolve and
+  match the spent outputs, a supplied sighash cache was built for this
+  transaction, the amount is the spent amount.
+- **Flags.** The policy-only flag bits are clear; the witness flag comes with
+  the P2SH flag.
+- **Size bounds** that consensus-valid data meets.
+- **The Go semantics and the translation.** Perennial's model of Go and Goose
+  are trusted.
+
+The statements are partial correctness: they say what holds when the call
+returns.
+
+### Next steps
+
+Tracked in [issue #10](https://github.com/Roasbeef/btclean/issues/10), cheap
+first:
+
+1. Turn the remaining unguarded reads of unresolved previous outputs in the
+   fork into returned errors, and prove the engine never reads one.
+2. Discharge more of the standard-library and package-state assumptions, and
+   narrow the size bounds.
+3. Extend the loop theorems to the MINIMALDATA flag, then to every flag word
+   consensus code constructs.
+4. Prove the caller facts for the fork's own block and mempool validation
+   paths.
+5. The cryptographic leaves: prove them from source or connect them to an
+   existing machine-checked implementation.
+6. Rungs 3 and 4: the binary framework, then the fork's RISC-V binary against
+   the same rule ([issue #7](https://github.com/Roasbeef/btclean/issues/7)).
+
+Where to read more: [`Verification/Btcd/README.md`](Verification/Btcd/README.md)
+for the Go proofs, [`findings.md`](Verification/Btcd/findings.md) for what the
+work turned up, [`log.md`](Verification/Btcd/log.md) for the lab notebook, and
+[`docs/next.md`](docs/next.md) for the current handoff.
+
 ## Current proof leaves
 
 What is proved so far, by directory. Each directory's README carries the
 precise checked claims, theorem by theorem; each line here is the plain
 statement of what stands.
 
-- [`Serialize/`](BtcVerified/Serialize/README.md) — Every encoder/decoder
+- [`Serialize/`](BtcLean/Serialize/README.md) — Every encoder/decoder
   pair carries machine-checked proofs that decoding inverts encoding and that
   each value has exactly one accepted encoding, including Bitcoin's
   CompactSize integers.
-- [`Crypto/`](BtcVerified/Crypto/README.md) — Computable SHA-256, SHA-1,
+- [`Crypto/`](BtcLean/Crypto/README.md) — Computable SHA-256, SHA-1,
   RIPEMD-160 and HASH160 checked against published test vectors, the secp256k1
   curve with public-key parsing, BIP340 Schnorr verification and ECDSA
   verification with both DER parsers checked against the official and
   Wycheproof vectors, and Bitcoin's merkle tree with proofs of
   exactly what a merkle root does and does not commit to, including the
   defense against the CVE-2012-2459 duplication attack.
-- [`Transaction/`](BtcVerified/Transaction/README.md) — Bitcoin transactions,
+- [`Transaction/`](BtcLean/Transaction/README.md) — Bitcoin transactions,
   including the degenerate empty object Core decodes plus ordinary legacy and
   SegWit forms, with verified serialization in both directions and proofs that
   transaction ids are binding commitments to the transaction.
-- [`Block/`](BtcVerified/Block/README.md) — Every byte of a block parses
+- [`Block/`](BtcLean/Block/README.md) — Every byte of a block parses
   through a verified codec (checked against real mainnet blocks), block
   hashes are proved binding, the coinbase's SegWit witness commitment
   provably binds every witness in the block, and a chain's tip hash provably
   commits to the entire history behind it.
-- [`Script/`](BtcVerified/Script/README.md) — Raw Bitcoin scripts with proofs
+- [`Script/`](BtcLean/Script/README.md) — Raw Bitcoin scripts with proofs
   of token boundaries, Boolean and signed-number stack values, executed code
   separator positions and when a Tapscript success opcode ends validation, plus
   an independent spend rule, with signature hashes, interpreter and spend
   modes, that agrees with Bitcoin Core's script, transaction and Taproot test
   vectors.
-- [`Chainstate/`](BtcVerified/Chainstate/README.md) — The set of spendable
+- [`Chainstate/`](BtcLean/Chainstate/README.md) — The set of spendable
   coins and the single action every transaction performs on it, with the
   accounting identity the supply-limit theorem will be built on.
-- [`Consensus/`](BtcVerified/Consensus/README.md) — The reusable transaction
+- [`Consensus/`](BtcLean/Consensus/README.md) — The reusable transaction
   requirements, composable height-activated checks, and guarded transition
   step that block-extension validity composes, with proofs connecting executable
   decisions to the facts the ledger accounting needs.
-- [`Impl/`](BtcVerified/Impl/README.md) — Bitcoin Core’s merkle-root algorithm
+- [`Impl/`](BtcLean/Impl/README.md) — Bitcoin Core’s merkle-root algorithm
   and btcd’s Linux/riscv64 instructions for transaction finality, Script
   tokenization through one-byte returns, and an executed code separator
   agree with their Lean rules on their stated domains.
-  The Go source of a btcd fork is checked separately, in
+  The Go source of a btcd fork is checked separately (see
+  [What this fork is](#what-this-fork-is)), in
   [`Verification/Btcd/`](Verification/Btcd/README.md): one proof kernel checks
   the finality rule together with its Go proof, and the Script stack, tokenizer,
   lax DER parser, BIP143 sighash, Taproot verification, the opcode handlers,
@@ -86,11 +246,11 @@ statement of what stands.
   top-level theorem that the fork's `NewEngine` and `Execute` agree with the
   Lean `verifyScript` is proved under stated assumptions, which the directory's
   README lists.
-- [`Packed/`](BtcVerified/Packed/README.md) — A fast packed-byte form of
+- [`Packed/`](BtcLean/Packed/README.md) — A fast packed-byte form of
   every serializer, proved to compute exactly what the specification
   computes and measured at hundreds of times the spec decoder's speed on a
   real mainnet block.
-- [`BitVM/`](BtcVerified/BitVM/README.md) — An abstract model of BitVM's bit
+- [`BitVM/`](BtcLean/BitVM/README.md) — An abstract model of BitVM's bit
   commitments, with a proof that equivocating on a committed bit yields a
   hash collision.
 
@@ -171,10 +331,12 @@ ecosystem this builds on, and carrying an explicit patent grant. See
 
 ## About
 
-`btc-verified` is built by Keagan McClelland ([@ProofOfKeags](https://x.com/ProofOfKeags),
+`btclean` is a fork of `btc-verified`, which is built by Keagan McClelland
+([@ProofOfKeags](https://x.com/ProofOfKeags),
 [proofofkeags.com](https://proofofkeags.com)) — an independent Bitcoin/Lightning
 engineer working toward verified cores for the protocol's correctness-critical
-surfaces.
+surfaces. The Go-source and binary verification work in this fork is by
+Olaoluwa Osuntokun ([@roasbeef](https://github.com/Roasbeef)).
 
 The thesis behind the work — why AI-assisted authorship is making formal
 verification the defensible posture for protocol engineering, rather than a
