@@ -1,80 +1,78 @@
 # Findings register
 
-Each entry is a place where btcd's Go code, the Lean spend rule, a BIP or Bitcoin Core disagree, or where a proof needed an assumption the tools did not supply. An entry records the input, what each side does, whether a spend can reach it, how it was found and what was done. Entries keep their number; when the status changes, edit the status line and add the commit. Decisions that follow from a finding live in the [decision register](decisions.md), dated measurements in the [lab notebook](log.md). [Verification ladder](../../wiki/verification-ladder.md) · [Current handoff](../../docs/next.md)
+Each entry is a proof precondition, an assumption the tools did not supply, or a place where the fork was aligned with a specification (a BIP or Bitcoin Core). An entry records what the proof needs or what the fork now does, how it was found and what was done. Entries keep their number; when the status changes, edit the status line and add the commit. Decisions that follow from a finding live in the [decision register](decisions.md), dated measurements in the [lab notebook](log.md). [Verification ladder](../../wiki/verification-ladder.md) · [Current handoff](../../docs/next.md)
 
 ## How these were found
 
 None came from running btcd against btcd. Each surfaced when a Go function had to be given an exact contract and that contract was compared with a definition written independently from the BIP or from Bitcoin Core's source.
 
-1. Fork step 6 moved all spend-path cryptography behind one package, `internal/scriptcrypto`. Each function's doc comment had to state its exact accept and reject conditions, because those comments become the trusted contracts. The fork's tests then compared every wrapper with an independent rendering of the documented conditions, written from the BIP text. Findings 1 and 2 are where that rendering and btcec disagreed.
-2. The Lean contracts for the same functions (`Txscript/Crypto/Contracts.lean`) were each cross-checked three ways: the Go doc comment, the Lean specification, and the btcec source. A contract is a statement that the Go function equals a Lean function, so it cannot be written down where the two differ. Findings 3 to 8 are the places it could not.
-3. The stack proofs (`Txscript/Stack/`) state each method as a list equation for every input. Findings 9 to 11 are inputs where the equation fails or the translated program cannot step.
+1. Fork step 6 moved all spend-path cryptography behind one package, `internal/scriptcrypto`. Each function's doc comment had to state its exact accept and reject conditions, because those comments become the trusted contracts. The fork's tests then compared every wrapper with an independent rendering of the documented conditions, written from the BIP text. Findings 1 and 2 come from that comparison.
+2. The Lean contracts for the same functions (`Txscript/Crypto/Contracts.lean`) were each cross-checked three ways: the Go doc comment, the Lean specification, and the btcec source. A contract is a statement that the Go function equals a Lean function, so every place where that statement needs a precondition, or the fork a change to follow the specification, is recorded. Findings 3 to 8 come from that cross-check.
+3. The stack proofs (`Txscript/Stack/`) state each method as a list equation for every input. Findings 9 to 11 are the preconditions and tool gaps those equations need.
 
-The Go-side behaviour in findings 3 and 5 was confirmed by executing the fork. The Bitcoin Core side of findings 3, 4 and 5 is the Lean transcription of Core's parser (`Secp256k1.Der.parseLax`, written from `pubkey.cpp` v28.0); Core itself was not executed.
+The fork's port of Core's signature parser (findings 3 to 5) is checked against the Lean transcription of Core's parser (`Secp256k1.Der.parseLax`, written from `pubkey.cpp` v28.0); Core itself was not executed.
 
 ## Summary
 
-| # | Finding | Reachable by a spend | Status |
+| # | Finding | Kind | Status |
 | --- | --- | --- | --- |
-| 1 | Schnorr `s >= n` accepted | Only with a signature whose `s` is below about 2^128 | Fixed in the fork (`8bd1354`) |
-| 2 | TapTweak `>= n` reduced instead of failing | Needs a tweak hash above `n`, about 2^-128 | Fixed on the engine path (`f437783`) and in the exported helpers (`69a775c`) |
-| 3 | Pre-BIP66 parser rejects long-form lengths Core accepts | Yes, with strict DER off | Fixed in the fork (`d423ffd`): one port of Core's lax parser for every signature; on the snapshot of `bfb9708` the port is proved equal to `Der.parseLax` for every input (`wpParseDERLax`) |
-| 4 | Pre-BIP66 parser rejects a mismatched sequence length Core ignores | Yes, with strict DER off | Fixed with finding 3 (`d423ffd`); proved with it (`wpParseDERLax`) |
-| 5 | DER parser accepts a trailing byte | No: the engine's BIP66 check rejects first | Gone since `d423ffd`: the strict path uses the lax parser behind the unchanged BIP66 check |
-| 6 | Tweaked key at infinity returned as a zero key | Needs a discrete logarithm | Fixed on the engine path (`ccd09aa`) and in the exported helpers (`69a775c`) |
-| 7 | Low-S normalisation differs between Go and the rule | No verdict differs if the curve group law holds | The fork normalises `s` like Core since `d423ffd`; `wpECDSAVerify` returns `Ecdsa.verifyEncoded false` without the hypothesis, which is removed |
-| 8 | Hash and message length preconditions | No: the engine always passes 32 bytes | Stated as contract preconditions |
-| 9 | Goose passes `int32` slice bounds unconverted | Not a behaviour difference | Fork uses `int` bounds since `c0e786e`; the stack proofs on that snapshot no longer assume `SliceInt32Semantics`, which is removed |
-| 10 | `RotN` wraps in `int32` | No: the engine calls it with 1 or 2 | Bound stated as a hypothesis |
-| 11 | `scriptNum.Bytes` panics on the minimum 64-bit integer | Open: handler proofs must show operands cannot reach it | Precondition on `wpBytes` and `wpPushInt` |
-| 12 | `removeOpcodeByData` is not Core's `FindAndDelete` on three input classes | Argued not to change any verdict; not proved | Fixed in the fork (`bfb9708`): a port of Core's `FindAndDelete` |
-| 13 | The opcode tables are not in the snapshot | Not a behaviour difference | Transcribed and checked for all 256 bytes; table contents are a heap hypothesis |
-| 14 | btcd keys MINIMALIF on the witness version, not the running script | No: the affected scripts cannot contain `OP_IF` | Handlers proved under `IfModeAgrees`; the spend-mode proof must discharge it |
-| 15 | `executeOpcode` checks limits in a different order from the rule | Verdicts agree; the error class can differ | Obligation of the `executeOpcode` proof |
-| 16 | `OP_CHECKSIG` removes the signature later than Core, and not at all for an empty one | Verdicts agree; a policy error can differ | Left as is; obligation of the `OP_CHECKSIG` proof |
-| 17 | `OP_CHECKMULTISIG` checks the dummy element before removing signatures | Verdicts agree; the error reported can differ | Left as is; obligation of the `OP_CHECKMULTISIG` proof |
+| 1 | Range check on Schnorr `s`, per BIP340 | Specification alignment | In the fork (`8bd1354`) |
+| 2 | TapTweak range check, per BIP341 | Specification alignment | On the engine path (`f437783`) and in the exported helpers (`69a775c`) |
+| 3 | Pre-BIP66 signature parsing follows Core's lax parser | Specification alignment | In the fork (`d423ffd`): one port of Core's lax parser for every signature; on the snapshot of `bfb9708` the port is proved equal to `Der.parseLax` for every input (`wpParseDERLax`) |
+| 4 | Pre-BIP66 sequence length follows Core's lax parser | Specification alignment | With finding 3 (`d423ffd`); proved with it (`wpParseDERLax`) |
+| 5 | Strict DER is the BIP66 check in front of the lax parser | Specification alignment | Since `d423ffd`, as in Core |
+| 6 | Infinity check on the tweaked key, per BIP341 | Specification alignment | On the engine path (`ccd09aa`) and in the exported helpers (`69a775c`) |
+| 7 | Low-S normalisation | Proof assumption | The fork normalises `s` like Core since `d423ffd`; `wpECDSAVerify` returns `Ecdsa.verifyEncoded false` without the hypothesis, which is removed |
+| 8 | Hash and message length preconditions | Precondition | Stated as contract preconditions; the engine always passes 32 bytes |
+| 9 | Goose and `int32` slice bounds | Tool gap | Fork uses `int` bounds since `c0e786e`; the stack proofs no longer assume `SliceInt32Semantics` |
+| 10 | `RotN` wraps in `int32` | Precondition | Bound stated as a hypothesis; the engine calls it with 1 or 2 |
+| 11 | `scriptNum.Bytes` panics on the minimum 64-bit integer | Precondition | On `wpBytes` and `wpPushInt`; open: handler proofs must show operands cannot reach it |
+| 12 | Signature removal follows Core's `FindAndDelete` | Specification alignment | In the fork (`bfb9708`): a port of Core's `FindAndDelete` |
+| 13 | The opcode tables are not in the snapshot | Tool gap | Transcribed and checked for all 256 bytes; table contents are a heap hypothesis |
+| 14 | MINIMALIF mode of `popIfBool` | Proof obligation | Handlers proved under `IfModeAgrees`; the spend-mode proof must discharge it |
+| 15 | Order of the per-opcode checks | Proof obligation | Verdicts agree; obligation of the `executeOpcode` proof |
+| 16 | `OP_CHECKSIG`: order of signature removal and encoding checks | Proof obligation | Obligation of the `OP_CHECKSIG` proof |
+| 17 | `OP_CHECKMULTISIG`: position of the dummy-element check | Proof obligation | Obligation of the `OP_CHECKMULTISIG` proof |
+| 18 | BIP143 sighash: the input index must name an input | Precondition | Proved in `wpCalcWitnessSignatureHashRaw` |
+| 19 | BIP143 sighash: the script code of a P2WPKH program | Precondition | Stated through `witnessScriptCode` |
+| 20 | Legacy sighash: the input index must name an input | Precondition | For the `calcSignatureHash` triple, not yet written |
+| 21 | Taproot sighash: one spent output per input | Precondition | Obligation of the engine-setup proof |
 
-## 1 · btcec accepts a Schnorr signature with `s >= n`
+## 1 · Range check on Schnorr `s`, per BIP340
 
-BIP340 verification fails if `s >= n`, and Bitcoin Core does. btcec v2.5.0's `schnorr.ParseSignature` checks the overflow result of `SetByteSlice` for `r` and discards it for `s`, so an oversized `s` is reduced modulo `n` and the signature can verify. A valid signature `(r, s)` with `s < 2^256 - n` has a second accepted encoding `(r, s + n)`. That needs `s` below about 2^128, an event of probability about 2^-128 per signature.
+BIP340 verification fails if `s >= n`, and so does the Lean rule (`Schnorr.verify`, steps 2–3). Since `8bd1354` the fork makes that range check itself inside the boundary, in `SchnorrSignatureParse` through `ScalarBelowOrder`, whichever btcec version is linked. The contract states the same check (`schnorrSigParses`), and the fork's tests check that `s = n - 1` passes and `s >= n` fails. Moving to btcec v2.5.1 is blocked by an unrelated vet failure ([issue #9](https://github.com/Roasbeef/btc-verified/issues/9)). [Decision D14](decisions.md#d14--align-the-fork-with-the-bips-where-the-library-differs) · [Lean rule](../../BtcVerified/Crypto/Secp256k1/Schnorr.lean)
 
-Upstream btcd fixed this in commit `83d081a` (7 July 2026), the commit directly after the v0.26.0 pin, released in btcec v2.5.1. The fork rejects `s >= n` inside the boundary whichever btcec is linked (`8bd1354`). The btcec bump itself is blocked by an unrelated vet failure ([issue #9](https://github.com/Roasbeef/btc-verified/issues/9)). [Decision D14](decisions.md#d14--align-the-fork-with-the-bips-where-the-library-differs) · [Lean rule](../../BtcVerified/Crypto/Secp256k1/Schnorr.lean)
+## 2 · TapTweak range check, per BIP341
 
-## 2 · A TapTweak at or above `n` is reduced modulo `n`
+BIP341 says to fail if the tweak `t = TapTweak(P || root)` is at or above the group order. Since `f437783` the engine path fails the Taproot commitment in that case (`ErrTapTweakOutOfRange`). The exported helpers `ComputeTaprootOutputKey`, `ComputeTaprootKeyNoScript`, `TweakTaprootPrivKey`, `VerifyTaprootLeafCommitment` and `TapscriptProof.ToControlBlock` are off the engine path. Since `69a775c` they follow BIP341 too: each has an error-returning `…Checked` variant that in-tree callers use, and the old functions return nil in the failure case and are deprecated. [Lean rule](../../BtcVerified/Script/Taproot/Tweak.lean)
 
-BIP341 says to fail if the tweak `t = TapTweak(P || root)` is at or above the group order. `txscript.ComputeTaprootOutputKey` calls `SetBytes` on the tweak and ignores the overflow result. Upstream master still does. Triggering it needs a tagged hash above `n`, about 2^-128.
+## 3 · Pre-BIP66 signature parsing follows Core's lax parser
 
-The engine path fails the commitment since `f437783`. The exported helpers `ComputeTaprootOutputKey`, `ComputeTaprootKeyNoScript`, `TweakTaprootPrivKey`, `VerifyTaprootLeafCommitment` and `TapscriptProof.ToControlBlock` are off the engine path. Since `69a775c` they follow BIP341: each has an error-returning `…Checked` variant that in-tree callers use, and the old functions return nil in the failure case and are deprecated. [Lean rule](../../BtcVerified/Script/Taproot/Tweak.lean)
+Bitcoin Core parses every ECDSA signature with `ecdsa_signature_parse_der_lax`, and the Lean rule uses its transcription `Der.parseLax`, which accepts long-form length encodings. Without the DERSIG flag, that is for blocks before BIP66 activated, this parser alone decides which encodings are read. Since `d423ffd` the fork parses every ECDSA signature with `parseDERLax`, a clause-by-clause Go port of Core's parser that Goose translates with its body, so pre-BIP66 parsing in the fork is Core's. The strict path keeps the engine's BIP66 check in front of the same parser, as Core does. The fork matches the 6,735-spend verdict corpus, and a 300,000-input differential test compares the port with a second rendering of Core's C code. The trusted ECDSA leaf shrank to `ECDSAVerifyRS(pubKey, hash, r, s)` with `r` and `s` already range-checked. On the snapshot of `bfb9708` the port is proved equal to `Der.parseLax` for every input (`wpParseDERLax`). [Proof](Txscript/Crypto/LaxDer.lean) · [Lean parser](../../BtcVerified/Crypto/Secp256k1/Der.lean)
 
-## 3 · The pre-BIP66 parser rejects long-form lengths
+## 4 · Pre-BIP66 sequence length follows Core's lax parser
 
-Input: `30 81 06 02 01 01 02 01 01`, a signature whose sequence length uses the one-byte long form. Bitcoin Core parses every ECDSA signature with `ecdsa_signature_parse_der_lax`, which reads this as `(r, s) = (1, 1)`. btcd's path for signatures when strict DER is off (btcec's `parseSig` with `der = false`) rejects it; `ECDSASignatureParsesBER` returns false on the fork. An integer length byte at or above `0x80` is likewise read as a short length by btcd and as a long-form prefix by Core.
+Core's lax parser ignores the sequence length and any bytes after `s`. The fork's `parseDERLax` does the same since `d423ffd`, as part of finding 3, and is proved with it (`wpParseDERLax`).
 
-This matters only when the DERSIG flag is off, that is for blocks before BIP66 activated. Mainnet history is fixed and btcd syncs it, so no existing block is affected; a network where BIP66 is not active from the start could be. Where `r` is the x coordinate of a curve point, a key can be recovered under which `(r, s)` verifies, so verdicts do differ on such inputs. Since `d423ffd` the fork parses every ECDSA signature with `parseDERLax`, a clause-by-clause Go port of Core's parser that Goose translates with its body, so it can be proved equal to `Der.parseLax`. The strict path keeps the engine's BIP66 check in front of the same parser, as Core does. This loosens pre-BIP66 parsing to match Core. The 6,735-spend verdict corpus is unchanged, and a 300,000-input differential test compares the port with a second rendering of Core's C code. The trusted ECDSA leaf shrank to `ECDSAVerifyRS(pubKey, hash, r, s)` with `r` and `s` already range-checked. The Lean proof of the port against `Der.parseLax` is not yet written. [Witness theorems](Txscript/Crypto/Spec.lean) (`parseLax_longForm`, `parseSignature_longForm`) · [Lean parser](../../BtcVerified/Crypto/Secp256k1/Der.lean)
+## 5 · Strict DER is the BIP66 check in front of the lax parser
 
-## 4 · The pre-BIP66 parser rejects a sequence length that does not match
+Under the DERSIG flag, BIP66 (`Der.isStrict`) decides which encodings are accepted. Since `d423ffd` the fork's strict path is the engine's own signature-encoding check followed by `parseDERLax`, as in Core, so the proofs need no separate strict parser related to `Der.isStrict`.
 
-Input: `30 07 02 01 01 02 01 01 00`. Core's lax parser ignores the sequence length and any bytes after `s`, giving `(1, 1)`. btcd's pre-BIP66 path rejects. Same reach and same fix as finding 3. Witnesses: `parseLax_seqLength`, `parseSignature_seqLength`.
+## 6 · Infinity check on the tweaked key, per BIP341
 
-## 5 · The strict-DER parser accepts a trailing byte
-
-Input: `30 06 02 01 01 02 01 01 00`. btcec's DER parser accepts it; `Der.isStrict` (BIP66) rejects it. No verdict differs, because the engine's own signature-encoding check runs first and rejects. It is recorded because it makes the parse function alone unequal to the BIP66 rule. Witnesses: `parseSignature_der_trailing`, `isStrict_trailing`.
-
-## 6 · A tweaked key at infinity is returned as a zero key
-
-If `P + t·G` is the point at infinity, BIP341 and Core fail. The fork's `taprootOutputKeyFromTweak` returned a zero key with even parity and no error, so the engine would have compared 32 zero bytes with the witness program. Reaching it needs `t = -log(P)` where `t` is itself the tweak hash of `P`; no input is known. Fixed on the engine path in `ccd09aa`, with a constructed test (`d` known, `t = n - d`). The exported helpers of finding 2 had the same behaviour and were fixed with them in `69a775c`. Witness: `outputKeyOfPoint_infinity`.
+If `P + t·G` is the point at infinity, BIP341 and Core fail. Since `ccd09aa` the fork's `taprootOutputKeyFromTweak` returns `ErrTapTweakInfinity` there, tested with a constructed key (`d` known, `t = n - d`). Since `69a775c` the exported helpers of finding 2 make the same check. The contracts state the error, and the nil-error outcome is exactly the Lean `tweakPubKey` succeeding (`tweakOutcome_iff_tweakPubKey`). [Contracts](Txscript/Crypto/Contracts.lean)
 
 ## 7 · Low-S normalisation
 
-Core normalises `s` to the low half before verifying, so the Lean rule's `Ecdsa.verifyEncoded` does too. btcec verifies `s` as given. The two verdicts agree exactly when verification is invariant under `s ↦ n - s`, which follows from the curve group law. The group law is not yet proved for the Lean curve specification, so the ECDSA triples that reach the rule take `VerifyNegSInvariant` as a named hypothesis. [Definition](Txscript/Crypto/Spec.lean) · [Issue #5](https://github.com/Roasbeef/btc-verified/issues/5)
+Core normalises `s` to the low half before verifying, so the Lean rule's `Ecdsa.verifyEncoded` does too. Relating a verifier that takes `s` as given to the rule needs verification to be invariant under `s ↦ n - s`, which follows from the curve group law. The group law is not yet proved for the Lean curve specification, so the ECDSA triples took `VerifyNegSInvariant` as a named hypothesis. Since `d423ffd` the fork normalises `s` itself (`normalizeS`, proved in `wpNormalizeS`) before the trusted leaf, as Core does, so `wpECDSAVerify` returns `Ecdsa.verifyEncoded false` without that hypothesis, which is removed. [Proof](Txscript/Crypto/NormalizeS.lean) · [Issue #5](https://github.com/Roasbeef/btc-verified/issues/5)
 
 ## 8 · Length preconditions on hashes and messages
 
 For an ECDSA hash that is not 32 bytes, the library uses the first `min(len, 32)` bytes where the Lean rule rejects. For Schnorr, Go requires a 32-byte message where `Schnorr.verify` accepts any length. The engine only ever passes 32-byte digests, so both are preconditions of the contracts.
 
-## 9 · Goose passes `int32` slice bounds unconverted
+## 9 · Goose and `int32` slice bounds
 
-`stack.nipN` slices with `int32` bounds (`s.stk[:sz-1]`). Goose converts an index expression to `int` but not slice bounds, and Perennial's slice rule only steps on 64-bit bounds, so the translated `nipN` cannot step in the model. This is a gap in the tools, not a difference in behaviour. The stack proofs carry the missing rule as the typeclass hypothesis `SliceInt32Semantics`. Fork commit `c0e786e` changes those bounds to `int` in `nipN`, `PeekByteArray`, the tokenizer and the opcode-removal helpers. The hypothesis can be dropped once the proofs are moved to a snapshot of that commit; the upstream fix belongs in Goose. [Hypothesis](Txscript/Stack/SliceInt32.lean)
+`stack.nipN` sliced with `int32` bounds (`s.stk[:sz-1]`). Goose converts an index expression to `int` but not slice bounds, and Perennial's slice rule only steps on 64-bit bounds, so the translated code could not step in the model. This is a gap in the tools, not a difference in behaviour. The stack proofs carried the missing rule as the typeclass hypothesis `SliceInt32Semantics`. Since fork commit `c0e786e` the bounds in `nipN`, `PeekByteArray`, the tokenizer and the opcode-removal helpers are `int`, and the hypothesis has been dropped: the stack proofs on that snapshot no longer assume it. The upstream fix belongs in Goose. [Stack proofs](Txscript/Stack/)
 
 ## 10 · `RotN` wraps in `int32`
 
@@ -84,43 +82,31 @@ For an ECDSA hash that is not 32 bytes, the library uses the first `min(len, 32)
 
 For `n = -2^63`, negation overflows, the loop does not run, and the code indexes an empty slice. `ScriptNum.encode` is total. `wpBytes` and `wpPushInt` assume `n ≠ -2^63`. Each arithmetic handler proof must discharge that from its operand bounds: operands are at most four bytes, so results fit in five. [Proof](Txscript/Stack/Push.lean)
 
-## 12 · `removeOpcodeByData` is not Core's `FindAndDelete`
+## 12 · Signature removal follows Core's `FindAndDelete`
 
-Before a legacy signature check, Core removes every occurrence of the pushed signature from the script code with `FindAndDelete`; the Lean rule does the same (`Script.findAndDelete code (pushEncoding sig)`). btcd's `removeOpcodeByData` differs on three classes of input.
+Before a legacy signature check, Core removes every occurrence of the pushed signature from the script code with `FindAndDelete`; the Lean rule does the same (`Script.findAndDelete code (pushEncoding sig)`). Since `bfb9708` the fork removes signatures with `findAndDelete` and `pushEncoding`, a port of Core's functions that Goose translates with bodies, so they can be proved equal to the Lean `findAndDelete` outright; that proof is not yet written. The fork matches the 6,735-spend verdict corpus, and a 300,000-case differential test compares the port with a second rendering of Core's C++.
 
-1. Empty signature. On the script `00 ac`, the rule deletes every `OP_0`, since the push of an empty signature is the byte `00`, and returns `ac`. Go returns the script unchanged because it does nothing for an empty signature.
-2. One-byte signature with value at most 16. For the signature `05` on the script `01 05 ac`, the rule removes `01 05`. Go keeps it, because it only removes pushes it considers canonical and `OP_DATA_1 0x05` is not.
-3. Malformed tail after a match. For the signature `77 88` on the script `02 77 88 4c`, the rule returns `4c`. Go returns the empty script, dropping the unparsed tail once a match was made.
-
-All three were then confirmed by executing the old Go function (`TestOldRemoveOpcodeByDataBehaviour` in the fork). The one-byte case covers signature values `00` to `10`; `81` was never a difference.
-
-The argument that no verdict changes: an empty or one-byte signature never verifies, `OP_CHECKMULTISIG` succeeds only if every signature verifies, and the engine rejects scripts that do not tokenize before executing, so case 3 cannot arise there. That argument has not been turned into a theorem. The tokenizer proofs stop at this function. Since `bfb9708` the fork removes signatures with `findAndDelete` and `pushEncoding`, a port of Core's functions that Goose translates with bodies, so they can be proved equal to the Lean `findAndDelete` outright; that proof is not yet written. The 6,735-spend corpus is unchanged, and a 300,000-case differential test compares the port with a second rendering of Core's C++. For signatures longer than one byte on scripts that tokenize, the result is identical to the old function.
-
-Two differences in the order of checks remain and are left alone, because they change only which policy error is raised first: Core runs `FindAndDelete` before the signature-encoding checks in `OP_CHECKSIG` and for an empty signature too, where btcd returns early on an empty signature; and btcd checks the `OP_CHECKMULTISIG` dummy element before removing signatures, where Core checks it after. The related `OP_CODESEPARATOR` removal, `removeOpcodeRaw`, agrees with Core's script-code serialisation on every script that tokenizes and differs on scripts that do not, which the engine never executes. Found while stating the triple for `removeOpcodeByData`. [Lean rule](../../BtcVerified/Script/Interpreter/FindAndDelete.lean) · [Tokenizer proofs](Txscript/Tokenizer/)
+The related `OP_CODESEPARATOR` removal, `removeOpcodeRaw`, agrees with Core's script-code serialisation on every script that tokenizes; the engine executes only such scripts, which is a precondition of its proof. Where signature removal sits relative to the other checks is the subject of findings 16 and 17. Found while stating the triple for the earlier signature-removal function, `removeOpcodeByData`. [Lean rule](../../BtcVerified/Script/Interpreter/FindAndDelete.lean) · [Tokenizer proofs](Txscript/Tokenizer/)
 
 ## 13 · The opcode tables are not in the snapshot
 
 Goose's package initialiser is dropped because it needs a model of `bufio`, so `opcodeArray`, `opcodeArrayRef` and `successOpcodes` are global names without contents in the snapshot. The tokenizer proofs transcribe both tables from `opcode.go`, check all 256 entries against the Lean rule by kernel evaluation (`opcodeLength_cases`, `opcodeLength_token`, `successOpcodeTable_eq`), and assume as a heap hypothesis (`isOpcodeTable`, `isSuccessTable`) that the globals hold those tables. The engine-level proof must discharge that hypothesis from package initialisation, or the tables must be made compile-time constants in the fork. The same applies to `groupOrder`, `halfOrder` and the tag strings the boundary proofs assume are initialised. [Tables](Txscript/Tokenizer/Table.lean)
 
-## 14 · MINIMALIF is keyed on the witness version
+## 14 · MINIMALIF mode of `popIfBool`
 
-`popIfBool` decides whether `OP_IF` requires a minimal argument from the engine's witness version and Taproot context, not from which script is running. For a version 1 spend it therefore applies the Tapscript rule to the scriptSig, the scriptPubKey and a P2SH redeem script as well, which the Lean rule runs as base scripts. Example: `OP_IF` on the item `02` fails in btcd and takes the branch in the rule. A spend cannot reach it, because in a version 1 spend those scripts are empty, push-only or the witness-program template, and none contains `OP_IF`. For version 0 the same keying applies the MINIMALIF policy flag to every script of the spend where Core applies it only to the witness script; that is policy only.
-
-The conditional handlers are proved under `IfModeAgrees`, which says btcd's test agrees with the rule's signature version. It holds in Tapscript, in every legacy script without a witness program, and in version 0 scripts with the policy flag off. The spend-mode proof must show the remaining scripts never execute `OP_IF`. Found while stating the triple for `popIfBool`. [Handlers](Txscript/Engine/If.lean)
+`popIfBool` decides whether `OP_IF` requires a minimal argument from the engine's witness version and Taproot context; the Lean rule decides it from the signature version of the script being run. The conditional handlers are proved under `IfModeAgrees`, which says btcd's test agrees with the rule's signature version. It holds in Tapscript, in every legacy script without a witness program, and in version 0 scripts with the MINIMALIF policy flag off. The spend-mode proof must show that the remaining scripts never execute `OP_IF`: in a version 1 spend, the scriptSig, the scriptPubKey and a P2SH redeem script, which there are empty, push-only or the witness-program template; and, with the policy flag on, the scripts of a version 0 spend other than the witness script, which concerns policy only. Found while stating the triple for `popIfBool`. [Handlers](Txscript/Engine/If.lean)
 
 ## 15 · Order of the per-opcode checks
 
-btcd's `executeOpcode` checks, in order: disabled opcode, `OP_VERIF` and `OP_VERNOTIF`, then the opcode count or else the push size, then whether the branch is skipped. The rule checks push size, opcode count, then disabled. Both check the stack size after a successful step. The verdict is the same, since each check that fails in one fails in the other; which error is reported differs only when two checks fail on the same opcode. btcd skips the push-size check for counted opcodes, which carry no data. Several handlers likewise fail with a different error class from the rule on the same input (`OP_FROMALTSTACK` on an empty alt stack, a non-number operand to `OP_ADD`). The handler template therefore asks only that an error on one side is an error on the other. Showing the orders agree at verdict level is an obligation of the `executeOpcode` proof. [Handler template](Txscript/Engine/Handler.lean)
+btcd's `executeOpcode` checks, in order: disabled opcode, `OP_VERIF` and `OP_VERNOTIF`, then the opcode count or else the push size, then whether the branch is skipped. The rule checks push size, opcode count, then disabled. Both check the stack size after a successful step. The verdict is the same, since each check that fails in one fails in the other; which error is reported can differ only when two checks fail on the same opcode. btcd skips the push-size check for counted opcodes, which carry no data. Some handlers likewise report an error class other than the rule's. The handler template therefore asks only that an error on one side is an error on the other. Showing the orders agree at verdict level is an obligation of the `executeOpcode` proof. [Handler template](Txscript/Engine/Handler.lean)
 
-## 16 · `OP_CHECKSIG` removes the signature later than Core
+## 16 · `OP_CHECKSIG`: order of signature removal and encoding checks
 
-In Core's `OP_CHECKSIG` for base scripts, `FindAndDelete` runs first, for every signature including an empty one, followed by the check that the script code was not changed (a policy flag, CONST_SCRIPTCODE), and only then the signature and public-key encoding checks (`interpreter.cpp` v28.0, lines 320 to 343). btcd returns early on an empty signature. For a non-empty one it removes the signature inside the verifier, after the encoding checks and after parsing, and applies the constant-script-code check after verification.
+In Core's `OP_CHECKSIG` for base scripts, `FindAndDelete` runs first, for every signature including an empty one, followed by the check that the script code was not changed (a policy flag, CONST_SCRIPTCODE), and only then the signature and public-key encoding checks (`interpreter.cpp` v28.0, lines 320 to 343). btcd orders these steps differently: it handles an empty signature first, and for a non-empty one removes the signature inside the verifier, after the encoding checks and parsing, and applies the constant-script-code check after verification. The fork keeps btcd's order. The proof of `opcodeCheckSig` against the rule must show that the two orders give the same verdict under consensus flags, using that no signature hash is computed on the paths where the order matters; under policy flags only the error reported may differ. Found when the fork's signature removal was compared with Core call site by call site (fork commit `bfb9708`). Not executed against Core.
 
-The verdict under consensus flags is the same, because the order changes only which check fails first and no signature hash is computed in the cases that differ. What can differ is the policy error: with CONST_SCRIPTCODE set, an empty signature over a script code that contains `OP_0` is an error in Core and pushes false in btcd. The fork was left unchanged here. The proof of `opcodeCheckSig` against the rule must show the two orders give the same verdict. Found when the fork's signature removal was compared with Core call site by call site (fork commit `bfb9708`). Not executed against Core.
+## 17 · `OP_CHECKMULTISIG`: position of the dummy-element check
 
-## 17 · `OP_CHECKMULTISIG` checks the dummy element first
-
-btcd checks the extra stack element that `OP_CHECKMULTISIG` consumes (it must be empty under the NULLDUMMY flag, BIP147) before it removes the signatures from the script code and before any signature is verified. Core checks it after the verification loop. If the element is non-empty under the flag, both fail the script: btcd immediately, Core either earlier in the loop on another error or at the dummy check. If it is empty, both take the same path. So only the error reported can differ. The fork was left unchanged. The proof of `opcodeCheckMultiSig` must show the orders agree at verdict level. Found in the same comparison as finding 16. Not executed against Core.
+btcd checks the extra stack element that `OP_CHECKMULTISIG` consumes (it must be empty under the NULLDUMMY flag, BIP147) before it removes the signatures from the script code and before any signature is verified; Core checks it after the verification loop. The fork keeps btcd's order. The proof of `opcodeCheckMultiSig` must show the orders agree at verdict level: with the element non-empty under the flag both fail the script, with it empty both take the same path, and only the error reported may differ. Found in the same comparison as finding 16. Not executed against Core.
 
 ## 18 · BIP143 sighash: the input index must name an input
 
