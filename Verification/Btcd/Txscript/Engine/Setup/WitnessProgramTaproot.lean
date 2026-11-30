@@ -65,9 +65,6 @@ variable [txscript.v2.TaprootSigHashMidState.TypeAssumptions]
 variable [txscript.v2.TxSigHashes.TypeAssumptions]
 variable [encoding.binary.littleEndian.TypeAssumptions]
 variable [txscript.v2.TapscriptLeafVersion.TypeAssumptions]
-variable [TypedPointsto (GF := GF) txscript.v2.TapscriptLeafVersion]
-variable [IntoValTypedUnderlying (GF := GF) txscript.v2.TapscriptLeafVersion
-  txscript.v2.TapscriptLeafVersion.underlying]
 variable [txscript.v2.controlBlockFields.TypeAssumptions]
 variable [txscript.v2.sigCheck.TypeAssumptions] [txscript.v2.sigCheckKind.TypeAssumptions]
 variable [bytes.Buffer.TypeAssumptions] [bytes.readOp.TypeAssumptions]
@@ -564,12 +561,11 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
               ipureintro; exact hannE
             · rw [decide_eq_false hfound, ite_eq_right hfound]
               wp_auto
-              rw [W.baseLeafVersion]
-              wp_apply W.leafVersionEquals cb.leafVersion' (T.leafOfByte (W8 0xc0))
-              rw [T.leafByte_leafOfByte]
-              have hlvb : (T.leafByte cb.leafVersion' = W8 0xc0) ↔
+              have hrel1 := Hrel.1
+              rw [T.leafByte_eq] at hrel1
+              have hlvb : (cb.leafVersion' = W8 0xc0) ↔
                   lcb.leafVersion = _root_.BtcVerified.Script.tapscriptLeafVersion := by
-                rw [← Hrel.1]
+                rw [← hrel1]
                 constructor
                 · intro h; rw [h]; rfl
                 · intro h
@@ -590,9 +586,9 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
                   rw [ht']
                   simp only [Bool.false_eq_true, ↓reduceIte]
                   wp_auto
-                  wp_apply wpTapLeafHash C K T (T.leafOfByte (W8 192)) wsc stagL (ofU8 script)
+                  wp_apply wpTapLeafHash C K T (W8 192) wsc stagL (ofU8 script)
                     DFrac.discard $$ [$Hscr2 $HgL $HtagL] as -
-                  rw [T.leafByte_leafOfByte, TxscriptCrypto.toU8_ofU8,
+                  rw [T.leafByte_eq, TxscriptCrypto.toU8_ofU8,
                     show UInt8.ofBitVec (W8 192) = _root_.BtcVerified.Script.tapscriptLeafVersion
                       from rfl]
                   wp_apply wp_slice_literal (V := GoSlice) [wsc]
