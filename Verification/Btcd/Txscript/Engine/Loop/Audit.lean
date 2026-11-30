@@ -1,5 +1,6 @@
 import Txscript.Engine.Loop.TableProved
 import Txscript.Engine.Loop.ExecuteTable
+import Txscript.Engine.Loop.Step
 import Lean
 
 /-!
@@ -58,7 +59,8 @@ run_cmd do
       ``Perennial.TxscriptEngine.isPreTapscript_eq,
       ``Perennial.TxscriptEngine.ownStack_minimal,
       ``Perennial.TxscriptEngine.refines_executeOpcode,
-      ``Perennial.TxscriptEngine.refines_executeOpcode_table] do
+      ``Perennial.TxscriptEngine.refines_executeOpcode_table,
+      ``Perennial.TxscriptEngine.refines_step] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax =>
       !allowed.contains ax && !(ax.toString.splitOn "_native.bv_decide.ax").length > 1

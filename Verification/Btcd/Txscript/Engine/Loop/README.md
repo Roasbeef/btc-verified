@@ -1,4 +1,4 @@
-# The per-opcode execution layer: dispatch and `executeOpcode`
+# The per-opcode execution layer: dispatch, `executeOpcode` and `Step`
 
 This directory composes the opcode-handler theorems of `Engine/` into the
 fork's per-opcode execution (`opcode_dispatch.go` and `engine.go` at fork
@@ -21,6 +21,8 @@ pass), `executeOpcode` against the rule's `dispatch` of the token.
 | `ExecCover.lean`, `ExecPre.lean` | The cover and the state preconditions of `executeOpcode`. |
 | `Execute.lean` | `refines_executeOpcode`. |
 | `ExecuteTable.lean` | `refines_executeOpcode_table`: `executeOpcode` from the table. |
+| `StepRep.lean` | `StepRep`: the tokenizer and extras facts `Step` uses, as hypotheses. |
+| `Step.lean` | `refines_step`: `Step` on a token that is not the last of its script. |
 | `Audit.lean` | Axiom audit. |
 
 Build with `lake build Txscript.Engine.Loop.Audit`. The eight
@@ -62,6 +64,13 @@ Checked claims:
   opcode count or push size, CONST_SCRIPTCODE, skipped branch, MINIMALDATA)
   with the rule's (push size, opcode count, disabled).
 
+* `refines_step`: `vm.Step()` on a token after which the tokenizer is not
+  done returns `(false, nil)` exactly when the Lean `step` (dispatch, then the
+  1,000-item stack check and the opcode position increment) succeeds on that
+  token, the engine then representing the new state with the tokenizer
+  advanced; otherwise a non-nil error. With `run_cons_of_read` this is one
+  iteration of the rule's `Interpreter.run`.
+
 The covers, as stated:
 
 * `DispatchCover n` is the cover of the handler of `n`: MINIMALDATA off for
@@ -82,8 +91,18 @@ The covers, as stated:
   `LockTimeThreshold` value, `LockTimeRep`, `HashEqualsSemantics`, `SigDeps`,
   `TapSigDeps`, `SighashContracts`, `SigRep`, `HashCacheRep`, `TapSigRep`.
 
-Not yet covered here: `Step` (tokenizer advance, the combined stack-size
-check, the end of a script and the move to the next one) and `Execute`.
+* `refines_step` takes `StepRep` (the tokenizer's `Next`, `Done`, `Data` and
+  `op` field over its abstract state, `Next` keeping the script, the extras'
+  `opcodeIdx`, and `checkValidPC` returning nil under the invariant
+  `ValidPC`), that `Next()` reads a token and `Done()` is false after it, the
+  assumptions of `refines_executeOpcode`, and that a successful `dispatch`
+  leaves fewer than `2 ^ 30` stack items.
+
+Not yet covered here: the end-of-script branch of `Step` (balanced
+conditionals, the alt stack and counter resets, the P2SH and witness-program
+transitions, the move to the next script), an instance of `StepRep` from the
+tokenizer proofs and `NewEngine`, and the loop of `execute` with the final
+`CheckErrorCondition`.
 
 Why it matters: these theorems turn the per-handler refinements into a
 refinement of one opcode step of the fork's engine, with the generic checks
