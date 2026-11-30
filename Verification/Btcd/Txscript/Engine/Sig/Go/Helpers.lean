@@ -120,6 +120,33 @@ theorem wpTallysigOp [txscript.v2.taprootExecutionCtx.TypeAssumptions]
     rw [ite_of_neg (by rw [e] at Hif; exact Hif)]
     rfl
 
+/-- A read-only slice holding `init ++ [last]` has the in-bounds subslice
+`[0 : len - 1]`, which holds `init`. -/
+theorem dropLast_slice (sl : GoSlice) (init : List w8) (last : w8) :
+    (sl ↦*□ (init ++ [last]) : IProp GF) ⊢
+      ⌜sint.Z (sl.len - W64 1) = (init.length : Int) ∧ 0 ≤ sint.Z (W64 0) ∧
+        sint.Z (W64 0) ≤ sint.Z (sl.len - W64 1) ∧ sint.Z (sl.len - W64 1) ≤ sint.Z sl.cap⌝ ∗
+      slice.slice sl w8 (W64 0) (sl.len - W64 1) ↦*□ init := by
+  iintro #Hsl
+  ihave %Hlen := ownSlice_len $$ Hsl
+  ihave %Hwf := ownSlice_wf $$ Hsl
+  have hL := sliceLen_Z Hlen
+  simp only [List.length_append, List.length_singleton, Nat.cast_add, Nat.cast_one] at hL
+  have hsub1 : sint.Z (sl.len - W64 1) = (init.length : Int) := by
+    rw [sint_sub_one _ (by omega), hL]; ring
+  have hb : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (sl.len - W64 1) ∧
+      sint.Z (sl.len - W64 1) ≤ sint.Z sl.cap := ⟨by decide, by rw [hsub1]; simp, by omega⟩
+  ihave #Hinit := TxscriptTokenizer.ownSlice_slice_discard sl (init ++ [last]) (W64 0)
+    (sl.len - W64 1) ⟨hb.1, hb.2.1, by omega⟩ $$ Hsl
+  have hsubl : subslice (sint.nat (W64 0)) (sint.nat (sl.len - W64 1)) (init ++ [last]) = init := by
+    have e1 : sint.nat (sl.len - W64 1) = init.length := by
+      change (sint.Z _).toNat = _; omega
+    rw [e1, show sint.nat (W64 0) = 0 from rfl, subslice, List.drop_zero, List.take_left]
+  rw [hsubl]
+  isplitr
+  · ipureintro; exact ⟨hsub1, hb⟩
+  · iexact Hinit
+
 end
 
 end Sig
