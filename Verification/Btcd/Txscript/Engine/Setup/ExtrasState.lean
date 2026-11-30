@@ -40,6 +40,10 @@ structure ExtrasState where
   /-- The tapleaf hash the represented checker signs (`none` outside
   tapscript). -/
   leaf : Option _root_.BtcVerified.Hash256
+  /-- `vm.savedFirstStack`. -/
+  saved : GoSlice := slice.nil
+  /-- `vm.taprootCtx.mustSucceed` (meaningful with a taproot context). -/
+  mustSucceed : Bool := false
 
 end Setup
 end TxscriptEngine

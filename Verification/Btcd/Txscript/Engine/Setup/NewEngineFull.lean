@@ -967,7 +967,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
           isplitl [HvOI]
           · iexists _; iexact HvOI
           isplitl [HvSFS]
-          · iexists _; iexact HvSFS
+          · iexact HvSFS
           isplitl [HvStep]
           · iexists _; iexact HvStep
           itrivial
