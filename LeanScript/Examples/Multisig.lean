@@ -1,4 +1,5 @@
 import LeanScript.Sign
+import LeanScript.Surface.Policy
 
 /-!
   # Example: two of three
@@ -6,6 +7,7 @@ import LeanScript.Sign
   `<a> OP_CHECKSIG <b> OP_CHECKSIGADD <c> OP_CHECKSIGADD <2> OP_NUMEQUAL`
 
   Checked claims:
+  * `twoOfThree_eq_core`: `twoOfThree` is `Policy.thresh 2 [a, b, c]`.
   * `twoOfThree_wellFormed`: well formed for 32-byte keys.
   * `twoOfThree_spend`: every spend the Taproot rule accepts through the
     leaf is signed by two of the three keys, taken in order (a sublist of
@@ -18,7 +20,12 @@ namespace LeanScript.Examples
 open BtcLean BtcLean.Script
 
 /-- The two-of-three policy. -/
-def twoOfThree (a b c : List UInt8) : Policy .bool := Policy.thresh 2 [a, b, c]
+policy twoOfThree (a b c : List UInt8) where
+  | signed => multi 2 [a, b, c]
+
+/-- Two of three is the core threshold term. -/
+theorem twoOfThree_eq_core (a b c : List UInt8) :
+    twoOfThree a b c = Policy.thresh 2 [a, b, c] := rfl
 
 /-- Two of three is well formed for 32-byte keys. -/
 theorem twoOfThree_wellFormed {a b c : List UInt8} (ha : a.length = 32) (hb : b.length = 32)

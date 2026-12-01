@@ -1,4 +1,5 @@
 import LeanScript.Sign
+import LeanScript.Surface.Policy
 
 /-!
   # Example: a hash-time-locked contract
@@ -10,7 +11,13 @@ import LeanScript.Sign
   <recipient> OP_CHECKSIG OP_ELSE <timeout> OP_CHECKLOCKTIMEVERIFY OP_DROP
   <sender> OP_CHECKSIG OP_ENDIF`
 
+  It is written with named branches (`policy`), which generates the branch
+  type `htlc.Branch`, the satisfier `htlc.satisfy` selecting a branch and
+  the theorem `htlc.spend` (an accepted spend makes `claim` or `refund`
+  hold). `htlc_eq_core` keeps the hand-written core term it stands for.
+
   Checked claims:
+  * `htlc_eq_core`: `htlc` is the hand-written `orIf` term.
   * `htlc_wellFormed`: well formed for 32-byte keys, a 32-byte digest and a
     lock time below `2 ^ 31`.
   * `htlc_spend`: every spend the Taproot rule accepts through the leaf
@@ -24,9 +31,17 @@ namespace LeanScript.Examples
 open BtcLean BtcLean.Script
 
 /-- The hash-time-locked contract. -/
-def htlc (payment recipient sender : List UInt8) (timeout : Nat) : Policy .bool :=
-  .orIf (.andThen (.verify (Policy.sha256 payment)) (Policy.pk recipient))
-    (.andThen (Policy.after timeout) (Policy.pk sender))
+policy htlc (payment recipient sender : List UInt8) (timeout : Nat) where
+  | claim  => sha256 payment, sig recipient
+  | refund => after timeout, sig sender
+
+/-- The HTLC is the hand-written core term: an `orIf` of the claim path (the
+preimage, made `.verify`, then the recipient's signature) and the refund
+path (the lock time, then the sender's signature). -/
+theorem htlc_eq_core (payment recipient sender : List UInt8) (timeout : Nat) :
+    htlc payment recipient sender timeout =
+      .orIf (.andThen (.verify (Policy.sha256 payment)) (Policy.pk recipient))
+        (.andThen (Policy.after timeout) (Policy.pk sender)) := rfl
 
 /-- The HTLC is well formed for 32-byte keys, a 32-byte digest and a lock
 time below `2 ^ 31`. -/

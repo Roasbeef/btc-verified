@@ -1,4 +1,5 @@
 import LeanScript.Sign
+import LeanScript.Surface.Policy
 
 /-!
   # Example: a hot/cold vault
@@ -9,7 +10,11 @@ import LeanScript.Sign
   `OP_IF <cold> OP_CHECKSIG OP_ELSE <delay> OP_CHECKSEQUENCEVERIFY OP_DROP
   <hot> OP_CHECKSIG OP_ENDIF`
 
+  It is written with named branches (`policy`); `vault_eq_core` keeps the
+  hand-written core term it stands for.
+
   Checked claims:
+  * `vault_eq_core`: `vault` is the hand-written `orIf` term.
   * `vault_wellFormed`: the vault is well formed for 32-byte keys and a
     delay below `2 ^ 31`.
   * `vault_spend`: every spend the Taproot rule accepts through the vault
@@ -23,8 +28,14 @@ namespace LeanScript.Examples
 open BtcLean BtcLean.Script
 
 /-- The vault policy. -/
-def vault (cold hot : List UInt8) (delay : Nat) : Policy .bool :=
-  .orIf (Policy.pk cold) (.andThen (Policy.older delay) (Policy.pk hot))
+policy vault (cold hot : List UInt8) (delay : Nat) where
+  | cold => sig cold
+  | hot  => older delay, sig hot
+
+/-- The vault is the hand-written core term. -/
+theorem vault_eq_core (cold hot : List UInt8) (delay : Nat) :
+    vault cold hot delay =
+      .orIf (Policy.pk cold) (.andThen (Policy.older delay) (Policy.pk hot)) := rfl
 
 /-- The vault is well formed for 32-byte keys and a delay below `2 ^ 31`. -/
 theorem vault_wellFormed {cold hot : List UInt8} {delay : Nat} (hc : cold.length = 32)

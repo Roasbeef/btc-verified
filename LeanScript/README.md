@@ -21,6 +21,7 @@ rule, so "the script accepts" has one definition throughout.
 ## How
 
 1. A condition or protocol is a Lean value (`Cond`, `TapOutput`, `Machine`).
+   `policy` and `taproot` blocks write the first two as named branches.
 2. Each value has a meaning stated without reference to the stack.
 3. A compiler turns the value into script bytes, a Taproot tree and control
    blocks.
@@ -35,8 +36,25 @@ A vault where `cold` may spend at any time and `hot` may spend after a
 relative delay. From `LeanScript/Examples/Vault.lean`:
 
 ```lean
-def vault (cold hot : List UInt8) (delay : Nat) : Policy .bool :=
-  .orIf (Policy.pk cold) (.andThen (Policy.older delay) (Policy.pk hot))
+policy vault (cold hot : List UInt8) (delay : Nat) where
+  | cold => sig cold
+  | hot  => older delay, sig hot
+```
+
+Each line after `where` is a named branch: a list of requirements, all of
+which a spend through that branch must meet. The spender picks the branch.
+The block defines `vault` as a term of the core language, the same term
+you would write by hand (`vault_eq_core` proves it by `rfl`):
+
+```lean
+.orIf (Policy.pk cold) (.andThen (Policy.older delay) (Policy.pk hot))
+```
+
+`#explain vault` prints the branches as sentences:
+
+```
+cold: cold signs
+hot: the input's relative lock time is at least delay; hot signs
 ```
 
 `(vault cold hot delay).compile` gives the tapscript bytes. The theorem
@@ -48,17 +66,19 @@ step.
 
 ## The three layers
 
-**(a) Conditions.** `Cond` is a small language of conditions over a family
-of primitives, indexed by what the compiled fragment leaves on the stack.
-`Policy` instantiates it with the standard primitives. A condition compiles
+**(a) Conditions.** A `policy` block writes a condition as named branches
+of requirements and elaborates to the core language: `Cond`, a small
+language of conditions over a family of primitives, indexed by what the
+compiled fragment leaves on the stack. `Policy` instantiates it with the standard primitives. A condition compiles
 to tapscript with an iff theorem against Core's `ExecuteWitnessScript`
 (`Cond.executeWitnessScript_iff`). A satisfier builds witnesses from
 signatures and preimages, and a signing interface calls an oracle for BIP342
 signatures. [Chapter 2](docs/02-conditions.md).
 
-**(b) Taproot outputs.** A `TapOutput` is an internal key and a tree of
-`LeafSpec` leaves. The library computes the output key and the control block
-of every leaf, proves that the spend rule accepts exactly a key-path spend or
+**(b) Taproot outputs.** A `taproot` block writes an output as a key line
+and named branches, one leaf per branch. It elaborates to a `TapOutput`: an
+internal key and a tree of `LeafSpec` leaves. The library computes the
+output key and the control block of every leaf, proves that the spend rule accepts exactly a key-path spend or
 a script-path spend of a leaf (`TapOutput.verifyScript_iff`), and assembles
 signed transactions (`assemble`) whose inputs provably pass the script check.
 The completeness direction rests on the hypothesis `CommitmentBinding`, or

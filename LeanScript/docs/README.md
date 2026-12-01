@@ -7,9 +7,9 @@ Chapters build on each other, so read them in order the first time.
 
 | Chapter | You will learn |
 |---|---|
-| [1. Getting started](01-getting-started.md) | How to import LeanScript from another Lake project, compile a condition and read its proved bounds |
-| [2. Conditions](02-conditions.md) | Layer (a): `Cond`, `Policy`, the two meanings of a condition, the satisfier, signing, the main iff theorem |
-| [3. Taproot outputs](03-taproot.md) | Layer (b): leaves, trees, control blocks, the output-level iff theorem, assembling a signed transaction |
+| [1. Getting started](01-getting-started.md) | How to import LeanScript from another Lake project, write a first `policy`, compile it and read its proved bounds |
+| [2. Conditions](02-conditions.md) | Layer (a): the `policy` block and requirement lists; the core language `Cond`, `Policy`, the two meanings of a condition, the satisfier, signing, the main iff theorem |
+| [3. Taproot outputs](03-taproot.md) | Layer (b): the `taproot` block; leaves, trees, control blocks, the output-level iff theorem, assembling a signed transaction |
 | [4. State machines](04-machines.md) | Layer (c): `Machine`, `Compiled`, refinement, completeness, lineage, the CCV counter end to end |
 | [5. Proving](05-proving.md) | How to state and prove properties; run lemmas and macros; collisions as disjuncts; differential tests |
 | [6. layertree](06-layertree.md) | The case study: layertree's dense tree coin with `EXIT_1` and `JOIN_0` |

@@ -53,6 +53,31 @@ Layer (a):
 - A proof that `Bip340.sign` and `tweakSecretKey` produce verifying
   signatures.
 
+The surface syntax (`policy`, `taproot`, `requires`):
+
+- The tree shape of a `taproot` block is balanced, in the order written.
+  Weights (`TapTree.huffman`) are not available from the block; write the
+  `TapOutput` by hand for a weighted tree.
+- A `taproot` leaf is always a compiled policy. Raw leaves and hand-proved
+  program leaves are written as `TapOutput` terms.
+- `key := musig [...]` is rejected: MuSig2 key aggregation (BIP327) is not
+  in the specification. The key line takes a given x-only key or
+  `unspendable`.
+- Keys and digests are `List UInt8` and lock times `Nat`, so the 32-byte
+  and range side conditions stay in theorem statements (`hwf`, or a `none`
+  output). Typed keys, digests and time values would remove them.
+- The generated spend theorems conclude `Holds` of a branch. Unfolding it to
+  the facts about the spend (as `htlc_spend` and `vault_spend` do) is still
+  written by hand.
+- Each block generates an inductive type, so the module audit's
+  one-type-per-module rule allows one block per module of the library
+  (test files are not audited).
+- Parameters are `(x : T)` or `{x : T}` binders; instance binders and
+  default values are rejected.
+- `#explain` prints a requirement it does not recognise as `… holds`, and
+  `#script` prints an expression it cannot reduce to tokens as `<…>`.
+- State machines (layer (c)) have no surface syntax yet.
+
 Layer (b):
 
 - P2WSH as a second output kind (needs the witness v0 run lemmas).
@@ -102,5 +127,17 @@ Differences from the early design sketch on issue #11:
   with `Holds` of the witness's offer is false for choices: a witness may
   contain a valid signature for the branch it did not select.
 - Hash locks require a 32-byte preimage, as in Miniscript.
+
+## Design notes on the surface syntax
+
+- The surface elaborates to the core terms, not to a new type, so every
+  theorem about `Cond`, `Policy` and `TapOutput` applies unchanged.
+  `htlc_eq_core`, `vault_eq_core`, `twoOfThree_eq_core` and
+  `treeVaultOut_eq` keep the hand-written forms as theorems.
+- Per-definition facts are instances of generic lemmas over a list of
+  branch names (`Branches.lean`, `TapBranches.lean`). The command proves
+  nothing by tactic beyond a case split showing every branch is listed.
+- Alternatives use `|`, as in `inductive`. A requirement is a term, and a
+  term never contains a bare `|`, so no other separator was needed.
 
 Back to the [book index](README.md).

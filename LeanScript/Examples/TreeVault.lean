@@ -2,6 +2,7 @@ import LeanScript.Assemble
 import LeanScript.Huffman
 import LeanScript.CondLeaf
 import LeanScript.Examples.Vault
+import LeanScript.Surface.Taproot
 
 /-!
   # Example: a vault as a whole Taproot output
@@ -19,7 +20,12 @@ import LeanScript.Examples.Vault
   each way through `verifyScript Flags.all` in assembled transactions with
   real BIP340 signatures).
 
+  `treeVaultOut` writes the same output with the `taproot` command, one
+  named branch per leaf; `treeVaultOut_eq` shows it is `treeVault`.
+
   Checked claims:
+  * `treeVaultOut_eq`: for 32-byte hot and recovery keys and a delay below
+    `2 ^ 31`, the output written with `taproot` is `treeVault`.
   * `hotPolicy_wellFormed`, `recoveryPolicy_wellFormed`: the leaves are
     well formed.
   * `leaves_treeVault`: the output's leaves are the hot and recovery leaves.
@@ -38,7 +44,7 @@ open BtcLean BtcLean.Script
 
 /-- The hot leaf: the hot key after a relative delay. -/
 def hotPolicy (hot : List UInt8) (delay : Nat) : Policy .bool :=
-  .andThen (Policy.older delay) (Policy.pk hot)
+  requires older delay, sig hot
 
 /-- The recovery leaf: the recovery key. -/
 def recoveryPolicy (recovery : List UInt8) : Policy .bool := Policy.pk recovery
@@ -77,6 +83,31 @@ theorem leaves_treeVault {cold hot recovery : List UInt8} {delay : Nat} (hh : ho
     (treeVault cold hot recovery delay hh hr hd).leaves =
       [LeafSpec.policy (hotPolicy hot delay) (hotPolicy_wellFormed hh hd),
         LeafSpec.policy (recoveryPolicy recovery) (recoveryPolicy_wellFormed hr)] := rfl
+
+/-- The vault output written with named branches: the cold key as the
+internal key, a hot leaf and a recovery leaf. -/
+taproot treeVaultOut (cold hot recovery : List UInt8) (delay : Nat) where
+  key := cold
+  | hot      => older delay, sig hot
+  | recovery => sig recovery
+
+/-- For 32-byte hot and recovery keys and a delay below `2 ^ 31`, the output
+written with named branches is `treeVault`. -/
+theorem treeVaultOut_eq {cold hot recovery : List UInt8} {delay : Nat} (hh : hot.length = 32)
+    (hr : recovery.length = 32) (hd : delay < 2 ^ 31) :
+    treeVaultOut cold hot recovery delay = some (treeVault cold hot recovery delay hh hr hd) := by
+  have e₁ : LeafSpec.policy? (hotPolicy hot delay) =
+      some (LeafSpec.policy (hotPolicy hot delay) (hotPolicy_wellFormed hh hd)) := by
+    simp [LeafSpec.policy?, LeafSpec.cond?, hotPolicy_wellFormed hh hd]
+  have e₂ : LeafSpec.policy? (recoveryPolicy recovery) =
+      some (LeafSpec.policy (recoveryPolicy recovery) (recoveryPolicy_wellFormed hr)) := by
+    simp [LeafSpec.policy?, LeafSpec.cond?, recoveryPolicy_wellFormed hr]
+  change (do
+    let k ← some cold
+    let leaves ← policyLeaves [hotPolicy hot delay, recoveryPolicy recovery]
+    let tree ← TapTree.balanced leaves
+    pure (⟨k, some tree⟩ : TapOutput stockExec)) = _
+  simp [policyLeaves, e₁, e₂, TapTree.balanced, TapTree.build, treeVault]
 
 /-- The spend's tapscript answers for a revealed leaf script, with the
 witness's annex. -/

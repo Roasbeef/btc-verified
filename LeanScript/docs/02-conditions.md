@@ -7,27 +7,140 @@ accepted by the real spend rule exactly when the meaning holds.
 
 ## Start from an example
 
-A hash-time-locked contract, or HTLC (`LeanScript/Examples/Htlc.lean`): the recipient spends with the
-preimage of a payment hash, or after a lock time the sender takes the coins
-back.
+A hash-time-locked contract, or HTLC (`LeanScript/Examples/Htlc.lean`): the
+recipient spends with the preimage of a payment hash, or after a lock time
+the sender takes the coins back.
 
 ```lean
-def htlc (payment recipient sender : List UInt8) (timeout : Nat) : Policy .bool :=
-  .orIf (.andThen (.verify (Policy.sha256 payment)) (Policy.pk recipient))
-        (.andThen (Policy.after timeout) (Policy.pk sender))
+policy htlc (payment recipient sender : List UInt8) (timeout : Nat) where
+  | claim  => sha256 payment, sig recipient
+  | refund => after timeout, sig sender
 ```
 
-Its tapscript is
+`#explain htlc` reads the branches back as sentences:
 
 ```
-OP_IF OP_SIZE <32> OP_EQUALVERIFY OP_SHA256 <payment> OP_EQUAL OP_VERIFY
+claim: reveal the SHA-256 preimage of payment; recipient signs
+refund: the lock time is at least timeout; sender signs
+```
+
+Its tapscript, as `#script htlc` prints it (`<0x20>` is a push of the byte
+32, the required preimage length):
+
+```
+OP_IF OP_SIZE <0x20> OP_EQUALVERIFY OP_SHA256 <payment> OP_EQUAL OP_VERIFY
 <recipient> OP_CHECKSIG OP_ELSE <timeout> OP_CHECKLOCKTIMEVERIFY OP_DROP
 <sender> OP_CHECKSIG OP_ENDIF
 ```
 
-The sections below explain each piece of that term.
+The `policy` block is the surface syntax. It elaborates to a term of the
+core language, and `htlc_eq_core` proves the two equal by `rfl`:
 
-## The shape of a condition: `Out`
+```lean
+theorem htlc_eq_core (payment recipient sender : List UInt8) (timeout : Nat) :
+    htlc payment recipient sender timeout =
+      .orIf (.andThen (.verify (Policy.sha256 payment)) (Policy.pk recipient))
+        (.andThen (Policy.after timeout) (Policy.pk sender)) := rfl
+```
+
+The first half of this chapter explains the surface syntax. The second half
+explains the core language, which every theorem is stated about.
+
+## Requirement lists
+
+A branch is a list of requirements separated by commas. All of them must
+hold, in order. The same list is a term of its own, `requires`, from
+`Tests/LeanScriptSurface.lean`:
+
+```lean
+def claimPath (payment recipient : List UInt8) : Policy .bool :=
+  requires sha256 payment, sig recipient
+
+example (payment recipient : List UInt8) :
+    claimPath payment recipient =
+      .andThen (.verify (Policy.sha256 payment)) (Policy.pk recipient) := rfl
+```
+
+A list `a, b, c` becomes `andThen a (andThen b c)`. Sequencing needs its
+left part to leave nothing on the stack (a `.verify` condition, below), so
+a requirement before the last that leaves a Boolean is wrapped in
+`verify`. A time lock is already of that shape and is left alone:
+
+```lean
+example (timeout : Nat) (sender : List UInt8) :
+    (requires after timeout, sig sender : Policy .bool) =
+      .andThen (Policy.after timeout) (Policy.pk sender) := rfl
+```
+
+The list has the shape of its last requirement. In a `policy` branch, a
+list that ends in a time lock is made Boolean with `cast` (`OP_1`).
+
+| Requirement | Meaning | Core term |
+|---|---|---|
+| `sig k`, `pk k` | a signature by the x-only key `k` | `Policy.pk k` |
+| `sha256 h` | a 32-byte SHA-256 preimage of `h` | `Policy.sha256 h` |
+| `hash256 h`, `ripemd160 h`, `hash160 h` | a 32-byte preimage under that hash | `Policy.hash256 h`, … |
+| `after n` | the transaction's lock time is at least `n` (CLTV) | `Policy.after n` |
+| `older n` | the input's relative lock time is at least `n` (CSV) | `Policy.older n` |
+| `thresh k keys`, `multi k keys` | exactly `k` of the keys sign | `Policy.thresh k keys` |
+| any `Policy` term | that term | itself |
+
+A requirement is elaborated as a `Policy` term with the namespace
+`LeanScript.Policy` open, so the vocabulary is the smart constructors of
+`Policy.lean`. `sig` and `multi` are aliases. They are replaced by `pk` and
+`thresh`, so the elaborated term uses only the core names. A whole policy
+is a requirement too.
+
+## Named branches
+
+A `policy` block joins its branches with `orIf`, nested to the right: three
+branches `a`, `b`, `c` become `orIf a (orIf b c)`. A single branch is that
+branch alone. Besides the definition, the block generates (for `htlc`):
+
+| Name | What it is |
+|---|---|
+| `htlc.Branch` | an inductive type with one constructor per branch: `.claim`, `.refund` |
+| `htlc.branch params br` | the requirements of branch `br` as a `Policy .bool` |
+| `htlc.eq_ofBranches` | `htlc params = Policy.ofBranches (htlc.branch params) .claim [.refund]`, by `rfl` |
+| `htlc.holds_iff` | the policy holds for an offer exactly when some branch does |
+| `htlc.satisfy params env m br` | the witness items spending through branch `br` |
+| `htlc.eval_of_satisfy`, `htlc.satisfy_isSome` | the branch satisfier is sound, and succeeds when the branch holds |
+| `htlc.spend` | an accepted leaf spend makes some branch hold for its stack items |
+| `htlc.verifyTaproot_of_satisfy` | the branch satisfier's items, signed, pass `verifyTaproot` |
+
+Each theorem is one line: it instantiates a lemma of `Branches.lean` that is
+proved once for any list of branch names (`Policy.holds_ofBranches_iff`,
+`Policy.eval_of_satisfyBranch`, `Policy.satisfyBranch_isSome`,
+`Policy.branch_of_verifyTaproot`, `Policy.verifyTaproot_of_satisfyBranch`).
+No proof is generated per definition beyond `rfl` and a case split showing
+every branch name is listed.
+
+`htlc.spend` takes the hypotheses of `holds_of_verifyTaproot` (below): the
+policy is well formed, CLTV and CSV are active, and the control block
+parses with leaf version `0xc0` and proves the leaf against the program. Its
+conclusion is
+
+```
+∃ br, (htlc.branch params br).Holds (Offer.ofWitness (leafEnv ctx (htlc params).compile) stack)
+```
+
+`Holds` of a branch unfolds by `simp` to the conjunction of its
+requirements. `htlc_spend` does that unfolding for the two branches of the
+HTLC.
+
+Alternatives start with `|`, as in `inductive` and `match`. A Lean term
+never contains a bare `|`, so a requirement list ends where the next
+alternative begins. The keywords `policy`, `taproot` and `requires` are
+scoped to the namespace `LeanScript`: they are active inside `namespace
+LeanScript…` and after `open LeanScript`.
+
+## The core language
+
+The rest of this chapter describes the terms a `policy` block elaborates
+to. They are also written directly, as the examples above show, when a
+condition does not fit the branch form.
+
+### The shape of a condition: `Out`
 
 `Out` (`Out.lean`) says what a compiled fragment leaves on the stack.
 
@@ -41,7 +154,7 @@ Indexing conditions by `Out` makes composition type-safe. Sequencing needs a
 leaf must be `.bool`, so it leaves the single element the clean-stack rule
 requires.
 
-## Conditions: `Cond`
+### Conditions: `Cond`
 
 `Cond P o` (`Cond.lean`) is a tree over a primitive family `P : Out → Type`.
 
@@ -57,7 +170,7 @@ requires.
 `verify (prim p)`, so a primitive needs one run lemma, not two. The cost is
 one byte: `OP_CHECKSIG OP_VERIFY` instead of `OP_CHECKSIGVERIFY`.
 
-## Primitives and `Policy`
+### Primitives and `Policy`
 
 `Policy o` is `Cond Prim o`, a condition over the standard primitives
 (`Std/Prim.lean`). The smart constructors are in `Policy.lean`.
@@ -84,7 +197,7 @@ primitive supplies (chapter 5).
 
 `Examples/Multisig.lean` gives `twoOfThree a b c := Policy.thresh 2 [a, b, c]`.
 
-## Two meanings
+### Two meanings
 
 A condition has two meanings. The split is the main design choice of layer (a).
 

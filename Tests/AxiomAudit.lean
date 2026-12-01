@@ -765,6 +765,14 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms LeanScript.Examples.checkSequence_blocks
 #assert_axioms LeanScript.Examples.twoOfThree_spend
 #assert_axioms LeanScript.Examples.htlc_spend
+#assert_axioms LeanScript.Examples.htlc_eq_core
+#assert_axioms LeanScript.Examples.htlc.spend
+#assert_axioms LeanScript.Examples.htlc.holds_iff
+#assert_axioms LeanScript.Examples.htlc.verifyTaproot_of_satisfy
+#assert_axioms LeanScript.Examples.vault_eq_core
+#assert_axioms LeanScript.Examples.vault.spend
+#assert_axioms LeanScript.Examples.twoOfThree_eq_core
+#assert_axioms LeanScript.Examples.twoOfThree.spend
 
 /-! ## LeanScript: Taproot outputs (layer b) -/
 
@@ -800,6 +808,11 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms LeanScript.TapTree.leaves_huffman
 #assert_axioms LeanScript.TapTree.huffman_isSome
 #assert_axioms LeanScript.Examples.treeVault_spend
+#assert_axioms LeanScript.Examples.treeVaultOut_eq
+#assert_axioms LeanScript.Examples.treeVaultOut.spend
+#assert_axioms LeanScript.Examples.treeVaultOut.spend_or_collision
+#assert_axioms LeanScript.Examples.treeVaultOut.plan_sound
+#assert_axioms LeanScript.Examples.treeVaultOut.plan_witness_isSome
 
 /-! ## LeanScript: extended outputs and state machines (layer c) -/
 

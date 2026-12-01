@@ -316,10 +316,13 @@ the [package README](LeanScript/README.md) or the
 [book index](LeanScript/docs/README.md).
 
 ```lean
-def vault (cold hot : List UInt8) (delay : Nat) : Policy .bool :=
-  .orIf (Policy.pk cold) (.andThen (Policy.older delay) (Policy.pk hot))
+policy vault (cold hot : List UInt8) (delay : Nat) where
+  | cold => sig cold
+  | hot  => older delay, sig hot
 ```
 
+The block elaborates to the core term
+`.orIf (Policy.pk cold) (.andThen (Policy.older delay) (Policy.pk hot))`.
 `vault_spend` proves that every spend accepted through this leaf is signed by
 `cold`, or is signed by `hot` in a transaction whose input sequence is a block
 count of at least `delay`.

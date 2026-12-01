@@ -7,12 +7,107 @@ leaf, proves what the spend rule accepts, and assembles signed transactions.
 ## Start from an example
 
 The vault of chapter 1 as a whole output (`Examples/TreeVault.lean`). The
-cold key is the internal key, so the key path is the cold spend. The tree has
-two leaves:
+cold key is the internal key, so the key path is the cold spend. Each
+branch is one leaf:
+
+```lean
+taproot treeVaultOut (cold hot recovery : List UInt8) (delay : Nat) where
+  key := cold
+  | hot      => older delay, sig hot
+  | recovery => sig recovery
+```
+
+A `taproot` block is a `policy` block with a key line. The branches use the
+same requirement lists, but each becomes its own tapscript leaf instead of
+an `OP_IF` branch, so a spend reveals only the leaf it uses. The leaves go
+into a balanced tree in the order written. The key line takes one of three
+forms:
+
+| Key line | Internal key |
+|---|---|
+| `key := k` | the 32-byte x-only key `k` |
+| `key := unspendable` | BIP341's nothing-up-my-sleeve point `H` (`TapOutput.numsKey`): no usable key path |
+| `key := unspendable data` | `H` tweaked by 32 bytes of data (`TapOutput.numsTweakedKey`) |
+
+`key := musig [...]` is an error: MuSig2 key aggregation (BIP327) is not in
+the repository's specification. A leaf may hold a whole policy, which puts
+several `OP_IF` branches in one leaf (`| spend => vault cold hot delay`).
+
+The block defines `treeVaultOut … : Option (TapOutput stockExec)`, which is
+`none` when a leaf is not well formed. The well-formedness check is a
+computation, so the parameters need no proofs. `#explain` and `#script`
+work as for policies; for the HTLC as an output with no key path, from
+`Tests/LeanScriptSurface.lean`:
+
+```lean
+taproot htlcOut (payment recipient sender : List UInt8) (timeout : Nat) where
+  key := unspendable
+  | claim  => sha256 payment, sig recipient
+  | refund => after timeout, sig sender
+```
+
+```
+key path: none: the internal key is the unspendable point H
+claim: reveal the SHA-256 preimage of payment; recipient signs
+refund: the lock time is at least timeout; sender signs
+```
+
+### What the block generates
+
+For `htlcOut`, besides `htlcOut.Branch` and `htlcOut.branch` as for a
+policy:
+
+| Name | What it is |
+|---|---|
+| `htlcOut params` | `TapOutput.ofBranches key (htlcOut.branch params) .claim [.refund]` |
+| `htlcOut.plan params br prevout sequence amount signer secrets` | the input plan spending the output through the leaf of branch `br` |
+| `htlcOut.plan_sound` | every such plan is sound: `verifyScript` accepts each witness it produces |
+| `htlcOut.plan_witness_isSome` | the plan produces a witness when the branch holds for the oracle-signed material and leaves room for its peak |
+| `htlcOut.spend` | under `CommitmentBinding`, an accepted spend is a key-path spend or makes some branch hold for its stack items |
+| `htlcOut.spend_or_collision` | the same with a commitment collision as a third case, instead of the hypothesis |
+
+All of them instantiate lemmas of `TapBranches.lean`, proved once for any
+list of branch names: `TapOutput.branch_of_verifyScript`,
+`TapOutput.branch_or_collision_of_verifyScript`, `InputPlan.sound_ofBranch`
+and `InputPlan.witness_ofBranch_isSome`. `htlcOut.spend` takes
+`htlcOut params = some d`, `d.compile = some (odd, q)`,
+`d.CommitmentBinding` and the flags WITNESS, TAPROOT, CLTV and CSV, and
+concludes
+
+```
+KeyPathAccepts ctx witness q ∨
+  ∃ br stack, (htlcOut.branch params br).Holds
+    (Offer.ofWitness (leafEnvAt ctx (Taproot.annex? witness) (htlcOut.branch params br).compile) stack)
+```
+
+A spend through one branch is planned and assembled in a few lines. From
+`Tests/LeanScriptSurface.lean`:
+
+```lean
+def spendBy (br : htlcOut.Branch) (sks : List Nat) (secrets : List (List UInt8))
+    (lockTime : UInt32) : Option Bool := do
+  let d ← theOut
+  let plan ← htlcOut.plan (Sha256.sha256 secret) (key 31) (key 32) 800000 br theOutpoint
+    0xfffffffe 100000 (oracle sks) secrets
+  let tx ← assemble 2 lockTime [plan] [payout]
+  let out ← d.txOut 100000
+  pure (spendVerdict
+    (verifyScript Flags.all ⟨[out], 0, tx⟩ [] out.scriptPubKey.code.val (tx.inputWitness 0)))
+
+#guard spendBy .claim [31] [secret] 0 == some true
+#guard spendBy .refund [32] [] 800000 == some true
+#guard spendBy .refund [32] [] 799999 == none
+```
+
+### The core form
+
+The block elaborates to a `TapOutput`, the core description of an output.
+The same vault, written by hand with proofs that the keys and delay are in
+range:
 
 ```lean
 def hotPolicy (hot : List UInt8) (delay : Nat) : Policy .bool :=
-  .andThen (Policy.older delay) (Policy.pk hot)
+  requires older delay, sig hot
 
 def recoveryPolicy (recovery : List UInt8) : Policy .bool := Policy.pk recovery
 
@@ -24,6 +119,8 @@ def treeVault (cold hot recovery : List UInt8) (delay : Nat) (hh : hot.length = 
     (.leaf (LeafSpec.policy (recoveryPolicy recovery) (recoveryPolicy_wellFormed hr))))
 ```
 
+`treeVaultOut_eq` proves that for 32-byte hot and recovery keys and a delay
+below `2 ^ 31`, `treeVaultOut cold hot recovery delay = some (treeVault …)`.
 `treeVault?` does the same with the key lengths and delay checked by
 computation. From `Tests/LeanScript.lean`, a spend is built by planning the
 input and assembling the transaction:
@@ -38,7 +135,9 @@ def spendTree (sks : List Nat) (sequence : UInt32) : Option Tx := do
 and the tests check that `verifyScript Flags.all` accepts it through the key
 path (one witness element), the hot leaf after 144 blocks (three elements:
 signature, script, control block) and the recovery leaf, and that wrong key,
-wrong control block and foreign leaf all fail.
+wrong control block and foreign leaf all fail. `InputPlan.ofOutput` uses the
+output-level satisfier, which picks the cheapest path; `htlcOut.plan` picks
+the branch.
 
 ## The pieces
 
@@ -82,6 +181,8 @@ computes the Merkle root, `paths` lists each leaf with its sibling hashes,
 and `hashInputs` lists every tagged-hash input of the root computation.
 `Huffman.lean` has `TapTree.huffman`, a weight-ordered builder;
 `leaves_huffman` and `huffman_isSome` say it keeps exactly the given leaves.
+`TapBranches.lean` has `TapTree.balanced`, the builder the `taproot` block
+uses; `leaves_balanced` says its leaves are the given list, in order.
 Nothing proved depends on the shape.
 
 ### Outputs: `TapOutput`

@@ -37,15 +37,60 @@ relative lock time reaches `delay` blocks. The code is
 `LeanScript/Examples/Vault.lean`:
 
 ```lean
-def vault (cold hot : List UInt8) (delay : Nat) : Policy .bool :=
-  .orIf (Policy.pk cold) (.andThen (Policy.older delay) (Policy.pk hot))
+policy vault (cold hot : List UInt8) (delay : Nat) where
+  | cold => sig cold
+  | hot  => older delay, sig hot
 ```
 
-`Policy .bool` is a condition over the standard primitives that leaves one
-Boolean on the stack. The constructors are `orIf` (choose a branch with a
-selector item), `andThen` (both parts must hold) and the primitives
-`Policy.pk` (a signature by an x-only key) and `Policy.older` (a relative
-lock time). Chapter 2 defines them.
+A `policy` block has a name, parameters, and one line per branch. A branch
+has a name (`cold`, `hot`) and a list of requirements separated by commas;
+a spend through the branch must meet all of them, in order. The spender
+chooses the branch. The requirements here are `sig k` (a signature by the
+x-only key `k`) and `older n` (the input's relative lock time is at least
+`n`). Chapter 2 lists the rest.
+
+The block defines `vault` as a term of the core language, `Policy .bool`:
+a condition over the standard primitives that leaves one Boolean on the
+stack. It is the term you would write by hand, and `vault_eq_core` proves
+the two equal by `rfl`:
+
+```lean
+theorem vault_eq_core (cold hot : List UInt8) (delay : Nat) :
+    vault cold hot delay =
+      .orIf (Policy.pk cold) (.andThen (Policy.older delay) (Policy.pk hot)) := rfl
+```
+
+The constructors are `orIf` (choose a branch with a selector item) and
+`andThen` (both parts must hold); `Policy.pk` and `Policy.older` are the
+primitives. Every theorem in the library is stated about this core form,
+so it applies to `vault` unchanged.
+
+## Read it back
+
+Two commands print what a block means. `#explain` reads each branch off
+the elaborated term as a sentence. `#script` prints the opcodes the
+compiler emits, with the parameters left as names. From
+`Tests/LeanScriptSurface.lean`, where the same vault is defined:
+
+```lean
+/--
+info: cold: cold signs
+hot: the input's relative lock time is at least delay; hot signs
+-/
+#guard_msgs in
+#explain vault
+
+/--
+info: script: OP_IF <cold> OP_CHECKSIG OP_ELSE <delay> OP_CHECKSEQUENCEVERIFY OP_DROP <hot> OP_CHECKSIG OP_ENDIF
+branch cold: <cold> OP_CHECKSIG
+branch hot: <delay> OP_CHECKSEQUENCEVERIFY OP_DROP <hot> OP_CHECKSIG
+-/
+#guard_msgs in
+#script vault
+```
+
+The first line of `#script` is the whole script; the others are each
+branch's own fragment.
 
 ## Compile it
 
