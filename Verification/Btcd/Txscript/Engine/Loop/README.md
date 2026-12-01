@@ -354,6 +354,8 @@ assumes readiness.
 | `ExecNextRead.lean` | `read_of_next`: the token `next` reads as a `Token.read` of the remaining bytes. |
 | `ExecWitnessMid.lean` | `dispatchCover_loop`: the dispatch precondition in the loop state of every spend. |
 | `ExecWitnessLoop.lean` | `SpendKinds`; `refines_step_mid_any`, `refines_step_loop_any`, `wpExecuteLoop_any`, `wpExecute_any`. |
+| `SizeFits.lean` | `TxFits`; the scriptSig and witness size bounds from the transaction's serialized size. |
+| `ExecWitnessKinds.lean` | `SpendVersions`; `SpendVersions.kinds` builds `SpendKinds` from it and `TxFits`. |
 | `ExecWitnessTop.lean` | `ready_of_frame`; `newEngine_execute_any`, `newEngine_execute_any_scriptCheck`. |
 
 The loop facts now carry `CodeInv` (`LoopFacts.codeInv`), and the stage facts
@@ -387,18 +389,25 @@ Checked claims:
   rules), `NewEngine` either returns an error and `verifyScript` fails, or
   returns an engine on which `Execute` returns `nil` exactly when
   `verifyScript` accepts; `newEngine_execute_any_scriptCheck`: the same
-  against `scriptCheck`, with `SpendKinds` derived from the coin except the
-witness bounds.
+  against `scriptCheck`, with `SpendVersions` derived from the coin.
+* `TxFits.scriptSig_lt`, `TxFits.witness_lt` (`SizeFits.lean`): a
+  transaction whose serialization is at most `wire.MaxBlockPayload` bytes has
+  every scriptSig shorter than `2 ^ 31` bytes and every witness's Go size plus
+  50 below `2 ^ 30`; `SpendVersions.kinds` (`ExecWitnessKinds.lean`).
 
 `newEngine_execute_any` assumes, besides the assumptions of
 `newEngine_execute` without the restriction to no recorded program (the
 globals `verifyWitnessProgram` reads, `Setup.ownWitnessGlobals`, follow from
 `ExecHyps.globals` by `ExecHyps.witnessGlobals`): with a
 recorded program a passed hash cache or every previous output resolving
-through the fetcher, and the signed input's resolving, and `SpendKinds` (an
-input index below `2 ^ 63`, some input counting as version 0 for a version 0 program and as version 1
-for an unwrapped 32-byte version 1 program, a witness Go size below
-`2 ^ 30 - 50`). `ExecHyps` carries the cryptographic contracts, the parts
+through the fetcher, and the signed input's resolving, `SpendVersions` (some
+input counting as version 0 for a version 0 program and as version 1 for an
+unwrapped 32-byte version 1 program) and `TxFits` (the transaction's
+serialization is at most `wire.MaxBlockPayload` bytes). `SpendVersions.kinds`
+(`ExecWitnessKinds.lean`) builds the loop's `SpendKinds` from them: an input
+index below `2 ^ 63` holds of every signed index, and `TxFits` gives a witness
+Go size below `2 ^ 30 - 50` and a scriptSig shorter than `2 ^ 31` bytes
+(`SizeFits.lean`). `ExecHyps` carries the cryptographic contracts, the parts
 of the sighash and signature contracts that have no proof
 (`SighashResidual` and the signature cache's method; `removeSignature` and
 `calcSignatureHash` are proved, `ExecHyps.deps`), and the package state as the postcondition of the proved package
@@ -407,7 +416,7 @@ structures from them (`ExecHyps.sighash`, `deps`, `tapDeps`, `taproot`). The ass
 [proof guide](../../../README.md#the-go-source-statement).
 
 Not proved: termination (the triples are partial-correctness statements) and
-the assumptions above. With MINIMALDATA on, see the next section.
+the assumptions above.
 
 Why it matters: this is the fork's script check for one input agreeing with
 the Lean rule for every kind of spend the fork-choice stack validates.

@@ -336,9 +336,7 @@ theorem wpValidateInput_standard [OutPointKeyContract] (H : ExecHyps GF) (B : Er
     (hcoins : CoinsOfView view tx coins)
     (hskip : ∀ inp, tx.body.inputs.val[(sint.Z idx).toNat]? = some inp →
       inp.prevout.vout ≠ 0xffffffff)
-    (hsiglen : ∀ inp, tx.body.inputs.val[(sint.Z idx).toNat]? = some inp →
-      inp.scriptSig.code.val.length < 2 ^ 31)
-    (hsize : Setup.goWitnessSize (tx.inputWitness (sint.Z idx).toNat) + 50 < 2 ^ 30) :
+    (hfits : TxFits tx) :
     {{ (ItemRep it m sh idx ∗ TxscriptSighash.ownMsgTx m tx ∗ ownUtxoView vp view ∗
         Sig.ownHashCache sh tx (coins.map _root_.BtcLean.Coin.output) : IProp GF) }}
       (App (App (App (App (Val #(functions blockchain.validateInput [])) (Val #it))
@@ -348,7 +346,7 @@ theorem wpValidateInput_standard [OutPointKeyContract] (H : ExecHyps GF) (B : Er
           (sint.Z idx).toNat tx = true⌝ }} := by
   rw [← flagsOf_standardVerifyFlags]
   exact wpValidateInput_minimal H B it m vp view coins tx idx standardVerifyFlags sigCache sh
-    hcoins hskip hsiglen witness_bip16_standardVerifyFlags hsize
+    hcoins hskip hfits witness_bip16_standardVerifyFlags
 
 variable [FuncUnfold blockchain.txValidateItems [] blockchain.txValidateItems.impl]
   [FuncUnfold blockchain.validateItems [] blockchain.validateItems.impl]
@@ -366,8 +364,7 @@ theorem wpValidateTxInputs_standard [OutPointKeyContract] (H : ExecHyps GF)
     (sigCache sh : Loc)
     (htv : tv.msgTx' = m)
     (hcoins : CoinsOfView view tx coins)
-    (hsiglen : ∀ inp ∈ tx.body.inputs.val, inp.scriptSig.code.val.length < 2 ^ 31)
-    (hsize : ∀ i, Setup.goWitnessSize (tx.inputWitness i) + 50 < 2 ^ 30) :
+    (hfits : TxFits tx) :
     {{ (t ↦□ tv ∗ TxscriptSighash.ownMsgTx m tx ∗ ownUtxoView vp view ∗
         Sig.ownHashCache sh tx (coins.map _root_.BtcLean.Coin.output) : IProp GF) }}
       (App (App (App (App (App (Val #(functions blockchain.validateTxInputs [])) (Val #t))
@@ -377,7 +374,7 @@ theorem wpValidateTxInputs_standard [OutPointKeyContract] (H : ExecHyps GF)
           i tx = true⌝ }} := by
   rw [← flagsOf_standardVerifyFlags]
   exact wpValidateTxInputs_minimal H B t m vp tv view coins tx standardVerifyFlags sigCache sh
-    htv hcoins hsiglen witness_bip16_standardVerifyFlags hsize
+    htv hcoins hfits witness_bip16_standardVerifyFlags
 
 end
 

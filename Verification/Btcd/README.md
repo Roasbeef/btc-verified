@@ -346,11 +346,22 @@ a field of the structure `ExecHyps`
   STRICTMULTISIG (NULLDUMMY) and TAPROOT, so its words satisfy `PolicyOff`;
   the per-flag status is in the
   [loop README](Txscript/Engine/Loop/README.md#flag-words-beyond-policyoff).
-* **Size bounds.** A scriptSig shorter than `2 ^ 31` bytes; an input index
-  below `2 ^ 63`; a witness whose Go size plus 50 is below `2 ^ 30`. A
-  version 0 witness may hold more than 1,000 items: the witness script then
-  starts on an over-full stack, and the first step's stack-size check
-  applies in Go as in the rule.
+* **Size bound.** One hypothesis, `TxFits tx`
+  ([`SizeFits.lean`](Txscript/Engine/Loop/SizeFits.lean)): the
+  transaction's serialization with its witnesses, the rule's `Codec.encode`,
+  is at most 4,000,000 bytes, the value of `wire.MaxBlockPayload` that
+  btcd's `MsgTx.MaxPayloadLength` and `MsgBlock.MaxPayloadLength` return.
+  The engine's numeric bounds are proved from it: every scriptSig is shorter
+  than `2 ^ 31` bytes (`TxFits.scriptSig_lt`) and every input's witness has
+  a Go size (`TxWitness.SerializeSize()`) plus 50 below `2 ^ 30`
+  (`TxFits.witness_lt`), since both are parts of the serialization. The
+  input index bound (below `2 ^ 63`) holds of every signed index
+  (`toNat_sint_lt`). The translated code does not establish `TxFits`: the
+  node reads `tx` and `block` messages of at most `MaxBlockPayload` bytes in
+  `wire.ReadMessage`, which is not translated. A version 0 witness may hold
+  more than 1,000 items: the witness script then starts on an over-full
+  stack, and the first step's stack-size check applies in Go as in the
+  rule.
 * **The Go semantics.** Perennial's Go instruction semantics and the type and
   `FuncUnfold` assumptions are typeclass parameters, and Goose's translation is
   trusted, as for the finality proof.

@@ -1596,3 +1596,29 @@ The fork commit is unchanged (`53dda0b`).
 without `ripemd160Tables`; `ExecHyps` takes it as `cryptoStd`, and
 `ExecHyps.crypto` builds the full structure with the tables from
 `globals`. The top-level statements no longer assume the tables.
+
+## 2026-12-01: one size fact for the engine's numeric bounds
+
+**Proved.** `Engine/Loop/SizeFits.lean`: `TxFits tx` states that the
+transaction's serialization with its witnesses (the rule's `Codec.encode`)
+is at most 4,000,000 bytes, `wire.MaxBlockPayload`, the limit
+`MsgTx.MaxPayloadLength` and `MsgBlock.MaxPayloadLength` return.
+`scriptSig_length_le_encode` and `goWitnessSize_le_encode` (with
+`encode_witness_length`: a witness stack's encoding has the length
+`Setup.goWitnessSize` gives) bound every scriptSig and every input's witness
+by the serialization; `TxFits.scriptSig_lt` and `TxFits.witness_lt` give the
+engine's bounds (`2 ^ 31` bytes; Go size plus 50 below `2 ^ 30`).
+`Engine/Loop/ExecWitnessKinds.lean`: `SpendVersions` (the version 0 and
+version 1 input facts of `SpendKinds`), `toNat_sint_lt` (the index bound
+holds of every signed index) and `SpendVersions.kinds`.
+
+**Statements.** `newEngine_execute_any`, `newEngine_execute_any_with`,
+`newEngine_execute_any_scriptCheck`, their `Exec.Minimal` forms,
+`newEngine_execute_any_minimal_iff`, and the `Blockchain` theorems
+(`wpValidateInput`, `_noCache`, `_minimal`, `_standard`, `wpValidateItems`,
+`wpValidateTxInputs`, `_minimal`, `_standard`) take `hfits : TxFits tx` in
+place of `hsiglen` and `hsize`; the engine theorems take `SpendVersions` in
+place of `SpendKinds`. The caller facts `hpos`, `hinp` and `hamount` are
+unchanged (the `Blockchain` theorems derive them from the work item and the
+view). The translated code does not establish `TxFits`: the p2p message
+reader that enforces the limit is not translated.
