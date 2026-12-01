@@ -415,8 +415,12 @@ initialisation (`globals`, `Init/SpendPath.lean`); it builds the full
 structures from them (`ExecHyps.sighash`, `deps`, `tapDeps`, `taproot`). The assumptions are listed in the
 [proof guide](../../../README.md#the-go-source-statement).
 
-Not proved: termination (the triples are partial-correctness statements) and
-the assumptions above.
+Not proved: termination (the triples are partial-correctness statements;
+[D20](../../../decisions.md#d20--state-termination-as-partial-correctness-with-a-loop-inventory)
+lists the loops of the spend path with their variants) and the assumptions
+above. `RunSteps.lean` bounds the rule's side: `runFuel_eq` and
+`runWithFuel_eq` show that `run` and `runWith` call `step` at most once per
+remaining byte, so a script of `k` bytes runs within `k` steps. With MINIMALDATA on, see the next section.
 
 Why it matters: this is the fork's script check for one input agreeing with
 the Lean rule for every kind of spend the fork-choice stack validates.

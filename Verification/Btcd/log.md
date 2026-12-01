@@ -1641,3 +1641,19 @@ process environment (`crypto.fips140.godebugFips140 ≠ "only"`; Perennial's
 `GodebugFips140Off` implies it, `godebugFips140NotOnly_of_off`), and
 `fips140Enabled : ⊢ Fips140EnabledInit`, the package state the initialiser
 leaves. The top-level statements change only through `ExecHyps.cryptoStd`.
+
+## 2026-12-01: termination, at the model and as an inventory
+
+**Proved.** `Engine/Loop/RunSteps.lean`: `runFuel` is the rule's `run`
+allowed at most `n` calls of `step`; `runFuel_eq` shows it returns `run`'s
+result whenever `n` is at least the number of bytes left, and
+`runFuel_script` that a whole script runs within as many steps as it has
+bytes. `runWithFuel_eq` is the same for `runWith` under any policy flags.
+
+**Recorded.** [D20](decisions.md#d20--state-termination-as-partial-correctness-with-a-loop-inventory):
+Perennial at `4b18a8f` has no total weakest precondition for GooseLang
+(Iris-Lean's generic one is not instantiated, and the time receipts bound
+the executions the adequacy theorem considers), so the Go triples stay
+partial-correctness statements. The decision lists every loop reachable from
+`NewEngine` and `Execute` with a variant read off the source; the variants
+are not proved.

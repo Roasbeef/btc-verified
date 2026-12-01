@@ -303,3 +303,74 @@ validators) with a sequential per-transaction check, and compute
 `checkConnectBlock`'s flag word as a function of its six activation tests.
 The goroutine validator stays outside the claim; the sequential check runs
 `validateInput` on the same items.
+
+## D20 · State termination as partial correctness, with a loop inventory
+
+**Adopted December 1, 2026.** The Go triples are Iris weakest-precondition
+statements: the postcondition holds if the call returns, and nothing is
+claimed about calls that do not return. Perennial at `4b18a8f` gives no
+total-correctness logic for Go: Iris-Lean has a generic total weakest
+precondition (`Iris/ProgramLogic/TotalWeakestPre.lean`, with its adequacy),
+but Perennial instantiates only the ordinary one for GooseLang, its `wp_*`
+tactics and every specification it proves are stated with it, and its time
+receipts (`GooseLang/Receipts.lean`) bound the counted steps of the
+executions its adequacy theorem considers (to rule out counter overflow),
+not the steps a call takes. Proving termination of `Execute` would need a
+total WP for GooseLang with lifting lemmas for every Go instruction the
+spend path uses, total forms of the loop rules (`for` with a variant), and
+total specifications for every callee, including the trusted leaves. The
+allocation semantics also has an angelic choice that loops
+(`AngelicExit`), which a total statement has to exclude. None of this
+exists at the pin, so the termination claim is not attempted at the Go
+level.
+
+At the model level the rule is total by construction: every function of
+`BtcLean/Script` passes Lean's termination checker. `Engine/Loop/RunSteps.lean`
+states the step bound of the script loop: `run` and `runWith` call `step`
+at most once per remaining byte (`runFuel_eq`, `runWithFuel_eq`), so a
+script of `k` bytes runs within `k` steps (`runFuel_script`); a token read
+consumes at least one byte (`Token.read_progress`). `verifyScript` runs at
+most four scripts (scriptSig, scriptPubKey, the redeem script, the witness
+script or tapscript).
+
+Termination inventory of the Go spend path. Every `for` loop reachable from
+`NewEngine` and `Execute` in the fork at `53dda0b` (`txscript/`, the
+`scriptcrypto` package, and the `wire/v2`, standard-library and
+`x/crypto/ripemd160` code the snapshot translates), with a variant read off
+the source. The triples prove each loop's invariant; the variants are not
+proved.
+
+| Loop | Function | Variant |
+| --- | --- | --- |
+| `for !done` (`engine.go`) | `execute` | the pair (scripts left, bytes left in the current script), ordered lexicographically: each `Step` that returns `false` either advances the tokenizer by at least one byte or moves `scriptIdx` forward; `len(vm.scripts)` grows at most twice (the P2SH redeem script, the witness script), so at most four scripts run |
+| `for tokenizer.Next()` | `checkScriptParses`, `IsPushOnlyScript`, `removeOpcodeRaw`, `finalOpcodeData`, `ScriptHasOpSuccess` | bytes left: `Next` parses one opcode and its data, at least one byte, or stops |
+| `for _, scr := range scripts` (`engine.go`) | `NewEngine` | slice length minus index; at most three scripts |
+| `for _, witElement := range vm.GetStack()` | `verifyWitnessProgram` | slice length minus index |
+| `range` over `stk`/`data` | `getStack`, `setStack` | slice length minus index |
+| `for i := 0; i < numPubKeys; i++`, `for i := 0; i < numSignatures; i++` | `opcodeCheckMultiSig` | count minus index; `numPubKeys ≤ 20`, `numSignatures ≤ numPubKeys` |
+| `for _, sigInfo := range signatures` | `opcodeCheckMultiSig` (signature removal, NULLFAIL scan) | slice length minus index |
+| `for numSignatures > 0` | `opcodeCheckMultiSig` | `numPubKeys`: every iteration decrements it, and the loop exits once `numSignatures > numPubKeys` |
+| `for ; n > 0; n--`, `for i := n; i > 0; i--` | `stack.DropN`, `DupN`, `RotN`, `SwapN`, `OverN` | `n`, an `int32`: 1 to 3 from the opcode handlers, the alternate stack's depth from `Step` and the stack's depth from `setStack` (`DropN` returns at once for `n < 1`) |
+| `for n > 0 { n >>= 8 }` | `scriptNum.Bytes` | the magnitude `n` (non-negative after the sign step), halved bytewise |
+| `range v` | `MakeScriptNum`, `asBool` | slice length minus index |
+| `for {` with an inner `for n-pc >= m && …` | `findAndDelete` | outer: script length minus `pc`, since `scriptOpEnd` returns a larger offset or a negative value that breaks; inner: `n - pc`, which grows by `m ≥ 1` per iteration (the function returns early for `m = 0`) |
+| `for nodeOffset := 0; nodeOffset < numNodes; nodeOffset++` | `tapscriptRootHash` | `numNodes - nodeOffset`; the control block's size check bounds `numNodes` by `ControlBlockMaxNodeCount` (128) |
+| `range` over inputs and outputs | `shallowCopyTx`, `calcSignatureHash`, `calcHashPrevOuts`, `calcHashSequence`, `calcHashOutputs`, `calcHashInputAmounts`, `calcHashInputScripts`, `fetchPrevOuts`, `prevOutsResolved`, `newTxSigHashes`, `MsgTx.btcEncode` | slice length minus index |
+| `for i := 0; i < idx; i++` | `calcSignatureHash` (`SIGHASH_SINGLE`) | `idx - i` |
+| `range sigHashOpts` | `calcTaprootSignatureHashRaw` | slice length minus index |
+| `for len(s) > 0 && s[0] == 0`, `for i := 0; i < 32; i++` | `isHighS` | `len(s)`; `32 - i` |
+| `for lenbyte > 0 …`, `for rlen > 0 …`, `for slen > 0 …`, `for i := 0; i < rlen; i++` | `scriptcrypto.parseDERLax` | the counter (`lenbyte`, `rlen`, `slen`) or `rlen - i`, each bounded by the input length |
+| fixed-count loops | `ScalarInRange`, `ScalarBelowOrder`, `normalizeS` | `32 - i` (or `i` counting down) |
+| block loops | `crypto/sha1` `blockGeneric`, `x/crypto/ripemd160` `block` and `Write` | bytes left, at least 64 consumed per iteration; 80 rounds per block |
+| `for {` over the `Unwrap` chain | `errors.As` (Go's `as`) | the error chain; the errors the spend path passes (`txscript.Error`, `errors.errorString`) have no `Unwrap`, so the first iteration returns |
+
+Recursion: no function on the script path calls itself, directly or
+through others; `errors.As` recurses only into `Unwrap() []error` trees,
+which the spend path's errors do not have. Not covered by the inventory:
+the trusted leaves (btcec, secp256k1, `crypto/sha256`), whose termination
+is part of what their contracts would need to state, and the free list's
+non-blocking `select`s, which do not loop.
+
+Consequence: the top-level statements are partial-correctness statements,
+and the README says so. Revisit when Perennial provides a total WP for
+GooseLang or a step-indexed termination argument for loops.

@@ -375,6 +375,12 @@ Not proved:
 
 * **Termination.** The triples are Iris weakest-precondition statements, which
   give partial correctness: the postcondition holds if the call returns.
+  Perennial at the pin has no total-correctness logic for Go programs
+  ([D20](decisions.md#d20--state-termination-as-partial-correctness-with-a-loop-inventory),
+  which also lists every loop of the spend path with its variant, not
+  proved). The Lean rule is total; its script loop calls `step` at most once
+  per byte of the script (`runFuel_eq`,
+  [`RunSteps.lean`](Txscript/Engine/Loop/RunSteps.lean)).
 * **That btcd with MINIMALDATA on accepts every spend the rule accepts.** It
   does not: it rejects non-minimal pushes and numbers, which the rule does
   not model. With the bit on, the top-level statement is accept-only
