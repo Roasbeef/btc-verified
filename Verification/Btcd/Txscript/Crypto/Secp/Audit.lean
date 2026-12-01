@@ -1,5 +1,6 @@
 import Txscript.Crypto.Secp.EcdsaVerifyRS
 import Txscript.Crypto.Secp.Limbs
+import Txscript.Crypto.Secp.FieldBasic
 import Lean
 
 /-!
@@ -34,6 +35,8 @@ run_cmd do
       ``Perennial.TxscriptSecp.limbsNat_lt,
       ``Perennial.TxscriptSecp.limbsNat_inj,
       ``Perennial.TxscriptSecp.fvNat_eq_iff_limbs,
+      ``Perennial.TxscriptSecp.wpFieldIsOdd,
+      ``Perennial.TxscriptSecp.and_one_eq_one_iff,
       ``BtcLean.Btcd.Secp.smul_onCurve,
       ``BtcLean.Btcd.Secp.ecdsa_xCheck] do
     let axioms ← liftCoreM (collectAxioms name)

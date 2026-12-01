@@ -2,6 +2,16 @@
 
 [Current handoff](../../docs/next.md) · [Decisions](decisions.md)
 
+## 2026-12-01: the first field operation proved from `field.go`
+
+`FieldVal.IsOdd` meets its contract from its translated body
+(`wpFieldIsOdd`, `Txscript/Crypto/Secp/FieldBasic.lean`): the method reads the
+low limb through the array of the struct field `n`, and `limbsNat_mod_two`
+relates its low bit to the parity of the value. `SecpArith` loses the two
+contracts no protocol proof uses (`FieldVal.IsOdd` and `SetByteSlice`), so
+`SecpEcdsaHyps` assumes less. `Txscript/Crypto/Secp/Audit.lean` checks the new
+theorems' axioms.
+
 ## 2026-12-01: the ECDSA leaf proved from secp256k1/v4
 
 `ECDSAVerifyRS` is no longer an assumption of `ScriptCryptoContracts`.

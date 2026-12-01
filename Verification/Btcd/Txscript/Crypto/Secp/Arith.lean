@@ -298,12 +298,8 @@ structure SecpArith [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
   fieldSetInt : FieldSetIntContract GF
   /-- `FieldVal.SetBytes` packs 32 bytes and reports `x ≥ p`. -/
   fieldSetBytes : FieldSetBytesContract GF
-  /-- `FieldVal.SetByteSlice` packs up to 32 bytes and reports `x ≥ p`. -/
-  fieldSetByteSlice : FieldSetByteSliceContract GF
   /-- `FieldVal.IsZero` on a normalized value. -/
   fieldIsZero : FieldIsZeroContract GF
-  /-- `FieldVal.IsOdd` on a normalized value. -/
-  fieldIsOdd : FieldIsOddContract GF
   /-- `FieldVal.Equals` on normalized values. -/
   fieldEquals : FieldEqualsContract GF
   /-- `FieldVal.IsGtOrEqPrimeMinusOrder` on a normalized value. -/

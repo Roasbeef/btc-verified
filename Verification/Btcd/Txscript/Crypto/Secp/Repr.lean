@@ -40,6 +40,12 @@ namespace TxscriptSecp
 open _root_.BtcLean _root_.BtcLean.Secp256k1 _root_.BtcLean.Secp256k1.Point
 open github_com.decred.dcrd.dcrec
 
+/-- A unit modulo `p` is not represented by zero. -/
+theorem ne_zero_of_isUnit {z : Nat} (h : IsUnit (z : ZMod fieldPrime)) : z ≠ 0 := by
+  rintro rfl
+  have : Fact (1 < fieldPrime) := ⟨by decide⟩
+  simp at h
+
 section repr
 variable [GooseExts]
 
@@ -89,12 +95,6 @@ theorem fvMag_mono {m m' : Nat} (hm : m ≤ m') {v : secp256k1.v4.FieldVal} (h :
     FvMag m' v :=
   ⟨h.1, fun a ha => (h.2.1 a ha).trans (Nat.mul_le_mul_right _ hm),
     fun a ha => (h.2.2 a ha).trans (Nat.mul_le_mul_right _ hm)⟩
-
-/-- A unit modulo `p` is not represented by zero. -/
-theorem ne_zero_of_isUnit {z : Nat} (h : IsUnit (z : ZMod fieldPrime)) : z ≠ 0 := by
-  rintro rfl
-  have : Fact (1 < fieldPrime) := ⟨by decide⟩
-  simp at h
 
 /-- For an affine `R = (x, y)` represented by `J`, Go's infinity test
 `(X = 0 ∧ Y = 0) ∨ Z = 0` holds exactly when `x ≡ 0` and `y ≡ 0`. -/

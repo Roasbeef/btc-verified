@@ -21,9 +21,6 @@ namespace TxscriptSecp
 
 open github_com.decred.dcrd.dcrec
 
-section
-variable [GooseExts]
-
 /-- Limbs denote zero exactly when they are all zero. -/
 theorem limbsNat_eq_zero_iff (w : Nat) (l : List w32) :
     limbsNat w l = 0 ↔ ∀ a ∈ l, a = 0 := by
@@ -86,6 +83,9 @@ theorem limbsNat_mod_two {w : Nat} (hw : 0 < w) (a : w32) (l : List w32) :
   simp only [limbsNat]
   obtain ⟨k, rfl⟩ : ∃ k, w = k + 1 := ⟨w - 1, by omega⟩
   rw [Nat.pow_succ, Nat.mul_comm (2 ^ k) 2, Nat.mul_assoc, Nat.add_mul_mod_self_left]
+
+section
+variable [GooseExts]
 
 /-- The limbs of a value of magnitude 1 are below `2^26`. -/
 theorem limbs_lt_of_mag_one {v : secp256k1.v4.FieldVal} (h : FvMag 1 v) :

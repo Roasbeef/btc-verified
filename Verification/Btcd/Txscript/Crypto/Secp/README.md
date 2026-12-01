@@ -174,8 +174,7 @@ since `p < 2n`), `smul_onCurve` (from `CurveFacts`).
   `ParsePubKey` and `ecdsa.NewSignature`, dcrd's `ecdsa.NewSignature` and
   `modNScalarToField`;
 * `SecpArith` ([Arith.lean](Arith.lean)), one contract per operation:
-  `FieldVal.Set`, `SetInt`, `SetBytes`, `SetByteSlice`, `IsZero`, `IsOdd`,
-  `Equals`, `IsGtOrEqPrimeMinusOrder`, `Normalize` (magnitude at most 32),
+  `FieldVal.Set`, `SetInt`, `SetBytes`, `IsZero`, `Equals`, `IsGtOrEqPrimeMinusOrder`, `Normalize` (magnitude at most 32),
   `SquareVal` and `Mul2` (magnitude at most 8, result of magnitude 2), `Add`
   (magnitudes summing to at most 32); `ModNScalar.SetBytes`,
   `SetByteSlice`, `IsZero`, `Mul2`, `InverseValNonConst` (`a^(n-2) mod n`),
@@ -190,6 +189,14 @@ since `p < 2n`), `smul_onCurve` (from `CurveFacts`).
 * package state: `ecdsa.orderAsFieldVal` holds `n`, normalized;
 * `CurveFacts`: `Point.add` keeps points on the curve (true because `p` is
   prime; the Lean group law has no proof of it yet).
+
+**Field and scalar layer.** Started: `FieldVal.IsOdd` meets its contract
+from its body (`wpFieldIsOdd`, [FieldBasic.lean](FieldBasic.lean)), and the
+limb lemmas of [Limbs.lean](Limbs.lean) (`limbsNat_inj`: a normalized value
+is its canonical representation; `limbsNat_eq_zero_iff`; `limbsNat_mod_two`)
+are what the comparisons need. `Arith.lean` also states contracts not yet
+used by a protocol proof (`FieldSetByteSliceContract`,
+`FieldIsOddContract`, for the key parser); they are not assumed.
 
 ## Plan
 
