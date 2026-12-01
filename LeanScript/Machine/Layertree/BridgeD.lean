@@ -37,7 +37,7 @@ theorem posW_lt (ws : List (List UInt8 × List UInt8 × Nat)) : posW ws < 2 ^ ws
   | cons w ws ih => simp only [posW, List.length_cons, pow_succ]; split_ifs <;> omega
 
 /-- The bits of the witness's position are its directions. -/
-theorem pathOf_bits_posW (t : Nat → Option Leaf) (ws : List (List UInt8 × List UInt8 × Nat)) :
+theorem pathOf_bits_posW (t : Nat → Slot) (ws : List (List UInt8 × List UInt8 × Nat)) :
     (pathOf t (posW ws) ws.length).map (·.2) = (wpath ws).map (·.2) := by
   simp only [pathOf, wpath, List.map_map]
   induction ws with
@@ -122,13 +122,6 @@ theorem foldPath_eqv :
     apply foldPath_eqv P P' _ hr
     refine ⟨up_hash_congr _ h.1 (enc64_eq_iff.mpr h.2) hxy.1 (enc64_eq_iff.mpr hxy.2), ?_⟩
     simp only [up_sum, UInt64.ofNat_add, h.2, hxy.2]
-
-/-- A subtree's hash has 32 bytes. -/
-theorem nodeAt_hash_length (t : Nat → Option Leaf) (h i : Nat) :
-    (nodeAt t h i).hash.length = 32 := by
-  cases h
-  · exact ofSlot_hash_length _
-  · simp [nodeAt, Node.parent, Sha256.sha256_length]
 
 /-- Sums along a path whose totals are below `2 ^ 31`, with minimal
 directions, pass `LevelsOK`. -/

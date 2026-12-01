@@ -7,19 +7,22 @@ import LeanScript.Machine.Layertree.ExitCompiled
   **The opcodes are proposals, not consensus** (`BtcLean/Script/Ext/README.md`).
 
   `exitCompiledD d hd` realises `exitMachineD d` (the dense depth-`d` tree
-  with taptree `{EXIT_1}`, `d ≤ 100`) with the leaf `exitLeafD d hd`. The
+  with taptree `{EXIT_1}`, `d ≤ 100`; the obligations' lemmas hold under any
+  Merkle root, for use in larger taptrees) with the leaf `exitLeafD d hd`. The
   obligations are the depth-2 ones with the path of `d` levels:
   `exit_refinesD` (an accepted spend is the transition at the position the
   witness's directions name, or one of the named events of
-  `ExitCollisionD`) and `exit_complete_machineD` (a realised, authorised
-  transition has a witness the leaf accepts with `exitLogD`).
+  `ExitCollisionD`, which include an opaque position opened as a leaf)
+  and `exit_complete_machineD` (a realised, authorised transition has a
+  witness the leaf accepts with `exitLogD`).
   `exit_lineageD` is the chain-level corollary.
 
   Checked claims:
   * `exit_refinesD`, `exit_complete_machineD`, `exitCompiledD`,
     `exit_refinementD`, `exit_lineageD`.
   * `exitScriptD_two`: at depth 2 the script is `exitScript2`, so
-    `exitCompiledD 2` is the depth-2 instance over position functions.
+    `exitCompiledD 2` is the depth-2 instance over position functions
+    (`rootD_two_ofOption` relates its roots to `root2`).
 -/
 
 namespace LeanScript.Layertree
@@ -31,30 +34,40 @@ variable {d : Nat}
 /-- The depth-`d` taptree's Merkle root. -/
 def exitRootD (d : Nat) (hd : d ≤ 100) : List UInt8 := exitTree.root fun _ => (exitLeafD d hd).key
 
+/-- Some opaque position of `t` has a hash that is the leaf-tag hash of a
+message: a witness can open it as a leaf. This is not a hash collision:
+it is how a leaf joined as an opaque node (`JOIN_0`) is exited, which the
+tree model does not grant. -/
+def OpaqueLeafHash (t : Nat → Slot) : Prop :=
+  ∃ q n x, t q = .node n ∧ Sha256.sha256 (leafPrefix ++ x) = n.hash
+
 /-- The named events under which an accepted spend of depth-`d` tree `t`
-need not be its transition. -/
-def ExitCollisionD (d : Nat) (hd : d ≤ 100) (t : Nat → Option Leaf) : Prop :=
-  (∃ r, Collision (fun x => ccvSpk x (exitRootD d hd)) r (rootD d t).hash) ∨ NodeCollision ∨
-    LeafCollision ∨ EmptyLeafHash
+under Merkle root `mr` need not be its transition: a collision of
+`x ↦ ccvSpk x mr` at the witness's old root and `t`'s, a node or leaf hash
+collision, a leaf record hashing to the empty leaf, or an opaque position
+opened as a leaf (`OpaqueLeafHash`). -/
+def ExitCollisionD (mr : List UInt8) (d : Nat) (t : Nat → Slot) : Prop :=
+  (∃ r, Collision (fun x => ccvSpk x mr) r (rootD d t).hash) ∨ NodeCollision ∨
+    LeafCollision ∨ EmptyLeafHash ∨ OpaqueLeafHash t
 
 /-- The log of an exit of the leaf at position `p` of a depth-`d` tree. -/
-def exitLogD (d : Nat) (t : Nat → Option Leaf) (p : Nat) (ctx : SpendContext) : List CcvEvent :=
+def exitLogD (d : Nat) (t : Nat → Slot) (p : Nat) (ctx : SpendContext) : List CcvEvent :=
   match t p with
-  | none => []
-  | some l =>
+  | .leaf l =>
     if (rootD d (removeD t p)).hash = (Node.emptyAt d).hash then
       [⟨.deduct, 1, l.amount⟩, ⟨.checkInput, ctx.index, 0⟩]
     else
       [⟨.deduct, 1, l.amount⟩, ⟨.checkInput, ctx.index, 0⟩,
         ⟨.default, 0, ctx.amount - l.amount⟩]
+  | _ => []
 
 /-- Position `p`'s path as level witnesses. -/
-def pathWitness (t : Nat → Option Leaf) (p d : Nat) : List (List UInt8 × List UInt8 × Nat) :=
+def pathWitness (t : Nat → Slot) (p d : Nat) : List (List UInt8 × List UInt8 × Nat) :=
   (pathOf t p d).map fun x => (x.1.hash, dirItem x.2, x.1.sum)
 
 /-- The stack items of an exit of leaf `l` at position `p` of a depth-`d`
 tree. -/
-def exitStackD (d : Nat) (t : Nat → Option Leaf) (p : Nat) (evict : Bool) (l : Leaf)
+def exitStackD (d : Nat) (t : Nat → Slot) (p : Nat) (evict : Bool) (l : Leaf)
     (sig : List UInt8) : List (List UInt8) :=
   let m := l.amount.toNat
   let W := pathWitness t p d
@@ -70,18 +83,18 @@ def exitStackD (d : Nat) (t : Nat → Option Leaf) (p : Nat) (evict : Bool) (l :
       List.replicate (4 - ns.length) 0]
 
 /-- The witness of an exit at depth `d`. -/
-def exitWitnessD (d : Nat) (t : Nat → Option Leaf) (a : Fin (2 ^ d) × Bool)
+def exitWitnessD (d : Nat) (t : Nat → Slot) (a : Fin (2 ^ d) × Bool)
     (ctx : SpendContext) (signer : Signer) : Option (List (List UInt8)) :=
   match t a.1 with
-  | none => none
-  | some l =>
+  | .leaf l =>
     ((leafSighash ctx (exitScriptD d)).bind fun h => signer (exitKey l a.2) h.bytes).map
       fun sig => exitStackD d t a.1 a.2 l sig
+  | _ => none
 
 /-- When an exit's witness is accepted at depth `d`: as at depth 2. -/
-def ExitAuthorisedD (d : Nat) (t : Nat → Option Leaf) (a : Fin (2 ^ d) × Bool)
+def ExitAuthorisedD (d : Nat) (t : Nat → Slot) (a : Fin (2 ^ d) × Bool)
     (ctx : SpendContext) (signer : Signer) : Prop :=
-  ∃ l, t a.1 = some l ∧ totalD d t < 2 ^ 31 ∧ l.evictAfter.toNat < 2 ^ 31 ∧
+  ∃ l, t a.1 = .leaf l ∧ totalD d t < 2 ^ 31 ∧ l.evictAfter.toNat < 2 ^ 31 ∧
     (∃ h sig, leafSighash ctx (exitScriptD d) = some h ∧
       signer (exitKey l a.2) h.bytes = some sig ∧ sig.length = 64 ∧
       Secp256k1.Schnorr.verify (exitKey l a.2) h.bytes sig = true) ∧
@@ -89,7 +102,7 @@ def ExitAuthorisedD (d : Nat) (t : Nat → Option Leaf) (a : Fin (2 ^ d) × Bool
 
 /-- A witness path's sides are its directions' and its siblings its
 nodes'. -/
-theorem wpath_pathWitness (t : Nat → Option Leaf) (p d : Nat) :
+theorem wpath_pathWitness (t : Nat → Slot) (p d : Nat) :
     wpath (pathWitness t p d) = pathOf t p d := by
   simp only [wpath, pathWitness, List.map_map]
   conv_rhs => rw [← List.map_id (pathOf t p d)]
@@ -99,7 +112,7 @@ theorem wpath_pathWitness (t : Nat → Option Leaf) (p d : Nat) :
   cases b <;> rfl
 
 /-- The emptied tree's root, from the witness's agreeing path. -/
-theorem newRoot_eqvD {t : Nat → Option Leaf} {ws : List (List UInt8 × List UInt8 × Nat)}
+theorem newRoot_eqvD {t : Nat → Slot} {ws : List (List UInt8 × List UInt8 × Nat)}
     (hF : List.Forall₂ (fun x y => x.1.hash = y.1.hash ∧ Node.enc64 x.1.sum = Node.enc64 y.1.sum)
       (wpath ws) (pathOf t (posW ws) ws.length)) :
     NodeEqv (foldPath Node.empty (wpath ws)) (rootD ws.length (removeD t (posW ws))) := by
@@ -108,21 +121,21 @@ theorem newRoot_eqvD {t : Nat → Option Leaf} {ws : List (List UInt8 × List UI
 
 set_option maxHeartbeats 4000000 in
 -- The proof follows the leaf's meaning through the tree, case by case.
-/-- **Refinement of the depth-`d` `EXIT_1` leaf.** An accepted spend of a
-coin encoding well-formed depth-`d` tree `t` (BIP65 active) is
-`exitMachineD d`'s transition at the position the witness's directions
-name, evicting exactly when the witness's selector is `[0x01]`, or one of
-the named events of `ExitCollisionD`. -/
-theorem exit_refinesD (hd : d ≤ 100) {t : Nat → Option Leaf} (hwf : WellFormedD d t)
+/-- **Refinement of the depth-`d` `EXIT_1` leaf.** An accepted spend, under
+any Merkle root `mr`, of a coin encoding well-formed depth-`d` tree `t`
+(BIP65 active) is `exitMachineD d`'s transition at the position the
+witness's directions name, evicting exactly when the witness's selector is
+`[0x01]`, or one of the named events of `ExitCollisionD`. -/
+theorem exit_refinesD {mr : List UInt8} {t : Nat → Slot} (hwf : WellFormedD d t)
     {flags : Flags} {ctx : SpendContext} {annex : Option (List UInt8)} {w : Int}
     {ik : List UInt8} {stack : List (List UInt8)} {log : List CcvEvent} {coin : TxOut}
     (hpre : flags.checkLockTimeVerify = true)
     (hcoin : ctx.spentOutputs[ctx.index]? = some coin)
-    (hspkC : ccvSpk (rootD d t).hash (exitRootD d hd) = some coin.scriptPubKey.code.val)
-    (hacc : ExitAcceptsD d flags ctx annex w ik (exitRootD d hd) stack log) :
+    (hspkC : ccvSpk (rootD d t).hash mr = some coin.scriptPubKey.code.val)
+    (hacc : ExitAcceptsD d flags ctx annex w ik mr stack log) :
     (∃ a, (exitMachineD d).Guard () ⟨t, hwf⟩ a (spendOffer (exitScriptD d) ctx annex stack) ∧
-      (exitMachineD d).Realises (exitRootD d hd) () ⟨t, hwf⟩ a ctx.tx.body.outputs.val) ∨
-    ExitCollisionD d hd t := by
+      (exitMachineD d).Realises mr () ⟨t, hwf⟩ a ctx.tx.body.outputs.val) ∨
+    ExitCollisionD mr d t := by
   obtain ⟨ie, sig, we, ze, ean, wa, za, an, seq, nonce, ea, evk, ok, ek, a8, ws, ow, oz, nw, nz,
     m, o1, coin', rfl, rfl, -, hauth, ⟨ho1, ⟨naked, hn, hspk1⟩, -, ha8⟩, hf, rfl, hok, -, -,
     hcoin', hspk, hfin⟩ := hacc
@@ -140,39 +153,38 @@ theorem exit_refinesD (hd : d ≤ 100) {t : Nat → Option Leaf} (hwf : WellForm
   · exact .inr (.inl ⟨_, hr, hspk.trans hspkC.symm⟩)
   rw [rootD_path t hp] at hr
   rcases path_matchD _ _ (pathOf_bits_posW t ws).symm (Sha256.sha256_length _)
-    (ofSlot_hash_length _) (fun x hx => by
+    (Slot.toNode_hash_length (hwf.1 _)) (fun x hx => by
       simp only [pathOf, List.mem_map] at hx
       obtain ⟨h, -, rfl⟩ := hx
-      exact nodeAt_hash_length _ _ _) hr with hc | ⟨g1, hF⟩
+      exact nodeAt_hash_length hwf.1 _ _) hr with hc | ⟨g1, hF⟩
   · exact .inr (.inr (.inl hc))
   cases hslot : t (posW ws) with
-  | none =>
+  | empty =>
     rw [hslot] at g1
-    exact .inr (.inr (.inr (.inr ⟨_, g1⟩)))
-  | some l =>
+    exact .inr (.inr (.inr (.inr (.inl ⟨_, g1⟩))))
+  | node n =>
+    rw [hslot] at g1
+    exact .inr (.inr (.inr (.inr (.inr ⟨_, n, _, hslot, g1⟩))))
+  | leaf l =>
     rw [hslot] at g1
     by_cases hrec : joinRecord seq nonce ea evk ok ek a8 = l.serialize
     swap
     · exact .inr (.inr (.inr (.inl ⟨_, _, hrec, g1⟩)))
-    have hwfl := hwf.1 _ l hslot
+    have hwfl : l.WellFormed := by have := hwf.1 (posW ws); rwa [hslot] at this
     obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ :=
       joinRecord_eq_serialize hwfl ha8l hek hok' hevk hea hrec
     have hnew := newRoot_eqvD hF
     have hnext : ∀ s', (exitMachineD ws.length).next () ⟨t, hwf⟩
         (⟨posW ws, hp⟩, decide (ie = [1])) = some s' →
         (∃ o, ctx.tx.body.outputs.val[0]? = some o ∧
-          (exitMachineD ws.length).Encodes (exitRootD ws.length hd) o s') ∨
-          ExitCollisionD ws.length hd t := by
+          (exitMachineD ws.length).Encodes mr o s') ∨
+          ExitCollisionD mr ws.length t := by
       intro s' hs'
-      simp only [exitMachineD] at hs'
+      simp only [exitMachineD, nextTree] at hs'
       split_ifs at hs' with hemp
       cases hs'
       rcases hfin with ⟨hE, -⟩ | ⟨-, ⟨hl4, -, -⟩, out0, hout, hspk0, hamt0, -⟩
-      · rw [hnew.1] at hE
-        rcases nodeAt_hash_eq_empty _ _ 0 hE with hc | hc | hc
-        · exact .inr (.inr (.inl hc))
-        · exact .inr (.inr (.inr (.inr hc)))
-        · exact absurd (fun q hq => hc q (by simp) (by simpa using hq)) hemp
+      · exact absurd (hnew.1.symm.trans hE) hemp
       · refine .inl ⟨out0, hout, ?_, ?_⟩
         · change ccvSpk (rootD _ (removeD t (posW ws))).hash _ = _
           rw [← hnew.1]; exact hspk0
@@ -184,7 +196,7 @@ theorem exit_refinesD (hd : d ≤ 100) {t : Nat → Option Leaf} (hwf : WellForm
     subst hnaked
     have hpay : o1 = payout l.amount l.exitKey := eq_payout (le64_injective ha8) hspk1 hek
     subst hpay
-    by_cases hcol : ExitCollisionD ws.length hd t
+    by_cases hcol : ExitCollisionD mr ws.length t
     · exact .inr hcol
     left
     refine ⟨(⟨posW ws, hp⟩, decide (ie = [1])), ⟨l, hslot, ?_⟩, ?_, ?_⟩
@@ -210,21 +222,20 @@ depth-`d` tree `t` encoded by the spent coin, a transition at
 `(p, evict)` realised by the outputs and authorised (`ExitAuthorisedD`)
 has a witness: the builder's stack, which the leaf accepts with `exitLogD`
 under any weight covering it, its sibling hashes having 32 bytes. -/
-theorem exit_complete_machineD (hd : d ≤ 100) {t : Nat → Option Leaf} (hwf : WellFormedD d t)
+theorem exit_complete_machineD {mr : List UInt8} {t : Nat → Slot} (hwf : WellFormedD d t)
     {a : Fin (2 ^ d) × Bool} {flags : Flags} {ctx : SpendContext} {signer : Signer}
     {ik : List UInt8} {coin : TxOut} (hcoin : ctx.spentOutputs[ctx.index]? = some coin)
-    (henc : (exitMachineD d).Encodes (exitRootD d hd) coin ⟨t, hwf⟩)
-    (hreal : (exitMachineD d).Realises (exitRootD d hd) () ⟨t, hwf⟩ a ctx.tx.body.outputs.val)
+    (henc : (exitMachineD d).Encodes mr coin ⟨t, hwf⟩)
+    (hreal : (exitMachineD d).Realises mr () ⟨t, hwf⟩ a ctx.tx.body.outputs.val)
     (hauth : ExitAuthorisedD d t a ctx signer) :
     ∃ stack, exitWitnessD d t a ctx signer = some stack ∧
       ∀ weight : Int, (weightOf stack : Int) ≤ weight →
         ExitSideD d stack ∧
-          ExitAcceptsD d flags ctx none weight ik (exitRootD d hd) stack
-            (exitLogD d t a.1 ctx) := by
+          ExitAcceptsD d flags ctx none weight ik mr stack (exitLogD d t a.1 ctx) := by
   obtain ⟨⟨p, hp⟩, ev⟩ := a
   obtain ⟨l, hslot, htot, heaf, ⟨h, sig, hh, hsig, hlen, hver⟩, hlock⟩ := hauth
   simp only at hslot hlock hh hsig hver
-  have hwfl := hwf.1 p l hslot
+  have hwfl : l.WellFormed := by have := hwf.1 p; rwa [hslot] at this
   obtain ⟨hek, hok, hevk, -⟩ := hwfl
   set m := l.amount.toNat with hmdef
   set W := pathWitness t p d with hWdef
@@ -244,9 +255,9 @@ theorem exit_complete_machineD (hd : d ≤ 100) {t : Nat → Option Leaf} (hwf :
     exact dirItem_sel _)
   have hleaf : (⟨Sha256.sha256 (leafPrefix ++ joinRecord (le32 l.seq) (le32 l.nonce)
       (le32 l.evictAfter) l.evictorKey l.ownerKey l.exitKey (Ext.le64 l.amount)), m⟩ : Node) =
-      Node.ofSlot (t p) := by
+      (t p).toNode := by
     rw [hslot]
-    simp [Node.ofSlot, Node.ofLeaf, joinRecord, Leaf.serialize, List.append_assoc, hmdef]
+    simp [Slot.toNode, Node.ofLeaf, joinRecord, Leaf.serialize, List.append_assoc, hmdef]
   have hacc := levelsAcc_eq W (List.replicate 32 0)
     (Sha256.sha256 (leafPrefix ++ joinRecord (le32 l.seq) (le32 l.nonce) (le32 l.evictAfter)
       l.evictorKey l.ownerKey l.exitKey (Ext.le64 l.amount))) hokW
@@ -271,7 +282,7 @@ theorem exit_complete_machineD (hd : d ≤ 100) {t : Nat → Option Leaf} (hwf :
     intro w hw
     simp only [hWdef, pathWitness, pathOf, List.mem_map] at hw
     obtain ⟨x, ⟨h, -, rfl⟩, rfl⟩ := hw
-    exact ⟨nodeAt_hash_length _ _ _, by cases bitAt p h <;> simp [dirItem]⟩
+    exact ⟨nodeAt_hash_length hwf.1 _ _, by cases bitAt p h <;> simp [dirItem]⟩
   refine ⟨fun i hi x hx => ?_, ?_⟩
   · rw [← hlenW] at hi
     rw [exitStackD, show 18 + 9 * i = 15 + (9 * i + 3) by omega, List.append_assoc,
@@ -319,7 +330,7 @@ theorem exit_complete_machineD (hd : d ≤ 100) {t : Nat → Option Leaf} (hwf :
   · -- output 1
     refine ⟨ho1, ⟨l.exitKey, ccvNakedKey_of_length hek, by
       simp [payout, List.take_of_length_le, p2trScript, hek]⟩, ?_, rfl⟩
-    change l.amount ≤ (TxView.ofSpend ctx ik (exitRootD d hd)).amount
+    change l.amount ≤ (TxView.ofSpend ctx ik mr).amount
     rw [TxView.ofSpend_amount]
     simp only [SpendContext.amount, hcoin, Option.map_some, Option.getD_some, hval]
     rw [UInt64.le_iff_toNat_le, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
@@ -346,12 +357,8 @@ theorem exit_complete_machineD (hd : d ≤ 100) {t : Nat → Option Leaf} (hwf :
       refine .inl ⟨trivial, ?_⟩
       simp [deductEvent, payout, TxView.ofSpend]
     · simp only [hE, ↓reduceIte]
-      have hne : ¬ IsEmptyD d (removeD t p) := by
-        intro hemp
-        apply hE
-        rw [rootD, nodeAt_of_empty _ d 0 (fun q _ hq => hemp q (by simpa using hq))]
       obtain ⟨out0, hout, hspk0, hval0⟩ := hnext ⟨removeD t p, wellFormedD_remove hwf p⟩
-        (by simp [exitMachineD, hne])
+        (by simp [exitMachineD, nextTree, hE])
       change ccvSpk (rootD d (removeD t p)).hash _ = _ at hspk0
       change out0.value = UInt64.ofNat (totalD d (removeD t p)) at hval0
       refine .inr ⟨hE, ?_, out0, hout, hspk0, ?_, ?_⟩
@@ -366,16 +373,16 @@ def exitCompiledD (d : Nat) (hd : d ≤ 100) : Compiled ExtOpcodes.layertree (ex
   leaf _ := exitLeafD d hd
   tree := exitTree
   depth_le := by simp [exitTree, TapTree.depth]
-  Collision _ s _ _ := ExitCollisionD d hd s.1
+  Collision _ s _ _ := ExitCollisionD (exitRootD d hd) d s.1
   witness _ s a ctx signer := exitWitnessD d s.1 a ctx signer
   Authorised _ s a ctx signer := ExitAuthorisedD d s.1 a ctx signer
   log _ s a ctx := exitLogD d s.1 a.1 ctx
   refines := by
     intro _ _ s _ _ _ _ _ _ _ _ hpre hcoin henc _ hacc _
-    exact exit_refinesD hd s.2 hpre hcoin henc.1 hacc
+    exact exit_refinesD s.2 hpre hcoin henc.1 hacc
   complete := by
     intro _ _ s _ _ _ _ _ _ _ hcoin henc _ hreal hauth
-    exact exit_complete_machineD hd s.2 hcoin henc hreal hauth
+    exact exit_complete_machineD s.2 hcoin henc hreal hauth
 
 /-- **Refinement for `EXIT_1` at depth `d`.** `Compiled.refinement` for
 `exitCompiledD d hd`. -/
