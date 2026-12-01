@@ -2,6 +2,7 @@ import LeanScript
 import Tests.Taproot
 import BtcLean.Transaction.Txid
 import Tests.ExtInterpreter.Vectors
+import Tests.ExtInterpreter.VectorsDepth2
 
 /-!
   # Layer (c) state machines, through the extended transaction rule
@@ -20,7 +21,11 @@ import Tests.ExtInterpreter.Vectors
   wrong next state, a changed amount and a foreign signer are rejected.
 
   Also: the layertree `EXIT_1` script generator agrees with the depth-4
-  script the extended-interpreter tests load from layertree's dump.
+  script the extended-interpreter tests load from layertree's dump, and
+  the depth-2 spends dumped from layertree's Go builder
+  (`Tests/ExtInterpreter/VectorsDepth2.lean`) run against `exitScript2`,
+  the script `exit_sound` and `exit_complete` are about, with the
+  simulator's verdicts.
 -/
 
 open BtcLean BtcLean.Serialize BtcLean.Script BtcLean.Script.Ext _root_.LeanScript
@@ -145,6 +150,20 @@ open _root_.LeanScript.Layertree
     Tests.ExtInterpreter.exit1Terminal, Tests.ExtInterpreter.exit1OwnerMutated].all fun c =>
   ({ c with script := toHex (exit1Script 4 emptyHash4) }).verdict == c.expect &&
     ({ c with script := toHex (exit1Script 4 emptyHash4) }).verdict == c.verdict
+-- Depth 2: the dumped spends' script is the proved leaf's, every case is consistent (tapleaf
+-- hash, tree input's key), and the extended verdict is the expected one.
+#guard [Tests.ExtInterpreter.d2Owner, Tests.ExtInterpreter.d2Evict,
+    Tests.ExtInterpreter.d2Terminal, Tests.ExtInterpreter.d2EvictNegZero,
+    Tests.ExtInterpreter.d2OwnerMutated, Tests.ExtInterpreter.d2OwnerSelector].all fun c =>
+  Tests.ExtInterpreter.XCase.bytes c.script == exitScript2 && c.consistent &&
+    c.verdict == c.expect
+-- The accepted ones log what `ExitAccepts` says: output 1's deduction, the input check and (not
+-- for the terminal exit) output 0's default check.
+#guard (Tests.ExtInterpreter.d2Owner.run ExtOpcodes.layertree).map (fun r => match r with
+  | .ok log => log.map (·.mode) | .error _ => []) ==
+    some [CcvMode.deduct, CcvMode.checkInput, CcvMode.default]
+#guard (Tests.ExtInterpreter.d2Terminal.run ExtOpcodes.layertree).map (fun r => match r with
+  | .ok log => log.map (·.mode) | .error _ => []) == some [CcvMode.deduct, CcvMode.checkInput]
 -- A depth-2 tree: the model's root, value and an exit's conservation, computed.
 /-- A sample leaf. -/
 def leafA : Leaf := ⟨5000, key 1, key 2, key 3, 800000, 0, 0⟩

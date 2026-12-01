@@ -508,7 +508,11 @@ Checked claims (registered in `Tests/AxiomAudit.lean`):
   (`levelHash_up`), equal folds give equal siblings or a node collision
   (`path_match`, `up_hash_inj`), a record determines a well-formed leaf
   (`joinRecord_eq_serialize`), and a passing lock-time check meets
-  `evict_after` (`lockTime_of_cltv`).
+  `evict_after` (`lockTime_of_cltv`). `Tests/LeanScriptMachine.lean` runs
+  depth-2 spends built and signed by layertree's Go builder
+  (`Tests/ExtInterpreter/VectorsDepth2.lean`: owner, eviction, terminal,
+  two mutated stacks, and an eviction whose lock-time item is the negative
+  zero `[0x80]`) against `exitScript2` and checks the verdicts and logs.
 
 ### Hypotheses, by class
 
