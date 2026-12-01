@@ -50,7 +50,15 @@ run_cmd do
       ``Perennial.BlockchainCheck.policyOff_blockFlagWord,
       ``Perennial.BlockchainCheck.flagsOf_blockFlagWord,
       ``Perennial.BlockchainCheck.witness_bip16_blockFlagWord,
-      ``Perennial.BlockchainCheck.wpBlockScriptFlags] do
+      ``Perennial.BlockchainCheck.wpBlockScriptFlags,
+      ``Perennial.BlockchainCheck.itemIndicesBelow_succ,
+      ``Perennial.BlockchainCheck.itemIndicesBelow_length,
+      ``Perennial.BlockchainCheck.mem_itemIndicesBelow,
+      ``Perennial.BlockchainCheck.sint_W64_toNat,
+      ``Perennial.BlockchainCheck.ownMsgTx_inputs,
+      ``Perennial.BlockchainCheck.wpTxValidateItems,
+      ``Perennial.BlockchainCheck.wpValidateItems,
+      ``Perennial.BlockchainCheck.wpValidateTxInputs] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax =>
       !allowed.contains ax && !(ax.toString.splitOn "_native.bv_decide.ax").length > 1

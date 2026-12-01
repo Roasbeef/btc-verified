@@ -61,6 +61,18 @@ import Txscript.Engine.Loop.ExecWitnessTop
   * `wpValidateInput`: the statement above.
   * `wpValidateInput_noCache`: the same for an item whose `sigHashes` is
     `nil`, without the cache precondition.
+  * `itemIndicesBelow_succ`, `itemIndicesBelow_length`,
+    `mem_itemIndicesBelow`, `sint_W64_toNat`, `ownMsgTx_inputs`: the
+    indices the item loops give items, and the facts the loops read.
+  * `wpTxValidateItems`: `txValidateItems(t, sh)` (fork commit `0692037`)
+    returns one work item per index of `itemIndices tx`, in order, each
+    meeting `ItemRep` for its index and `sh`; so `ItemRep` and `hskip` of
+    `wpValidateInput` hold of every item the builder makes.
+  * `wpValidateItems`: `validateItems` over such items returns `nil`
+    exactly when `scriptCheck` accepts every one of their inputs.
+  * `wpValidateTxInputs`: `validateTxInputs(t, sh, vp, flags, sigCache)`
+    returns `nil` exactly when `scriptCheck` accepts every input of
+    `itemIndices tx`, the inputs whose outpoint index is not `0xffffffff`.
 -/
 
 set_option linter.unusedSectionVars false
@@ -74,6 +86,57 @@ open _root_.BtcLean.Script (Context ExecState SpendContext Token)
 open TxscriptEngine TxscriptEngine.Exec
 
 namespace BlockchainCheck
+
+/-- The inputs the item loops give a work item, in input order: those whose
+outpoint index is not `0xffffffff`. -/
+def itemIndices (tx : _root_.BtcLean.Tx) : List Nat :=
+  (List.range tx.body.inputs.val.length).filter fun i =>
+    match tx.body.inputs.val[i]? with
+    | some inp => inp.prevout.vout != 0xffffffff
+    | none => false
+
+/-- The input indices below `n` the item loops give a work item. -/
+def itemIndicesBelow (tx : _root_.BtcLean.Tx) (n : Nat) : List Nat :=
+  (List.range n).filter fun i =>
+    match tx.body.inputs.val[i]? with
+    | some inp => inp.prevout.vout != 0xffffffff
+    | none => false
+
+/-- One more index: the indices below `n + 1` are those below `n`, then `n`
+if input `n` gets an item. -/
+theorem itemIndicesBelow_succ (tx : _root_.BtcLean.Tx) (n : Nat) :
+    itemIndicesBelow tx (n + 1) = itemIndicesBelow tx n ++
+      (match tx.body.inputs.val[n]? with
+       | some inp => if inp.prevout.vout != 0xffffffff then [n] else []
+       | none => []) := by
+  unfold itemIndicesBelow
+  rw [List.range_succ, List.filter_append]
+  congr 1
+  cases h : tx.body.inputs.val[n]? with
+  | none => simp [h]
+  | some inp => by_cases hv : (inp.prevout.vout != 0xffffffff) = true <;> simp [h, hv]
+
+/-- The indices below the input count are `itemIndices`. -/
+theorem itemIndicesBelow_length (tx : _root_.BtcLean.Tx) :
+    itemIndicesBelow tx tx.body.inputs.val.length = itemIndices tx := rfl
+
+/-- Every index the item loops give an item is an input whose outpoint index
+is not `0xffffffff`. -/
+theorem mem_itemIndicesBelow {tx : _root_.BtcLean.Tx} {n i : Nat}
+    (h : i ∈ itemIndicesBelow tx n) : i < n ∧ ∀ inp, tx.body.inputs.val[i]? = some inp →
+      inp.prevout.vout ≠ 0xffffffff := by
+  unfold itemIndicesBelow at h
+  rw [List.mem_filter, List.mem_range] at h
+  refine ⟨h.1, fun inp hinp => ?_⟩
+  have h2 := h.2
+  rw [hinp] at h2
+  simpa using h2
+
+/-- The signed reading of the word of a natural number below `2 ^ 63` is
+that number. -/
+theorem sint_W64_toNat {i : Nat} (h : i < 2 ^ 63) : (sint.Z (W64 (i : Int))).toNat = i := by
+  rw [TxscriptTokenizer.sint_W64 _ ⟨by omega, by omega⟩]
+  omega
 
 /-- An outpoint whose index is not `0xffffffff` is not the null outpoint. -/
 theorem notNull_of_vout {op : _root_.BtcLean.OutPoint} (h : op.vout ≠ 0xffffffff) :
@@ -572,6 +635,337 @@ theorem wpValidateInput_noCache [OutPointKeyContract] (H : ExecHyps GF) (B : Err
   unfold Sig.ownHashCache
   simp only [↓reduceIte]
   itrivial
+
+variable [FuncUnfold blockchain.validateItems [] blockchain.validateItems.impl] in
+/-- **The sequential check of a list of items** (module header). For items
+`its` of the transaction at `m`, one per index of `idxs`, each an input the
+loops give an item, `validateItems(items, vp, flags, sigCache)` returns `nil`
+exactly when `scriptCheck` accepts every input of `idxs`. -/
+theorem wpValidateItems [OutPointKeyContract] (H : ExecHyps GF) (B : ErrorBuilders GF)
+    (items : GoSlice) (its : List Loc) (idxs : List Nat)
+    (m vp tbl : Loc) (stagL stagB : GoSlice)
+    (view : _root_.BtcLean.OutPoint → Option _root_.BtcLean.Coin)
+    (coins : List _root_.BtcLean.Coin) (tx : _root_.BtcLean.Tx) (flags : w32)
+    (sigCache sh : Loc)
+    (hlen : its.length = idxs.length)
+    (hidx : ∀ i ∈ idxs, i < 2 ^ 63 ∧ ∀ inp, tx.body.inputs.val[i]? = some inp →
+      inp.prevout.vout ≠ 0xffffffff)
+    (hcoins : CoinsOfView view tx coins)
+    (hsiglen : ∀ inp ∈ tx.body.inputs.val, inp.scriptSig.code.val.length < 2 ^ 31)
+    (hpol : PolicyOff flags)
+    (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
+    (hsize : ∀ i, Setup.goWitnessSize (tx.inputWitness i) + 50 < 2 ^ 30) :
+    {{ (items ↦*□ its ∗ ([∗list] x ∈ its.zip idxs, ItemRep x.1 m sh (W64 (x.2 : Int))) ∗
+        TxscriptSighash.ownMsgTx m tx ∗ ownUtxoView vp view ∗
+        Setup.ownWitnessGlobals tbl stagL stagB H.taproot H.deps H.tapDeps ∗
+        Sig.ownHashCache sh tx (coins.map _root_.BtcLean.Coin.output) : IProp GF) }}
+      (App (App (App (App (Val #(functions blockchain.validateItems [])) (Val #items))
+        (Val #vp)) (Val #flags)) (Val #sigCache))
+    {{ (e : GoInterface), RET #e; ⌜e = interface.nil ↔ ∀ i ∈ idxs,
+        _root_.BtcLean.Script.scriptCheck (flagsOf flags) coins i tx = true⌝ }} := by
+  wp_start as ⟨#Hits, #Hreps, #Htx, #Hv, #Hglob, #Hhc⟩
+  ihave %Hlen := ownSlice_len $$ Hits
+  wp_auto
+  ihave HI : iprop(∃ (n : w64) (cur : Loc),
+      "i" ∷ i_ptr ↦ n ∗ "txVI" ∷ txVI_ptr ↦ cur ∗
+      "res" ∷ «$res0_ptr» ↦ GoInterface.nil ∗
+      "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ sint.Z items.len ∧
+        ∀ k (j : Nat), k < (sint.Z n).toNat → idxs[k]? = some j →
+          _root_.BtcLean.Script.scriptCheck (flagsOf flags) coins j tx = true⌝)
+      $$ [i txVI «$res0»]
+  · iexists _, _
+    iframe
+    ipureintro
+    refine ⟨by word, by word, fun k j hk => ?_⟩
+    simp at hk
+  wp_for HI
+  by_cases live : sint.Z n < sint.Z items.len
+  · rw [decide_eq_true live]
+    simp only [ite_true]
+    wp_auto
+    have hk : (sint.Z n).toNat < its.length := by
+      have e1 : sint.nat items.len = (sint.Z items.len).toNat := rfl
+      omega
+    obtain ⟨p, hp⟩ : ∃ p, its[(sint.Z n).toNat]? = some p :=
+      ⟨_, List.getElem?_eq_getElem hk⟩
+    obtain ⟨j, hj⟩ : ∃ j, idxs[(sint.Z n).toNat]? = some j :=
+      ⟨_, List.getElem?_eq_getElem (by omega)⟩
+    rw [ite_eq_left ⟨Hn.1, live⟩]
+    wp_apply wp_load_slice_index items (sint.Z n) its DFrac.discard p Hn.1 $$ [] as -
+    · iframe Hits; ipureintro; exact hp
+    ihave #Hrep := BigSepL.bigSepL_lookup
+      (Φ := fun _ x => (ItemRep (GF := GF) x.1 m sh (W64 (x.2 : Int))))
+      (i := (sint.Z n).toNat) (x := (p, j))
+      (by simp [List.getElem?_zip_eq_some, hp, hj]) $$ Hreps
+    have hjmem : j ∈ idxs := List.mem_of_getElem? hj
+    obtain ⟨hj63, hjskip⟩ := hidx j hjmem
+    have hjn := sint_W64_toNat hj63
+    wp_apply (wpValidateInput H B p m vp tbl stagL stagB view coins tx (W64 (j : Int)) flags
+      sigCache sh hcoins (by rw [hjn]; exact hjskip)
+      (fun inp h => hsiglen inp (List.mem_of_getElem? h)) hpol hwb (hsize _)) $$ [] as %e %he
+    · isplitr
+      · iexact Hrep
+      isplitr
+      · iexact Htx
+      isplitr
+      · iexact Hv
+      isplitr
+      · iexact Hglob
+      iexact Hhc
+    rw [hjn] at he
+    have advance : sint.Z (n + W64 1) = sint.Z n + 1 := by word
+    cases e with
+    | nil =>
+      wp_auto
+      wp_for_post
+      iframe
+      iexists _, _
+      iframe
+      ipureintro
+      refine ⟨by word, by word, fun k j' hk hj' => ?_⟩
+      rw [advance] at hk
+      by_cases hkn : k < (sint.Z n).toNat
+      · exact Hn.2.2 k j' hkn hj'
+      · have : k = (sint.Z n).toNat := by omega
+        subst this
+        rw [hj] at hj'
+        cases hj'
+        exact he.mp rfl
+    | ok ie =>
+      wp_auto
+      wp_for_post
+      iapply HΦ
+      ipureintro
+      constructor
+      · intro h; cases h
+      · intro hall
+        exact absurd (he.mpr (hall j hjmem)) (by simp)
+  · rw [decide_eq_false live]
+    simp only [Bool.false_eq_true, ite_false]
+    wp_auto
+    iapply HΦ
+    ipureintro
+    have hend : (sint.Z n).toNat = idxs.length := by
+      have e1 : sint.nat items.len = (sint.Z items.len).toNat := rfl
+      omega
+    simp only [true_iff]
+    intro i hi
+    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hi
+    exact Hn.2.2 k _ (by omega) (List.getElem?_eq_getElem hk)
+
+omit [txscript.v2.Engine.TypeAssumptions] in
+/-- A represented transaction's `MsgTx` has an input slice with one pointer
+per input. -/
+theorem ownMsgTx_inputs (m : Loc) (tx : _root_.BtcLean.Tx) :
+    TxscriptSighash.ownMsgTx (GF := GF) m tx ⊢ ∃ (mv : wire.v2.MsgTx) (ins : List Loc),
+      m ↦□ mv ∗ mv.TxIn' ↦*□ ins ∗ ⌜ins.length = tx.body.inputs.val.length⌝ := by
+  iintro #Htx
+  unfold TxscriptSighash.ownMsgTx
+  icases Htx with ⟨%mv, %ins, %outs, #Hm, #Hins, -, %Hlens, -, -⟩
+  iexists mv, ins
+  isplitr
+  · iexact Hm
+  isplitr
+  · iexact Hins
+  ipureintro; exact Hlens.2.2.1
+
+variable [FuncUnfold blockchain.txValidateItems [] blockchain.txValidateItems.impl] in
+/-- **The item builder** (module header). For the wrapper `t` of the
+transaction at `m`, `txValidateItems(t, sh)` returns a slice holding one work
+item per index of `itemIndices tx`, in order, each the item for that input
+with the cache `sh` (`ItemRep`). -/
+theorem wpTxValidateItems (t m sh : Loc) (tv : btcutil.v2.Tx) (tx : _root_.BtcLean.Tx)
+    (htv : tv.msgTx' = m) :
+    {{ (t ↦□ tv ∗ TxscriptSighash.ownMsgTx m tx : IProp GF) }}
+      (App (App (Val #(functions blockchain.txValidateItems [])) (Val #t)) (Val #sh))
+    {{ (sl : GoSlice), RET #sl; ∃ its : List Loc, sl ↦* its ∗
+        ⌜its.length = (itemIndices tx).length⌝ ∗
+        [∗list] x ∈ its.zip (itemIndices tx), ItemRep x.1 m sh (W64 (x.2 : Int)) }} := by
+  wp_start as ⟨#Ht, #Htx⟩
+  ihave ⟨#Tm, -⟩ := Tx_fields t tv _ $$ Ht
+  rw [htv]
+  ihave ⟨%mv, %ins, #Hm, #Hins, %Hlen⟩ := ownMsgTx_inputs m tx $$ Htx
+  ihave ⟨-, #FIn, -, -⟩ := TxscriptSighash.MsgTx_fields m mv _ $$ Hm
+  ihave %Hsl := ownSlice_len $$ Hins
+  wp_auto
+  wp_apply (wpTxMsgTx t m) $$ []
+  · iexact Tm
+  wp_apply (wp_slice_make3 (V := Loc) (W64 0) mv.TxIn'.len (by word)) as %sl ⟨Hsl0, Hcap0, -⟩
+  ihave HI : iprop(∃ (n : w64) (a : Loc) (b : w64) (cur : GoSlice) (its : List Loc),
+      "i" ∷ i_ptr ↦ n ∗ "txIn" ∷ txIn_ptr ↦ a ∗ "txInIdx" ∷ txInIdx_ptr ↦ b ∗
+      "txValItems" ∷ txValItems_ptr ↦ cur ∗ "Hcur" ∷ cur ↦* its ∗
+      "Hcap" ∷ ownSliceCap Loc cur (DFrac.own 1) ∗
+      "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ sint.Z mv.TxIn'.len ∧
+        its.length = (itemIndicesBelow tx (sint.Z n).toNat).length⌝ ∗
+      "#Hreps" ∷ [∗list] x ∈ its.zip (itemIndicesBelow tx (sint.Z n).toNat),
+        ItemRep x.1 m sh (W64 (x.2 : Int))) $$ [i txIn txInIdx txValItems Hsl0 Hcap0]
+  · iexists _, _, _, _, List.replicate 0 (zero_val Loc)
+    iframe
+    isplitr
+    · ipureintro
+      refine ⟨by word, by word, ?_⟩
+      simp [itemIndicesBelow]
+    simp only [named, List.replicate_zero, List.zip_nil_left]
+    iapply BigSepL.bigSepL_nil.2; itrivial
+  wp_for HI
+  by_cases live : sint.Z n < sint.Z mv.TxIn'.len
+  · simp only [decide_eq_true live, ite_true]
+    wp_auto
+    have hk : (sint.Z n).toNat < ins.length := by
+      have e1 : sint.nat mv.TxIn'.len = (sint.Z mv.TxIn'.len).toNat := rfl
+      omega
+    obtain ⟨p, hp⟩ : ∃ p, ins[(sint.Z n).toNat]? = some p :=
+      ⟨_, List.getElem?_eq_getElem hk⟩
+    rw [ite_eq_left ⟨Hn.1, live⟩]
+    wp_apply wp_load_slice_index mv.TxIn' (sint.Z n) ins DFrac.discard p Hn.1 $$ [] as -
+    · iframe Hins; ipureintro; exact hp
+    ihave ⟨%inp, %vi, %hinp, #Hp, %Hvi⟩ := item_input m tx mv ins _ p hp $$ Htx Hm Hins
+    ihave ⟨#Hprev, -, -, -⟩ := TxscriptSighash.TxIn_fields p vi _ $$ Hp
+    ihave ⟨-, #Hindex⟩ := TxscriptSighash.OutPoint_fields _ vi.PreviousOutPoint' _ $$ Hprev
+    wp_auto
+    have advance : sint.Z (n + W64 1) = sint.Z n + 1 := by word
+    have hsucc : (sint.Z (n + W64 1)).toNat = (sint.Z n).toNat + 1 := by rw [advance]; omega
+    have hk' : (sint.Z n).toNat < tx.body.inputs.val.length := by omega
+    have hinp' : tx.body.inputs.val[(sint.Z n).toNat]? = some inp := hinp
+    have hidx := itemIndicesBelow_succ tx (sint.Z n).toNat
+    rw [hinp'] at hidx
+    have hvout : vi.PreviousOutPoint'.Index' = inp.prevout.vout.toBitVec := Hvi.2
+    by_cases hskip : inp.prevout.vout = 0xffffffff
+    · have hEq : vi.PreviousOutPoint'.Index' = W32 4294967295 := by rw [hvout, hskip]; rfl
+      rw [decide_eq_true hEq]
+      wp_auto
+      wp_for_post
+      iframe
+      iexists _, _, _, _, its
+      iframe
+      simp only [hskip] at hidx
+      rw [hsucc, hidx]
+      simp only [bne_self_eq_false, Bool.false_eq_true, ite_false, List.append_nil]
+      isplitr
+      · ipureintro; exact ⟨by word, by word, Hn.2.2⟩
+      iexact Hreps
+    · have hNe : vi.PreviousOutPoint'.Index' ≠ W32 4294967295 := by
+        rw [hvout]; intro h; apply hskip
+        exact UInt32.toBitVec_inj.mp h
+      rw [decide_eq_false hNe]
+      wp_auto
+      imod (typedPointsto_dfractional _ _).dfractional_persist _ $$ «$r0» with #Hit
+      wp_apply (wp_slice_literal (V := Loc) [«$r0_ptr»])
+      isplitr
+      · ipureintro; rfl
+      iintro %sl1 ⟨Hsl1, -⟩
+      wp_auto
+      wp_apply wp_slice_append (V := Loc) cur _ _ _ _ $$ [Hcur Hcap Hsl1] as %s' ⟨Hs', Hcap', -⟩
+      · iframe
+      wp_for_post
+      iframe
+      iexists _, _, _, s', its ++ [«$r0_ptr»]
+      iframe
+      have hv : (inp.prevout.vout != 0xffffffff) = true := by simpa using hskip
+      rw [hsucc, hidx]
+      simp only [hv, ite_true]
+      have hz : its.zip (itemIndicesBelow tx (sint.Z n).toNat ++ [(sint.Z n).toNat]) =
+          its.zip (itemIndicesBelow tx (sint.Z n).toNat) := by
+        have := List.zip_append (l₁ := its) (l₂ := itemIndicesBelow tx (sint.Z n).toNat)
+          (r₁ := []) (r₂ := [(sint.Z n).toNat]) Hn.2.2
+        simpa using this
+      have hW : W64 (((sint.Z n).toNat : Nat) : Int) = n := by
+        rw [Int.toNat_of_nonneg Hn.1]; word
+      isplitr
+      · ipureintro
+        refine ⟨by word, by word, by simp [Hn.2.2]⟩
+      iapply TxscriptSighash.bigSepL_zip_snoc (A := Loc) (B := Nat)
+        (fun (a : Loc) (b : Nat) => ItemRep (GF := GF) a m sh (W64 (b : Int))) its
+        (itemIndicesBelow tx (sint.Z n).toNat ++ [(sint.Z n).toNat]) «$r0_ptr» (sint.Z n).toNat
+        (by simp [Hn.2.2]) $$ [] []
+      · rw [hz]; iexact Hreps
+      unfold ItemRep
+      iexists { txInIndex' := n, txIn' := p, tx' := t, sigHashes' := sh }, tv, mv, ins
+      rw [hW]
+      isplitr
+      · iexact Hit
+      isplitr
+      · iexact Ht
+      isplitr
+      · iexact Hm
+      isplitr
+      · iexact Hins
+      ipureintro
+      exact ⟨htv, rfl, rfl, Hn.1, hp⟩
+  · simp only [decide_eq_false live, Bool.false_eq_true, ite_false]
+    wp_auto
+    iapply HΦ
+    have hend : (sint.Z n).toNat = tx.body.inputs.val.length := by
+      have e1 : sint.nat mv.TxIn'.len = (sint.Z mv.TxIn'.len).toNat := rfl
+      omega
+    rw [hend, itemIndicesBelow_length] at Hn
+    rw [hend, itemIndicesBelow_length]
+    iexists its
+    iframe
+    isplitr
+    · ipureintro; exact Hn.2.2
+    iexact Hreps
+
+variable [FuncUnfold blockchain.txValidateItems [] blockchain.txValidateItems.impl]
+  [FuncUnfold blockchain.validateItems [] blockchain.validateItems.impl]
+  [FuncUnfold blockchain.validateTxInputs [] blockchain.validateTxInputs.impl] in
+/-- **The per-transaction check** (module header). For the wrapper `t` of
+the transaction at `m`, a view holding the coins `coins` for its inputs and
+flags with the policy bits clear and the witness bit only with P2SH,
+`validateTxInputs(t, sh, vp, flags, sigCache)` returns `nil` exactly when
+`scriptCheck` accepts every input the item loops give an item, the inputs
+whose outpoint index is not `0xffffffff`. -/
+theorem wpValidateTxInputs [OutPointKeyContract] (H : ExecHyps GF) (B : ErrorBuilders GF)
+    (t m vp tbl : Loc) (stagL stagB : GoSlice) (tv : btcutil.v2.Tx)
+    (view : _root_.BtcLean.OutPoint → Option _root_.BtcLean.Coin)
+    (coins : List _root_.BtcLean.Coin) (tx : _root_.BtcLean.Tx) (flags : w32)
+    (sigCache sh : Loc)
+    (htv : tv.msgTx' = m)
+    (hcoins : CoinsOfView view tx coins)
+    (hsiglen : ∀ inp ∈ tx.body.inputs.val, inp.scriptSig.code.val.length < 2 ^ 31)
+    (hpol : PolicyOff flags)
+    (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
+    (hsize : ∀ i, Setup.goWitnessSize (tx.inputWitness i) + 50 < 2 ^ 30) :
+    {{ (t ↦□ tv ∗ TxscriptSighash.ownMsgTx m tx ∗ ownUtxoView vp view ∗
+        Setup.ownWitnessGlobals tbl stagL stagB H.taproot H.deps H.tapDeps ∗
+        Sig.ownHashCache sh tx (coins.map _root_.BtcLean.Coin.output) : IProp GF) }}
+      (App (App (App (App (App (Val #(functions blockchain.validateTxInputs [])) (Val #t))
+        (Val #sh)) (Val #vp)) (Val #flags)) (Val #sigCache))
+    {{ (e : GoInterface), RET #e; ⌜e = interface.nil ↔ ∀ i ∈ itemIndices tx,
+        _root_.BtcLean.Script.scriptCheck (flagsOf flags) coins i tx = true⌝ }} := by
+  wp_start as ⟨#Ht, #Htx, #Hv, #Hglob, #Hhc⟩
+  ihave ⟨%mv, %ins, #Hm, #Hins, %Hlen⟩ := ownMsgTx_inputs m tx $$ Htx
+  ihave %Hsl := ownSlice_len $$ Hins
+  have h63 : tx.body.inputs.val.length < 2 ^ 63 := by
+    have e1 : sint.nat mv.TxIn'.len = (sint.Z mv.TxIn'.len).toNat := rfl
+    have := Hsl.1
+    have h2 : sint.Z mv.TxIn'.len < 2 ^ 63 := by
+      have := BitVec.toInt_lt (x := mv.TxIn'.len); simpa [sint.Z] using this
+    omega
+  wp_auto
+  wp_apply (wpTxValidateItems t m sh tv tx htv) $$ [] as %sl ⟨%its, Hits, %Hlits, #Hreps⟩
+  · isplitr
+    · iexact Ht
+    iexact Htx
+  imod ownSlice_persist sl (DFrac.own 1) its $$ Hits with #Hits
+  wp_apply (wpValidateItems H B sl its (itemIndices tx) m vp tbl stagL stagB view coins tx flags
+    sigCache sh Hlits (fun i hi => by
+      rw [← itemIndicesBelow_length] at hi
+      obtain ⟨hlt, hsk⟩ := mem_itemIndicesBelow hi
+      exact ⟨by omega, hsk⟩) hcoins hsiglen hpol hwb hsize) $$ [] as %e %he
+  · isplitr
+    · iexact Hits
+    isplitr
+    · iexact Hreps
+    isplitr
+    · iexact Htx
+    isplitr
+    · iexact Hv
+    isplitr
+    · iexact Hglob
+    iexact Hhc
+  iapply HΦ
+  ipureintro; exact he
 
 end
 

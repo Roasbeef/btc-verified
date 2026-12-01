@@ -1079,3 +1079,29 @@ encoding, which Perennial does not model for arrays) and `ErrorBuilders`
 (the two error builders return). The hash cache when one is passed, the
 witness-with-P2SH condition, the size bounds and the item loops stay
 hypotheses. `lake build GoProof` passes (3,126 jobs).
+
+## 2026-12-01 — Item builder, per-transaction check, flag word
+
+**Fork.** `script-verify` is at `7243401` (`8971798` plus the root `go.mod`
+`replace` of `txscript/v2` by `./txscript`). Two more commits, local to the
+clone that made them: `0692037` (`txValidateItems`, `validateItems`,
+`validateTxInputs`; `TestValidateTxInputs`) and `cf9cc61`
+(`blockScriptFlags`; `TestBlockScriptFlags`). `go build ./...`,
+`go vet ./blockchain/...` and the `blockchain`, `mempool` and `mining` tests
+pass at `cf9cc61`.
+
+**Snapshot.** `generate_blockchain.py` accepts commits on `9c971df` that
+touch `blockchain/` or the root `go.mod`, checks the `replace` directive, and
+regenerates `BlockchainGoose/` at `cf9cc61` (13 function bodies).
+
+**Proved.** `wpNewTxSigHashes_view`: `NewTxSigHashes(tx, view)` builds a
+cache for the view's coins, so the cache precondition holds for the midstate
+`checkBlockScripts` builds without a `HashCache`. `wpTxValidateItems`: the
+builder's items meet `ItemRep` and skip exactly the `0xffffffff` outpoint
+indices. `wpValidateTxInputs`: the sequential per-transaction check returns
+`nil` exactly when `scriptCheck` accepts every such input.
+`wpBlockScriptFlags` and the `blockFlagWord` lemmas: the block flag word has
+the policy bits clear, reads as the named consensus flags, and sets WITNESS
+only with P2SH when `enforceSegWit → enforceBIP0016`, which stays a
+hypothesis. The goroutine validator `txValidator.Validate` and a cache taken
+from a `HashCache` are not proved.

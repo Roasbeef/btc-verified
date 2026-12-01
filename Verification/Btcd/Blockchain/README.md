@@ -11,13 +11,16 @@ sigCache) error`, with the same lookups, engine call, error codes and error
 descriptions. The goroutine calls it. This directory proves `validateInput`
 against the rule's `scriptCheck`. The proof derives the caller facts of the
 engine theorem `newEngine_execute_any_scriptCheck` from the item and the
-utxo view.
+utxo view. Fork commit `0692037` moves the item loop both validators share
+into `txValidateItems(tx, sigHashes)` and adds the sequential per-transaction
+check `validateTxInputs`; `cf9cc61` computes `checkConnectBlock`'s flag word
+with `blockScriptFlags`. Both are proved here as well.
 
 | Module | Content |
 | --- | --- |
 | `Struct.lean` | Points-to instances for `txValidateItem`, `UtxoViewpoint`, `UtxoEntry`, `btcutil.Tx`; `UtxoViewpointFacts`. |
 | `View.lean` | `ownUtxoView`, the outpoint key contract, `LookupEntry` and `FetchPrevOutput`, `FetcherSpec` for the view. |
-| `ValidateInput.lean` | `ItemRep`, `ErrorBuilders`, `wpValidateInput`. |
+| `ValidateInput.lean` | `ItemRep`, `ErrorBuilders`, `wpValidateInput`; the item builder `txValidateItems` and the per-transaction check `wpValidateTxInputs`. |
 | `Flags.lean` | The block validator's flag words satisfy `PolicyOff`. |
 | `HashCache.lean` | `NewTxSigHashes(tx, view)` builds a cache for the spend. |
 | `FlagWord.lean` | `blockScriptFlags`, the block validator's flag word, and its properties. |
@@ -53,13 +56,13 @@ from:
 
 | Fact | In Go | Here |
 | --- | --- | --- |
-| Index not negative, names input `inp` | the items' `for txInIdx, txIn := range tx.MsgTx().TxIn` | `ItemRep` (range index, slice element), `item_input` |
+| Index not negative, names input `inp` | `txValidateItems`: `for txInIdx, txIn := range tx.MsgTx().TxIn` | `ItemRep` proved of every item the builder makes (`wpTxValidateItems`), then `item_input` |
 | One spent output per input | the view's coins of the inputs | `CoinsOfView`, `length_of_coins` |
 | Fetcher meets `FetcherSpec` | `NewEngine(..., utxoView)`, `UtxoViewpoint.FetchPrevOutput` | `fetcherSpec_utxoView` |
 | Fetcher agrees with the spent outputs | the fetcher is the view the coins come from | `fetcherAgrees_of_coins` |
 | `inputAmount`, `pkScript` are the coin's | both read from the entry `LookupEntry` returns | `entryRep`, in `wpValidateInput` |
 | Previous outputs resolve | the view holds every input's coin | `allResolve_of_coins` |
-| Outpoint not null | the item loops skip `Index == math.MaxUint32` | hypothesis `hskip`, `notNull_of_vout` |
+| Outpoint not null | `txValidateItems` skips `Index == math.MaxUint32` | proved for the builder's items (`itemIndices`, `mem_itemIndicesBelow`), then `notNull_of_vout` |
 | Hash cache `nil` or built for this spend | `NewTxSigHashes(tx, view)` or the `HashCache` entry keyed by txid | proved for `nil` (`wpValidateInput_noCache`) and for `NewTxSigHashes(tx.MsgTx(), view)` (`wpNewTxSigHashes_view`, `ownHashCache_of_built`); a hypothesis for a `HashCache` entry |
 | `PolicyOff` | `checkConnectBlock`'s flag word | hypothesis; `policyOff_of_blockFlags` from the bit mask |
 | Witness bit only with P2SH | `enforceBIP0016`, `enforceSegWit` | hypothesis |
@@ -89,6 +92,13 @@ Checked claims:
   `length_of_coins`: the pure caller facts from `CoinsOfView`.
 * `item_input`: the item's input pointer is the transaction's input `idx`.
 * `wpValidateInput`, `wpValidateInput_noCache`: the statement above.
+* `wpTxValidateItems`: `txValidateItems(t, sh)`, the item builder both
+  `checkBlockScripts` and `ValidateTransactionScripts` call (fork commit
+  `0692037`), returns one item per input whose outpoint index is not
+  `0xffffffff` (`itemIndices tx`), in input order, each meeting `ItemRep`.
+* `wpValidateItems`, `wpValidateTxInputs`: the sequential check of those
+  items, `validateTxInputs(t, sh, vp, flags, sigCache)`, returns `nil`
+  exactly when `scriptCheck` accepts every input of `itemIndices tx`.
 * `wpNewTxSigHashes_view`, `ownHashCache_of_built`: with the view holding
   the coins for the inputs, `NewTxSigHashes(tx.MsgTx(), view)` returns a
   non-`nil` cache built for the transaction and the coins' outputs, which
@@ -104,9 +114,14 @@ Checked claims:
 
 Not proved here:
 
-* The item loops themselves. `ItemRep` states what they build, but neither
-  `checkBlockScripts` nor `ValidateTransactionScripts` is translated. Both
-  hand the items to goroutines.
+* The goroutine validator. `checkBlockScripts` and
+  `ValidateTransactionScripts` build their items with `txValidateItems` and
+  hand them to `txValidator.Validate`, which runs `validateInput` on each
+  item from several goroutines and returns the first error it receives.
+  The proved sequential form, `validateTxInputs`, runs `validateInput` on
+  the same items in order; that `Validate` returns `nil` exactly when every
+  item validates is not proved (the channels and goroutines are not
+  translated). `TestValidateTxInputs` compares the two on block 277647.
 * The hash-cache fact for a cache taken from a `HashCache`. An entry is
   keyed by txid and built by `NewTxSigHashes` from the transaction and a
   utxo view, behind a lock.

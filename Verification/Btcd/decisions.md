@@ -294,3 +294,12 @@ Consequence: the per-input verdict of the node is proved equal to
 become facts about the work item and the view. Revisit when the item loops
 (`checkBlockScripts`, `ValidateTransactionScripts`) are given sequential
 forms, or when Perennial models array equality.
+
+*Update, December 1, 2026:* the fork's root `go.mod` replaces `txscript/v2`
+by the in-tree `./txscript` (`7243401`), so the node packages build against
+the engine the snapshot translates. Two further `blockchain` commits give the
+item loop a function of its own (`txValidateItems`, shared by both
+validators) with a sequential per-transaction check, and compute
+`checkConnectBlock`'s flag word as a function of its six activation tests.
+The goroutine validator stays outside the claim; the sequential check runs
+`validateInput` on the same items.
