@@ -194,5 +194,27 @@ takes a `SighashResidual` (`ExecHyps.sighashStd`) and builds the structure
 with `SighashResidual.contracts`, so the nine proved fields are not among its
 assumptions.
 
+Why each residual field stays assumed at the pinned Perennial:
+
+* `sha256New`, `digestSumNil` (and the digest predicate): the bodies of
+  `crypto/sha256.New` and of the digest's `Write` and `Sum` are in
+  `crypto/internal/fips140/sha256`, which Perennial does not translate
+  (`Perennial.Code.crypto.sha256` holds only the names). They are the
+  SHA-256 leaf: with a proof of that package against a SHA-256 block
+  function, both would follow.
+* `doubleHashRaw`: the body of `chainhash.DoubleHashRaw` is in the snapshot.
+  It needs, besides `sha256.New` and `Write`, the digest's `Sum` into a
+  non-nil buffer and its `Reset`, and it ends with `*(*Hash)(res)`, a
+  conversion from a byte slice to an array pointer, for which Perennial has
+  no semantic rule. A behaviour-preserving rewrite of the last line to
+  `copy` into a `Hash` value would remove the conversion; the digest
+  methods would remain the SHA-256 leaf.
+* `borrow`, `ret`: `binaryFreeList` is a channel, and `Borrow` and `Return`
+  are non-blocking `select`s on it. Perennial's channel specifications are
+  stated for `HeapGS HasLC.hasLC`, while these proofs are generic in the
+  later-credit parameter, and a channel invariant would need `Return`'s
+  precondition to require a capacity of at least 8 bytes, which
+  `ReturnContract` does not state.
+
 Why it matters: the serialization helpers of the sighash code no longer rest
 on an assumed `bytes.Buffer`.
