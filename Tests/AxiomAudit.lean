@@ -841,5 +841,9 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms LeanScript.Machine.Examples.counter_lineage
 #assert_axioms LeanScript.Layertree.exit1Script_depth2
 #assert_axioms LeanScript.Layertree.exit1Script_depth4
+#assert_axioms LeanScript.Layertree.Node.parent_sum
+#assert_axioms LeanScript.Layertree.exit_conservation
+#assert_axioms LeanScript.Layertree.total2_remove_le
+#assert_axioms LeanScript.Layertree.reachable_total
 
 end Tests.AxiomAudit

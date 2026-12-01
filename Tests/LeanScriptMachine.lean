@@ -1,6 +1,7 @@
 import LeanScript
 import Tests.Taproot
 import BtcLean.Transaction.Txid
+import Tests.ExtInterpreter.Vectors
 
 /-!
   # Layer (c) state machines, through the extended transaction rule
@@ -116,5 +117,43 @@ def tx2 : Option (Tx × Coin) := do
     let out ← stateOut (2, 100000)
     let (tx, coin) ← step (0, 100000) ⟨0, 0⟩ [41] out
     pure (xTxCheck Flags.all ExtOpcodes.none [coin] tx)) == some true
+
+/-! ## layertree's `EXIT_1` -/
+
+open _root_.LeanScript.Layertree in
+/-- Lowercase hex of bytes. -/
+def toHex (b : List UInt8) : String :=
+  let d (n : Nat) : Char := if n < 10 then Char.ofNat (48 + n) else Char.ofNat (87 + n)
+  String.ofList (b.flatMap fun x => [d (x.toNat / 16), d (x.toNat % 16)])
+
+open _root_.LeanScript.Layertree
+
+-- The tag prefixes are BIP340's `sha256(tag) ‖ sha256(tag)`.
+#guard leafPrefix == Sha256.sha256 "LayerTree/leaf".toUTF8.toList ++
+  Sha256.sha256 "LayerTree/leaf".toUTF8.toList
+#guard nodePrefix == Sha256.sha256 "LayerTree/node".toUTF8.toList ++
+  Sha256.sha256 "LayerTree/node".toUTF8.toList
+-- The model's empty subtrees are the script constants.
+#guard (Node.emptyAt 2).hash == emptyHash2
+#guard (Node.emptyAt 4).hash == emptyHash4
+-- The generator's depth-4 script is the one in layertree's transaction dump.
+#guard exit1Script 4 emptyHash4 == Tests.ExtInterpreter.XCase.bytes
+  Tests.ExtInterpreter.exit1Owner.script
+-- The dumped depth-4 EXIT_1 spends (owner, evict, terminal, mutated path) get the same
+-- verdicts with the generator's bytes.
+#guard [Tests.ExtInterpreter.exit1Owner, Tests.ExtInterpreter.exit1Evict,
+    Tests.ExtInterpreter.exit1Terminal, Tests.ExtInterpreter.exit1OwnerMutated].all fun c =>
+  ({ c with script := toHex (exit1Script 4 emptyHash4) }).verdict == c.expect &&
+    ({ c with script := toHex (exit1Script 4 emptyHash4) }).verdict == c.verdict
+-- A depth-2 tree: the model's root, value and an exit's conservation, computed.
+/-- A sample leaf. -/
+def leafA : Leaf := ⟨5000, key 1, key 2, key 3, 800000, 0, 0⟩
+/-- Another sample leaf. -/
+def leafB : Leaf := ⟨7000, key 4, key 5, key 3, 800000, 1, 0⟩
+/-- A depth-2 tree with two leaves. -/
+def tree : Tree2 := fun q => if q = 0 then some leafA else if q = 2 then some leafB else none
+#guard total2 tree == 12000
+#guard total2 (remove tree 0) == 7000
+#guard (root2 (remove (remove tree 0) 2)).hash == emptyHash2
 
 end Tests.LeanScriptMachine

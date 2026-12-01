@@ -49,6 +49,9 @@ import LeanScript.Abs.AStep
 import LeanScript.Machine.Examples.CounterLeaf
 import LeanScript.Machine.Examples.Counter
 import LeanScript.Machine.Layertree.Script
+import LeanScript.Machine.Layertree.Leaf
+import LeanScript.Machine.Layertree.Node
+import LeanScript.Machine.Layertree.Exit
 import LeanScript.Examples.Vault
 import LeanScript.Examples.Multisig
 import LeanScript.Examples.Htlc
