@@ -49,6 +49,10 @@ private def transactionCoverageArgs : Array String :=
 
 @[default_target] lean_lib BtcLean where
   moreLeancArgs := transactionCoverageArgs
+/-- LeanScript: a language for Bitcoin spending conditions whose compilation
+to Script is proved against `BtcLean`'s interpreter. A separate library so
+downstream projects can depend on it alone (`import LeanScript`). -/
+@[default_target] lean_lib LeanScript
 @[default_target] lean_lib ModuleAudit
 @[default_target] lean_lib Tests
 @[default_target] lean_lib Kernel where
