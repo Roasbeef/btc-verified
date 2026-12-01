@@ -17,3 +17,4 @@ import Tests.ScriptInterpreter
 import Tests.ScriptSpend
 import Tests.ScriptPolicy
 import Tests.SigOps
+import Tests.LeanScript
