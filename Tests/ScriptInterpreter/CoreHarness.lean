@@ -11,10 +11,13 @@ import Tests.ScriptInterpreter.CoreVectors
   `SigVersion.base`, and require a non-empty final stack whose top is true.
   The signature checker rejects everything.
 
-  An entry is selected when every one of its flags is
+  This harness runs the consensus interpreter `eval` only; every row also
+  runs, under its full flag set, through the spend rule in
+  `Tests/ScriptSpend`. An entry is selected here when every one of its
+  flags is
 
-  * modelled (`P2SH`, `DERSIG`, `NULLDUMMY`, `CHECKLOCKTIMEVERIFY`,
-    `CHECKSEQUENCEVERIFY`, `WITNESS`, `TAPROOT`), or
+  * a consensus flag `eval` takes (`P2SH`, `DERSIG`, `NULLDUMMY`,
+    `CHECKLOCKTIMEVERIFY`, `CHECKSEQUENCEVERIFY`, `WITNESS`, `TAPROOT`), or
   * unobservable on the selected entries: `STRICTENC`, `LOW_S` and
     `NULLFAIL` only act inside signature opcodes (`interpreter.cpp:200-226,
     340, 1185`), and `MINIMALIF` only in witness v0 (`:620-626`);

@@ -164,7 +164,7 @@ flowchart BT
 
 | Rung | Status |
 | --- | --- |
-| 1. Independent Lean rule | Complete as a specification. Agrees with Bitcoin Core v28.0 data: every runnable row of `script_tests.json`, `tx_valid.json`, the script-decided rows of `tx_invalid.json`, and all of `script_assets_test.json`. |
+| 1. Independent Lean rule | Complete as a specification, for every one of Core's 21 script verification flags, consensus and policy. Agrees with Bitcoin Core v28.0 data: all 1,207 rows of `script_tests.json` (verdict and error name), all of `tx_valid.json` with Core's maximal-flags check, every script-decided row of `tx_invalid.json` with its minimal-flags check, and all of `script_assets_test.json`. With the policy flags off it is the consensus rule, and every flag only adds failures; both are proved. |
 | 2. Go source of the btcd fork | The top-level statement is proved under stated assumptions. For legacy, P2SH, native and nested P2WPKH and P2WSH, Taproot key and script path, and witness versions without rules: `NewEngine` returns an error and the rule fails the spend, or `Execute` returns `nil` exactly when the rule accepts it. |
 | 3. RISC-V binary framework | Designed, not started. |
 | 4. btcd RISC-V binary | Finality and a set of Script leaves are checked on the unchanged v0.26.0 ELF. Nothing on the fork yet. |
@@ -261,8 +261,8 @@ statement of what stands.
   of token boundaries, Boolean and signed-number stack values, executed code
   separator positions and when a Tapscript success opcode ends validation, plus
   an independent spend rule, with signature hashes, interpreter and spend
-  modes, that agrees with Bitcoin Core's script, transaction and Taproot test
-  vectors.
+  modes, under every consensus and policy flag, that agrees with Bitcoin
+  Core's script, transaction and Taproot test vectors.
 - [`Chainstate/`](BtcLean/Chainstate/README.md): The set of spendable
   coins and the single action every transaction performs on it, with the
   accounting identity the supply-limit theorem will be built on.

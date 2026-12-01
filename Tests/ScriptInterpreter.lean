@@ -13,9 +13,11 @@ import Tests.ScriptInterpreter.CoreHarness
      `195d1ae4c1701ffa4e4b0ac14ba2b451da0e73fb22292656cd0f2196a78010db`) on the
      plain legacy path; see `Tests/ScriptInterpreter/CoreHarness.lean` for the
      selection rule. Of the 1,207 tests, 107 carry a witness and 1,100 are
-     embedded; 767 are selected (133 need an unmodelled policy flag, 173
-     contain a signature opcode, 26 are P2SH spends, 1 is a witness
-     program). All 767 verdicts and all 767 error names agree with Core.
+     embedded; 767 are selected (133 need a policy flag, which `eval` does
+     not take, 173 contain a signature opcode, 26 are P2SH spends, 1 is a
+     witness program). All 767 verdicts and all 767 error names agree with
+     Core. All 1,207 tests run under their full flags in
+     `Tests/ScriptSpend.lean`.
 
   Stacks are written top element first.
 -/

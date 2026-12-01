@@ -323,6 +323,15 @@ Not proved:
   not model. With the bit on, the top-level statement is accept-only
   (`Exec.Minimal.newEngine_execute_any`), and nothing characterises the
   spends btcd rejects beyond the rule's rejections.
+  The Lean rule now models every policy flag as well
+  ([`BtcLean/Script/`](../../BtcLean/Script/README.md#every-script-verification-flag)):
+  `verifyScriptWith` takes the policy bits, equals `verifyScript` with them
+  off (`verifyScriptWith_none`), and every bit only adds failures
+  (`verifyScriptWith_mono`). The one-directional MINIMALDATA and other
+  flag theorems here can therefore later be strengthened to exact
+  statements against `verifyScriptWith` under the full flag word; the
+  proofs in this directory are unchanged and still state agreement with
+  the consensus rule.
 * **Unresolved previous outputs in the exact statement.** The accept-only
   statement (`Exec.Minimal.newEngine_execute_any`) holds without the
   resolution assumption; the exact `newEngine_execute_any` keeps it, so that

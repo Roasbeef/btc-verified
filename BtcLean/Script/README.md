@@ -179,8 +179,8 @@ any script runs.
 `eval` runs one script against a stack and returns the final stack or an
 error, one token at a time, with termination from `Token.read_progress`
 rather than a step budget. It is written from Bitcoin Core's `EvalScript`
-with every policy-only flag off, and it takes signature checking as a
-parameter: a `SignatureChecker` answers the ECDSA, Schnorr, lock-time and
+under the consensus flags (`evalWith` adds the policy flags; see below),
+and it takes signature checking as a parameter: a `SignatureChecker` answers the ECDSA, Schnorr, lock-time and
 sequence questions, so the signature hashes and curve checks plug in from
 outside. Stacks are lists with the top element first.
 
@@ -200,14 +200,26 @@ Checked claims:
   `OP_0 OP_IF … OP_ENDIF` skips its body.
 - `Interpreter.eval_congr_checker`: two checkers that answer every question
   alike give the same result.
+- `Interpreter.matchSignatures_eq_ok_true_iff`: when no signature encoding
+  check aborts it, the `OP_CHECKMULTISIG` walk succeeds exactly when the
+  signatures verify, one for one and in order, under some subsequence of
+  the keys; `Interpreter.matchSignatures_isOk`: it then never fails.
+- `ConditionStack.ofList_cons`, `ConditionStack.popBack_ofList_cons`,
+  `ConditionStack.toggleTop_ofList_cons`, `ConditionStack.allTrue_ofList`
+  and `ConditionStack.isEmpty_ofList`: Core's compact `ConditionStack` (size
+  and first false position) encodes the interpreter's list of open branches
+  exactly, operation by operation.
+- `Interpreter.step_pos`, `Interpreter.run_pos`,
+  `evalState_opcodePosition_le` and `toNat_ofNat_opcodePosition`: each step
+  advances the opcode position by one and consumes at least one byte, so
+  the position never exceeds the script length and its 32-bit form does
+  not wrap for a script shorter than `2 ^ 32` bytes.
 
 Of the 1,207 tests in Bitcoin Core's `script_tests.json`, 767 need only this
 layer: no witness, no P2SH, no signature opcode and no policy flag. All 767
 agree on both the verdict and Core's error name. The remaining entries wait
-on the spend modes and a real signature checker. The multisignature walk and
-the interpreter's own `findAndDelete` are exercised by hand-written cases
-only, and the list-of-Booleans condition stack is argued, not proved, equal
-to Core's compact form.
+on the spend modes and a real signature checker; all 1,207 run through the
+spend rule below.
 
 Why it matters: this is the function a spend verdict is built from, and the
 one the btcd engine proof will be stated against.
@@ -219,7 +231,8 @@ one the btcd engine proof will be stated against.
 transaction spends, an input index and the transaction, it decides whether
 that input satisfies the script of the output it spends. It instantiates the
 `ScriptCheck` parameter the transaction rules take. `verifyScript` is Bitcoin
-Core's `VerifyScript` under the consensus flags: the legacy rule, P2SH,
+Core's `VerifyScript` under the consensus flags (`verifyScriptWith` and
+`scriptCheckWith` add the policy flags; see below): the legacy rule, P2SH,
 native and P2SH-wrapped SegWit v0, Taproot key and script paths with the
 Tapscript success scan, and the upgrade paths for unknown witness versions
 and leaf versions. `SpendContext.signatureChecker` connects the interpreter
@@ -248,19 +261,95 @@ Checked claims:
   deletion and the BIP66 check equal the signature-hash and DER definitions
   on every input.
 
-Agreement with Bitcoin Core v28.0 test data: 750 of 750 runnable rows of
+Agreement with Bitcoin Core v28.0 test data, every flag modelled (see the
+next section for the flag-by-flag account): all 1,207 rows of
 `script_tests.json` on both verdict and error name, all 120 rows of
-`tx_valid.json`, all 70 script-decided rows of `tx_invalid.json`, and 4,136
-of 4,136 checks over all 2,244 entries of `script_assets_test.json`, which
-cover Taproot script paths, annexes and Tapscript signatures. The build
-keeps a 22-entry asset sample; the full asset run takes about an hour and a
-half and is started by hand, as the test file describes. The 457
-`script_tests.json` rows that expect failure only because of a policy flag
-are not judged, since the rule models consensus flags only.
+`tx_valid.json` with Core's check that their flags are maximal, all 84
+script-decided rows of `tx_invalid.json` with Core's check that their flags
+are minimal (190 neighbouring flag sets in all), and 4,136 of 4,136 checks
+over all 2,244 entries of `script_assets_test.json`, which cover Taproot
+script paths, annexes and Tapscript signatures. The 9 `BADTX` rows of
+`tx_invalid.json` fail `CheckTransaction`, a non-script rule, and are out of
+scope. The asset checks run each entry at the two extreme flag combinations
+of Core's rule; `verifyScript_mono` makes those decide the rule over all 64
+consensus flag combinations, since every entry's own flags have WITNESS
+imply P2SH (checked). The build keeps a 22-entry asset sample; the full
+asset run takes about an hour and a half and is started by hand, as the test
+file describes; its last run predates the policy layer, which leaves the
+consensus rule it checks unchanged (`verifyScriptWith_none`).
 
 Why it matters: this is the independent rule. A proof about an
 implementation's script engine is a proof that it returns this verdict.
 [Spend modes](Spend/) · [Vectors and full run](../../Tests/ScriptSpend/) · [Bitcoin Core v28.0 `VerifyScript`](https://github.com/bitcoin/bitcoin/blob/v28.0/src/script/interpreter.cpp#L1967)
+
+## Every script verification flag
+
+Bitcoin Core v28.0 defines 21 script verification flags. Seven are soft
+forks and so consensus (`P2SH`, `DERSIG`, `NULLDUMMY`,
+`CHECKLOCKTIMEVERIFY`, `CHECKSEQUENCEVERIFY`, `WITNESS`, `TAPROOT`); fourteen
+are relay policy. `VerifyFlag` names each with Core's bit and test-data
+name, `VerifyFlags` is the whole flag word (`ofWord`/`toWord` decode and
+encode Core's bits), and `PolicyFlags` holds the policy flags.
+`evalWith`, `verifyScriptWith` and `scriptCheckWith` take the policy flags
+as well as the consensus flags; the consensus definitions are unchanged.
+
+Each policy flag, its Core error, and the `interpreter.cpp` lines it
+follows (all v28.0):
+
+| Flag | Rule | Core lines |
+| --- | --- | --- |
+| `STRICTENC` | DER signature with a defined hash type (`SIG_DER`, `SIG_HASHTYPE`); key 33 bytes `02`/`03` or 65 bytes `04` (`PUBKEYTYPE`) | 188-226 |
+| `LOW_S` | DER signature with `S ≤ n/2` (`SIG_DER`, `SIG_HIGH_S`) | 172-186, 200-215 |
+| `SIGPUSHONLY` | any scriptSig is push-only (`SIG_PUSHONLY`) | 1968-1970 |
+| `MINIMALDATA` | executed pushes minimal (`MINIMALDATA`); numeric operands minimal (`UNKNOWN_ERROR`) | 431, 477-480, `CScriptNum` reads |
+| `DISCOURAGE_UPGRADABLE_NOPS` | executed `OP_NOP1`, `OP_NOP4..10` fail | 594-600 |
+| `CLEANSTACK` | exactly one final stack element after the P2SH step (`CLEANSTACK`) | 2056-2064 |
+| `DISCOURAGE_UPGRADABLE_WITNESS_PROGRAM` | unknown witness program fails, pay-to-anchor excepted | 1946-1953 |
+| `MINIMALIF` | witness v0 `OP_IF` argument empty or `0x01` (`MINIMALIF`) | 620-626 |
+| `NULLFAIL` | failed check needs empty signature(s) (`NULLFAIL`) | 340-341, 1182-1190 |
+| `WITNESS_PUBKEYTYPE` | witness v0 keys compressed (`WITNESS_PUBKEYTYPE`) | 222-224 |
+| `CONST_SCRIPTCODE` | legacy `OP_CODESEPARATOR` fails, even unexecuted (`OP_CODESEPARATOR`); a signature push found in the script code fails (`SIG_FINDANDDELETE`) | 326-330, 473-475, 1141-1148 |
+| `DISCOURAGE_UPGRADABLE_TAPROOT_VERSION` | unknown leaf version fails | 1941-1943 |
+| `DISCOURAGE_OP_SUCCESS` | `OP_SUCCESSx` fails | 1802-1806 |
+| `DISCOURAGE_UPGRADABLE_PUBKEYTYPE` | tapscript key neither empty nor 32 bytes fails | 372-381 |
+
+Checked claims:
+
+- `evalWith_none`, `verifyScriptWith_none` and `scriptCheckWith_none`: with
+  every policy flag off, each policy-aware definition is the consensus one,
+  on every input.
+- `evalWith_mono`: a script that succeeds under a flag set succeeds, with
+  the same final stack, under every smaller flag set (the policy flags and
+  the four consensus flags the interpreter reads).
+- `verifyScriptWith_mono` and `scriptCheckWith_mono`: a spend that verifies
+  under a flag set verifies under every smaller one with the same consensus
+  flags or satisfying Core's flag assertions (WITNESS needs P2SH, CLEANSTACK
+  needs P2SH and WITNESS). Without the assertion it is false, which is why
+  Core asserts it.
+- `verifyScriptWith_of_insert`: turning one policy flag on can only turn an
+  accept into a reject; `verifyScript_of_verifyScriptWith`: whatever passes
+  under policy passes under consensus.
+- `verifyScript_mono` and `scriptCheck_mono`: the consensus rule is monotone
+  in the consensus flags wherever WITNESS implies P2SH.
+- `VerifyFlags.ofWord_toWord` and `VerifyFlags.toWord_ofWord`: the flag word
+  decoder and encoder are inverse on Core's 21 bits.
+- `checkMinimalPush_pushEncoding`: the push `CScript() << data` emits is
+  minimal for data that is not a small number.
+
+Every flag also has hand-written cases that fail with Core's error under
+the flag and pass without it.
+
+Why it matters: relay policy is where nodes diverge first. An exact policy
+rule lets the Go-side theorems, which today assume the policy bits clear or
+prove accept-only statements, be strengthened to exact statements under any
+flag word.
+[Flags](Interpreter/VerifyFlags.lean) · [Interpreter rules](Interpreter/PolicyStep.lean) · [Spend rules](Spend/PolicyVerifyScript.lean) · [Proofs](Spend/SoftFork.lean) · [Vectors](../../Tests/ScriptSpend.lean) · [Cases](../../Tests/ScriptPolicy.lean) · [Bitcoin Core v28.0 flags](https://github.com/bitcoin/bitcoin/blob/v28.0/src/script/interpreter.h#L45-L149)
+
+What remains (issue #8): `eval_congr_checker` needs agreement on every
+query rather than those asked; `toNat_ofNat_opcodePosition` bounds the
+opcode position by the script length (so it cannot wrap for any script
+shorter than `2 ^ 32` bytes) but no theorem yet ties the Taproot input index
+to the transaction size limit.
 
 ## Tapscript success opcodes
 

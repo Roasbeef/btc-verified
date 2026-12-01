@@ -16,7 +16,7 @@ import BtcLean.Script.Spend.VerifyScript
     (`:2056-2064`, `CLEANSTACK`). The stack is the one the scriptPubKey left,
     or the one the redeem script left after a P2SH spend; a spent witness
     program counts as one element (Core resizes the stack to one,
-    `:2002-2004, 2045-2047`).
+    `:2003, 2048`).
 
   Core asserts that CLEANSTACK comes with P2SH and WITNESS
   (`:2059-2060`); `verifyScriptWith` is total and follows Core's code on
