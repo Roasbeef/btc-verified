@@ -2530,6 +2530,15 @@ noncomputable def newTaprootSigVerifier [GooseExts] [GoGlobalContext] : GoString
 noncomputable def newBaseTapscriptSigVerifier [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/btcsuite/btcd/txscript/v2.newBaseTapscriptSigVerifier"
 
+noncomputable def spendPathVarsInit [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/btcsuite/btcd/txscript/v2.spendPathVarsInit"
+
+noncomputable def spendPathSuccessInit [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/btcsuite/btcd/txscript/v2.spendPathSuccessInit"
+
+noncomputable def spendPathOpcodeInit [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/btcsuite/btcd/txscript/v2.spendPathOpcodeInit"
+
 noncomputable def asBool [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/btcsuite/btcd/txscript/v2.asBool"
 

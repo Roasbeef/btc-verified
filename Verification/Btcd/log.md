@@ -1123,3 +1123,30 @@ address instead; `SighashResidual.contracts` uses the proofs.
 **Not proved.** `binary.Write` on the fast path was not attempted;
 `MsgTx.SerializeNoWitness`, the free list and the SHA-256 digest object stay
 contracts. `lake build GoProof` passes (3,121 jobs).
+
+## 2026-12-01 — The spend path's package initialisation
+
+**Snapshot.** `generate_txscript.py` writes, into its translated copy of the
+module (not the fork), Go functions holding the initialiser expressions of
+the package variables the spend path reads, copied verbatim:
+`spendPathVarsInit` (txscript: the half order, the four `errors.New` errors,
+the three `chainhash` tags; scriptcrypto: the group and half orders, the
+two tweak errors), `spendPathSuccessInit` (the OP_SUCCESS table) and
+`spendPathOpcodeInit` (the opcode table and `opcodeArrayRef`). It also emits
+`TxscriptGoose/Alloc.lean`, the allocation steps of those variables copied
+from each package's Goose `initialize'`. The fork is unchanged (`9c971df`).
+
+**Proved.** `Init/SpendPath.lean`: `wpSpendPathInit`, the composed
+allocation and store functions establish `SpendPathGlobals`, from which
+`ownSigGlobals`, `ownTapGlobals`, the non-nil and shape facts of the errors
+and wire's `littleEndian` address follow. `ExecHyps` replaces
+`SigDepsResidual`'s package fields, `TapSigDeps`, the tweak errors and the
+wire address with one field `globals : ⊢ SpendPathGlobals GF state`, and
+builds the structures (`ExecHyps.sigDeps`, `deps`, `tapDeps`, `taproot`,
+`sighash`) from it.
+
+**Not proved.** The opcode table: `spendPathOpcodeInit` is translated, but
+stepping its 256-entry literal ran out of memory; `isOpcodeTable` stays in
+the precondition `Setup.ownWitnessGlobals`. The trusted step is that the Go
+runtime runs the package initialisers, whose relevant part is
+`spendPathInit`.

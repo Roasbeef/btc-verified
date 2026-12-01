@@ -11,7 +11,11 @@ Translated:
   files that the spend path calls or names;
 * every top-level declaration of `txscript/internal/scriptcrypto`, the
   cryptographic boundary;
-* the declarations of `wire/v2` and `chainhash/v2` that the spend path names.
+* the declarations of `wire/v2` and `chainhash/v2` that the spend path names;
+* the package initialisation the spend path needs: the functions of
+  INIT_FUNCS, which the generator writes into its copy of the module (not
+  the fork) from the variables' own initialiser expressions, and the
+  allocation steps of ALLOC_VARS, copied from Goose's `initialize'`.
 
 Goose emits one Lean file per package. The snapshot keeps its declarations
 verbatim, in Goose's order, and drops exactly those that cannot elaborate in
@@ -33,6 +37,7 @@ Layout (all under `Verification/Btcd/`):
 * `TxscriptGoose/<GoFile>.lean`: the function bodies of one Go file;
 * `TxscriptGoose/Types.lean`: the Lean structures and per-type assumptions
   (which name the bodies through `MethodUnfold`);
+* `TxscriptGoose/Alloc.lean`: per package, `spendPathAlloc`;
 * `TxscriptGoose.lean`: the umbrella;
 * `TxscriptGooseProof.lean`: proofgen instances the proofs use (txscript's
   `Error`, scriptcrypto's `laxSignature`).
@@ -98,7 +103,7 @@ DEPENDENCIES = ["Hex", "Chainhash", "Wire", "Scriptcrypto"]
 # Perennial has no model of encoding/hex; the spend path's debug printers name these.
 HEX_DECLS = ["Dump", "EncodeToString"]
 BODY_MODULES = {f: "".join(w.capitalize() for w in f[:-3].split("_"))
-                for f in SPEND_PATH_FILES + list(SPEND_PATH_DECLS)}
+                for f in SPEND_PATH_FILES + list(SPEND_PATH_DECLS) + ["spendpath_init.go"]}
 
 # Paragraphs retained from Goose's proofgen output: the points-to and typed-value
 # instances for the structs the proofs allocate.
@@ -180,6 +185,105 @@ func main() {
 	sort.Strings(names)
 	out, _ := json.Marshal(names)
 	fmt.Println(string(out))
+}
+'''
+
+# The package variables the spend path reads, by package, function and file,
+# whose initialiser expressions the generator copies, verbatim, into
+# functions of the translated copy of the module (in a file it adds there,
+# never to the fork). Goose translates them like any other function, without
+# the calls into the initialisers of imported packages that make each
+# package's own `initialize'` untranslatable here. `opcodeArrayRef` is set by
+# `tokenizer.go`'s `init`, whose body is checked to be exactly that
+# assignment. The `chainhash` tags are exported, so txscript's
+# `spendPathVarsInit` assigns them, from `chainhash/v2`'s own initialiser
+# expressions. The two 256-entry tables get functions of their own.
+INIT_FUNCS = {
+    TXSCRIPT: {
+        "spendPathVarsInit": {
+            "engine.go": ["halfOrder"], "sigvalidate.go": ["errECDSAParse"],
+            "sighash.go": ["errSigHashInputIndex", "errInvalidTaprootSigHashType",
+                           "errSigHashSingleNoOutput"]},
+        "spendPathSuccessInit": {"opcode.go": ["successOpcodes"]},
+        "spendPathOpcodeInit": {"opcode.go": ["opcodeArray"]}},
+    SCRIPTCRYPTO: {
+        "spendPathVarsInit": {
+            "internal/scriptcrypto/scriptcrypto.go": ["groupOrder", "ErrTapTweakOutOfRange",
+                                                     "ErrTapTweakInfinity"],
+            "internal/scriptcrypto/ecdsalax.go": ["halfOrder"]}},
+}
+CHAINHASH_INIT_VARS = {"hash.go": ["TagTapSighash", "TagTapLeaf", "TagTapBranch"]}
+# The allocations, copied from each package's Goose `initialize'`, of the
+# variables `spendPathVarsInit` writes and of wire's `littleEndian`, emitted as
+# one `spendPathAlloc` per package (`TxscriptGoose/Alloc.lean`).
+ALLOC_VARS = [("Wire", ["littleEndian"]),
+              ("Chainhash", ["TagTapSighash", "TagTapLeaf", "TagTapBranch"]),
+              ("Scriptcrypto", ["groupOrder", "halfOrder", "ErrTapTweakOutOfRange",
+                                "ErrTapTweakInfinity"]),
+              ("Txscript", ["opcodeArray", "opcodeArrayRef", "successOpcodes", "halfOrder",
+                            "errECDSAParse", "errSigHashInputIndex",
+                            "errInvalidTaprootSigHashType", "errSigHashSingleNoOutput"])]
+TOKENIZER_INIT = "func init() {\n\topcodeArrayRef = &opcodeArray\n}"
+
+INITEXPRS_GO = r'''package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"go/ast"
+	"go/format"
+	"go/parser"
+	"go/token"
+	"os"
+)
+
+// Usage: initexprs FILE NAME... prints {NAME: initialiser source} for the
+// package-level variables NAME of FILE, each declared alone with one value.
+func main() {
+	fs := token.NewFileSet()
+	f, err := parser.ParseFile(fs, os.Args[1], nil, parser.ParseComments)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	want := map[string]bool{}
+	for _, n := range os.Args[2:] {
+		want[n] = true
+	}
+	out := map[string]string{}
+	for _, d := range f.Decls {
+		g, ok := d.(*ast.GenDecl)
+		if !ok || g.Tok != token.VAR {
+			continue
+		}
+		for _, s := range g.Specs {
+			v := s.(*ast.ValueSpec)
+			for i, n := range v.Names {
+				if !want[n.Name] {
+					continue
+				}
+				if len(v.Names) != 1 || len(v.Values) != 1 || i != 0 {
+					fmt.Fprintln(os.Stderr, "not a single-value declaration:", n.Name)
+					os.Exit(1)
+				}
+				var b bytes.Buffer
+				if err := format.Node(&b, fs, v.Values[0]); err != nil {
+					fmt.Fprintln(os.Stderr, err)
+					os.Exit(1)
+				}
+				out[n.Name] = b.String()
+			}
+		}
+	}
+	for n := range want {
+		if _, ok := out[n]; !ok {
+			fmt.Fprintln(os.Stderr, "no initialiser for", n)
+			os.Exit(1)
+		}
+	}
+	j, _ := json.Marshal(out)
+	fmt.Println(string(j))
 }
 '''
 
@@ -266,6 +370,11 @@ def main():
             run(["go", "build", "-o", str(tool), path], repo,
                 dict(env, GOWORK=str(repo / "go.work")))
         env["GOWORK"] = "off"
+        (work / "initexprs-src").mkdir()
+        (work / "initexprs-src/main.go").write_text(INITEXPRS_GO)
+        (work / "initexprs-src/go.mod").write_text("module initexprs\n\ngo 1.24\n")
+        initexprs = work / "initexprs"
+        run(["go", "build", "-o", str(initexprs), "."], work / "initexprs-src", env)
         (work / "declnames-src").mkdir()
         (work / "declnames-src/main.go").write_text(DECLNAMES_GO)
         (work / "declnames-src/go.mod").write_text("module declnames\n\ngo 1.24\n")
@@ -283,6 +392,9 @@ def main():
                 raise SystemExit(f"{path} does not declare " + ", ".join(sorted(missing)))
             spend = sorted(set(spend) | set(names))
         crypto = json.loads(run([str(declnames), *SCRIPTCRYPTO_FILES], module, env))
+        write_init_functions(module, env, initexprs)
+        spend = sorted(set(spend) | set(INIT_FUNCS[TXSCRIPT]))
+        crypto = sorted(set(crypto) | set(INIT_FUNCS[SCRIPTCRYPTO]))
         config = work / "config"
         for package, names in [(TXSCRIPT, spend), (SCRIPTCRYPTO, crypto), (WIRE, WIRE_DECLS),
                                (CHAINHASH, CHAINHASH_DECLS), (HEX, HEX_DECLS)]:
@@ -310,6 +422,65 @@ def main():
     if stale:
         raise SystemExit("stale snapshot files: " + ", ".join(sorted(stale)))
     print(f"Matched the Goose snapshot of the btcd fork's txscript at {FORK}.")
+
+
+def write_init_functions(module, env, initexprs):
+    """Write the functions of INIT_FUNCS into the translated copies of
+    txscript and scriptcrypto: the initialiser expressions, copied verbatim
+    (see INIT_FUNCS)."""
+    def exprs(directory, path, names):
+        return json.loads(run([str(initexprs), path, *names], directory, env))
+    tokenizer = (module / "tokenizer.go").read_text()
+    if TOKENIZER_INIT not in tokenizer:
+        raise SystemExit("tokenizer.go's init is not the opcodeArrayRef assignment")
+    chainhash_dir = Path(run(["go", "list", "-m", "-f", "{{.Dir}}", CHAINHASH], module, env))
+    for package, funcs in INIT_FUNCS.items():
+        imports = ['"errors"']
+        text = []
+        for func, files in funcs.items():
+            stmts = []
+            for path, names in files.items():
+                values = exprs(module, path, names)
+                stmts += [f"\t{n} = {values[n]}" for n in names]
+            if func == "spendPathOpcodeInit":
+                stmts.append("\topcodeArrayRef = &opcodeArray")
+            if package == TXSCRIPT and func == "spendPathVarsInit":
+                for path, names in CHAINHASH_INIT_VARS.items():
+                    values = exprs(chainhash_dir, path, names)
+                    stmts += [f"\tchainhash.{n} = {values[n]}" for n in names]
+                imports.append('"github.com/btcsuite/btcd/chainhash/v2"')
+            text.append(f"// {func} stores the initial values of package variables the spend\n"
+                        "// path reads (generated by generate_txscript.py).\n"
+                        f"func {func}() {{\n" + "\n".join(stmts) + "\n}\n")
+        directory = module if package == TXSCRIPT else module / "internal/scriptcrypto"
+        name = "txscript" if package == TXSCRIPT else "scriptcrypto"
+        (directory / "spendpath_init.go").write_text(
+            f"package {name}\n\nimport (\n" + "".join(f"\t{i}\n" for i in imports) + ")\n\n"
+            + "\n".join(text))
+
+def alloc_module(sources, namespaces):
+    """`TxscriptGoose/Alloc.lean`: per package, `spendPathAlloc`, the
+    `go.GlobalAlloc` steps of ALLOC_VARS, copied from Goose's `initialize'`."""
+    out = [ALLOC_HEADER.format(fork=FORK)]
+    for name, names in ALLOC_VARS:
+        lines = []
+        for var in names:
+            found = [ln.strip() for ln in sources[name].splitlines()
+                     if f"(go.GlobalAlloc {var} " in ln]
+            if len(found) != 1:
+                raise SystemExit(f"{name}: no single allocation of {var}")
+            m = re.search(r"\(App \(Val \(go\.GlobalAlloc .*\)\) \(Val #\(\)\)\)", found[0])
+            if not m:
+                raise SystemExit(f"{name}: unexpected allocation line for {var}")
+            lines.append(m.group(0))
+        body = "".join(f"  (Seq {ln}\n" for ln in lines) + "  (Val #())" + ")" * len(lines)
+        out.append(f"namespace {namespaces[name]}\n\n"
+                   f"/-- The allocation of the package variables {', '.join(names)}, as\n"
+                   "Goose's `initialize'` performs it. -/\n"
+                   "noncomputable def spendPathAlloc [GooseExts] [GoGlobalContext] : val :=\n"
+                   f"  (LamV BAnon\n{body})\n\nend {namespaces[name]}\n")
+    out.append("end\nend Perennial\n")
+    return "\n".join(out)
 
 
 def lean_ns(package):
@@ -470,6 +641,7 @@ def snapshot(repo, sources, proof):
         results[f"TxscriptGoose/{mod}.lean"] = module_text(mod, ns, items, ["TxscriptGoose.Base"])
     results["TxscriptGoose/Types.lean"] = module_text(
         "Types", ns, types, [f"TxscriptGoose.{m}" for m in sorted(by_file)])
+    results["TxscriptGoose/Alloc.lean"] = alloc_module(sources, namespaces)
     results["TxscriptGoose.lean"] = UMBRELLA.format(fork=FORK)
     sections = [PROOF_HEADER] + [block(proof[TXSCRIPT], head) for head in PROOF_RETAINED]
     sections += ["end", "end " + ns, CRYPTO_PROOF_HEADER]
@@ -525,7 +697,7 @@ def pkg_id_block(items):
     return "namespace pkg_id\n" + "\n".join(ids) + "\nend pkg_id\n\n" if ids else ""
 
 
-UMBRELLA = """import TxscriptGoose.Types
+UMBRELLA = """import TxscriptGoose.Alloc
 
 /-!
   # Goose snapshot of the btcd fork's Script spend path
@@ -539,6 +711,28 @@ UMBRELLA = """import TxscriptGoose.Types
   hold the dependency packages, txscript's names and types, one module per
   Go file of function bodies, and the per-type assumptions.
 -/
+"""
+
+ALLOC_HEADER = """import TxscriptGoose.Types
+
+/-!
+  # The allocation of the spend path's package variables
+
+  Generated by generate_txscript.py from the btcd fork at commit
+  {fork}.
+  Each package's Goose `initialize'` first allocates every package
+  variable (`go.GlobalAlloc`), then runs the initialisers of the packages it
+  imports, then stores the variables' initial values. The snapshot drops the
+  `initialize'` functions (`Dropped.txt`). `spendPathAlloc` keeps, for each
+  package, the allocation steps of the variables the spend path reads,
+  verbatim; the `spendPath…Init` functions (txscript, scriptcrypto) hold their stores.
+-/
+
+set_option autoImplicit false
+set_option linter.all false
+
+namespace Perennial
+noncomputable section
 """
 
 PROOF_HEADER = """import TxscriptGoose

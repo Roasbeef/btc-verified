@@ -9,6 +9,7 @@ import TxscriptGoose.Script
 import TxscriptGoose.Scriptnum
 import TxscriptGoose.Sighash
 import TxscriptGoose.Sigvalidate
+import TxscriptGoose.SpendpathInit
 import TxscriptGoose.Stack
 import TxscriptGoose.Standard
 import TxscriptGoose.TaprootVerify

@@ -387,11 +387,12 @@ recorded program a passed hash cache or every previous output resolving
 through the fetcher, and the signed input's resolving, and `SpendKinds` (an
 input index below `2 ^ 63`, some input counting as version 0 for a version 0 program and as version 1
 for an unwrapped 32-byte version 1 program, a witness Go size below
-`2 ^ 30 - 50`). `ExecHyps` carries the cryptographic contracts and the
-parts of the sighash, signature and Taproot contracts that have no proof
-(`SighashResidual`, `SigDepsResidual`, the two tweak errors); it builds the
-full structures with the proved parts (`ExecHyps.sighash`, `ExecHyps.deps`,
-`ExecHyps.taproot`). The assumptions are listed in the
+`2 ^ 30 - 50`). `ExecHyps` carries the cryptographic contracts, the parts
+of the sighash and signature contracts that have no proof
+(`SighashResidual`, `removeSignature`, `calcSignatureHash`, the signature
+cache), and the package state as the postcondition of the proved package
+initialisation (`globals`, `Init/SpendPath.lean`); it builds the full
+structures from them (`ExecHyps.sighash`, `deps`, `tapDeps`, `taproot`). The assumptions are listed in the
 [proof guide](../../../README.md#the-go-source-statement).
 
 Not proved: termination (the triples are partial-correctness statements) and

@@ -114,10 +114,10 @@ Checked claims:
   two tweak errors.
 
 Not proved here: the values of the two tweak errors and their shape (two
-different pointers of one type), a fact of package initialisation. They are
-the only Taproot fields `ExecHyps` takes (`tweakError`, `infinityError`,
-`tweakErrorShape`); `ExecHyps.taproot` builds the structure with
-`ofSnapshotStd`.
+different pointers of one type), a fact of package initialisation, which
+`Init/SpendPath.lean` proves of the translated initialiser
+(`wpSpendPathInit`); `ExecHyps.taproot` builds the structure with
+`ofSnapshotStd` from that.
 
 Why it matters: every version 1 witness spend is checked either by the key
 path or by the script path. These triples show that the fork's script-path

@@ -1,4 +1,4 @@
-import TxscriptGoose.Types
+import TxscriptGoose.Alloc
 
 /-!
   # Goose snapshot of the btcd fork's Script spend path

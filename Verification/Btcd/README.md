@@ -235,29 +235,33 @@ a field of the structure `ExecHyps`
 * **Standard-library and package-state facts still assumed.** `ExecHyps`
   carries only the parts of the contract structures that have no proof, and
   builds the structures with the proved parts
-  (`ExecHyps.deps`, `ExecHyps.sighash`, `ExecHyps.taproot`):
+  (`ExecHyps.deps`, `ExecHyps.tapDeps`, `ExecHyps.sighash`,
+  `ExecHyps.taproot`):
   * `SighashResidual`: the SHA-256 digest object and `hash.Hash` methods,
     `encoding/binary.Write` for the fixed-size types the code passes,
-    `chainhash.DoubleHashRaw`, `MsgTx.SerializeNoWitness`, the free-list
-    `Borrow` and `Return`, and the address of wire's package variable
-    `littleEndian`. The `bytes.Buffer` methods, the three `standard.go`
+    `chainhash.DoubleHashRaw`, `MsgTx.SerializeNoWitness` and the free-list
+    `Borrow` and `Return`. The `bytes.Buffer` methods, the three `standard.go`
     template tests and the `wire/v2` workers `WriteTxOutBuf`,
     `writeOutPointBuf` and `WriteVarBytesBuf` are proved
     (`SighashResidual.contracts`).
-  * The two tweak errors of `scriptcrypto` and their shape. `bytes.Compare`,
-    the control-block constants and the leaf-version byte are proved
-    (`TaprootVerifyContracts.ofSnapshotStd`).
-  * `SigDepsResidual`: `removeSignature` and `calcSignatureHash` stated as
-    contracts, the signature cache's method (`SigCacheMethodContract`), and
-    the values of `errECDSAParse` (an `errors.New` value),
-    `binary.LittleEndian` and `errSigHashInputIndex`. `errors.As` on a
-    script `Error` and on `errECDSAParse`, and `checkSignature`, are proved
+  * The residual signature contracts: `removeSignature` and
+    `calcSignatureHash` stated as contracts, and the signature cache's
+    method (`SigCacheMethodContract`). `errors.As` on a script `Error` and
+    on `errECDSAParse`, and `checkSignature`, are proved
     (`SigDepsResidual.deps`).
-  * `TapSigDeps`: the values of the Taproot sighash's package variables.
-  * Package initialisation: the opcode and OP_SUCCESS tables, the tag
-    strings, the tweak errors and the signature and Taproot globals
-    (`Setup.ownWitnessGlobals`). The snapshot holds no package initialiser
-    for these packages, so there is no program to prove them against.
+  * Package initialisation, as one field `ExecHyps.globals`: the package
+    variables the spend path reads hold what the translated `spendPathInit`
+    leaves in them (`Init/SpendPath.lean`, `wpSpendPathInit`: the order
+    constants, the OP_SUCCESS table, the BIP341 tags, the six `errors.New`
+    errors, `binary.LittleEndian` and wire's `littleEndian`). From it
+    `ExecHyps` derives the signature and Taproot globals, the non-nil and
+    shape facts of the errors and the address of wire's `littleEndian`.
+    What stays trusted is that the Go runtime runs the package initialisers
+    and that their relevant part is `spendPathInit`, whose stores are the
+    variables' own initialiser expressions, copied by the generator. The
+    opcode table (`isOpcodeTable`, inside the precondition
+    `Setup.ownWitnessGlobals`) is not covered: its store is translated but
+    not proved.
 * **Caller facts.** The represented transaction and the script bytes; an index
   that is not negative and names input `inp`; one spent output per input; a
   non-nil previous-output fetcher meeting `FetcherSpec` and agreeing with the

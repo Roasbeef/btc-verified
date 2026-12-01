@@ -12,6 +12,8 @@ assumptions of the top-level theorem, and why.
 | `LittleEndian.lean` | The read-only points-to of `binary.LittleEndian` from its address being non-null; the tokenizer's two width specifications from that fact. |
 | `SigDeps.lean` | The two width specifications from a `SigDeps` value. |
 | `SigDepsResidual.lean` | `SigDepsResidual`: the fields of `SigDeps` with no proof; `SigDeps` built from them with `errors.As` and `checkSignature` proved. |
+| `SpendPathState.lean` | `SpendPathState`: the pointers and slices the package initialisation allocates. |
+| `SpendPath.lean` | `spendPathInit`, the spend path's package initialisation, and its triple `wpSpendPathInit`; what its postcondition `SpendPathGlobals` gives. |
 | `Audit.lean` | Axiom audit (`lake build Txscript.Init.Audit`). |
 
 The proofs of the specifications themselves are in
@@ -65,18 +67,19 @@ Checked claims:
 
 ## What stays assumed, and why
 
-* **Package initialisation.** The snapshot holds no package initialiser for
-  txscript, scriptcrypto, wire or chainhash. Goose's `initialize'`
-  declarations of those packages are listed in
-  [`TxscriptGoose/Dropped.txt`](../../TxscriptGoose/Dropped.txt), because each
-  calls the initialiser of a package with no Lean model here (`bufio`,
-  `encoding/base32`, `encoding/json`, `btcec/v2/ecdsa`). The facts the Script
-  proofs take about package state (`isOpcodeTable`, `isSuccessTable`,
-  `ownSigGlobals`, `ownTapGlobals`, `ownParseGlobals`, `ownWitnessGlobals`,
-  and the values of the error variables) are therefore hypotheses with no
-  program to prove them against. The theorem takes them through
-  `SigDepsResidual.globals`, `TapSigDeps.globals` and
-  `Setup.ownWitnessGlobals` ([findings 13](../../findings.md)).
+* **The opcode table.** `isOpcodeTable` (the 256-entry `opcodeArray` and
+  `opcodeArrayRef`) stays a hypothesis of the top-level theorem. The
+  generator translates its store (`spendPathOpcodeInit`), but stepping the
+  translated 256-entry literal exceeds the memory the shared build machine
+  allows; see below.
+* **That Go runs the package initialisers.** The package state the
+  top-level theorem assumes (`ExecHyps.globals`) is exactly the
+  postcondition of the proved `spendPathInit` (below). What is trusted is
+  that the Go runtime runs each package's initialiser before the spend path
+  is called, and that the relevant part of that initialiser is
+  `spendPathInit`: Goose's allocation steps, copied by the generator, and the
+  variables' own initialiser expressions, copied verbatim into the
+  translated functions.
 * **`removeSignature` and `calcSignatureHash`.** Their triples are proved
   (`wpRemoveSignatureRO`, `wpCalcSignatureHashRO`), but under a signature
   length bound, a script code that tokenizes with fewer than `2 ^ 31` bytes
@@ -92,27 +95,61 @@ Not proved here: any of the items above. They are the standing
 hypotheses of
 [issue #10](https://github.com/Roasbeef/btclean/issues/10).
 
-## Package initialisation: routes per variable
+## Package initialisation: `spendPathInit`
 
-The variables the spend path reads, how each is initialised in Go, and the
-cheapest route to a proof. None is taken yet.
+Goose emits one `initialize'` per package: it allocates every package
+variable (`go.GlobalAlloc`), runs the initialisers of the imported packages,
+then stores the variables' initial values. The snapshot drops those
+functions, because txscript, scriptcrypto, wire and chainhash import
+packages with no Lean model here (`bufio`, `encoding/base32`,
+`encoding/json`, `btcec/v2/ecdsa`). `generate_txscript.py` therefore keeps
+the parts the spend path needs, without a fork change:
 
-| Variable | Go initialiser | Cheapest route |
+* `TxscriptGoose/Alloc.lean`: per package, `spendPathAlloc`, the
+  allocation steps of the variables below, copied from Goose's
+  `initialize'`.
+* `spendPathVarsInit` (txscript, scriptcrypto), `spendPathSuccessInit` and
+  `spendPathOpcodeInit` (txscript): Go functions the generator writes into
+  its translated copy of the module (never into the fork) with the
+  variables' initialiser expressions copied verbatim from the source, and
+  `opcodeArrayRef = &opcodeArray` from `tokenizer.go`'s `init`, which the
+  generator checks is exactly that assignment. Goose translates them like
+  any other function.
+
+`spendPathInit` (`SpendPath.lean`) is the allocation of `binary.LittleEndian`
+(Perennial's `encoding/binary` initialiser, that one step), the four
+`spendPathAlloc`s and the three proved store functions. `wpSpendPathInit`:
+from nothing, it returns with `SpendPathGlobals`, read-only, which gives
+`ownSigGlobals`, `ownTapGlobals`, `isSuccessTable`, the BIP341 tags, the
+group and half orders, the six `errors.New` errors with the two tweak
+errors at different pointers, and the address of wire's `littleEndian`.
+
+| Variable | Go initialiser | Status |
 | --- | --- | --- |
-| `opcodeArray`, `opcodeArrayRef` (`isOpcodeTable`) | a 256-entry composite literal of `opcode{value, name, length}`; `init()` in `tokenizer.go` stores `&opcodeArray` | translate the two stores as an init function and prove the typed points-to of the literal; mechanical but long (256 entries) |
-| `successOpcodes` (`isSuccessTable`) | a `[256]bool` literal read only by `script.go` | a fork change to a `switch` function, proved against `isOpSuccess` as the dispatch was; or the store, as above |
-| `halfOrder` (txscript), `groupOrder`, `halfOrder` (scriptcrypto) | `[32]byte` literals | the stores, as an init function; small |
-| `errECDSAParse`, `errSigHashInputIndex`, `errInvalidTaprootSigHashType`, `errSigHashSingleNoOutput`, `ErrTapTweakOutOfRange`, `ErrTapTweakInfinity` | `errors.New(...)` | the `errors.New` calls (Perennial's translation of `errors`), giving fresh `*errorString` pointers: the non-nil facts, the `errors.New` shape of `errECDSAParse` and the two different tweak-error pointers |
-| `chainhash.TagTapLeaf`, `TagTapBranch`, `TagTapSighash` | `[]byte("...")` | the string-to-bytes conversions; small |
-| `binary.LittleEndian` | a `struct{}` value | proved from the variable's address being non-null (`littleEndian_global`) |
+| `opcodeArray`, `opcodeArrayRef` (`isOpcodeTable`) | 256-entry `[256]opcode` literal; `init()` stores `&opcodeArray` | translated (`spendPathOpcodeInit`), not proved: the proof runs out of memory |
+| `successOpcodes` (`isSuccessTable`) | `[256]bool` literal | proved (`wpTxscriptSuccessInit`) |
+| `halfOrder` (txscript), `groupOrder`, `halfOrder` (scriptcrypto) | `[32]byte` literals | proved (`wpTxscriptVarsInit`, `wpScriptcryptoVarsInit`) |
+| six `errors.New` errors | `errors.New(...)` | proved, with `wpErrorsNew` |
+| `chainhash.TagTapLeaf`, `TagTapBranch`, `TagTapSighash` | `[]byte("...")` | proved (`wpTxscriptVarsInit`) |
+| `binary.LittleEndian`, `wire.littleEndian` | `struct{}` values | allocated by `spendPathInit` |
 
-The obstacle common to the init-function routes is the generator: Goose
-emits one `initialize'` per package, which first runs the initialisers of
-the package's imports (`bufio`, `encoding/base32`, `encoding/json`,
-`btcec/v2/ecdsa`), and the snapshot drops it. A route that keeps the
-per-variable stores needs the generator to split those stores out of
-`initialize'`, or a fork change that moves them into functions the snapshot
-translates.
+No fork change was made: every variable above has a route through the
+generator, and the opcode table's obstacle is the proof's size, not its
+initialiser.
+
+Checked claims:
+
+* `wpErrorsNew`, `errorString_ne`: `errors.New` returns a fresh
+  `*errorString` holding its message; two with different messages are
+  different pointers.
+* `wpWireAlloc`, `wpChainhashAlloc`, `wpScriptcryptoAlloc`,
+  `wpTxscriptAlloc`: the generated allocations give zero-valued points-tos.
+* `wpScriptcryptoVarsInit`, `wpTxscriptVarsInit`, `wpTxscriptSuccessInit`:
+  the generated store functions leave the stated values.
+* `wpSpendPathInit`: `spendPathInit()` establishes `SpendPathGlobals`.
+* `SpendPathGlobals.sig`, `.tap`, `.pure`, `.pure_of`: the globals give
+  `ownSigGlobals`, `ownTapGlobals`, the different tweak-error pointers and
+  the address of wire's `littleEndian`.
 
 Why it matters: the assumptions the Go-source statement takes about package
 state and the standard library are few and named, and the ones that follow

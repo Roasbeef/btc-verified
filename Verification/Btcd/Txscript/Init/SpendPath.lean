@@ -1,0 +1,501 @@
+import Txscript.Engine.Setup.WitnessProgramSpec
+import Txscript.Init.SigDepsResidual
+import Txscript.Init.SpendPathState
+import Perennial.Proof.errors.Base
+
+/-!
+  # The spend path's package initialisation
+
+  Each package's Goose `initialize'` allocates the package's variables,
+  runs the initialisers of the packages it imports, and stores the
+  variables' initial values. The snapshot drops those functions (their
+  imports have no Lean model here), so `generate_txscript.py` keeps the
+  parts the spend path needs: per package, `spendPathAlloc`, the allocation
+  steps of the variables it reads, copied from Goose's `initialize'`
+  (`TxscriptGoose/Alloc.lean`); and `spendPathVarsInit` (txscript,
+  scriptcrypto) and `spendPathSuccessInit` (txscript), Go functions the
+  generator writes into its translated copy of the module with the
+  variables' initialiser expressions copied verbatim.
+
+  `spendPathInit` runs the allocation of `binary.LittleEndian` (that one
+  step of Perennial's `encoding/binary` initialiser), the four
+  `spendPathAlloc`s and the three store functions. `wpSpendPathInit` proves
+  that it establishes `SpendPathGlobals`, the read-only values of the
+  variables, which `ExecHyps.globals` assumes. What remains trusted is that
+  the Go runtime runs the package initialisers before the spend path is
+  called, and that their relevant part is `spendPathInit`. The opcode table
+  (`spendPathOpcodeInit`, translated) is not covered: stepping its 256-entry
+  literal exceeds the memory available to the build.
+
+  Checked claims:
+  * `wpErrorsNew`, `errorString_ne`: `errors.New(msg)` returns a fresh
+    `*errorString` whose field holds `msg`; two with different messages are
+    different pointers.
+  * `wpScriptcryptoVarsInit`, `wpTxscriptVarsInit`, `wpTxscriptSuccessInit`:
+    the generated store functions leave the group and half orders, the six
+    `errors.New` errors, the three tags and the OP_SUCCESS table.
+  * `wpWireAlloc`, `wpChainhashAlloc`, `wpScriptcryptoAlloc`,
+    `wpTxscriptAlloc`: the generated allocations give zero-valued variables.
+  * `tag_bytes`: the tag strings are the Lean tags.
+  * `wpSpendPathInit`: `spendPathInit()` establishes `SpendPathGlobals`.
+  * `SpendPathGlobals.sig`, `.tap`, `.pure`, `.pure_of`: the globals give
+    `ownSigGlobals` and `ownTapGlobals`, the two tweak errors at different
+    pointers and wire's `littleEndian` at a non-null address.
+-/
+
+set_option linter.unusedSectionVars false
+-- `iapply HΦ` on a postcondition with bound values leaves their goals open.
+set_option linter.style.multiGoal false
+
+namespace Perennial
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
+open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
+open TxscriptCrypto (toU8 ofU8)
+open _root_.BtcLean.Btcd.ScriptCrypto (halfOrderBytes groupOrderBytes)
+
+namespace TxscriptInit
+
+/-- The spend path's package initialisation: the allocation of
+`binary.LittleEndian` (Perennial's `encoding/binary` `initialize'`, that one
+step), the generated `spendPathAlloc` of wire, chainhash, scriptcrypto and
+txscript, then the generated stores of scriptcrypto's and txscript's
+variables and of the OP_SUCCESS table. The opcode table's stores
+(`spendPathOpcodeInit`) are not part of it. -/
+noncomputable def spendPathInit [GooseExts] [GoLocalContext] [GoGlobalContext] [go.Semantics] :
+    val :=
+  LamV BAnon
+    (Seq (App (Val (go.GlobalAlloc encoding.binary.LittleEndian
+      encoding.binary.littleEndian.ty)) (Val #()))
+    (Seq (App (Val wire.v2.spendPathAlloc) (Val #()))
+    (Seq (App (Val chainhash.v2.spendPathAlloc) (Val #()))
+    (Seq (App (Val scriptcrypto.spendPathAlloc) (Val #()))
+    (Seq (App (Val txscript.v2.spendPathAlloc) (Val #()))
+    (Seq (App (Val #(functions scriptcrypto.spendPathVarsInit [])) (Val #()))
+    (Seq (App (Val #(functions txscript.v2.spendPathVarsInit [])) (Val #()))
+      (App (Val #(functions txscript.v2.spendPathSuccessInit [])) (Val #())))))))))
+
+/-- An `errors.New` value at the pointer `p`. -/
+noncomputable abbrev errOf [GooseExts] [GoGlobalContext] (p : Loc) : GoInterface :=
+  interface.mkOk (go.GoType.PointerType errors.errorString.ty) #p
+
+section
+variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [go.Semantics]
+variable [errors.errorString.TypeAssumptions]
+
+/-- The points-to of an `errors.errorString`: its one field (Goose's
+`proofgen` instance, `Perennial.GeneratedProof.errors`, copied). -/
+noncomputable instance errorString_typed_pointsto :
+    TypedPointsto (GF := GF) errors.errorString where
+  typedPointstoDef l v dq := iprop(
+    "s" ∷ typedPointsto (structFieldRef errors.errorString go!"s" l) v.s' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+/-- Loads and stores of an `errors.errorString` (Goose's `proofgen` instance,
+copied). -/
+noncomputable instance errorString_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) errors.errorString errors.errorString.underlying := by
+  solve_into_val_typed_struct
+
+/-- Two `errorString`s whose fields hold different messages are different
+pointers (Perennial's `errors.errorString_ne`, re-proved). -/
+theorem errorString_ne (x y : Loc) (m₁ m₂ : GoString) (h : m₁ ≠ m₂) :
+    (x.[errors.errorString, go!"s"] ↦□ m₁ : IProp GF) ⊢
+      y.[errors.errorString, go!"s"] ↦□ m₂ -∗ ⌜x ≠ y⌝ := by
+  iintro #H1 #H2
+  by_cases hxy : x = y
+  · subst hxy
+    icombine H1 H2 gives %he
+    exact absurd he h
+  · ipureintro; exact hxy
+
+variable [FuncUnfold errors.New [] errors.New.impl]
+
+/-- `errors.New(msg)` returns a fresh `*errorString` whose field holds `msg`
+(Perennial's `errors.wp_New_errorString`, re-proved without the method). -/
+theorem wpErrorsNew (msg : GoString) :
+    {{ (True : IProp GF) }}
+      (App (Val #(functions errors.New [])) (Val #msg))
+    {{ (x : Loc), RET #(interface.mkOk (go.GoType.PointerType errors.errorString.ty) #x);
+        x.[errors.errorString, go!"s"] ↦□ msg }} := by
+  wp_start
+  wp_auto
+  wp_alloc x as Hx
+  iStructNamed Hx
+  ipersist s
+  wp_auto
+  iapply HΦ
+  iframe s
+
+/-- The message of `scriptcrypto.ErrTapTweakOutOfRange`. -/
+def tweakMsg : GoString := go!"taproot tweak is not below the secp256k1 group order"
+
+/-- The message of `scriptcrypto.ErrTapTweakInfinity`. -/
+def infinityMsg : GoString := go!"taproot tweaked output key is the point at infinity"
+
+variable [FuncUnfold scriptcrypto.spendPathVarsInit [] scriptcrypto.spendPathVarsInit.impl]
+
+/-- scriptcrypto's `spendPathVarsInit()` stores the group order and half
+order, and two fresh `errors.New` values with the tweak messages, in the four
+package variables. -/
+theorem wpScriptcryptoVarsInit :
+    {{ (globalAddr scriptcrypto.groupOrder ↦ (zero_val (GoArray w8 32)) ∗
+        globalAddr scriptcrypto.halfOrder ↦ (zero_val (GoArray w8 32)) ∗
+        globalAddr scriptcrypto.ErrTapTweakOutOfRange ↦ (zero_val GoInterface) ∗
+        globalAddr scriptcrypto.ErrTapTweakInfinity ↦ (zero_val GoInterface) : IProp GF) }}
+      (App (Val #(functions scriptcrypto.spendPathVarsInit [])) (Val #()))
+    {{ (p₁ p₂ : Loc), RET #();
+        globalAddr scriptcrypto.groupOrder ↦ (array.mk 32 (ofU8 groupOrderBytes) : GoArray w8 32) ∗
+        globalAddr scriptcrypto.halfOrder ↦ (array.mk 32 (ofU8 halfOrderBytes) : GoArray w8 32) ∗
+        globalAddr scriptcrypto.ErrTapTweakOutOfRange ↦
+          interface.mkOk (go.GoType.PointerType errors.errorString.ty) #p₁ ∗
+        globalAddr scriptcrypto.ErrTapTweakInfinity ↦
+          interface.mkOk (go.GoType.PointerType errors.errorString.ty) #p₂ ∗
+        p₁.[errors.errorString, go!"s"] ↦□ tweakMsg ∗
+        p₂.[errors.errorString, go!"s"] ↦□ infinityMsg }} := by
+  wp_start as ⟨Hg, Hh, Ht, Hi⟩
+  wp_auto
+  wp_apply (wpErrorsNew _) as %p₁ #Hp₁
+  wp_apply (wpErrorsNew _) as %p₂ #Hp₂
+  iapply HΦ
+  rw [_root_.BtcLean.Btcd.ScriptCrypto.groupOrderBytes_eq,
+    _root_.BtcLean.Btcd.ScriptCrypto.halfOrderBytes_eq]
+  iframe
+  unfold tweakMsg infinityMsg
+  iframe Hp₁ Hp₂
+
+
+/-- The message of `errECDSAParse`. -/
+def ecdsaMsg : GoString := go!"ecdsa public key or signature does not parse"
+
+/-- The message of `errSigHashInputIndex`. -/
+def inputIndexMsg : GoString := go!"sighash input index out of range"
+
+/-- The message of `errInvalidTaprootSigHashType`. -/
+def taprootTypeMsg : GoString := go!"invalid taproot sighash type"
+
+/-- The message of `errSigHashSingleNoOutput`. -/
+def singleMsg : GoString := go!"invalid sighash type for input"
+
+variable [FuncUnfold txscript.v2.spendPathVarsInit [] txscript.v2.spendPathVarsInit.impl]
+
+/-- txscript's `spendPathVarsInit()` stores the half order, four fresh
+`errors.New` values and the three BIP341 tag strings in their package
+variables. -/
+theorem wpTxscriptVarsInit :
+    {{ (globalAddr txscript.v2.halfOrder ↦ (zero_val (GoArray w8 32)) ∗
+        globalAddr txscript.v2.errECDSAParse ↦ (zero_val GoInterface) ∗
+        globalAddr txscript.v2.errSigHashInputIndex ↦ (zero_val GoInterface) ∗
+        globalAddr txscript.v2.errInvalidTaprootSigHashType ↦ (zero_val GoInterface) ∗
+        globalAddr txscript.v2.errSigHashSingleNoOutput ↦ (zero_val GoInterface) ∗
+        globalAddr chainhash.v2.TagTapSighash ↦ (zero_val GoSlice) ∗
+        globalAddr chainhash.v2.TagTapLeaf ↦ (zero_val GoSlice) ∗
+        globalAddr chainhash.v2.TagTapBranch ↦ (zero_val GoSlice) : IProp GF) }}
+      (App (Val #(functions txscript.v2.spendPathVarsInit [])) (Val #()))
+    {{ (p₁ p₂ p₃ p₄ : Loc) (sS sL sB : GoSlice), RET #();
+        globalAddr txscript.v2.halfOrder ↦ (array.mk 32 (ofU8 halfOrderBytes) : GoArray w8 32) ∗
+        globalAddr txscript.v2.errECDSAParse ↦
+          interface.mkOk (go.GoType.PointerType errors.errorString.ty) #p₁ ∗
+        globalAddr txscript.v2.errSigHashInputIndex ↦
+          interface.mkOk (go.GoType.PointerType errors.errorString.ty) #p₂ ∗
+        globalAddr txscript.v2.errInvalidTaprootSigHashType ↦
+          interface.mkOk (go.GoType.PointerType errors.errorString.ty) #p₃ ∗
+        globalAddr txscript.v2.errSigHashSingleNoOutput ↦
+          interface.mkOk (go.GoType.PointerType errors.errorString.ty) #p₄ ∗
+        p₁.[errors.errorString, go!"s"] ↦□ ecdsaMsg ∗
+        p₂.[errors.errorString, go!"s"] ↦□ inputIndexMsg ∗
+        p₃.[errors.errorString, go!"s"] ↦□ taprootTypeMsg ∗
+        p₄.[errors.errorString, go!"s"] ↦□ singleMsg ∗
+        globalAddr chainhash.v2.TagTapSighash ↦ sS ∗ sS ↦* go!"TapSighash" ∗
+        globalAddr chainhash.v2.TagTapLeaf ↦ sL ∗ sL ↦* go!"TapLeaf" ∗
+        globalAddr chainhash.v2.TagTapBranch ↦ sB ∗ sB ↦* go!"TapBranch" }} := by
+  wp_start as ⟨Hh, H1, H2, H3, H4, HS, HL, HB⟩
+  wp_auto
+  wp_apply (wpErrorsNew _) as %p₁ #Hp₁
+  wp_apply (wpErrorsNew _) as %p₂ #Hp₂
+  wp_apply (wpErrorsNew _) as %p₃ #Hp₃
+  wp_apply (wpErrorsNew _) as %p₄ #Hp₄
+  wp_apply (wp_string_to_bytes _) as %sS ⟨HsS, -⟩
+  wp_apply (wp_string_to_bytes _) as %sL ⟨HsL, -⟩
+  wp_apply (wp_string_to_bytes _) as %sB ⟨HsB, -⟩
+  iapply HΦ
+  rw [_root_.BtcLean.Btcd.ScriptCrypto.halfOrderBytes_eq]
+  unfold ecdsaMsg inputIndexMsg taprootTypeMsg singleMsg
+  iframe
+  iframe Hp₁ Hp₂ Hp₃ Hp₄
+
+variable [FuncUnfold txscript.v2.spendPathSuccessInit [] txscript.v2.spendPathSuccessInit.impl]
+
+set_option maxRecDepth 100000 in
+/-- txscript's `spendPathSuccessInit()` stores the fork's OP_SUCCESS table in
+`successOpcodes`. -/
+theorem wpTxscriptSuccessInit :
+    {{ (globalAddr txscript.v2.successOpcodes ↦ (zero_val (GoArray Bool 256)) : IProp GF) }}
+      (App (Val #(functions txscript.v2.spendPathSuccessInit [])) (Val #()))
+    {{ RET #(); globalAddr txscript.v2.successOpcodes ↦ TxscriptTokenizer.successTableVal }} := by
+  wp_start as Hs
+  wp_auto
+  iapply HΦ
+  iExactEq Hs
+  unfold TxscriptTokenizer.successTableVal
+  congr 1
+
+/-- wire's `spendPathAlloc` allocates `littleEndian`. -/
+theorem wpWireAlloc [encoding.binary.littleEndian.TypeAssumptions] :
+    {{ (True : IProp GF) }} (App (Val wire.v2.spendPathAlloc) (Val #()))
+    {{ RET #(); globalAddr wire.v2.littleEndian ↦ (zero_val encoding.binary.littleEndian) }} := by
+  wp_start
+  wp_apply (wp_GlobalAlloc (V := encoding.binary.littleEndian) _ _) as H
+  iapply HΦ $$ H
+
+/-- chainhash's `spendPathAlloc` allocates the three tags. -/
+theorem wpChainhashAlloc :
+    {{ (True : IProp GF) }} (App (Val chainhash.v2.spendPathAlloc) (Val #()))
+    {{ RET #(); globalAddr chainhash.v2.TagTapSighash ↦ (zero_val GoSlice) ∗
+        globalAddr chainhash.v2.TagTapLeaf ↦ (zero_val GoSlice) ∗
+        globalAddr chainhash.v2.TagTapBranch ↦ (zero_val GoSlice) }} := by
+  wp_start
+  wp_apply (wp_GlobalAlloc (V := GoSlice) _ _) as H1
+  wp_apply (wp_GlobalAlloc (V := GoSlice) _ _) as H2
+  wp_apply (wp_GlobalAlloc (V := GoSlice) _ _) as H3
+  iapply HΦ
+  iframe
+
+/-- scriptcrypto's `spendPathAlloc` allocates its four variables. -/
+theorem wpScriptcryptoAlloc :
+    {{ (True : IProp GF) }} (App (Val scriptcrypto.spendPathAlloc) (Val #()))
+    {{ RET #(); globalAddr scriptcrypto.groupOrder ↦ (zero_val (GoArray w8 32)) ∗
+        globalAddr scriptcrypto.halfOrder ↦ (zero_val (GoArray w8 32)) ∗
+        globalAddr scriptcrypto.ErrTapTweakOutOfRange ↦ (zero_val GoInterface) ∗
+        globalAddr scriptcrypto.ErrTapTweakInfinity ↦ (zero_val GoInterface) }} := by
+  wp_start
+  wp_apply (wp_GlobalAlloc (V := GoArray w8 32) _ _) as H1
+  wp_apply (wp_GlobalAlloc (V := GoArray w8 32) _ _) as H2
+  wp_apply (wp_GlobalAlloc (V := GoInterface) _ _) as H3
+  wp_apply (wp_GlobalAlloc (V := GoInterface) _ _) as H4
+  iapply HΦ
+  iframe
+
+/-- txscript's `spendPathAlloc` allocates its eight variables; the opcode
+table's two are dropped. -/
+theorem wpTxscriptAlloc [txscript.v2.opcode.TypeAssumptions] :
+    {{ (True : IProp GF) }} (App (Val txscript.v2.spendPathAlloc) (Val #()))
+    {{ RET #(); globalAddr txscript.v2.successOpcodes ↦ (zero_val (GoArray Bool 256)) ∗
+        globalAddr txscript.v2.halfOrder ↦ (zero_val (GoArray w8 32)) ∗
+        globalAddr txscript.v2.errECDSAParse ↦ (zero_val GoInterface) ∗
+        globalAddr txscript.v2.errSigHashInputIndex ↦ (zero_val GoInterface) ∗
+        globalAddr txscript.v2.errInvalidTaprootSigHashType ↦ (zero_val GoInterface) ∗
+        globalAddr txscript.v2.errSigHashSingleNoOutput ↦ (zero_val GoInterface) }} := by
+  wp_start
+  wp_apply (wp_GlobalAlloc (V := GoArray txscript.v2.opcode 256) _ _) as -
+  wp_apply (wp_GlobalAlloc (V := Loc) _ _) as -
+  wp_apply (wp_GlobalAlloc (V := GoArray Bool 256) _ _) as H1
+  wp_apply (wp_GlobalAlloc (V := GoArray w8 32) _ _) as H2
+  wp_apply (wp_GlobalAlloc (V := GoInterface) _ _) as H3
+  wp_apply (wp_GlobalAlloc (V := GoInterface) _ _) as H4
+  wp_apply (wp_GlobalAlloc (V := GoInterface) _ _) as H5
+  wp_apply (wp_GlobalAlloc (V := GoInterface) _ _) as H6
+  iapply HΦ
+  iframe
+
+variable (GF) in
+/-- **The package variables the spend path reads, as `spendPathInit` leaves
+them**, read-only: `binary.LittleEndian`, wire's `littleEndian`, the
+OP_SUCCESS table, the three BIP341 tags, the group order and the half order
+(both packages), and the six `errors.New` errors, the two tweak errors at
+different pointers. -/
+noncomputable def SpendPathGlobals (S : SpendPathState) : IProp GF :=
+  iprop(globalAddr encoding.binary.LittleEndian ↦□ (zero_val encoding.binary.littleEndian) ∗
+    globalAddr wire.v2.littleEndian ↦□ (zero_val encoding.binary.littleEndian) ∗
+    TxscriptTokenizer.isSuccessTable ∗
+    globalAddr chainhash.v2.TagTapSighash ↦□ S.tagSighash ∗
+    S.tagSighash ↦*□ ofU8 TxscriptSighash.tapSighashTag ∗
+    globalAddr chainhash.v2.TagTapLeaf ↦□ S.tagLeaf ∗
+    S.tagLeaf ↦*□ ofU8 TxscriptTaproot.tapLeafTag ∗
+    globalAddr chainhash.v2.TagTapBranch ↦□ S.tagBranch ∗
+    S.tagBranch ↦*□ ofU8 TxscriptTaproot.tapBranchTag ∗
+    globalAddr scriptcrypto.groupOrder ↦□ (array.mk 32 (ofU8 groupOrderBytes) : GoArray w8 32) ∗
+    globalAddr scriptcrypto.halfOrder ↦□ (array.mk 32 (ofU8 halfOrderBytes) : GoArray w8 32) ∗
+    globalAddr txscript.v2.halfOrder ↦□ (array.mk 32 (ofU8 halfOrderBytes) : GoArray w8 32) ∗
+    globalAddr txscript.v2.errECDSAParse ↦□ errOf S.ecdsa ∗
+    globalAddr txscript.v2.errSigHashInputIndex ↦□ errOf S.inputIndex ∗
+    globalAddr txscript.v2.errInvalidTaprootSigHashType ↦□ errOf S.taprootType ∗
+    globalAddr txscript.v2.errSigHashSingleNoOutput ↦□ errOf S.single ∗
+    globalAddr scriptcrypto.ErrTapTweakOutOfRange ↦□ errOf S.tweak ∗
+    globalAddr scriptcrypto.ErrTapTweakInfinity ↦□ errOf S.infinity ∗
+    ⌜S.tweak ≠ S.infinity⌝)
+
+/-- The globals are persistent. -/
+instance instPersistentSpendPathGlobals (S : SpendPathState) :
+    Persistent (SpendPathGlobals GF S) := by
+  unfold SpendPathGlobals; infer_instance
+
+/-- The bytes of the three tags as Go strings are the Lean tags. -/
+theorem tag_bytes :
+    go!"TapSighash" = ofU8 TxscriptSighash.tapSighashTag ∧
+    go!"TapLeaf" = ofU8 TxscriptTaproot.tapLeafTag ∧
+    go!"TapBranch" = ofU8 TxscriptTaproot.tapBranchTag := by
+  refine ⟨?_, ?_, ?_⟩ <;> decide +kernel
+
+/-- **The spend path's package initialisation establishes the globals.**
+Started from nothing, `spendPathInit()` returns with `SpendPathGlobals` for
+the pointers and slices it allocated. -/
+theorem wpSpendPathInit [encoding.binary.littleEndian.TypeAssumptions]
+    [txscript.v2.opcode.TypeAssumptions] :
+    {{ (True : IProp GF) }}
+      (App (Val spendPathInit) (Val #()))
+    {{ (S : SpendPathState), RET #(); SpendPathGlobals GF S }} := by
+  wp_start
+  iapply wp_fupd
+  wp_apply (wp_GlobalAlloc (V := encoding.binary.littleEndian) _ _) as Hble
+  wp_apply wpWireAlloc as Hwle
+  wp_apply wpChainhashAlloc as ⟨HS, HL, HB⟩
+  wp_apply wpScriptcryptoAlloc as ⟨Hg, Hh, Ht, Hi⟩
+  wp_apply wpTxscriptAlloc as ⟨Hsu, Hho, H1, H2, H3, H4⟩
+  wp_apply wpScriptcryptoVarsInit $$ [Hg Hh Ht Hi] as %p₅ %p₆ ⟨Hg, Hh, Ht, Hi, #Hm5, #Hm6⟩
+  · iframe
+  wp_apply wpTxscriptVarsInit $$ [Hho H1 H2 H3 H4 HS HL HB]
+    as %p₁ %p₂ %p₃ %p₄ %sS %sL %sB ⟨Hho, H1, H2, H3, H4, -, -, -, -, HS, HsS, HL, HsL, HB, HsB⟩
+  · iframe
+  wp_apply wpTxscriptSuccessInit $$ [Hsu] as Hsu
+  · iexact Hsu
+  ihave %hne := errorString_ne p₅ p₆ tweakMsg infinityMsg (by decide) $$ Hm5 Hm6
+  ipersist Hble
+  ipersist Hwle
+  ipersist Hg
+  ipersist Hh
+  ipersist Ht
+  ipersist Hi
+  ipersist Hho
+  ipersist H1
+  ipersist H2
+  ipersist H3
+  ipersist H4
+  ipersist HS
+  ipersist HL
+  ipersist HB
+  ipersist Hsu
+  imod ownSlice_persist $$ HsS with #HsS
+  imod ownSlice_persist $$ HsL with #HsL
+  imod ownSlice_persist $$ HsB with #HsB
+  imodintro
+  ispecialize HΦ $$ %(SpendPathState.mk p₁ p₂ p₃ p₄ p₅ p₆ sS sL sB)
+  iapply HΦ
+  unfold SpendPathGlobals TxscriptTokenizer.isSuccessTable
+  obtain ⟨e1, e2, e3⟩ := tag_bytes
+  rw [← e1, ← e2, ← e3]
+  dsimp only
+  isplitr
+  · iexact Hble
+  isplitr
+  · iexact Hwle
+  isplitr
+  · iexact Hsu
+  isplitr
+  · iexact HS
+  isplitr
+  · iexact HsS
+  isplitr
+  · iexact HL
+  isplitr
+  · iexact HsL
+  isplitr
+  · iexact HB
+  isplitr
+  · iexact HsB
+  isplitr
+  · iexact Hg
+  isplitr
+  · iexact Hh
+  isplitr
+  · iexact Hho
+  isplitr
+  · iexact H1
+  isplitr
+  · iexact H2
+  isplitr
+  · iexact H3
+  isplitr
+  · iexact H4
+  isplitr
+  · iexact Ht
+  isplitr
+  · iexact Hi
+  ipureintro; exact hne
+
+end
+
+section
+variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [go.Semantics]
+variable [bytes.Buffer.TypeAssumptions] [bytes.readOp.TypeAssumptions]
+variable [encoding.binary.littleEndian.TypeAssumptions]
+variable [wire.v2.OutPoint.TypeAssumptions] [chainhash.v2.Hash.TypeAssumptions]
+variable [wire.v2.TxWitness.TypeAssumptions]
+variable [wire.v2.TxIn.TypeAssumptions] [wire.v2.TxOut.TypeAssumptions]
+variable [wire.v2.MsgTx.TypeAssumptions]
+variable [txscript.v2.SegwitSigHashMidstate.TypeAssumptions]
+variable [txscript.v2.TaprootSigHashMidState.TypeAssumptions]
+variable [txscript.v2.TxSigHashes.TypeAssumptions]
+
+/-- The globals give the signature handlers' package variables
+(`ownSigGlobals`), with `errECDSAParse` the `errors.New` value at
+`S.ecdsa`. -/
+theorem SpendPathGlobals.sig (S : SpendPathState) :
+    SpendPathGlobals GF S ⊢
+      TxscriptEngine.Sig.ownSigGlobals GF (TxscriptEngine.Sig.ecdsaErrOf S.ecdsa)
+        (zero_val encoding.binary.littleEndian) (errOf S.inputIndex) := by
+  unfold SpendPathGlobals TxscriptEngine.Sig.ownSigGlobals TxscriptEngine.Sig.ownParseGlobals
+  iintro #⟨Hble, -, -, -, -, -, -, -, -, Hg, Hh, Hho, H1, H2, -, -, -, -, -⟩
+  isplitr
+  · isplitr
+    · iexact H1
+    isplitr
+    · iexact Hho
+    iexact Hg
+  isplitr
+  · iexact Hh
+  isplitr
+  · iexact Hble
+  iexact H2
+
+/-- The globals give the Taproot sighash's package variables
+(`ownTapGlobals`). -/
+theorem SpendPathGlobals.tap (S : SpendPathState) :
+    SpendPathGlobals GF S ⊢
+      TxscriptEngine.Sig.ownTapGlobals GF (errOf S.taprootType) (errOf S.single)
+        S.tagSighash := by
+  unfold SpendPathGlobals TxscriptEngine.Sig.ownTapGlobals
+  iintro #⟨-, -, -, HS, HsS, -, -, -, -, -, -, -, -, -, H3, H4, -, -, -⟩
+  isplitr
+  · iexact H3
+  isplitr
+  · iexact H4
+  isplitr
+  · iexact HS
+  iexact HsS
+
+/-- The globals hold the two tweak errors at different pointers, and wire's
+`littleEndian` at a non-null address. -/
+theorem SpendPathGlobals.pure (S : SpendPathState) :
+    SpendPathGlobals GF S ⊢ ⌜S.tweak ≠ S.infinity ∧ globalAddr wire.v2.littleEndian ≠ null⌝ := by
+  unfold SpendPathGlobals
+  iintro #⟨-, Hwle, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %hne⟩
+  ihave %hnn := typedPointsto_not_null _ _ _ $$ Hwle
+  ipureintro; exact ⟨hne, hnn⟩
+
+/-- From the globals as a closed fact: the two tweak errors are at different
+pointers and wire's `littleEndian` is at a non-null address. -/
+theorem SpendPathGlobals.pure_of (S : SpendPathState) (h : ⊢ SpendPathGlobals GF S) :
+    S.tweak ≠ S.infinity ∧ globalAddr wire.v2.littleEndian ≠ null :=
+  pure_soundness (PROP := IProp GF) (h.trans (SpendPathGlobals.pure S))
+
+end
+
+end TxscriptInit
+end Perennial
