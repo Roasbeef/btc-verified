@@ -32,22 +32,58 @@ secp256k1 or `x/crypto/ripemd160`):
 The two taproot errors are the values the package variables hold, taken from
 their addresses in the precondition.
 
-Three functions outside `scriptcrypto` that the present bodies call:
+Functions outside `scriptcrypto` that the present bodies call:
 
 | Go function | Assumed | Lean definition | Why assumed |
 | --- | --- | --- | --- |
 | `crypto/sha256.Sum256` | returns SHA-256 | `Sha256.sha256` | Perennial's trusted primitive is the opaque `sha256Hash`; the contract identifies it with FIPS 180-4 |
-| `crypto/sha1.Sum` | returns SHA-1 | `Sha1.sha1` | Perennial proves it against its own `crypto.sha1.sha1` with `fips140` off; equality of the two pure SHA-1 definitions is not yet proved |
 | `chainhash.TaggedHash` | returns a fresh pointer to the BIP340 tagged hash of the tag and the concatenated messages | `taggedHashBytes` | calls `sha256.New` and `hash.Hash`, which Perennial does not translate, and the `precomputedTags` cache |
+| `crypto/internal/fips140only.Enforced` | returns `false` | (none) | the run is not in `GODEBUG=fips140=only` mode; reads `crypto/fips140`'s package variable `enabled`, set from the environment |
 
-Perennial's proofs of `crypto/sha256` and `crypto/sha1` are not built in the
-shared package directory, so these contracts restate them rather than import
-them.
+`crypto/sha1.Sum` is no longer assumed: it is proved from Go source
+([Hash leaves](#hash-leaves)), given `Enforced` returning `false` and the
+code assumptions `crypto.sha1.Assumptions` (structure fields
+`fips140OnlyOff`, `sha1Code`).
+
+Perennial's proof of `crypto/sha256` is not built in the shared package
+directory, so its contract restates it rather than imports it.
 
 Until the snapshot at c15308e the trusted set also held btcec's two ECDSA
 signature parsers, the ECDSA verifier with btcec's parsing, and
 `chainhash.DoubleHashH` (whose body the snapshot then omitted). The parsers
 are replaced by the proved `parseDERLax`; `DoubleHashH` is proved below.
+
+## Hash leaves
+
+[`Hash/`](Hash/) proves hash functions from Go source against the Lean hash
+definitions of [`BtcLean/Crypto/`](../../../../BtcLean/Crypto/README.md).
+[`Hash/Audit.lean`](Hash/Audit.lean) checks their axioms.
+
+**`crypto/sha1.Sum` is `BtcLean.Sha1.sha1`.** `sha1SumContract_of`
+([Hash/Sha1.lean](Hash/Sha1.lean)) proves `Sha1SumContract` and
+`ScriptCryptoContracts.sha1Sum` derives it from the structure's fields:
+
+* Perennial's proof of `crypto/sha1` (`blockGeneric`, `block`, `Reset`,
+  `Write`, `checkSum`, `Sum`) against its own pure `crypto.sha1.sha1` is not
+  built in the shared package directory. It is copied
+  ([Sha1Block.lean](Hash/Sha1Block.lean),
+  [Sha1Digest.lean](Hash/Sha1Digest.lean), [Sha1Base.lean](Hash/Sha1Base.lean),
+  [Sha1Pure.lean](Hash/Sha1Pure.lean)), with Perennial's `isPkgInit`
+  preconditions dropped and the `GodebugFips140Off` premise replaced by the
+  specification of `Enforced` returning `false`. The four standard-library
+  leaves it calls (`math/bits.RotateLeft32`, `internal/byteorder.BEPutUint32`
+  and `BEPutUint64`, `crypto/internal/boring.Unreachable`) are re-proved in
+  [GoStd.lean](Hash/GoStd.lean).
+* `Sha1Bridge.sha1_bv` ([Sha1Equiv.lean](Hash/Sha1Equiv.lean)) proves the two
+  pure definitions equal on every byte string: padding, word packing, the
+  80-word schedule, each round, the compression, the fold over blocks and
+  the digest bytes.
+
+The theorem is about the portable Go implementation as Goose translates it:
+the standard library is translated with the `purego` build tag, so `block`
+is `blockGeneric` (`sha1block.go`). On amd64, arm64 and other architectures
+with an assembly block function, a binary built without `purego` links that
+instead; the binary rung, not this one, would cover it.
 
 ## Proved triples
 

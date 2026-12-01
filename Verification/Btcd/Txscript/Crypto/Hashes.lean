@@ -1,4 +1,5 @@
 import Txscript.Crypto.Contracts
+import Txscript.Crypto.Hash.Sha1
 
 /-!
   # The scriptcrypto hash wrappers compute the Lean hashes

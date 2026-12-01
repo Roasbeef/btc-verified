@@ -230,9 +230,12 @@ a field of the structure `ExecHyps`
 ([`ExecHyps.lean`](Txscript/Engine/Loop/ExecHyps.lean)); none is an axiom.
 
 * **Cryptographic contracts.** `ScriptCryptoContracts`: the eight boundary
-  functions named above, and `crypto/sha256.Sum256`, `crypto/sha1.Sum` and
+  functions named above, and `crypto/sha256.Sum256` and
   `chainhash.TaggedHash`, each assumed to return what its Lean specification
-  says. The Taproot key path's two parse checks (`schnorrPubKey`,
+  says; and `crypto/internal/fips140only.Enforced` returning `false` (the run
+  is not in FIPS 140-only mode) with the code assumptions of Goose's
+  `crypto/sha1` translation, from which `crypto/sha1.Sum` is proved to
+  compute `Sha1.sha1` (`Txscript/Crypto/Hash/`). The Taproot key path's two parse checks (`schnorrPubKey`,
   `schnorrSig`) are assumed to be the rule's.
 * **Standard-library and package-state facts still assumed.** `ExecHyps`
   carries only the parts of the contract structures that have no proof, and

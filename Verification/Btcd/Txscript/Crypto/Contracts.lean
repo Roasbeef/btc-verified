@@ -124,18 +124,34 @@ def Sum256Contract : Prop :=
 /-- `crypto/sha1.Sum(data)` returns, by value, the 20-byte FIPS 180-4 SHA-1
 digest of the slice's bytes, and gives the slice back.
 
-Cross-check. Perennial proves `crypto.sha1.Sum.spec`: the same triple with
-Perennial's `crypto.sha1.sha1`, under `isPkgInit` and the hypothesis that
-the run's `fips140` GODEBUG setting is unset or `off` (in mode `only`,
-`Sum` panics). This contract assumes that setting and that
-`crypto.sha1.sha1 data = ofU8 (Sha1.sha1 (toU8 data))`, an equation between
-two pure Lean definitions of FIPS 180-4 SHA-1 (provable, not yet proved).
-So SHA-1 is a Perennial-proved function, not a trusted primitive. -/
+Not assumed: `Hash/Sha1.lean` proves it (`sha1SumContract_of`,
+`ScriptCryptoContracts.sha1Sum`) from Perennial's translation of
+`crypto/sha1` (the generic `blockGeneric`, Goose run with `purego`), given
+`Fips140OnlyOffContract` and the code assumptions `crypto.sha1.Assumptions`. -/
 def Sha1SumContract : Prop :=
   ∀ (s : GoSlice) (data : List w8) (dq : DFrac),
     {{ (s ↦*{dq} data : IProp GF) }}
       (App (Val #(functions crypto.sha1.Sum [])) (Val #s))
     {{ RET #(array.mk 20 (ofU8 (Sha1.sha1 (toU8 data))) : GoArray w8 20); s ↦*{dq} data }}
+
+/-- `crypto/internal/fips140only.Enforced()` returns `false`: the run is not
+in FIPS 140-only mode.
+
+Cross-check. Go (`crypto/internal/fips140only`): `Enforced()` is
+`fips140.Enforced()`, which is `enabled && !isBypassed()`, and `enabled` is
+set at package initialisation to whether the run's `fips140` GODEBUG setting
+is `only`. Perennial models the setting as an opaque `godebugFips140` and
+proves `Enforced` returns `true` only when it is `only`
+(`crypto.internal.fips140only.Enforced.spec`, under `isPkgInit`); its proof
+of `crypto/sha1.Sum` takes the premise `GodebugFips140Off` (the setting is
+unset or `off`). This contract is those two together: package
+initialisation has run and the run is not in `fips140=only` mode (in which
+`crypto/sha1.Sum` panics). It is an environment assumption, not a property
+of any hash. -/
+def Fips140OnlyOffContract : Prop :=
+  {{ (True : IProp GF) }}
+    (App (Val #(functions crypto.internal.fips140only.Enforced [])) (Val #()))
+  {{ RET #false; True }}
 
 /-- `chainhash.TaggedHash(tag, msgs...)` returns a pointer to a fresh
 `chainhash.Hash` holding `SHA-256(SHA-256(tag) ‖ SHA-256(tag) ‖ m₁ ‖ … ‖ mₖ)`
@@ -408,8 +424,13 @@ structure ScriptCryptoContracts [GooseExts] [GooseSemantics] [GooseInterp] [GoGl
     {hlc : HasLC} (GF : BundledGFunctors) [HeapGS hlc GF] [go.Semantics] : Prop where
   /-- `crypto/sha256.Sum256` is SHA-256. -/
   sum256 : Sum256Contract GF
-  /-- `crypto/sha1.Sum` is SHA-1. -/
-  sha1Sum : Sha1SumContract GF
+  /-- The run is not in FIPS 140-only mode: `crypto/internal/fips140only.Enforced()`
+  returns `false` (`crypto/sha1.Sum` is proved from it, `Hash/Sha1.lean`). -/
+  fips140OnlyOff : Fips140OnlyOffContract GF
+  /-- Goose's translation of `crypto/sha1` is the code that runs: the
+  `FuncUnfold`/`MethodUnfold` and type assumptions of Perennial's
+  `crypto.sha1.Assumptions`, as every proved body's `FuncUnfold`. -/
+  sha1Code : crypto.sha1.Assumptions
   /-- `chainhash.TaggedHash` is the BIP340 tagged hash. -/
   chainhashTaggedHash : ChainhashTaggedHashContract GF
   /-- `scriptcrypto.Ripemd160` is RIPEMD-160. -/
