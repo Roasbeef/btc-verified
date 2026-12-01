@@ -109,6 +109,18 @@ def block481824Checks (b : Block) : Bool :=
   -- of the block is now authenticated, up to double-SHA-256 collisions.
   && decide b.witnessCommits
 
+/-- Signature-operation counts of block 481824 under `CheckBlock`'s rule:
+the summed `GetLegacySigOpCount` of its 1866 transactions is 3409 (13,636
+after scaling, within 80,000), and the coinbase counts 1. These values agree
+with a separate Python transcription of Core's algorithm run on the same
+bytes; with the spent outputs from mempool.space, that transcription's
+`GetTransactionSigOpCost` of every one of the 1866 transactions equals the
+`sigops` mempool.space reports (block total 18,403). -/
+def block481824SigOpChecks (b : Block) : Bool :=
+  (b.txs.val.map Tx.legacySigOpCount).sum == 3409
+  && (b.txs.val.head?.map Tx.legacySigOpCount) == some 1
+  && (Consensus.legacySigOpCountRule Tx.legacySigOpCount).check b.txs.val
+
 /-- Where a fixture block is cached locally, by display hash. Gitignored. -/
 def fixturePath (blockHash : String) : System.FilePath :=
   System.FilePath.mk "Tests" / "fixtures" / s!"block-{blockHash}.bin"

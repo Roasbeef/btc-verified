@@ -14,4 +14,7 @@ def main : IO UInt32 := do
   let ok ← checkFixture
     "0000000000000000001c8018d9cb3b742ef25114f27563e3fc4a1902167f9893"
     block481824Checks
-  return if ok then 0 else 1
+  let sigOps ← checkFixture
+    "0000000000000000001c8018d9cb3b742ef25114f27563e3fc4a1902167f9893"
+    block481824SigOpChecks
+  return if ok && sigOps then 0 else 1

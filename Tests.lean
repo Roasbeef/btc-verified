@@ -16,3 +16,4 @@ import Tests.Ecdsa
 import Tests.ScriptInterpreter
 import Tests.ScriptSpend
 import Tests.ScriptPolicy
+import Tests.SigOps
