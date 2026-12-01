@@ -20,6 +20,9 @@ import Txscript.Engine.FlagsDecode
   * `wpValidateInput_standard`: `validateInput(it, vp, StandardVerifyFlags,
     sigCache)` returns `nil` only when `scriptCheck` with every consensus flag
     on accepts input `idx` with the view's coins.
+  * `wpValidateTxInputs_standard`: `validateTxInputs(t, sh, vp,
+    StandardVerifyFlags, sigCache)` returns `nil` only when `scriptCheck`
+    with every consensus flag on accepts every input of `itemIndices tx`.
 -/
 
 
@@ -346,6 +349,35 @@ theorem wpValidateInput_standard [OutPointKeyContract] (H : ExecHyps GF) (B : Er
   rw [← flagsOf_standardVerifyFlags]
   exact wpValidateInput_minimal H B it m vp view coins tx idx standardVerifyFlags sigCache sh
     hcoins hskip hsiglen witness_bip16_standardVerifyFlags hsize
+
+variable [FuncUnfold blockchain.txValidateItems [] blockchain.txValidateItems.impl]
+  [FuncUnfold blockchain.validateItems [] blockchain.validateItems.impl]
+  [FuncUnfold blockchain.validateTxInputs [] blockchain.validateTxInputs.impl] in
+/-- **The mempool's per-transaction check** (module header). For the wrapper
+`t` of the transaction at `m` and a view holding the coins `coins` for its
+inputs, `validateTxInputs(t, sh, vp, StandardVerifyFlags, sigCache)` returns
+`nil` only when `scriptCheck`, with every consensus flag on, accepts every
+input the item loops give an item, the inputs whose outpoint index is not
+`0xffffffff`. -/
+theorem wpValidateTxInputs_standard [OutPointKeyContract] (H : ExecHyps GF)
+    (B : ErrorBuilders GF) (t m vp : Loc) (tv : btcutil.v2.Tx)
+    (view : _root_.BtcLean.OutPoint → Option _root_.BtcLean.Coin)
+    (coins : List _root_.BtcLean.Coin) (tx : _root_.BtcLean.Tx)
+    (sigCache sh : Loc)
+    (htv : tv.msgTx' = m)
+    (hcoins : CoinsOfView view tx coins)
+    (hsiglen : ∀ inp ∈ tx.body.inputs.val, inp.scriptSig.code.val.length < 2 ^ 31)
+    (hsize : ∀ i, Setup.goWitnessSize (tx.inputWitness i) + 50 < 2 ^ 30) :
+    {{ (t ↦□ tv ∗ TxscriptSighash.ownMsgTx m tx ∗ ownUtxoView vp view ∗
+        Sig.ownHashCache sh tx (coins.map _root_.BtcLean.Coin.output) : IProp GF) }}
+      (App (App (App (App (App (Val #(functions blockchain.validateTxInputs [])) (Val #t))
+        (Val #sh)) (Val #vp)) (Val #standardVerifyFlags)) (Val #sigCache))
+    {{ (e : GoInterface), RET #e; ⌜e = interface.nil → ∀ i ∈ itemIndices tx,
+        _root_.BtcLean.Script.scriptCheck ⟨true, true, true, true, true, true, true⟩ coins
+          i tx = true⌝ }} := by
+  rw [← flagsOf_standardVerifyFlags]
+  exact wpValidateTxInputs_minimal H B t m vp tv view coins tx standardVerifyFlags sigCache sh
+    htv hcoins hsiglen witness_bip16_standardVerifyFlags hsize
 
 end
 

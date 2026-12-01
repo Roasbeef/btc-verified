@@ -588,7 +588,8 @@ accepts, which `verifyScript_of_verifyScriptWith` relates to the full rule),
 or the bit is assumed clear. `standardVerifyFlags` is btcd's
 `txscript.StandardVerifyFlags` (every bit but SIGPUSHONLY,
 `verifyFlagsOf_standard`); the accept-only statements cover it
-(`Blockchain.wpValidateInput_standard` for the node's per-input check).
+(`Blockchain.wpValidateInput_standard` for the node's per-input check,
+`Blockchain.wpValidateTxInputs_standard` for its per-transaction check).
 
 | Status | Flags |
 | --- | --- |

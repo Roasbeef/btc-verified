@@ -64,7 +64,12 @@ run_cmd do
       ``Perennial.BlockchainCheck.ownMsgTx_inputs,
       ``Perennial.BlockchainCheck.wpTxValidateItems,
       ``Perennial.BlockchainCheck.wpValidateItems,
-      ``Perennial.BlockchainCheck.wpValidateTxInputs] do
+      ``Perennial.BlockchainCheck.wpValidateItems_of,
+      ``Perennial.BlockchainCheck.wpValidateTxInputs_of,
+      ``Perennial.BlockchainCheck.itemIndices_facts,
+      ``Perennial.BlockchainCheck.wpValidateTxInputs,
+      ``Perennial.BlockchainCheck.wpValidateTxInputs_minimal,
+      ``Perennial.BlockchainCheck.wpValidateTxInputs_standard] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax =>
       !allowed.contains ax && !(ax.toString.splitOn "_native.bv_decide.ax").length > 1

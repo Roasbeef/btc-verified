@@ -235,7 +235,10 @@ rule `verifyScript (flagsOf flags)`: `NewEngine` returns an error only when
 `verifyScript` accepts. It does not assume that the previous outputs
 resolve. For btcd's `StandardVerifyFlags`, the mempool's word, the node's
 per-input check returns `nil` only when `scriptCheck` with every consensus
-flag accepts (`Blockchain.wpValidateInput_standard`).
+flag accepts (`Blockchain.wpValidateInput_standard`), and its sequential
+per-transaction check `validateTxInputs` returns `nil` only when
+`scriptCheck` accepts every input it checks
+(`Blockchain.wpValidateTxInputs_standard`).
 `Exec.Minimal.newEngine_execute_any_minimal_iff` adds the converse when the
 bit is clear, with the resolution assumption. Both take the other
 assumptions below unchanged and are audited in

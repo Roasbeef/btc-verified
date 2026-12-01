@@ -640,31 +640,34 @@ theorem wpValidateInput_noCache [OutPointKeyContract] (H : ExecHyps GF) (B : Err
   itrivial
 
 variable [FuncUnfold blockchain.validateItems [] blockchain.validateItems.impl] in
-/-- **The sequential check of a list of items** (module header). For items
-`its` of the transaction at `m`, one per index of `idxs`, each an input the
-loops give an item, `validateItems(items, vp, flags, sigCache)` returns `nil`
-exactly when `scriptCheck` accepts every input of `idxs`. -/
-theorem wpValidateItems [OutPointKeyContract] (H : ExecHyps GF) (B : ErrorBuilders GF)
-    (items : GoSlice) (its : List Loc) (idxs : List Nat)
+/-- **The item loop for any per-item specification.** Let `A` and `B` be
+properties of input indices, and let `validateInput(p, vp, flags, sigCache)`,
+for every item `p` for an index `j` of `idxs`, return an error `e` such that
+`e = nil` implies `A j` and `B j` implies `e = nil`. Then, for items `its`
+one per index of `idxs`, `validateItems(items, vp, flags, sigCache)` returns
+an error that is `nil` only when `A` holds of every index of `idxs`, and that
+is `nil` when `B` holds of every index of `idxs`. -/
+theorem wpValidateItems_of [OutPointKeyContract] (items : GoSlice) (its : List Loc) (idxs : List Nat)
     (m vp : Loc)
     (view : _root_.BtcLean.OutPoint → Option _root_.BtcLean.Coin)
     (coins : List _root_.BtcLean.Coin) (tx : _root_.BtcLean.Tx) (flags : w32)
-    (sigCache sh : Loc)
+    (sigCache sh : Loc) (A B : Nat → Prop)
     (hlen : its.length = idxs.length)
-    (hidx : ∀ i ∈ idxs, i < 2 ^ 63 ∧ ∀ inp, tx.body.inputs.val[i]? = some inp →
-      inp.prevout.vout ≠ 0xffffffff)
-    (hcoins : CoinsOfView view tx coins)
-    (hsiglen : ∀ inp ∈ tx.body.inputs.val, inp.scriptSig.code.val.length < 2 ^ 31)
-    (hpol : PolicyOff flags)
-    (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
-    (hsize : ∀ i, Setup.goWitnessSize (tx.inputWitness i) + 50 < 2 ^ 30) :
+    (hitem : ∀ (p : Loc) (j : Nat), j ∈ idxs →
+      {{ (ItemRep p m sh (W64 (j : Int)) ∗ TxscriptSighash.ownMsgTx m tx ∗
+          ownUtxoView vp view ∗
+          Sig.ownHashCache sh tx (coins.map _root_.BtcLean.Coin.output) : IProp GF) }}
+        (App (App (App (App (Val #(functions blockchain.validateInput [])) (Val #p))
+          (Val #vp)) (Val #flags)) (Val #sigCache))
+        {{ (e : GoInterface), RET #e; ⌜(e = interface.nil → A j) ∧
+          (B j → e = interface.nil)⌝ }}) :
     {{ (items ↦*□ its ∗ ([∗list] x ∈ its.zip idxs, ItemRep x.1 m sh (W64 (x.2 : Int))) ∗
         TxscriptSighash.ownMsgTx m tx ∗ ownUtxoView vp view ∗
         Sig.ownHashCache sh tx (coins.map _root_.BtcLean.Coin.output) : IProp GF) }}
       (App (App (App (App (Val #(functions blockchain.validateItems [])) (Val #items))
         (Val #vp)) (Val #flags)) (Val #sigCache))
-    {{ (e : GoInterface), RET #e; ⌜e = interface.nil ↔ ∀ i ∈ idxs,
-        _root_.BtcLean.Script.scriptCheck (flagsOf flags) coins i tx = true⌝ }} := by
+    {{ (e : GoInterface), RET #e; ⌜(e = interface.nil → ∀ i ∈ idxs, A i) ∧
+        ((∀ i ∈ idxs, B i) → e = interface.nil)⌝ }} := by
   wp_start as ⟨#Hits, #Hreps, #Htx, #Hv, #Hhc⟩
   ihave %Hlen := ownSlice_len $$ Hits
   wp_auto
@@ -672,8 +675,7 @@ theorem wpValidateItems [OutPointKeyContract] (H : ExecHyps GF) (B : ErrorBuilde
       "i" ∷ i_ptr ↦ n ∗ "txVI" ∷ txVI_ptr ↦ cur ∗
       "res" ∷ «$res0_ptr» ↦ GoInterface.nil ∗
       "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ sint.Z items.len ∧
-        ∀ k (j : Nat), k < (sint.Z n).toNat → idxs[k]? = some j →
-          _root_.BtcLean.Script.scriptCheck (flagsOf flags) coins j tx = true⌝)
+        ∀ k (j : Nat), k < (sint.Z n).toNat → idxs[k]? = some j → A j⌝)
       $$ [i txVI «$res0»]
   · iexists _, _
     iframe
@@ -700,11 +702,7 @@ theorem wpValidateItems [OutPointKeyContract] (H : ExecHyps GF) (B : ErrorBuilde
       (i := (sint.Z n).toNat) (x := (p, j))
       (by simp [List.getElem?_zip_eq_some, hp, hj]) $$ Hreps
     have hjmem : j ∈ idxs := List.mem_of_getElem? hj
-    obtain ⟨hj63, hjskip⟩ := hidx j hjmem
-    have hjn := sint_W64_toNat hj63
-    wp_apply (wpValidateInput H B p m vp view coins tx (W64 (j : Int)) flags
-      sigCache sh hcoins (by rw [hjn]; exact hjskip)
-      (fun inp h => hsiglen inp (List.mem_of_getElem? h)) hpol hwb (hsize _)) $$ [] as %e %he
+    wp_apply (hitem p j hjmem) $$ [] as %e %he
     · isplitr
       · iexact Hrep
       isplitr
@@ -712,7 +710,6 @@ theorem wpValidateItems [OutPointKeyContract] (H : ExecHyps GF) (B : ErrorBuilde
       isplitr
       · iexact Hv
       iexact Hhc
-    rw [hjn] at he
     have advance : sint.Z (n + W64 1) = sint.Z n + 1 := by word
     cases e with
     | nil =>
@@ -730,7 +727,7 @@ theorem wpValidateItems [OutPointKeyContract] (H : ExecHyps GF) (B : ErrorBuilde
         subst this
         rw [hj] at hj'
         cases hj'
-        exact he.mp rfl
+        exact he.1 rfl
     | ok ie =>
       wp_auto
       wp_for_post
@@ -739,7 +736,7 @@ theorem wpValidateItems [OutPointKeyContract] (H : ExecHyps GF) (B : ErrorBuilde
       constructor
       · intro h; cases h
       · intro hall
-        exact absurd (he.mpr (hall j hjmem)) (by simp)
+        exact absurd (he.2 (hall j hjmem)) (by simp)
   · rw [decide_eq_false live]
     simp only [Bool.false_eq_true, ite_false]
     wp_auto
@@ -748,10 +745,58 @@ theorem wpValidateItems [OutPointKeyContract] (H : ExecHyps GF) (B : ErrorBuilde
     have hend : (sint.Z n).toNat = idxs.length := by
       have e1 : sint.nat items.len = (sint.Z items.len).toNat := rfl
       omega
-    simp only [true_iff]
-    intro i hi
+    refine ⟨fun _ i hi => ?_, fun _ => rfl⟩
     obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hi
     exact Hn.2.2 k _ (by omega) (List.getElem?_eq_getElem hk)
+
+variable [FuncUnfold blockchain.validateItems [] blockchain.validateItems.impl] in
+/-- **The sequential check of a list of items** (module header). For items
+`its` of the transaction at `m`, one per index of `idxs`, each an input the
+loops give an item, `validateItems(items, vp, flags, sigCache)` returns `nil`
+exactly when `scriptCheck` accepts every input of `idxs`. -/
+theorem wpValidateItems [OutPointKeyContract] (H : ExecHyps GF) (B : ErrorBuilders GF)
+    (items : GoSlice) (its : List Loc) (idxs : List Nat)
+    (m vp : Loc)
+    (view : _root_.BtcLean.OutPoint → Option _root_.BtcLean.Coin)
+    (coins : List _root_.BtcLean.Coin) (tx : _root_.BtcLean.Tx) (flags : w32)
+    (sigCache sh : Loc)
+    (hlen : its.length = idxs.length)
+    (hidx : ∀ i ∈ idxs, i < 2 ^ 63 ∧ ∀ inp, tx.body.inputs.val[i]? = some inp →
+      inp.prevout.vout ≠ 0xffffffff)
+    (hcoins : CoinsOfView view tx coins)
+    (hsiglen : ∀ inp ∈ tx.body.inputs.val, inp.scriptSig.code.val.length < 2 ^ 31)
+    (hpol : PolicyOff flags)
+    (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
+    (hsize : ∀ i, Setup.goWitnessSize (tx.inputWitness i) + 50 < 2 ^ 30) :
+    {{ (items ↦*□ its ∗ ([∗list] x ∈ its.zip idxs, ItemRep x.1 m sh (W64 (x.2 : Int))) ∗
+        TxscriptSighash.ownMsgTx m tx ∗ ownUtxoView vp view ∗
+        Sig.ownHashCache sh tx (coins.map _root_.BtcLean.Coin.output) : IProp GF) }}
+      (App (App (App (App (Val #(functions blockchain.validateItems [])) (Val #items))
+        (Val #vp)) (Val #flags)) (Val #sigCache))
+    {{ (e : GoInterface), RET #e; ⌜e = interface.nil ↔ ∀ i ∈ idxs,
+        _root_.BtcLean.Script.scriptCheck (flagsOf flags) coins i tx = true⌝ }} := by
+  iintro %Φ Hpre HΦ
+  iapply (wpValidateItems_of items its idxs m vp view coins tx flags sigCache sh
+    (fun i => _root_.BtcLean.Script.scriptCheck (flagsOf flags) coins i tx = true)
+    (fun i => _root_.BtcLean.Script.scriptCheck (flagsOf flags) coins i tx = true) hlen
+    (fun p j hj => by
+      obtain ⟨hj63, hjskip⟩ := hidx j hj
+      have hjn := sint_W64_toNat hj63
+      iintro %Ψ Hp HΨ
+      iapply (wpValidateInput H B p m vp view coins tx (W64 (j : Int)) flags
+        sigCache sh hcoins (by rw [hjn]; exact hjskip)
+        (fun inp h => hsiglen inp (List.mem_of_getElem? h)) hpol hwb (hsize _)) $$ [Hp]
+      · iexact Hp
+      iintro %e %he
+      iapply HΨ
+      ipureintro
+      rw [hjn] at he
+      exact ⟨he.mp, he.mpr⟩)) $$ [Hpre]
+  · iexact Hpre
+  iintro %e %he
+  iapply HΦ
+  ipureintro
+  exact ⟨he.1, he.2⟩
 
 omit [txscript.v2.Engine.TypeAssumptions] in
 /-- A represented transaction's `MsgTx` has an input slice with one pointer
@@ -909,6 +954,81 @@ theorem wpTxValidateItems (t m sh : Loc) (tv : btcutil.v2.Tx) (tx : _root_.BtcLe
 variable [FuncUnfold blockchain.txValidateItems [] blockchain.txValidateItems.impl]
   [FuncUnfold blockchain.validateItems [] blockchain.validateItems.impl]
   [FuncUnfold blockchain.validateTxInputs [] blockchain.validateTxInputs.impl] in
+/-- **The per-transaction check for any per-item specification.** Let `A`
+and `B` be properties of input indices, and let
+`validateInput(p, vp, flags, sigCache)`, for every item `p` for an index `j`
+of `itemIndices tx`, return an error `e` such that `e = nil` implies `A j`
+and `B j` implies `e = nil`. Then for the wrapper `t` of the transaction at
+`m`, `validateTxInputs(t, sh, vp, flags, sigCache)` returns an error that is
+`nil` only when `A` holds of every index of `itemIndices tx`, and that is
+`nil` when `B` does. -/
+theorem wpValidateTxInputs_of [OutPointKeyContract]
+    (t m vp : Loc) (tv : btcutil.v2.Tx)
+    (view : _root_.BtcLean.OutPoint → Option _root_.BtcLean.Coin)
+    (coins : List _root_.BtcLean.Coin) (tx : _root_.BtcLean.Tx) (flags : w32)
+    (sigCache sh : Loc) (A B : Nat → Prop)
+    (htv : tv.msgTx' = m)
+    (hitem : ∀ (p : Loc) (j : Nat), j ∈ itemIndices tx →
+      {{ (ItemRep p m sh (W64 (j : Int)) ∗ TxscriptSighash.ownMsgTx m tx ∗
+          ownUtxoView vp view ∗
+          Sig.ownHashCache sh tx (coins.map _root_.BtcLean.Coin.output) : IProp GF) }}
+        (App (App (App (App (Val #(functions blockchain.validateInput [])) (Val #p))
+          (Val #vp)) (Val #flags)) (Val #sigCache))
+        {{ (e : GoInterface), RET #e; ⌜(e = interface.nil → A j) ∧
+          (B j → e = interface.nil)⌝ }}) :
+    {{ (t ↦□ tv ∗ TxscriptSighash.ownMsgTx m tx ∗ ownUtxoView vp view ∗
+        Sig.ownHashCache sh tx (coins.map _root_.BtcLean.Coin.output) : IProp GF) }}
+      (App (App (App (App (App (Val #(functions blockchain.validateTxInputs [])) (Val #t))
+        (Val #sh)) (Val #vp)) (Val #flags)) (Val #sigCache))
+    {{ (e : GoInterface), RET #e; ⌜(e = interface.nil → ∀ i ∈ itemIndices tx, A i) ∧
+        ((∀ i ∈ itemIndices tx, B i) → e = interface.nil)⌝ }} := by
+  wp_start as ⟨#Ht, #Htx, #Hv, #Hhc⟩
+  wp_auto
+  wp_apply (wpTxValidateItems t m sh tv tx htv) $$ [] as %sl ⟨%its, Hits, %Hlits, #Hreps⟩
+  · isplitr
+    · iexact Ht
+    iexact Htx
+  imod ownSlice_persist sl (DFrac.own 1) its $$ Hits with #Hits
+  wp_apply (wpValidateItems_of sl its (itemIndices tx) m vp view coins tx flags
+    sigCache sh A B Hlits hitem) $$ [] as %e %he
+  · isplitr
+    · iexact Hits
+    isplitr
+    · iexact Hreps
+    isplitr
+    · iexact Htx
+    isplitr
+    · iexact Hv
+    iexact Hhc
+  iapply HΦ
+  ipureintro; exact he
+
+omit [txscript.v2.Engine.TypeAssumptions] in
+/-- Every index the item loops give an item is below `2 ^ 63`, for a
+represented transaction, and names an input whose outpoint index is not
+`0xffffffff`. -/
+theorem itemIndices_facts (m : Loc) (tx : _root_.BtcLean.Tx) :
+    TxscriptSighash.ownMsgTx (GF := GF) m tx ⊢
+      ⌜∀ i ∈ itemIndices tx, i < 2 ^ 63 ∧ ∀ inp, tx.body.inputs.val[i]? = some inp →
+        inp.prevout.vout ≠ 0xffffffff⌝ := by
+  iintro #Htx
+  ihave ⟨%mv, %ins, #Hm, #Hins, %Hlen⟩ := ownMsgTx_inputs m tx $$ Htx
+  ihave %Hsl := ownSlice_len $$ Hins
+  ipureintro
+  have h63 : tx.body.inputs.val.length < 2 ^ 63 := by
+    have e1 : sint.nat mv.TxIn'.len = (sint.Z mv.TxIn'.len).toNat := rfl
+    have := Hsl.1
+    have h2 : sint.Z mv.TxIn'.len < 2 ^ 63 := by
+      have := BitVec.toInt_lt (x := mv.TxIn'.len); simpa [sint.Z] using this
+    omega
+  intro i hi
+  rw [← itemIndicesBelow_length] at hi
+  obtain ⟨hlt, hsk⟩ := mem_itemIndicesBelow hi
+  exact ⟨by omega, hsk⟩
+
+variable [FuncUnfold blockchain.txValidateItems [] blockchain.txValidateItems.impl]
+  [FuncUnfold blockchain.validateItems [] blockchain.validateItems.impl]
+  [FuncUnfold blockchain.validateTxInputs [] blockchain.validateTxInputs.impl] in
 /-- **The per-transaction check** (module header). For the wrapper `t` of
 the transaction at `m`, a view holding the coins `coins` for its inputs and
 flags with the policy bits clear and the witness bit only with P2SH,
@@ -932,37 +1052,35 @@ theorem wpValidateTxInputs [OutPointKeyContract] (H : ExecHyps GF) (B : ErrorBui
         (Val #sh)) (Val #vp)) (Val #flags)) (Val #sigCache))
     {{ (e : GoInterface), RET #e; ⌜e = interface.nil ↔ ∀ i ∈ itemIndices tx,
         _root_.BtcLean.Script.scriptCheck (flagsOf flags) coins i tx = true⌝ }} := by
-  wp_start as ⟨#Ht, #Htx, #Hv, #Hhc⟩
-  ihave ⟨%mv, %ins, #Hm, #Hins, %Hlen⟩ := ownMsgTx_inputs m tx $$ Htx
-  ihave %Hsl := ownSlice_len $$ Hins
-  have h63 : tx.body.inputs.val.length < 2 ^ 63 := by
-    have e1 : sint.nat mv.TxIn'.len = (sint.Z mv.TxIn'.len).toNat := rfl
-    have := Hsl.1
-    have h2 : sint.Z mv.TxIn'.len < 2 ^ 63 := by
-      have := BitVec.toInt_lt (x := mv.TxIn'.len); simpa [sint.Z] using this
-    omega
-  wp_auto
-  wp_apply (wpTxValidateItems t m sh tv tx htv) $$ [] as %sl ⟨%its, Hits, %Hlits, #Hreps⟩
+  iintro %Φ ⟨#Ht, #Htx, #Hv, #Hhc⟩ HΦ
+  ihave %hidx := itemIndices_facts m tx $$ Htx
+  iapply (wpValidateTxInputs_of t m vp tv view coins tx flags sigCache sh
+    (fun i => _root_.BtcLean.Script.scriptCheck (flagsOf flags) coins i tx = true)
+    (fun i => _root_.BtcLean.Script.scriptCheck (flagsOf flags) coins i tx = true) htv
+    (fun p j hj => by
+      obtain ⟨hj63, hjskip⟩ := hidx j hj
+      have hjn := sint_W64_toNat hj63
+      iintro %Ψ Hp HΨ
+      iapply (wpValidateInput H B p m vp view coins tx (W64 (j : Int)) flags
+        sigCache sh hcoins (by rw [hjn]; exact hjskip)
+        (fun inp h => hsiglen inp (List.mem_of_getElem? h)) hpol hwb (hsize _)) $$ [Hp]
+      · iexact Hp
+      iintro %e %he
+      iapply HΨ
+      ipureintro
+      rw [hjn] at he
+      exact ⟨he.mp, he.mpr⟩)) $$ []
   · isplitr
     · iexact Ht
-    iexact Htx
-  imod ownSlice_persist sl (DFrac.own 1) its $$ Hits with #Hits
-  wp_apply (wpValidateItems H B sl its (itemIndices tx) m vp view coins tx flags
-    sigCache sh Hlits (fun i hi => by
-      rw [← itemIndicesBelow_length] at hi
-      obtain ⟨hlt, hsk⟩ := mem_itemIndicesBelow hi
-      exact ⟨by omega, hsk⟩) hcoins hsiglen hpol hwb hsize) $$ [] as %e %he
-  · isplitr
-    · iexact Hits
-    isplitr
-    · iexact Hreps
     isplitr
     · iexact Htx
     isplitr
     · iexact Hv
     iexact Hhc
+  iintro %e %he
   iapply HΦ
-  ipureintro; exact he
+  ipureintro
+  exact ⟨he.1, he.2⟩
 
 end
 

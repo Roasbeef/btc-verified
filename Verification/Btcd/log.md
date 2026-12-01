@@ -1524,3 +1524,24 @@ consensus flags accepts.
 **Open.** Exact statements with a policy bit set; the per-transaction check
 under `StandardVerifyFlags`; removing the now trivial `PolicyOffMinimal`
 from the loop state and the covers.
+
+## 2026-12-01 — the per-transaction check under `StandardVerifyFlags`
+
+**Item loop.** `wpValidateItems_of` and `wpValidateTxInputs_of`
+(`Blockchain/ValidateInput.lean`) state the item loop and the
+per-transaction check once for any per-item specification: if
+`validateInput` on the item for index `j` returns an error that is `nil`
+only when `A j` holds and is `nil` when `B j` holds, `validateTxInputs`
+returns an error that is `nil` only when `A` holds of every index of
+`itemIndices tx`, and is `nil` when `B` does. They take no `ExecHyps`.
+`wpValidateItems` and `wpValidateTxInputs` are now instances (`A` and `B`
+both `scriptCheck`), with the same statements as before;
+`itemIndices_facts` gives the index bounds from the transaction's
+representation.
+
+**Accept-only.** `wpValidateTxInputs_minimal`
+(`ValidateInputMinimal.lean`, `B` false): for every flag word with the
+witness bit only with the P2SH bit, `validateTxInputs` returns `nil` only
+when `scriptCheck (flagsOf flags)` accepts every input of `itemIndices tx`.
+`wpValidateTxInputs_standard` (`ValidateInputStandard.lean`): under
+`StandardVerifyFlags`, with all seven consensus flags on.

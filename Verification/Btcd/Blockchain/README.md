@@ -21,8 +21,8 @@ with `blockScriptFlags`. Both are proved here as well.
 | `Struct.lean` | Points-to instances for `txValidateItem`, `UtxoViewpoint`, `UtxoEntry`, `btcutil.Tx`; `UtxoViewpointFacts`. |
 | `View.lean` | `ownUtxoView`, the outpoint key contract, `LookupEntry` and `FetchPrevOutput`, `FetcherSpec` for the view. |
 | `ValidateInput.lean` | `ItemRep`, `ErrorBuilders`, `wpValidateInput`; the item builder `txValidateItems` and the per-transaction check `wpValidateTxInputs`. |
-| `ValidateInputMinimal.lean` | `wpValidateInput_minimal`: the accept-only per-input statement. |
-| `ValidateInputStandard.lean` | `wpValidateInput_standard`: the same under `StandardVerifyFlags`, the mempool's flag word. |
+| `ValidateInputMinimal.lean` | `wpValidateInput_minimal` and `wpValidateTxInputs_minimal`: the accept-only per-input and per-transaction statements. |
+| `ValidateInputStandard.lean` | `wpValidateInput_standard` and `wpValidateTxInputs_standard`: the same under `StandardVerifyFlags`, the mempool's flag word. |
 | `Flags.lean` | The block validator's flag words satisfy `PolicyOff`. |
 | `HashCache.lean` | `NewTxSigHashes(tx, view)` builds a cache for the spend. |
 | `FlagWord.lean` | `blockScriptFlags`, the block validator's flag word, and its properties. |
@@ -118,6 +118,20 @@ Checked claims:
 * `wpValidateItems`, `wpValidateTxInputs`: the sequential check of those
   items, `validateTxInputs(t, sh, vp, flags, sigCache)`, returns `nil`
   exactly when `scriptCheck` accepts every input of `itemIndices tx`.
+* `wpValidateItems_of`, `wpValidateTxInputs_of`: the item loop and the
+  per-transaction check for any per-item specification. If
+  `validateInput` on the item for index `j` returns an error that is `nil`
+  only when `A j` holds and is `nil` when `B j` holds, `validateTxInputs`
+  returns an error that is `nil` only when `A` holds of every index of
+  `itemIndices tx`, and is `nil` when `B` does. `wpValidateTxInputs`
+  instantiates both with `scriptCheck`; `itemIndices_facts` gives the index
+  bounds the per-item theorems need.
+* `wpValidateTxInputs_minimal`: for every flag word with the witness bit
+  only with the P2SH bit, `validateTxInputs` returns `nil` only when
+  `scriptCheck (flagsOf flags)` accepts every input of `itemIndices tx`.
+  `wpValidateTxInputs_standard`: under `StandardVerifyFlags`,
+  `validateTxInputs` returns `nil` only when `scriptCheck` with all seven
+  consensus flags on accepts every input of `itemIndices tx`.
 * `wpNewTxSigHashes_view`, `ownHashCache_of_built`: with the view holding
   the coins for the inputs, `NewTxSigHashes(tx.MsgTx(), view)` returns a
   non-`nil` cache built for the transaction and the coins' outputs, which
@@ -151,9 +165,9 @@ Not proved here:
 * The mempool and block template paths beyond one direction. They pass
   `txscript.StandardVerifyFlags` (decoded in `Engine/FlagsDecode.lean`,
   `verifyFlagsOf_standard`), which sets every policy bit but SIGPUSHONLY;
-  `wpValidateInput_standard` states that `validateInput` returns `nil` only
-  when the consensus rule accepts, and nothing about the inputs it rejects.
-  The per-transaction form under that word is not stated.
+  `wpValidateInput_standard` and `wpValidateTxInputs_standard` state that
+  `validateInput` and `validateTxInputs` return `nil` only when the
+  consensus rule accepts, and nothing about the inputs they reject.
 
 Why it matters: this is the first theorem about the node rather than the
 engine. Its hypotheses about the transaction, the coins and the fetcher
