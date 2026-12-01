@@ -73,16 +73,16 @@ theorem lock_run_complete {ctx : Context} (hctx : TapContext ctx) {n : Nat} (hn 
     exact checkStackSize_of_le (by simp [push]; omega)
   have h₂ : step ctx (opToken (if csv then 0xb2 else 0xb1)) 0 s₁ =
       .ok { s₁ with opcodePosition := s₁.opcodePosition + 1 } := by
-    rw [step_of_execute (s := s₁) hv hs.1 (by simp [opToken]) (by cases csv <;> rfl)
+    rw [step_of_execute (s := s₁) hv hs.1 (by simp) (by cases csv <;> rfl)
       (by rw [opToken, execute_lock hctx hn (s := s₁) rfl csv, hok]; rfl)]
     exact checkStackSize_of_le (by simp [s₁, push]; omega)
   set s₂ : ExecState := { s₁ with opcodePosition := s₁.opcodePosition + 1 }
   have h₃ : step ctx (opToken 0x75) 0 s₂ =
       .ok { s₂ with stack := s.stack, opcodePosition := s₂.opcodePosition + 1 } := by
-    rw [step_of_execute (s := s₂) hv hs.1 (by simp [opToken]) rfl
+    rw [step_of_execute (s := s₂) hv hs.1 (by simp) rfl
       (s₁ := { s₂ with stack := s.stack })]
     · exact checkStackSize_of_le (by simp [s₂, s₁, push]; omega)
-    · simp [opToken, byte_drop, execute, applyShuffle, shuffle, s₂, s₁, push]
+    · simp [byte_drop, execute, applyShuffle, shuffle, s₂, s₁, push]
   refine ⟨{ s₂ with stack := s.stack, opcodePosition := s₂.opcodePosition + 1 }, ?_,
     ⟨rfl, rfl, rfl, rfl⟩, rfl, rfl⟩
   rw [runTokens_cons, h₁]
@@ -127,7 +127,7 @@ theorem lock_run_sound {ctx : Context} (hctx : TapContext ctx) {n : Nat} (hn : n
     obtain ⟨s₂, h₂, -⟩ := h
     rw [step_of_execute_error (e := .unsatisfiedLockTime) (s := { push (ScriptNum.encode n) s with
         opcodePosition := (push (ScriptNum.encode n) s).opcodePosition + 1 })
-      hv hs.1 (by simp [opToken]) (by cases csv <;> rfl)
+      hv hs.1 (by simp) (by cases csv <;> rfl)
       (by rw [opToken, execute_lock hctx hn rfl csv]; simp [hok])] at h₂
     cases h₂
 

@@ -67,9 +67,9 @@ theorem add_run_complete {ctx : Context} (hctx : TapContext ctx) {key : List UIn
         .ok { s₁ with stack := ScriptNum.encode c :: rest,
                       opcodePosition := s₁.opcodePosition + 1 } := by
       rw [step_of_execute (s := s₁) (s₁ := { s₁ with stack := ScriptNum.encode c :: rest })
-        hv hs.1 (by simp [opToken]) rfl]
+        hv hs.1 (by simp) rfl]
       · exact checkStackSize_of_le (by simp [s₁]; omega)
-      · simp only [opToken, byte_checkSigAdd, execute, checkSigAdd, hv, ne_eq, not_true_eq_false,
+      · simp only [byte_checkSigAdd, execute, checkSigAdd, hv, ne_eq, not_true_eq_false,
           ite_false, hst]
         rw [checkSignature_tapscript (s := s₁) hv hs.2 hkey]
         simp [hread, bind, Except.bind]
@@ -88,9 +88,9 @@ theorem add_run_complete {ctx : Context} (hctx : TapContext ctx) {key : List UIn
                       opcodePosition := s₁.opcodePosition + 1 } := by
       rw [step_of_execute (s := s₁) (s₁ := { s₁ with
           stack := ScriptNum.encode ((c + 1 : Nat) : Int) :: rest,
-          validationWeight := s.validationWeight - 50 }) hv hs.1 (by simp [opToken]) rfl]
+          validationWeight := s.validationWeight - 50 }) hv hs.1 (by simp) rfl]
       · exact checkStackSize_of_le (by simp [s₁]; omega)
-      · simp only [opToken, byte_checkSigAdd, execute, checkSigAdd, hv, ne_eq, not_true_eq_false,
+      · simp only [byte_checkSigAdd, execute, checkSigAdd, hv, ne_eq, not_true_eq_false,
           ite_false, hst]
         rw [checkSignature_tapscript (s := s₁) hv hs.2 hkey]
         simp [hread, hne, show ¬ s.validationWeight - 50 < 0 by omega, hok', bind, Except.bind, s₁]
@@ -126,11 +126,11 @@ theorem add_run_sound {ctx : Context} (hctx : TapContext ctx) {key : List UInt8}
   rw [execute_pushToken ctx 0 (by omega) s] at hx₁
   cases hx₁
   set s₁ : ExecState := { push key s with opcodePosition := (push key s).opcodePosition + 1 }
-  obtain ⟨x₂, hx₂, rfl, -⟩ := step_ok_inv (s := s₁) h₂ hv hs.1 (by simp [opToken]) rfl
+  obtain ⟨x₂, hx₂, rfl, -⟩ := step_ok_inv (s := s₁) h₂ hv hs.1 (by simp) rfl
   have hst₁ : s₁.stack = key :: ScriptNum.encode c :: tail := by simp [s₁, push, hstack]
   have hw₁ : s₁.validationWeight = s.validationWeight := rfl
   have hread := readNumber_nat (c := c) (by omega)
-  simp only [opToken, byte_checkSigAdd, execute, checkSigAdd, hv, ne_eq, not_true_eq_false,
+  simp only [byte_checkSigAdd, execute, checkSigAdd, hv, ne_eq, not_true_eq_false,
     ite_false] at hx₂
   rw [hst₁] at hx₂
   split at hx₂
@@ -278,10 +278,10 @@ theorem numEqual_run_complete {ctx : Context} (hctx : TapContext ctx) {k c : Nat
       .ok { s with stack := encodeBool (decide (c = k)) :: rest,
                    opcodePosition := s.opcodePosition + 2 } := by
     rw [step_of_execute (s := s₁) (s₁ := { s₁ with stack := encodeBool (decide (c = k)) :: rest })
-      hv hs.1 (by simp [opToken]) rfl]
+      hv hs.1 (by simp) rfl]
     · rw [checkStackSize_of_le (by simp [s₁, push]; omega)]
       simp [s₁, push]
-    · simp only [opToken, byte_numEqual, execute, binary, s₁, push, hstack,
+    · simp only [byte_numEqual, execute, binary, s₁, push, hstack,
         readNumber_nat hk, readNumber_nat hc, bind, Except.bind, Bool.false_eq_true, ite_false,
         hb]
   rw [runTokens_cons, h₁]

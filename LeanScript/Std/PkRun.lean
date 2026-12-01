@@ -46,11 +46,11 @@ theorem pk_run_complete {ctx : Context} (hctx : TapContext ctx) {key : List UInt
   · -- An empty signature is a miss.
     have h₂ : step ctx (opToken 0xac) 0 s₁ =
         .ok { s₁ with stack := [] :: rest, opcodePosition := s₁.opcodePosition + 1 } := by
-      rw [step_of_execute (s := s₁) hv hs.1 (by simp [opToken]) rfl
+      rw [step_of_execute (s := s₁) hv hs.1 (by simp) rfl
         (s₁ := { s₁ with stack := [] :: rest })]
       · exact checkStackSize_of_le (by simp [s₁]; omega)
       · have hst : s₁.stack = key :: [] :: rest := by simp [s₁, hstack]
-        simp only [opToken, checkSig_byte, execute, checkSig, hst]
+        simp only [checkSig_byte, execute, checkSig, hst]
         rw [checkSignature_tapscript (s := s₁) hv hs.2 hkey]
         simp [bind, Except.bind, encodeBool]
     refine ⟨{ s₁ with stack := [] :: rest, opcodePosition := s₁.opcodePosition + 1 }, ?_,
@@ -66,11 +66,11 @@ theorem pk_run_complete {ctx : Context} (hctx : TapContext ctx) {key : List UInt
     have h₂ : step ctx (opToken 0xac) 0 s₁ =
         .ok { s₁ with stack := [1] :: rest, validationWeight := s.validationWeight - 50,
                       opcodePosition := s₁.opcodePosition + 1 } := by
-      rw [step_of_execute (s := s₁) hv hs.1 (by simp [opToken]) rfl
+      rw [step_of_execute (s := s₁) hv hs.1 (by simp) rfl
         (s₁ := { s₁ with stack := [1] :: rest, validationWeight := s.validationWeight - 50 })]
       · exact checkStackSize_of_le (by simp [s₁]; omega)
       · have hst : s₁.stack = key :: sig :: rest := by simp [s₁, hstack]
-        simp only [opToken, checkSig_byte, execute, checkSig, hst]
+        simp only [checkSig_byte, execute, checkSig, hst]
         rw [checkSignature_tapscript (s := s₁) hv hs.2 hkey]
         simp [s₁, hne, show ¬ s.validationWeight - 50 < 0 by omega, hok', bind, Except.bind,
           encodeBool]
@@ -101,10 +101,10 @@ theorem pk_run_sound {ctx : Context} (hctx : TapContext ctx) {key : List UInt8}
   rw [execute_pushToken ctx 0 (by omega) s] at hx₁
   cases hx₁
   set s₁ : ExecState := { push key s with opcodePosition := (push key s).opcodePosition + 1 }
-  obtain ⟨x₂, hx₂, rfl, -⟩ := step_eq_ok_tapscript (s := s₁) hv hs.1 (by simp [opToken]) rfl h₂
+  obtain ⟨x₂, hx₂, rfl, -⟩ := step_eq_ok_tapscript (s := s₁) hv hs.1 (by simp) rfl h₂
   have hst₁ : s₁.stack = key :: s.stack := rfl
   have hw₁ : s₁.validationWeight = s.validationWeight := rfl
-  simp only [opToken, checkSig_byte, execute, checkSig] at hx₂
+  simp only [checkSig_byte, execute, checkSig] at hx₂
   rw [hst₁] at hx₂
   split at hx₂
   · rename_i pk sig rest hst

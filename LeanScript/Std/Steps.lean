@@ -41,11 +41,11 @@ theorem execute_pushNum (ctx : Context) (k : Nat) {n : Nat} (h : n < 2 ^ 31) (s 
   unfold pushNum
   by_cases h0 : n = 0
   · subst h0
-    simp only [ite_true, opToken]
+    simp only [ite_true]
     have : Opcode.ofByte 0 = .pushData := rfl
     simp [this, execute, ScriptNum.encode_zero]
   · by_cases h16 : n ≤ 16
-    · simp only [h0, h16, ite_false, ite_true, opToken]
+    · simp only [h0, h16, ite_false, ite_true]
       rw [small_number_meaning n (by omega) (by omega)]
       rfl
     · simp only [h0, h16, ite_false]
@@ -58,9 +58,9 @@ theorem execute_pushNum (ctx : Context) (k : Nat) {n : Nat} (h : n < 2 ^ 31) (s 
 theorem pushNum_data_length {n : Nat} (h : n < 2 ^ 31) : (pushNum n).data.length ≤ 75 := by
   unfold pushNum
   split
-  · simp [opToken]
+  · simp
   · split
-    · simp [opToken]
+    · simp
     · have := ScriptNum.encode_length_le (n := n) (k := 4) (by simp; omega)
       simp [pushToken]; omega
 

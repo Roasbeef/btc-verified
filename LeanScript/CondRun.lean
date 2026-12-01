@@ -81,7 +81,7 @@ theorem runTokens_skip {ctx : Context} (hv : ctx.sigVersion = .tapscript) {o : O
   | cast a ih =>
     obtain ⟨s₁, h₁, f₁, st₁, w₁⟩ := ih hwf hexec hroom
     have hsk := step_tapscript_skip (t := opToken 0x51) (n := 0) (s := s₁) hv
-      (f₁.2.1 ▸ hexec) (by simp [opToken]) rfl rfl (by rw [st₁, f₁.1]; exact hroom)
+      (f₁.2.1 ▸ hexec) (by simp) rfl rfl (by rw [st₁, f₁.1]; exact hroom)
     refine ⟨{ s₁ with opcodePosition := s₁.opcodePosition + 1 }, ?_, f₁, st₁, w₁⟩
     rw [tokens, runTokens_append, h₁]
     simp only [bind, Except.bind]
@@ -89,7 +89,7 @@ theorem runTokens_skip {ctx : Context} (hv : ctx.sigVersion = .tapscript) {o : O
   | verify a ih =>
     obtain ⟨s₁, h₁, f₁, st₁, w₁⟩ := ih hwf hexec hroom
     have hsk := step_tapscript_skip (t := opToken 0x69) (n := 0) (s := s₁) hv
-      (f₁.2.1 ▸ hexec) (by simp [opToken]) rfl rfl (by rw [st₁, f₁.1]; exact hroom)
+      (f₁.2.1 ▸ hexec) (by simp) rfl rfl (by rw [st₁, f₁.1]; exact hroom)
     refine ⟨{ s₁ with opcodePosition := s₁.opcodePosition + 1 }, ?_, f₁, st₁, w₁⟩
     rw [tokens, runTokens_append, h₁]
     simp only [bind, Except.bind]

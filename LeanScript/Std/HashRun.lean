@@ -58,8 +58,8 @@ theorem hash_run_complete {ctx : Context} (hctx : TapContext ctx) (fn : HashFn)
   set s₁ : ExecState := { s with stack := [0x20] :: s.stack,
                                  opcodePosition := s.opcodePosition + 1 }
   have h₁ : step ctx (opToken 0x82) 0 s = .ok s₁ := by
-    rw [step_of_execute (s₁ := push [0x20] s) hv hs.1 (by simp [opToken]) rfl
-      (by simp [opToken, byte_size, execute, hstack, h20])]
+    rw [step_of_execute (s₁ := push [0x20] s) hv hs.1 (by simp) rfl
+      (by simp [byte_size, execute, hstack, h20])]
     exact checkStackSize_of_le (by simp [push]; omega)
   -- <32>
   set s₂ : ExecState := { s₁ with stack := [0x20] :: s₁.stack,
@@ -72,15 +72,15 @@ theorem hash_run_complete {ctx : Context} (hctx : TapContext ctx) (fn : HashFn)
   set s₃ : ExecState := { s₂ with stack := s.stack, opcodePosition := s₂.opcodePosition + 1 }
   have h₃ : step ctx (opToken 0x88) 0 s₂ = .ok s₃ := by
     rw [step_of_execute (s := s₂) (s₁ := { s₂ with stack := s.stack }) hv hs.1
-      (by simp [opToken]) rfl (by simp [opToken, byte_equalVerify, execute, equal, s₂, s₁])]
+      (by simp) rfl (by simp [byte_equalVerify, execute, equal, s₂, s₁])]
     exact checkStackSize_of_le (by simp [s₂, s₁]; omega)
   -- fn
   set s₄ : ExecState := { s₃ with stack := fn.apply x :: rest,
                                   opcodePosition := s₃.opcodePosition + 1 }
   have h₄ : step ctx (opToken fn.opcode) 0 s₃ = .ok s₄ := by
     rw [step_of_execute (s := s₃) (s₁ := { s₃ with stack := fn.apply x :: rest }) hv hs.1
-      (by simp [opToken]) (hash_notDisabled fn)
-      (by simp only [opToken]; rw [execute_hash]; simp [hashTop, s₃, hstack])]
+      (by simp) (hash_notDisabled fn)
+      (by rw [execute_hash]; simp [hashTop, s₃, hstack])]
     exact checkStackSize_of_le (by simp [s₃, s₂, s₁]; omega)
   -- <digest>
   set s₅ : ExecState := { s₄ with stack := digest :: s₄.stack,
@@ -95,7 +95,7 @@ theorem hash_run_complete {ctx : Context} (hctx : TapContext ctx) (fn : HashFn)
                     opcodePosition := s₅.opcodePosition + 1 } := by
     rw [step_of_execute (s := s₅)
       (s₁ := { s₅ with stack := encodeBool (decide (fn.apply x = digest)) :: rest }) hv hs.1
-      (by simp [opToken]) rfl (by simp [opToken, byte_equal, execute, equal, s₅, s₄])]
+      (by simp) rfl (by simp [byte_equal, execute, equal, s₅, s₄])]
     exact checkStackSize_of_le (by simp [s₅, s₄, s₃, s₂, s₁]; omega)
   refine ⟨{ s₅ with stack := encodeBool (decide (fn.apply x = digest)) :: rest,
                     opcodePosition := s₅.opcodePosition + 1 }, ?_, ⟨rfl, rfl, rfl, rfl⟩, rfl, rfl⟩
@@ -122,8 +122,8 @@ theorem hash_run_sound {ctx : Context} (hctx : TapContext ctx) (fn : HashFn)
   rw [runTokens_cons, bind_eq_ok] at h
   obtain ⟨s₁, h₁, h⟩ := h
   obtain ⟨x₁, hx₁, rfl, -⟩ := step_ok_inv h₁ hv hs.1
-    (by simp [opToken]) rfl
-  simp only [opToken, byte_size, execute] at hx₁
+    (by simp) rfl
+  simp only [byte_size, execute] at hx₁
   split at hx₁
   · cases hx₁
   rename_i x rest hst
@@ -139,8 +139,8 @@ theorem hash_run_sound {ctx : Context} (hctx : TapContext ctx) (fn : HashFn)
   rw [runTokens_cons, bind_eq_ok] at h
   obtain ⟨s₃, h₃, h⟩ := h
   obtain ⟨x₃, hx₃, rfl, -⟩ := step_ok_inv h₃ hv hs.1
-    (by simp [opToken]) rfl
-  simp only [opToken, byte_equalVerify, execute, equal, push, ite_true] at hx₃
+    (by simp) rfl
+  simp only [byte_equalVerify, execute, equal, push, ite_true] at hx₃
   have hsz : ScriptNum.encode (x.length : Int) = [0x20] := by
     by_contra hne
     simp [hne] at hx₃
@@ -151,8 +151,7 @@ theorem hash_run_sound {ctx : Context} (hctx : TapContext ctx) (fn : HashFn)
   rw [runTokens_cons, bind_eq_ok] at h
   obtain ⟨s₄, h₄, h⟩ := h
   obtain ⟨x₄, hx₄, rfl, -⟩ := step_ok_inv h₄ hv hs.1
-    (by simp [opToken]) (hash_notDisabled fn)
-  simp only [opToken] at hx₄
+    (by simp) (hash_notDisabled fn)
   rw [execute_hash] at hx₄
   simp only [hashTop, hst] at hx₄
   cases hx₄
@@ -166,8 +165,8 @@ theorem hash_run_sound {ctx : Context} (hctx : TapContext ctx) (fn : HashFn)
   -- OP_EQUAL
   rw [runTokens_singleton] at h
   obtain ⟨x₆, hx₆, rfl, -⟩ := step_ok_inv h hv hs.1
-    (by simp [opToken]) rfl
-  simp only [opToken, byte_equal, execute, equal, push, Bool.false_eq_true, ite_false] at hx₆
+    (by simp) rfl
+  simp only [byte_equal, execute, equal, push, Bool.false_eq_true, ite_false] at hx₆
   cases hx₆
   exact ⟨x, rest, hst, hx, rfl, ⟨rfl, rfl, rfl, rfl⟩, rfl⟩
 

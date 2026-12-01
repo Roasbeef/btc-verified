@@ -122,9 +122,9 @@ theorem read_encodeTokens_cons {t : Token} (h : tokenIsDirect t = true) (ts : Li
 theorem pushNum_isDirect {n : Nat} (h : n < 2 ^ 31) : tokenIsDirect (pushNum n) = true := by
   unfold pushNum
   by_cases h0 : n = 0
-  · simp [h0, opToken, tokenIsDirect]
+  · simp [h0, tokenIsDirect]
   · by_cases h16 : n ≤ 16
-    · simp only [h0, h16, ite_false, ite_true, opToken, tokenIsDirect]
+    · simp only [h0, h16, ite_false, ite_true, tokenIsDirect]
       have : (UInt8.ofNat (0x50 + n)).toNat = 0x50 + n := by
         simp; omega
       simp; omega

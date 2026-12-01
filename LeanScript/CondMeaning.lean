@@ -42,10 +42,10 @@ theorem size_eq_length (b : Backend) {o : Out} (c : Cond P o) :
     omega
   | cast a ih =>
     simp only [size, compile, tokens, encodeTokens_append, List.length_append] at *
-    simp [opToken, encodeTokens, encodeToken, ih]
+    simp [encodeTokens, encodeToken, ih]
   | verify a ih =>
     simp only [size, compile, tokens, encodeTokens_append, List.length_append] at *
-    simp [opToken, encodeTokens, encodeToken, ih]
+    simp [encodeTokens, encodeToken, ih]
 
 private theorem eval_verify_aux (env : Env) {o : Out} (c : Cond P o) :
     o = .verify → ∀ {w v}, Eval L env c w v → v = true := by
