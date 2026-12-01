@@ -1,4 +1,5 @@
 import Txscript.Sighash.StdBuffer
+import Txscript.Sighash.Residual
 import Lean
 
 /-!
@@ -31,7 +32,9 @@ run_cmd do
       ``Perennial.TxscriptSighash.bufferWriteByteContract_of,
       ``Perennial.TxscriptSighash.bufferWriteContract_proved,
       ``Perennial.TxscriptSighash.bufferWriteByteContract_proved,
-      ``Perennial.TxscriptSighash.SighashContracts.ofStd] do
+      ``Perennial.TxscriptSighash.SighashContracts.ofStd,
+      ``Perennial.TxscriptSighash.SighashResidual.contracts,
+      ``Perennial.TxscriptSighash.SighashResidual.contracts_digest] do
     let axioms ← liftCoreM (collectAxioms name)
     -- The repository's codec laws (`BtcLean.CompactSize`) carry
     -- `bv_decide` certificates; they reach `SighashContracts.ofStd` through the

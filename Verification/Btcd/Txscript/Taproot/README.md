@@ -113,9 +113,10 @@ Checked claims:
   the constants and the leaf-version encoding proved, from the shape of the
   two tweak errors.
 
-Not proved here: the shape of the two tweak errors (two different pointers of
-one type), which `ExecHyps` takes through `TaprootVerifyContracts`; that
-structure is taken whole, so the top-level theorem does not use
+Not proved here: the values of the two tweak errors and their shape (two
+different pointers of one type), a fact of package initialisation. They are
+the only Taproot fields `ExecHyps` takes (`tweakError`, `infinityError`,
+`tweakErrorShape`); `ExecHyps.taproot` builds the structure with
 `ofSnapshotStd`.
 
 Why it matters: every version 1 witness spend is checked either by the key
