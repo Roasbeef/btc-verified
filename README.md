@@ -297,19 +297,47 @@ statement of what stands.
 - [`BitVM/`](BtcLean/BitVM/README.md): An abstract model of BitVM's bit
   commitments, with a proof that equivocating on a committed bit yields a
   hash collision.
-- [`LeanScript/`](LeanScript/README.md): A separate library of spending
-  conditions (signatures, hash locks, time locks, thresholds, choices)
-  that compile to tapscript, with a proof that the real spend rule accepts
-  a witness exactly when the condition says it should, a satisfier and
-  signer proved to produce accepted witnesses, whole Taproot outputs built
-  as trees of such leaves with a proof that the spend rule accepts exactly
-  the key path or a leaf of the tree, a transaction assembler whose signed
-  inputs provably pass the script check, and worked examples (a vault,
-  two-of-three, an HTLC, a vault as a two-leaf Taproot output) whose spend
-  properties are theorems; and a first layer of on-chain state machines
-  over the separate model of proposed opcodes (`OP_CHECKCONTRACTVERIFY` and
-  others), with generic refinement, completeness and lineage theorems and a
-  counter proved end to end.
+- [`LeanScript/`](LeanScript/README.md): A separate library for writing
+  Bitcoin spending conditions and protocols in Lean, proving properties of
+  them, and compiling them to script bytes and signed transactions. See
+  [LeanScript](#leanscript) below.
+
+## LeanScript
+
+[`LeanScript/`](LeanScript/README.md) is a Lean library, importable by other
+Lake projects, for Bitcoin contracting. You state a condition or a protocol as
+a Lean term and prove properties of it. The library compiles the term to
+script bytes, a Taproot tree and a signed transaction. Each compilation comes
+with a theorem that this repository's spend rule accepts a witness exactly
+when the term's meaning holds, or when a named hash collision occurs. It is
+separate from the Go-source and binary ladder above: it proves things about
+scripts, not about node software. The documentation is a short book: start at
+the [package README](LeanScript/README.md) or the
+[book index](LeanScript/docs/README.md).
+
+```lean
+def vault (cold hot : List UInt8) (delay : Nat) : Policy .bool :=
+  .orIf (Policy.pk cold) (.andThen (Policy.older delay) (Policy.pk hot))
+```
+
+`vault_spend` proves that every spend accepted through this leaf is signed by
+`cold`, or is signed by `hot` in a transaction whose input sequence is a block
+count of at least `delay`.
+
+| Layer | What it covers | Status |
+| --- | --- | --- |
+| (a) Conditions | `Cond` and `Policy` compiled to tapscript, with a satisfier, signing, and an iff theorem against Core's `ExecuteWitnessScript` | Complete for tapscript. Witness v0 bytes are generated, with no proofs |
+| (b) Taproot outputs | Trees of leaves, control blocks, an output-level iff theorem, and an assembler whose signed inputs pass the script check | Complete under `CommitmentBinding`, or a named collision |
+| (c) State machines | `Machine` and `Compiled` over the extended interpreter (`OP_CAT`, `OP_CHECKSIGFROMSTACK`, `OP_CHECKCONTRACTVERIFY`, part of `OP_TX`), with refinement, completeness and lineage; a counter and a model of [layertree](https://github.com/roasbeef/layertree)'s tree coin (`EXIT_1` at any depth, `JOIN_0`) | Proved for those machines. `JOINK_2` and `UPDATE` are generated, not proved. The opcodes are proposals, not consensus |
+
+Chapters: [getting started](LeanScript/docs/01-getting-started.md),
+[conditions](LeanScript/docs/02-conditions.md),
+[Taproot outputs](LeanScript/docs/03-taproot.md),
+[state machines](LeanScript/docs/04-machines.md),
+[proving](LeanScript/docs/05-proving.md),
+[layertree](LeanScript/docs/06-layertree.md),
+[architecture](LeanScript/docs/07-architecture.md),
+[trust and limits](LeanScript/docs/08-trust-and-limits.md).
 
 ## Roadmap
 
