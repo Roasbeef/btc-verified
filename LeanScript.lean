@@ -21,3 +21,7 @@ import LeanScript.Correctness
 import LeanScript.Leaf
 import LeanScript.Bip340
 import LeanScript.Policy
+import LeanScript.Sign
+import LeanScript.Examples.Vault
+import LeanScript.Examples.Multisig
+import LeanScript.Examples.Htlc
