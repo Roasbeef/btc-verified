@@ -298,8 +298,12 @@ statement of what stands.
   conditions (signatures, hash locks, time locks, thresholds, choices)
   that compile to tapscript, with a proof that the real spend rule accepts
   a witness exactly when the condition says it should, a satisfier and
-  signer proved to produce accepted witnesses, and worked examples (a
-  vault, two-of-three, an HTLC) whose spend properties are theorems.
+  signer proved to produce accepted witnesses, whole Taproot outputs built
+  as trees of such leaves with a proof that the spend rule accepts exactly
+  the key path or a leaf of the tree, a transaction assembler whose signed
+  inputs provably pass the script check, and worked examples (a vault,
+  two-of-three, an HTLC, a vault as a two-leaf Taproot output) whose spend
+  properties are theorems.
 
 ## Roadmap
 

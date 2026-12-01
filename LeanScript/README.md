@@ -8,9 +8,10 @@ witnesses from signatures and secrets, and comes with a theorem that the
 real spend rule accepts a witness exactly when the condition means it
 should. Properties of a concrete script are then ordinary theorems.
 
-This is layer (a) of a three-layer plan: (a) single-script conditions,
-(b) Taproot trees of them, (c) on-chain state machines. Layers (b) and (c)
-build on the leaf interface described at the end.
+It is built in three layers: (a) single-script conditions, (b) whole
+Taproot outputs as trees of leaves, with their satisfier and a transaction
+assembler, (c) on-chain state machines. Layers (a) and (b) are here; layer
+(c) builds on the output interface described in "Layer (b)" below.
 
 ## Using it
 
@@ -164,22 +165,175 @@ the satisfier, plus failing spends for each guard.
    false). No run lemmas yet: the 201-opcode limit, the sigop count and
    DERSIG's abort on non-DER signatures must enter `Eval` and the bounds.
    Legacy is not a target.
-3. **Whole spends**: the complete witness of a single-leaf Taproot spend
-   (`Leaf.witness`, `Leaf.singleLeafControl`) from oracle-signed material.
-   Inserting witnesses into a transaction and the multi-input bookkeeping
-   are left to the state-machine layer; the signature hash depends only on
-   the transaction body, so signing the unsigned transaction is sound.
+3. **Whole outputs and transactions**: layer (b) below.
 
-## The leaf interface for the tree layer
+## Layer (b): Taproot outputs
+
+### The pieces
+
+* **Leaf execution rule** (`TaprootRule.lean`). `verifyTaprootWith exec` is
+  BIP341's Taproot rule with the execution of a revealed leaf as a
+  parameter `exec : LeafExec`; the key path, annex removal, control-block
+  parsing and the commitment check do not depend on it. `stockExec` (run a
+  `0xc0` leaf with `ExecuteWitnessScript`, accept other leaf versions) gives
+  the repository's rule: `verifyTaproot_eq_verifyTaprootWith` is `rfl`. An
+  interpreter with extra opcodes is another `exec`, and every theorem below
+  is stated for any `exec`.
+* **Leaf interface** (`LeafSpec.lean`). A `LeafSpec exec` is: the leaf
+  version and script; an acceptance predicate `Accepts flags ctx annex
+  weight stack`; `sound` (an accepting `exec` run satisfies it, under the
+  flag precondition `Pre`) and `complete` (it makes `exec` accept, under
+  `Pre` and a resource side condition `Side`); a stack-free meaning
+  `Holds` implied by `Accepts`; and an optional satisfier with
+  `satisfy_sound` and `satisfy_complete`. Instances (`CondLeaf.lean`):
+  `LeafSpec.cond L c hwf` / `LeafSpec.policy c hwf` (a compiled layer-(a)
+  condition: `Accepts` is `Cond.Eval`, `Holds` is `Cond.Holds`, `Pre` is
+  CLTV and CSV, `Side` is room for the peak and weight for the items, the
+  satisfier signs through the oracle), `LeafSpec.cond?`/`policy?` (the same
+  with well-formedness checked by computation), and `LeafSpec.raw v s hv`
+  (foreign bytes, meaning "the stock run accepts"). A hand-proved program
+  leaf is built directly.
+* **Trees** (`TapTree.lean`, `Huffman.lean`). `TapTree α` is any binary
+  tree; `root`, `paths` (each leaf with its sibling hashes) and `hashInputs`
+  (every tagged-hash input of the root computation) take the leaf's
+  committed version and script. `TapTree.huffman` builds a weight-ordered
+  shape; nothing proved depends on the shape.
+* **Output descriptions** (`TapOutput.lean`). `TapOutput exec` is an
+  internal key and an optional tree. `compile` gives the parity and output
+  key (`tweakPubKey`, the same executable tweak the spend rule checks
+  against), when the key is 32 bytes, the tree at most 128 deep, the tweak
+  succeeds and the key is a true stack element; `scriptPubKey q` is
+  `OP_1 <q>`; `controls odd` lists every leaf with its control block.
+  `numsKey` is BIP341's nothing-up-my-sleeve point, `numsTweakedKey data` is
+  `x(H + int(data)⋅G)`, and `unspendable data tree` builds an output whose
+  internal key depends on protocol state while its tree, and so its merkle
+  root, does not (`merkleRoot_unspendable`).
+* **Satisfier** (`OutputSatisfy.lean`). `TapOutput.satisfy d ctx signer
+  secrets` lists the key path (the oracle's signature on the key-path
+  signature hash under the output key, kept only when the spend's checker
+  accepts it; the oracle must hold the tweaked secret, which
+  `Bip340.tweakSecretKey` computes) and every leaf its satisfier completes,
+  and returns the cheapest complete witness by serialized size. It never
+  adds an annex.
+* **Transactions** (`InputPlan.lean`, `Assemble.lean`). An `InputPlan` is an
+  outpoint, a sequence, the spent output and a witness producer
+  (`SpendContext → Option witness`); `InputPlan.ofOutput` makes one from a
+  compiled output and the satisfier, and any other input (fees, anchors,
+  foreign protocols) brings its own producer. `assemble version lockTime
+  plans outputs` builds the unsigned transaction (empty scriptSigs, the
+  outputs in the caller's order, so a protocol output from
+  `TapOutput.txOut` sits at whatever index the caller chooses), runs each
+  producer on it, and returns the signed SegWit `Tx`, serialisable with the
+  repository's codec (`encodeTx`).
+
+### What is proved
+
+Checked claims (all registered in `Tests/AxiomAudit.lean`):
+
+- `verifyTaprootWith_eq_ok_iff`: the parameterised rule accepts exactly on
+  the key path (`KeyPathAccepts`: after annex removal, one signature that
+  `checkSchnorrSignature` accepts under the output key with the witness's
+  annex and no extension — so over the key-path signature hash, which
+  commits to the annex) or when the stack items, script and control block
+  pass parsing and `verifyScriptPath` and `exec` accepts.
+- `TapOutput.verifyScriptPath_of_mem_controls`, `parse_of_mem_controls`:
+  for every tree shape, every leaf's generated control block parses to the
+  leaf version, parity, internal key and the leaf's path, and proves the
+  leaf script against the output key.
+- **Completeness of the description, by collision extraction**
+  (`TapOutput.mem_controls_or_collision`, from
+  `TapTree.exists_mem_paths_or_collision`): a control block that proves a
+  script against the compiled output key is the generated control block of
+  a leaf committed as that script, or it exhibits a `CommitmentCollision`:
+  a different (internal key, merkle root) pair tweaking to the same output
+  key (`Collision tweakedKeyOf` at the two named pairs), or a tagged-hash
+  collision between an input the control block's merkle walk hashes
+  (`TapTree.pathInputs`) and an input the tree hashes (`hashInputs`). The
+  hypothesis form `mem_controls_of_verifyScriptPath` takes
+  **`TapOutput.CommitmentBinding d`**: no other pair tweaks to the output
+  key, and no tagged-hash input of the tree has a second preimage. This is
+  the only cryptographic hypothesis of layer (b); it is never an axiom, and
+  is stated only about the output's own hash inputs, following
+  `BtcLean/Crypto/README.md`.
+- `TapOutput.accepted_cases`: with no hypothesis beyond the leaves' flag
+  preconditions, an accepted spend is a key-path spend, a script-path spend
+  of a leaf of the tree (`ScriptPathAccepts`: stack items, the leaf's script
+  and its generated control block, and the leaf `Accepts` the items under
+  the witness's annex and serialized size plus 50 as weight), or reveals a
+  script and control block exhibiting a `CommitmentCollision`.
+- **The output-level theorem**, `TapOutput.verifyTaprootWith_iff` for any
+  `exec` and `TapOutput.verifyScript_iff` for the stock rule:
+  `verifyScript flags ctx [] (scriptPubKey q) witness = .ok ()` iff
+  `KeyPathAccepts ctx witness q ∨ ScriptPathAccepts d odd flags ctx witness`,
+  given `d.compile = some (odd, q)`, `CommitmentBinding`, WITNESS and
+  TAPROOT, every leaf's `Pre` (CLTV and CSV for condition leaves), and every
+  leaf's `Side` for the stack items a witness of that leaf would carry (for
+  condition leaves: those items plus the leaf's peak fit in 1,000
+  elements). This closes what layer (a) left open: the leaf theorem
+  stopped at `verifyTaproot`.
+- `TapOutput.holds_of_verifyScript`: an accepted spend is a key-path spend
+  or makes some leaf's stack-free meaning `Holds`; for condition leaves
+  that is `Cond.Holds`, the layer-(a) meaning. `scriptPath_of_verifyScript`:
+  when the key path is unspendable (a hypothesis: the witness is not a
+  `KeyPathAccepts` spend, as for a nothing-up-my-sleeve internal key), an
+  accepted spend is a script-path spend of a leaf.
+- Satisfier: `TapOutput.satisfy_sound` (every returned witness is accepted by
+  `verifyTaprootWith exec`, given the leaves' `Pre`; no other condition:
+  the satisfier checks key-path signatures and leaf room itself),
+  `verifyScript_of_satisfy` (the same through `verifyScript`),
+  `satisfy_complete` (a witness is returned when the oracle's key-path
+  signature is accepted or some leaf is `Satisfiable` — for a condition
+  leaf, when the condition holds for the oracle-signed material and the
+  satisfier's items leave room for its peak), `satisfy_cheapest`.
+- Transactions: `Sighash.Taproot.taproot_eq_of_body_eq`,
+  `SpendContext.signatureChecker_eq_of_body_eq` and
+  `verifyScript_eq_of_body_eq` (in `BtcLean`): signature hashes and the
+  whole spend verdict depend on the transaction only through its body, for
+  every hash type, so signing the unsigned transaction is sound.
+  `body_assemble`, `inputWitness_assemble`, and **`scriptCheck_assemble`**:
+  every input of an assembled transaction passes the consensus judgment
+  `scriptCheck flags` against coins whose outputs are the plans' spent
+  outputs, when every plan is `Sound` (its producer only returns witnesses
+  `verifyScript` accepts); `InputPlan.sound_ofOutput`: plans built from
+  compiled outputs are sound under WITNESS, TAPROOT and the leaves' `Pre`.
+- `TapTree.leaves_huffman`, `huffman_isSome`: the Huffman builder keeps
+  exactly the given leaves.
+
+Worked example (`Examples/TreeVault.lean`): the vault as a Taproot output,
+internal key `cold`, a hot leaf (`hot` after `delay` blocks) and a recovery
+leaf. `treeVault_spend`: under `CommitmentBinding`, every spend
+`verifyScript` accepts is a key-path spend under the output key (cold
+tweaked by the tree), or signed by `hot` in a version ≥ 2 transaction whose
+input sequence is a BIP68 block count ≥ `delay`, or signed by `recovery`.
+`Tests/LeanScript.lean` spends it each way in assembled transactions with
+real BIP340 signatures through `verifyScript Flags.all`, round-trips the
+transaction through the codec, and checks that the untweaked cold key, the
+recovery script with the hot leaf's control block, and a leaf not in the
+tree all fail, and that holding both the key path and a leaf key the
+satisfier picks the cheaper key path.
+
+### The interface layer (c) consumes
+
+An output is a `TapOutput exec` with `d.compile = some (odd, q)`; its
+on-chain form is `TapOutput.scriptPubKey q` (or `d.txOut amount`). Its
+per-path meanings are `KeyPathAccepts` and each leaf's `Accepts`/`Holds`.
+Protocol reasoning uses `holds_of_verifyScript` (or `accepted_cases` with
+collisions kept, or `scriptPath_of_verifyScript` for unspendable key paths),
+under `CommitmentBinding`; producing spends uses `InputPlan.ofOutput` (or a
+custom producer) and `assemble`, with `scriptCheck_assemble` for the whole
+transaction. Program leaves for an extended interpreter supply a
+`LeafSpec exec` for that interpreter's `exec`, and the tree theorems apply
+once the extended rule is shown equal to `verifyTaprootWith exec`.
+
+## The leaf interface (layer a)
 
 A leaf is: compiled bytes (`c.compile`), its meaning (`Eval`, `Holds`), its
 correctness theorem (`Leaf.verifyTaproot_iff`, parameterised by any
 verifying control block), its satisfier and signer (`satisfy`,
 `signedMaterial`, `accepted_of_signed`) and its bounds (`size`,
-`sigChecks`, `peak`). The tree layer must supply, per leaf, a control block
-with `ControlBlock.parse control = some cb`, `cb.leafVersion = 0xc0` and
-`verifyScriptPath program control leaf = true`, which is exactly what a
-merkle path in a tree gives.
+`sigChecks`, `peak`). Layer (b) packages exactly this as
+`LeafSpec.cond`, and supplies the control blocks
+(`TapOutput.parse_of_mem_controls`, `verifyScriptPath_of_mem_controls`).
 
 ## Extending it
 
@@ -211,8 +365,9 @@ record whose run lemmas are proved against that interpreter, and the
 - `OP_CHECKSIGVERIFY`-style fused opcodes (peephole optimisation).
 - Thresholds over sub-conditions (only over keys), and Boolean
   combinators that need dissatisfactions (`OP_BOOLAND`, `OP_BOOLOR`).
-- The full `verifyScript`-level iff for a Taproot output (key path or this
-  leaf): the leaf theorem is at `verifyTaproot`; the key path and the
-  scriptPubKey glue are exercised by the tests, not yet proved.
-- A proof that the BIP340 signer produces verifying signatures (it is test
-  tooling; nothing proved depends on it).
+- P2WSH outputs as a second output kind (needs the witness v0 run lemmas).
+- Annexes in produced witnesses: the satisfier never adds one (accepted
+  spends with an annex are covered by the output-level theorem).
+- A proof that the BIP340 signer and `tweakSecretKey` produce verifying
+  signatures (test tooling; nothing proved depends on them, since the
+  satisfier checks every signature it uses).

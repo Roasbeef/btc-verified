@@ -156,6 +156,9 @@ Checked claims:
   `Sighash.Taproot.taproot_none_eq`: the
   message ignores the other inputs under `ANYONECANPAY` and the outputs under
   `SIGHASH_NONE`.
+- `Sighash.Taproot.taproot_eq_of_body_eq`: the digest depends on the
+  transaction only through its witness-free body, for every hash type, so
+  a transaction can be signed before its witnesses are attached.
 - `Taproot.ControlBlock.parse_isSome_iff`: a control block parses exactly
   when its length is `33 + 32 m` for some `m ≤ 128`.
 - `Taproot.verifyScriptPath_eq_true_iff`: the check accepts exactly when the
@@ -254,6 +257,13 @@ Checked claims:
   accepts the output key on the BIP341 digest.
 - `verifyWitnessProgram_opSuccess`: a Tapscript leaf containing a success
   opcode succeeds for every witness that passes the commitment check.
+- `verifyScript_eq_verifyTaproot`: spending `OP_1 <32-byte key>` with an
+  empty scriptSig, under WITNESS and TAPROOT, is `verifyTaproot` on the
+  witness, provided the key is a true stack item (Core runs the
+  scriptPubKey before treating it as a witness program).
+- `verifyScript_eq_of_body_eq`, with
+  `SpendContext.signatureChecker_eq_of_body_eq`: the verdict depends on the
+  spending transaction only through its witness-free body.
 - `scriptCheck_of_length_ne`: a coin list whose length differs from the
   input count is rejected.
 - `findAndDelete_eq_sighash_findAndDelete` and
