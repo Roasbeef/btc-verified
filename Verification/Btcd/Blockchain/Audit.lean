@@ -1,0 +1,48 @@
+import Blockchain.ValidateInput
+import Blockchain.Flags
+import Lean
+
+/-!
+  # Axiom audit for the per-input check
+
+  Checks the transitive axiom dependencies of every theorem and instance of
+  `Blockchain/` against the repository's allowlist: `propext`,
+  `Classical.choice`, `Quot.sound`, plus the natively checked `bv_decide`
+  certificates that the repository's `Codec` laws record. The outpoint key
+  contract (`OutPointKeyContract`), the error builders (`ErrorBuilders`), the
+  type facts of `UtxoViewpoint` (`UtxoViewpointFacts`) and the callee
+  hypotheses of `ExecHyps` are hypotheses of the theorems, never axioms.
+-/
+
+open Lean Elab Command in
+run_cmd do
+  let allowed := [``propext, ``Classical.choice, ``Quot.sound]
+  for name in [
+      ``Perennial.BlockchainCheck.txValidateItem_fields,
+      ``Perennial.BlockchainCheck.UtxoViewpoint_fields,
+      ``Perennial.BlockchainCheck.UtxoEntry_fields,
+      ``Perennial.BlockchainCheck.Tx_fields,
+      ``Perennial.BlockchainCheck.length_of_coins,
+      ``Perennial.BlockchainCheck.coin_of_coins,
+      ``Perennial.BlockchainCheck.fetcherAgrees_of_coins,
+      ``Perennial.BlockchainCheck.allResolve_of_coins,
+      ``Perennial.BlockchainCheck.entryRep_persistent,
+      ``Perennial.BlockchainCheck.ownUtxoView_persistent,
+      ``Perennial.BlockchainCheck.wpUtxoEntryPkScript,
+      ``Perennial.BlockchainCheck.wpUtxoEntryAmount,
+      ``Perennial.BlockchainCheck.wpLookupEntry,
+      ``Perennial.BlockchainCheck.wpUtxoViewFetchPrevOutput,
+      ``Perennial.BlockchainCheck.fetcherSpec_utxoView,
+      ``Perennial.BlockchainCheck.notNull_of_vout,
+      ``Perennial.BlockchainCheck.wpTxMsgTx,
+      ``Perennial.BlockchainCheck.itemRep_persistent,
+      ``Perennial.BlockchainCheck.item_input,
+      ``Perennial.BlockchainCheck.wpValidateInput,
+      ``Perennial.BlockchainCheck.wpValidateInput_noCache,
+      ``Perennial.BlockchainCheck.hasFlagBit_eq_false_of_outside,
+      ``Perennial.BlockchainCheck.policyOff_of_blockFlags] do
+    let axioms ← liftCoreM (collectAxioms name)
+    let extra := axioms.filter fun ax =>
+      !allowed.contains ax && !(ax.toString.splitOn "_native.bv_decide.ax").length > 1
+    unless extra.isEmpty do
+      throwError "{name} uses unexpected axioms {extra}"

@@ -5,9 +5,10 @@ proof=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 root=$(CDPATH='' cd -- "$proof/../.." && pwd)
 perennial=$(CDPATH='' cd -- "${1:?supply the pinned Perennial checkout}" && pwd)
 python3 "$proof/generate.py" "$perennial"
-# With a checkout of the btcd fork, also regenerate the txscript snapshot.
+# With a checkout of the btcd fork, also regenerate the txscript and blockchain snapshots.
 if [ -n "${2:-}" ]; then
     python3 "$proof/generate_txscript.py" "$perennial" "$2"
+    python3 "$proof/generate_blockchain.py" "$perennial" "$2"
 fi
 (cd "$root" && lake build BtcLean.Impl.Btcd.Refinement)
 cd "$perennial"

@@ -1042,3 +1042,40 @@ bytes and the opcode table, which the legacy handlers the loop uses do not
 carry. The remaining standard-library contracts, package initialisation and
 the cryptographic leaves are assessed in `Init/README.md` and
 `Crypto/README.md`.
+
+## 2026-12-01 — The node's per-input check, `validateInput`
+
+**Fork.** One commit on `9c971df`, `8971798` (`blockchain: run the per-input
+script check in a sequential function`): the body of the script validator's
+goroutine, `validateHandler`, becomes `validateInput(txVI, utxoView, flags,
+sigCache) error`. The lookups, the engine call, the error codes and the
+error descriptions (now built by `missingInputError` and
+`inputScriptError`) are unchanged, and the goroutine sends its result and
+stops after the first error, as before. `go build ./...` and
+`go vet ./blockchain/...` pass. The `blockchain`, `mempool` and `mining`
+tests pass, also with `txscript/v2` replaced by the fork's `txscript/`.
+The new `TestValidateInput` covers block 277647's inputs, a missing output
+and an `OP_FALSE` output. The commit is local to the clone that made it and
+is not yet on the `script-verify` branch, so `check.sh` with a fork checkout
+needs it there.
+
+**Snapshot.** `generate_blockchain.py` writes `BlockchainGoose/`
+(`Btcutil.lean`, 331 lines; `Blockchain.lean`, 2,539 lines; 20 declarations
+dropped). It translates 9 function bodies: `validateInput`, its two error
+builders, `ruleError`, `UtxoEntry.Amount` and `PkScript`,
+`UtxoViewpoint.LookupEntry` and `FetchPrevOutput`, and `btcutil.Tx.MsgTx`.
+`UtxoViewpoint.TypeAssumptions` is dropped because its method-set fields
+name `database.DB` and `btcutil.Block`. `Blockchain/Struct.lean` restates
+its other fields as `UtxoViewpointFacts`.
+
+**Proved** ([Blockchain/](Blockchain/README.md)). `fetcherSpec_utxoView`:
+the view meets the engine's fetcher contract. `wpValidateInput`: the item's
+verdict is `scriptCheck` on the view's coins. The index, input, spent
+outputs, fetcher agreement, amount, script, resolution and non-null outpoint
+are derived from the item and the view. `policyOff_of_blockFlags`: the bits
+`checkConnectBlock` sets keep the policy bits clear. New assumptions:
+`OutPointKeyContract` (Go `==` on `wire.OutPoint` and the injectivity of its
+encoding, which Perennial does not model for arrays) and `ErrorBuilders`
+(the two error builders return). The hash cache when one is passed, the
+witness-with-P2SH condition, the size bounds and the item loops stay
+hypotheses. `lake build GoProof` passes (3,126 jobs).

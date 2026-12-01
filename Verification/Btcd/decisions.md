@@ -273,3 +273,24 @@ each verdict is the one before; a leaf of another version succeeds without
 the scan, as in the rule's `verifyTaproot`. Consequence: the top-level
 statements keep their hypotheses; results are about the fork on that base,
 not about a btcd release. Revisit when the fork is rebased again.
+
+## D19 · Verify the node's call site through a sequential per-input function
+
+**Adopted December 1, 2026.** The node calls `txscript.NewEngine` in one
+place: the script validator's goroutine in `blockchain/scriptval.go`. The
+goroutines, channels and quit signal are not part of the claim. One fork
+commit, `8971798` on `9c971df`, moves the per-item body into the sequential
+`validateInput`, and the goroutine calls it. `validateInput` is translated
+into its own snapshot (`BlockchainGoose/`) on top of `TxscriptGoose`,
+recorded only there, so the shared txscript snapshot and its fork hash stay
+unchanged ([D16](#d16--snapshot-the-spend-path-once)). The view's Go map is
+keyed by `wire.OutPoint`, and Perennial gives no semantics to `==` on array
+values. The proofs therefore assume `OutPointKeyContract` rather than change
+the view's key type in the fork. The error descriptions call
+`btcutil.Tx.Hash` and `fmt.Sprintf`. Two builders that return a `RuleError`
+hold that formatting, and `ErrorBuilders` assumes only that they return.
+Consequence: the per-input verdict of the node is proved equal to
+`scriptCheck` on the view's coins, and the caller facts of the engine theorem
+become facts about the work item and the view. Revisit when the item loops
+(`checkBlockScripts`, `ValidateTransactionScripts`) are given sequential
+forms, or when Perennial models array equality.
