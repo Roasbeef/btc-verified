@@ -11,3 +11,5 @@ import LeanScript.CondMeaning
 import LeanScript.CondRun
 import LeanScript.Std.Prim
 import LeanScript.Std.PrimMeaning
+import LeanScript.Std.Steps
+import LeanScript.Std.PkRun
