@@ -785,4 +785,25 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms LeanScript.TapTree.huffman_isSome
 #assert_axioms LeanScript.Examples.treeVault_spend
 
+/-! ## LeanScript: extended outputs and state machines (layer c) -/
+
+#assert_axioms LeanScript.TapTree.root_map
+#assert_axioms LeanScript.TapTree.paths_map
+#assert_axioms LeanScript.TapTree.hashInputs_map
+#assert_axioms LeanScript.verifyTaprootWith_eq_verifyTaprootRun
+#assert_axioms LeanScript.verifyTaprootRun_eq_ok_iff
+#assert_axioms LeanScript.xVerifyTaproot_eq_verifyTaprootRun
+#assert_axioms LeanScript.liftSpend_eq_ok_iff
+#assert_axioms LeanScript.xRun_of_tapscript
+#assert_axioms LeanScript.XOutput.merkleRoot_toStock
+#assert_axioms LeanScript.XOutput.paths_toStock
+#assert_axioms LeanScript.XOutput.accepted_cases
+#assert_axioms LeanScript.XOutput.scriptPath_of_accepted
+#assert_axioms LeanScript.XOutput.parse_control
+#assert_axioms LeanScript.XOutput.accepted_of_scriptPath
+#assert_axioms LeanScript.XOutput.xVerifyScript_eq_xVerifyTaproot
+#assert_axioms LeanScript.XOutput.xVerifyScript_p2tr
+#assert_axioms LeanScript.XOutput.xScriptCheck_cases
+#assert_axioms LeanScript.xVerifyScript_of_xScriptCheck
+
 end Tests.AxiomAudit

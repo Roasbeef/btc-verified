@@ -32,6 +32,9 @@ import LeanScript.OutputSatisfy
 import LeanScript.Huffman
 import LeanScript.InputPlan
 import LeanScript.Assemble
+import LeanScript.TaprootRun
+import LeanScript.XLeafSpec
+import LeanScript.XOutput
 import LeanScript.Examples.Vault
 import LeanScript.Examples.Multisig
 import LeanScript.Examples.Htlc

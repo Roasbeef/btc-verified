@@ -25,6 +25,8 @@ import BtcLean.Crypto.Collision
     the tree's own inputs, and a consumer rules it out by hypothesis.
 
   Checked claims:
+  * `leaves_map`, `depth_map`, `root_map`, `paths_map`, `hashInputs_map`:
+    mapping the leaf payloads changes nothing hashed beyond the key.
   * `root_length`: a tree's root is 32 bytes.
   * `merkleRootOfPath_of_mem_paths`: walking a leaf's path from its `TapLeaf`
     hash reaches the root, for every leaf of every tree.
@@ -100,6 +102,52 @@ def paths : TapTree α → List (α × List (List UInt8))
 def hashInputs : TapTree α → List (String × List UInt8)
   | leaf a => [leafInput (key a).1 (key a).2]
   | branch l r => branchInput (root key l) (root key r) :: (hashInputs l ++ hashInputs r)
+
+/-- The tree of the same shape with every leaf payload mapped. -/
+def map {β : Type} (f : α → β) : TapTree α → TapTree β
+  | leaf a => leaf (f a)
+  | branch l r => branch (map f l) (map f r)
+
+section map
+
+variable {β : Type} (key : β → UInt8 × List UInt8) (f : α → β)
+
+/-- The leaves of a mapped tree are the mapped leaves. -/
+theorem leaves_map (t : TapTree α) : (t.map f).leaves = t.leaves.map f := by
+  induction t with
+  | leaf a => rfl
+  | branch l r ihl ihr => simp [map, leaves, ihl, ihr]
+
+/-- Mapping keeps the depth. -/
+theorem depth_map (t : TapTree α) : (t.map f).depth = t.depth := by
+  induction t with
+  | leaf a => rfl
+  | branch l r ihl ihr => simp [map, depth, ihl, ihr]
+
+/-- The root of a mapped tree is the root under the composed key. -/
+theorem root_map (t : TapTree α) : (t.map f).root key = t.root (key ∘ f) := by
+  induction t with
+  | leaf a => rfl
+  | branch l r ihl ihr => simp [map, root, ihl, ihr]
+
+/-- The paths of a mapped tree are the mapped paths under the composed
+key. -/
+theorem paths_map (t : TapTree α) :
+    (t.map f).paths key = (t.paths (key ∘ f)).map fun p => (f p.1, p.2) := by
+  induction t with
+  | leaf a => rfl
+  | branch l r ihl ihr =>
+    simp only [map, paths, ihl, ihr, root_map, List.map_append, List.map_map]
+    rfl
+
+/-- The hash inputs of a mapped tree are those under the composed key. -/
+theorem hashInputs_map (t : TapTree α) :
+    (t.map f).hashInputs key = t.hashInputs (key ∘ f) := by
+  induction t with
+  | leaf a => rfl
+  | branch l r ihl ihr => simp [map, hashInputs, ihl, ihr, root_map]
+
+end map
 
 /-- A `TapLeaf` hash is the tagged hash of its leaf input. -/
 theorem tapLeafHash_eq (version : UInt8) (script : List UInt8) :
