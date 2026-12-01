@@ -239,7 +239,7 @@ theorem refines_step_loop_any (le16 : LittleEndianUint16Spec (GF := GF))
         rw [hbytes] at h32
         simpa [TxscriptCrypto.ofU8] using h32
       iapply (refines_step_end_witness le16 le32 hgs C K Tv SD TSD W P P.sc hw rfl hf.rel.policy
-        hk.items hk.size hk.index vm tbl stagL stagB F ctx s stage BL stInit wInit hf hres hkey
+        hk.size hk.index vm tbl stagL stagB F ctx s stage BL stInit wInit hf hres hkey
         hf.rel.widx hnext (refines_dispatchOpcode_tableMinimal T M _) (constScriptCode_loop hf)
         (fun s1 hc => dispatchCover_loop P P.sc rfl hk.index hk.v0 F ctx s stage BL stInit wInit
           hf Hrel hnext (scriptIdx_nonneg hf) s1 hc) hd) $$ [$He $Hres]

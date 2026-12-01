@@ -888,8 +888,7 @@ flag table in `Txscript/Engine/Loop/README.md`.
 P2SH and WITNESS clear, `NewEngine` returns a non-`nil` error (it rejects
 the word before reading the scripts).
 `Setup.wpNewEngine_witness_noP2sh_invalid`: under `PolicyOffMinimal`, with
-WITNESS set and P2SH clear, `NewEngine` returns a non-`nil` error (after
-building the scripts).
+WITNESS set and P2SH clear, `NewEngine` returns a non-`nil` error.
 
 **Open.** SIGPUSHONLY and the handler-level bits; every bit but MINIMALDATA
 also needs the loop's policy field generalised.

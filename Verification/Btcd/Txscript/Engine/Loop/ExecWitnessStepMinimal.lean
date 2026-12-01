@@ -114,9 +114,8 @@ program `(pv, pp)`, in the loop state of a stage whose tokenizer reads its last
 token: with the `GetStack` contract, the tokenizer's width specs, the callee
 contracts of `verifyWitnessProgram` and the globals it reads, an accept-only
 dispatch refinement of that token and its precondition after counting,
-CONST_SCRIPTCODE off, `PolicyOffMinimal`, for
-a version 0 program a witness of at most 1,000 items, a witness Go size below
-`2 ^ 31 - 50`, the extras'
+CONST_SCRIPTCODE off, `PolicyOffMinimal`, a witness Go size below
+`2 ^ 30 - 50`, the extras'
 spend being the spend's with an index below `2 ^ 63`, the signed input's
 previous-output entry resolved, under the key path's inputs a hash cache that
 is not `nil` and some input counting as spending a version 1 output, and in
@@ -131,8 +130,7 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
     (TSD : Sig.TapSigDeps GF SD) (W : Setup.WitnessProgramDeps T)
     (P : SpendParams) (sc : SpendContext) {pv : Nat} {pp : List UInt8}
     (hw : P.wp = some (pv, pp)) (hsc : P.sc = sc) (hpol : PolicyOffMinimal P.word)
-    (hwl : ∀ p, P.wp = some (0, p) → P.witness.length ≤ 1000)
-    (hsize : Setup.goWitnessSize P.witness + 50 < 2 ^ 31)
+    (hsize : Setup.goWitnessSize P.witness + 50 < 2 ^ 30)
     (hidx63 : sc.index < 2 ^ 63)
     {pre : StepPre (tokenizerRep GF) (extrasRep GF sc)} (vm tbl : Loc) (stagL stagB : GoSlice)
     (F : EngineFrame TokenizerState ExtrasState) (ctx : Context) (s : ExecState)
@@ -520,7 +518,7 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
               { F.mode with scriptIdx := W64 ((2 : Nat) : Int) } F.mode.scriptIdx F.extra s1.stack
               tbl stagL stagB htap hf.rel.version hwpne (by simpa [hf.rel.word] using hpol)
               (by rw [hsx]; simp)
-              (by have := length_le_goWitnessSize P.witness; omega) hsize Hrel.checker.2 hidx63
+              (by have := length_le_goWitnessSize P.witness; omega) (by omega) Hrel.checker.2 hidx63
               (by rw [hf.rel.witnessEq, hsc]) hres hkey)
             $$ [Hfl Hv Hbp Hsi Hwv Hwp Htp Hds Hx Hcap Hitems] as %err Hcp
           · isplitl [Hfl Hv Hbp Hsi Hwv Hwp Htp]
@@ -543,7 +541,6 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
           ihave Hj := witness_join W.ops W.schnorrPubKey W.schnorrSig P sc hsc F _ ctx BL _ _ hf.rel
             Hrel.dstackMinimal hw vm tbl { s1 with opcodePosition := s1.opcodePosition + 1 } BL
             items 2 (by rw [hBL2]; rfl) (by rw [hb16]; rfl) htap hlen2 hce x hsx hxl hxb hv16
-            (fun h => hwl pp (h ▸ hw))
             hsize hverW hchk err $$ [Hcp Has Hc Hn Hcs Ht]
           · isplitl [Hcp]
             · iexact Hcp
@@ -884,7 +881,7 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
             { F.mode with scriptIdx := W64 ((3 : Nat) : Int) } F.mode.scriptIdx F.extra s1.stack
             tbl stagL stagB htap hf.rel.version hwpne (by simpa [hf.rel.word] using hpol)
             (by rw [hsx]; simp)
-            (by have := length_le_goWitnessSize P.witness; omega) hsize Hrel.checker.2 hidx63
+            (by have := length_le_goWitnessSize P.witness; omega) (by omega) Hrel.checker.2 hidx63
             (by rw [hf.rel.witnessEq, hsc]) hres hkey)
           $$ [Hfl Hv Hbp Hsi Hwv Hwp Htp Hds Hx Hcap Hitems] as %err Hcp
         · isplitl [Hfl Hv Hbp Hsi Hwv Hwp Htp]
@@ -907,7 +904,6 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
         ihave Hj := witness_join W.ops W.schnorrPubKey W.schnorrSig P sc hsc F _ ctx BL _ _ hf.rel
           Hrel.dstackMinimal hw vm tbl { s1 with opcodePosition := s1.opcodePosition + 1 } BL
           items 3 (by rw [hBL2]; rfl) (by rw [hb16]; rfl) htap hlen2 hce x hsx hxl hxb hv16
-            (fun h => hwl pp (h ▸ hw))
           hsize hverW hchk err $$ [Hcp Has Hc Hn Hcs Ht]
         · isplitl [Hcp]
           · iexact Hcp

@@ -60,10 +60,13 @@ structure StageRel [GooseExts] (P : SpendParams) (stage : Stage)
   witness : Setup.WitnessModeRel P.wp F.mode
   /-- The checks `NewEngine` made. -/
   checks : NewEngineChecks P.flags P.sig P.pk P.witness P.bip16 P.wp
-  /-- A recorded program of version 0, or of version 1 with 32 bytes outside
-  P2SH, reads as true. -/
-  progTrue : ∀ v p, P.wp = some (v, p) → (v = 0 ∨ (v = 1 ∧ p.length = 32 ∧ P.bip16 = false)) →
-    _root_.BtcLean.Script.castToBool p = true
+  /-- A recorded program reading as false: of version 0, the rule's
+  `verifyWitnessProgram` rejects it; and it is not of version 1 with 32 bytes
+  outside P2SH under the TAPROOT flag. -/
+  falseProg : ∀ v p, P.wp = some (v, p) → _root_.BtcLean.Script.castToBool p = false →
+    (v = 0 → okB (_root_.BtcLean.Script.verifyWitnessProgram P.flags P.sc P.witness 0 p
+      P.bip16) = false) ∧
+    ¬ (v = 1 ∧ p.length = 32 ∧ P.bip16 = false ∧ hasFlagBit P.word flagTaproot = true)
   /-- The witness is the spend's. -/
   witnessEq : P.witness = P.sc.tx.inputWitness P.sc.index
   /-- The clean-stack policy bit is clear. -/

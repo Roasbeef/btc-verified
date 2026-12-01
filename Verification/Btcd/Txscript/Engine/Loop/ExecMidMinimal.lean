@@ -68,7 +68,7 @@ theorem StageRel.retok {P : SpendParams} {stage : Stage}
     {BL stInit : List (List UInt8)} {wInit : Int}
     (h : StageRel P stage F ctx BL stInit wInit) (t : TokenizerState) :
     StageRel P stage { F with tok := t } ctx BL stInit wInit :=
-  ⟨h.word, h.bip16, h.version, h.dmin, h.amin, h.witness, h.checks, h.progTrue, h.witnessEq,
+  ⟨h.word, h.bip16, h.version, h.dmin, h.amin, h.witness, h.checks, h.falseProg, h.witnessEq,
     h.cleanOff, h.policy, h.wpNone, by cases stage <;> exact h.facts, h.ready, h.widx, h.tame,
     h.tapVersion⟩
 

@@ -99,7 +99,7 @@ theorem between_sig (P : SpendParams) (sc : SpendContext)
         amin := hrel.amin
         witness := hrel.witness
         checks := hrel.checks
-        progTrue := hrel.progTrue
+        falseProg := hrel.falseProg
         witnessEq := hrel.witnessEq
         cleanOff := hrel.cleanOff
         policy := hrel.policy
@@ -110,7 +110,7 @@ theorem between_sig (P : SpendParams) (sc : SpendContext)
         tame := fun h => absurd hnw h
         tapVersion := fun h => absurd htap h }
       verdict := hver.trans (cont_sig_ok P s)
-      stackSize := hsize
+      stackSize := by omega
       budget := by norm_num
       scriptShort := by have := hchecks.pkSize; omega
       tokenizes := hchecks.pkParses
@@ -224,7 +224,7 @@ theorem between_pk_bip16 (P : SpendParams) (sc : SpendContext)
         amin := hrel.amin
         witness := hrel.witness
         checks := hrel.checks
-        progTrue := hrel.progTrue
+        falseProg := hrel.falseProg
         witnessEq := hrel.witnessEq
         cleanOff := hrel.cleanOff
         policy := hrel.policy

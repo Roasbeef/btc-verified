@@ -447,8 +447,9 @@ Checked claims (names in `Exec.Minimal` unless stated):
 * `wpExecuteLoop_any`, `wpExecute_any`: `execute` and `Execute` return `nil`
   only when the spend's engine-order verdict is true.
 * `newEngine_execute_any`: under `ExecHyps`, the caller facts,
-  `PolicyOffMinimal`, the witness bit only with the P2SH bit, a recorded
-  program reading as true, the cache and resolution facts and `SpendKinds`,
+  `PolicyOffMinimal`, the witness bit only with the P2SH bit, the narrowed
+  recorded-program hypotheses (`hprog`, `hcommit`), the cache and resolution
+  facts and `SpendKinds`,
   `NewEngine` returns an error only when `verifyScript` fails the spend, and
   otherwise `Execute` returns `nil` only when `verifyScript` accepts;
   `newEngine_execute_any_scriptCheck`: the same against `scriptCheck`.
@@ -488,7 +489,7 @@ policy bit.
 | DISCOURAGE_UPGRADEABLE_PUBKEYTYPE | tapscript signature check with an unknown key type (`sigvalidate.go`) | Assumed clear | The tapscript `OP_CHECKSIG`/`OP_CHECKSIGADD` models, accept-only. |
 | MINIMALIF | `OP_IF`/`OP_NOTIF` in witness v0 scripts (tapscript's rule is consensus and modelled) | Assumed clear (`IfModeAgrees`) | Accept-only `OP_IF`/`OP_NOTIF` in witness v0 mode. |
 | DISCOURAGE_UPGRADEABLE_WITNESS_PROGRAM, DISCOURAGE_UPGRADEABLE_TAPROOT_VERSION, DISCOURAGE_OP_SUCCESS | `verifyWitnessProgram` (unknown program versions, leaf versions, `OP_SUCCESS`) | Assumed clear (`wpWitnessCall`) | An accept-only `verifyWitnessProgram` outcome (an error with no rule failure) and its join. |
-| WITNESS without P2SH | `NewEngine` rejects it (`ErrInvalidFlags`) after building the scripts | `NewEngine` rejection proved under `PolicyOffMinimal` (`Setup.wpNewEngine_witness_noP2sh_invalid`); the top-level theorems assume it absent (`hwb`) | Nothing for the accept-only relation: btcd accepts no spend under these words. |
+| WITNESS without P2SH | `NewEngine` (`ErrInvalidFlags`) | `NewEngine` returns an error for this flag word (`Setup.wpNewEngine_witness_noP2sh_invalid`, under `PolicyOffMinimal`); the top-level theorems assume it absent (`hwb`) | — |
 
 Every bit but MINIMALDATA enters the loop through `StageRel.policy`, so
 lifting any of them to the top level also needs the loop's policy predicate

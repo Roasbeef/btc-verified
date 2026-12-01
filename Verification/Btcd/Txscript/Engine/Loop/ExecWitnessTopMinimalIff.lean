@@ -303,9 +303,15 @@ theorem newEngine_execute_any_minimal_iff (H : ExecHyps GF)
     (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
     (hprog : ∀ v p, Setup.recordedProgram flags inp.scriptSig.code.val (toU8 pkBytes)
       (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) = some (v, p) →
-      (v = 0 ∨ (v = 1 ∧ p.length = 32 ∧ (hasFlagBit flags flagBip16 &&
-        _root_.BtcLean.Script.isPayToScriptHash (toU8 pkBytes)) = false)) →
-        _root_.BtcLean.Script.castToBool p = true)
+      v = 1 → p.length = 32 → (hasFlagBit flags flagBip16 &&
+        _root_.BtcLean.Script.isPayToScriptHash (toU8 pkBytes)) = false →
+      hasFlagBit flags flagTaproot = true → _root_.BtcLean.Script.castToBool p = true)
+    (hcommit : ∀ p, Setup.recordedProgram flags inp.scriptSig.code.val (toU8 pkBytes)
+      (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) = some (0, p) →
+      _root_.BtcLean.Script.castToBool p = false →
+      ∀ e, (tx.inputWitness (sint.Z idx).toNat).getLast? = some e →
+        _root_.BtcLean.Script.castToBool (_root_.BtcLean.Sha256.sha256 e) = true ∧
+        _root_.BtcLean.Script.castToBool (_root_.BtcLean.Hash160.hash160 e) = true)
     (hres : Setup.recordedProgram flags inp.scriptSig.code.val (toU8 pkBytes)
         (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) ≠ none →
       (hashCache ≠ null ∨ Setup.AllResolve lookup tx) ∧ (lookup inp.prevout).isSome)
@@ -333,7 +339,7 @@ theorem newEngine_execute_any_minimal_iff (H : ExecHyps GF)
   by_cases hb : hasFlagBit flags flagMinimalData = false
   · iapply (Exec.newEngine_execute_any H pk pkBytes m tbl stagL stagB tx idx flags sigCache
       hashCache amount ii lookup inp spent hspent hagree hpos hinp hsiglen hamount
-      (hpol.toPolicyOff hb) hwb hprog hres hkinds) $$ [$Hpre]
+      (hpol.toPolicyOff hb) hwb hprog hcommit hres hkinds) $$ [$Hpre]
     inext
     iintro %vm %err Hpost
     iapply HΦ
@@ -351,7 +357,7 @@ theorem newEngine_execute_any_minimal_iff (H : ExecHyps GF)
     exact ⟨hv1, hv2.1, fun _ => hv2.2⟩
   · iapply (newEngine_execute_any H pk pkBytes m tbl stagL stagB tx idx flags sigCache
       hashCache amount ii lookup inp spent hspent hagree hpos hinp hsiglen hamount
-      hpol hwb hprog hres hkinds) $$ [$Hpre]
+      hpol hwb hprog hcommit hres hkinds) $$ [$Hpre]
     inext
     iintro %vm %err Hpost
     iapply HΦ

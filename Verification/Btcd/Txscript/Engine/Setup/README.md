@@ -270,9 +270,9 @@ witness spends reduce to the rule's `executeWitnessScript`.
 
 `NewEngineInvalidFlags.lean`. btcd's `NewEngine` returns `ErrInvalidFlags`
 when CLEANSTACK is set and both P2SH and WITNESS are clear (before reading
-either script), and when WITNESS is set without P2SH (after building the
-scripts). On these words btcd rejects every spend and so accepts only what
-the rule accepts, trivially.
+either script); on these words btcd accepts no spend, so it accepts only what
+the rule accepts. It also returns an error for a flag word with WITNESS set
+and P2SH clear.
 
 Checked claims:
 

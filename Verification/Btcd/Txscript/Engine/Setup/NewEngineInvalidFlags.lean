@@ -5,12 +5,12 @@ import Txscript.Engine.Setup.NewEngineFull
 
   btcd's `NewEngine` (`engine.go`) returns `ErrInvalidFlags` when the
   CLEANSTACK bit is set and both the P2SH and the WITNESS bits are clear
-  (before it reads either script), and when the WITNESS bit is set without
-  the P2SH bit (after it has built the scripts). On such words btcd rejects
-  every spend, so the accept-only relation (btcd accepts only what the rule
-  accepts) holds trivially. The theorems prove the rejections from the
-  translated body; each proof follows `wpNewEngine` (`NewEngineFull.lean`)
-  to the check, where every earlier exit also returns an error.
+  (before it reads either script); on such words btcd accepts no spend, so
+  it accepts only what the rule accepts. `NewEngine` also returns an error
+  for a flag word with the WITNESS bit set and the P2SH bit clear. The
+  theorems prove these from the translated body; each proof follows
+  `wpNewEngine` (`NewEngineFull.lean`) to the check, where every earlier exit
+  also returns an error.
 
   Snapshot bodies unfolded: `NewEngine` (to the flag check), `Engine.hasFlag`,
   `scriptError`.
@@ -94,7 +94,6 @@ theorem wpNewEngine_cleanStack_invalid (le16 : LittleEndianUint16Spec (GF := GF)
     (hIsSH : IsScriptHashScriptContract (GF := GF))
     (hIsWit : IsWitnessProgramScriptContract (GF := GF))
     (hExtract : ExtractWitnessProgramInfoContract (GF := GF))
-    (builder : Loc → List UInt8 → IProp GF) (hBuilder : ScriptBuilderContract builder)
     (hEqual : BytesEqualContract (GF := GF))
     [FuncUnfold bytes.Equal [] bytes.Equal.impl] (C : TxscriptCrypto.ScriptCryptoContracts GF)
     (K : SighashContracts GF)
@@ -214,7 +213,6 @@ theorem wpNewEngine_witness_noP2sh_invalid (le16 : LittleEndianUint16Spec (GF :=
     (hIsSH : IsScriptHashScriptContract (GF := GF))
     (hIsWit : IsWitnessProgramScriptContract (GF := GF))
     (hExtract : ExtractWitnessProgramInfoContract (GF := GF))
-    (builder : Loc → List UInt8 → IProp GF) (hBuilder : ScriptBuilderContract builder)
     (hEqual : BytesEqualContract (GF := GF))
     [FuncUnfold bytes.Equal [] bytes.Equal.impl] (C : TxscriptCrypto.ScriptCryptoContracts GF)
     (K : SighashContracts GF)
