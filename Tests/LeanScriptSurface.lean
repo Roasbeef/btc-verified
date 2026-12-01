@@ -5,7 +5,7 @@ import BtcLean.Script.Spend
   # LeanScript's surface syntax
 
   Checks that the surface syntax elaborates to exactly the core terms, and
-  that the generated plans work:
+  that the generated satisfiers, plans and reader views work:
 
   * requirement lists (`requires a, b, c`) are the nested `andThen` with
     `verify` inserted where a hand-written term has it;
@@ -13,7 +13,8 @@ import BtcLean.Script.Spend
     `LeanScript/Examples/`;
   * `taproot` definitions build the outputs `TapOutput` describes by hand,
     with one leaf per branch;
-  * the branch plans spend through the chosen branch.
+  * the branch satisfiers and branch plans spend through the chosen branch;
+  * `#explain` and `#script` print the expected text.
 
   Every example in the book's chapters on the surface syntax is copied
   from this file.
@@ -182,5 +183,92 @@ def spendBy (br : htlcOut.Branch) (sks : List Nat) (secrets : List (List UInt8))
 #guard spendBy .refund [32] [] 799999 == none
 -- The recipient's signature does not open the refund leaf.
 #guard spendBy .refund [31] [secret] 800000 == none
+
+/-! ## Reader views -/
+
+/--
+info: claim: reveal the SHA-256 preimage of payment; recipient signs
+refund: the lock time is at least timeout; sender signs
+-/
+#guard_msgs in
+#explain htlc
+
+/--
+info: script: OP_IF OP_SIZE <0x20> OP_EQUALVERIFY OP_SHA256 <payment> OP_EQUAL OP_VERIFY <recipient> OP_CHECKSIG OP_ELSE <timeout> OP_CHECKLOCKTIMEVERIFY OP_DROP <sender> OP_CHECKSIG OP_ENDIF
+branch claim: OP_SIZE <0x20> OP_EQUALVERIFY OP_SHA256 <payment> OP_EQUAL OP_VERIFY <recipient> OP_CHECKSIG
+branch refund: <timeout> OP_CHECKLOCKTIMEVERIFY OP_DROP <sender> OP_CHECKSIG
+-/
+#guard_msgs in
+#script htlc
+
+/--
+info: key path: none: the internal key is the unspendable point H
+claim: reveal the SHA-256 preimage of payment; recipient signs
+refund: the lock time is at least timeout; sender signs
+-/
+#guard_msgs in
+#explain htlcOut
+
+/--
+info: key: unspendable
+leaf claim: OP_SIZE <0x20> OP_EQUALVERIFY OP_SHA256 <payment> OP_EQUAL OP_VERIFY <recipient> OP_CHECKSIG
+leaf refund: <timeout> OP_CHECKLOCKTIMEVERIFY OP_DROP <sender> OP_CHECKSIG
+-/
+#guard_msgs in
+#script htlcOut
+
+/--
+info: cold: cold signs
+hot: the input's relative lock time is at least delay; hot signs
+-/
+#guard_msgs in
+#explain vault
+
+/--
+info: script: OP_IF <cold> OP_CHECKSIG OP_ELSE <delay> OP_CHECKSEQUENCEVERIFY OP_DROP <hot> OP_CHECKSIG OP_ENDIF
+branch cold: <cold> OP_CHECKSIG
+branch hot: <delay> OP_CHECKSEQUENCEVERIFY OP_DROP <hot> OP_CHECKSIG
+-/
+#guard_msgs in
+#script vault
+
+/--
+info: first: a signs
+second: b signs
+late: the input's relative lock time is at least delay
+-/
+#guard_msgs in
+#explain recover
+
+/--
+info: script: OP_IF <a> OP_CHECKSIG OP_ELSE OP_IF <b> OP_CHECKSIG OP_ELSE <delay> OP_CHECKSEQUENCEVERIFY OP_DROP OP_1 OP_ENDIF OP_ENDIF
+branch first: <a> OP_CHECKSIG
+branch second: <b> OP_CHECKSIG
+branch late: <delay> OP_CHECKSEQUENCEVERIFY OP_DROP OP_1
+-/
+#guard_msgs in
+#script recover
+
+/--
+info: signed: 2 of [a, b, c] sign
+-/
+#guard_msgs in
+#explain twoOfThree
+
+/--
+info: key path: cold signs (tweaked by the tree)
+spend: either (cold signs) or (the input's relative lock time is at least delay; hot signs)
+recover: recovery signs
+-/
+#guard_msgs in
+#explain vaultOut
+
+/--
+info: key: cold
+leaf spend: OP_IF <cold> OP_CHECKSIG OP_ELSE <delay> OP_CHECKSEQUENCEVERIFY OP_DROP <hot> OP_CHECKSIG OP_ENDIF
+leaf recover: <recovery> OP_CHECKSIG
+-/
+#guard_msgs in
+#script vaultOut
 
 end Tests.LeanScriptSurface
