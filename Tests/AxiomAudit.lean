@@ -929,5 +929,15 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms LeanScript.Layertree.exit_refinementD
 #assert_axioms LeanScript.Layertree.exit_lineageD
 #assert_axioms LeanScript.Layertree.exitScriptD_two
+#assert_axioms LeanScript.Layertree.join0Script_depth2
+#assert_axioms LeanScript.Layertree.join0Script_depth4
+#assert_axioms LeanScript.Layertree.joinTokens_eqD
+#assert_axioms LeanScript.Layertree.joinTokens_directD
+#assert_axioms LeanScript.Layertree.joinScriptD_scan
+#assert_axioms LeanScript.Layertree.joinHead_sound
+#assert_axioms LeanScript.Layertree.joinHead_complete
+#assert_axioms LeanScript.Layertree.join_soundD
+#assert_axioms LeanScript.Layertree.join_completeD
+#assert_axioms LeanScript.Layertree.joinLeafD
 
 end Tests.AxiomAudit

@@ -156,6 +156,10 @@ open _root_.LeanScript.Layertree
 #guard [Tests.ExtInterpreter.exit1Owner, Tests.ExtInterpreter.exit1Evict,
     Tests.ExtInterpreter.exit1Terminal, Tests.ExtInterpreter.exit1OwnerMutated].all fun c =>
   ({ c with script := toHex (exitScriptD 4) }).verdict == c.expect
+-- `JOIN_0`: the leaf's script with `E_0` and `E_d` from the model is layertree's at depths 2
+-- and 4.
+#guard joinScriptD 2 0 goJoinKey == goJoin0Depth2
+#guard joinScriptD 4 0 goJoinKey == goJoin0Depth4
 -- Depth 2: the dumped spends' script is the proved leaf's, every case is consistent (tapleaf
 -- hash, tree input's key), and the extended verdict is the expected one.
 #guard [Tests.ExtInterpreter.d2Owner, Tests.ExtInterpreter.d2Evict,

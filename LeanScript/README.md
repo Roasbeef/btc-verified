@@ -538,6 +538,20 @@ Checked claims (registered in `Tests/AxiomAudit.lean`):
   instantiate them. At depth 2 the script is `exitScript2`
   (`exitScriptD_two`); the tests check that `exitScriptD 4` is the dumped
   depth-4 script and gives the dumped spends their verdicts.
+- **layertree's `JOIN` leaf (dense, one join)** (`JoinScript.lean`,
+  `JoinLeaf.lean`). `joinScript d h key` transcribes
+  `CCV0JoinScript(d, h, key, false, 1)`: a signature by the pushed
+  operator key, `midJoinBlock` (the new subtree's sum a minimal
+  non-negative number, its hash 32 bytes, the old start node the empty
+  subtree `E_h`), the levels from `h` to `d`, and `EXIT_1`'s input check
+  and final step. `join0Script_depth2` and `join0Script_depth4` check
+  `JOIN_0` (`h = 0`) byte for byte against layertree's assembled scripts.
+  `join_soundD` and `join_completeD` (`d ≤ 100`, a 32-byte key, 32-byte
+  sibling hashes) prove `joinScriptD d h key` against `JoinAcceptsD`: the
+  signature passes for the key, the old root folded from `E_h` is the
+  input's with the input's amount as its sum, and the new root folded from
+  the new subtree `(nh, m)` is the empty tree's or output 0's with the new
+  sum; `joinLeafD` packages the leaf.
 
 ### Hypotheses, by class
 
@@ -560,15 +574,15 @@ Checked claims (registered in `Tests/AxiomAudit.lean`):
 
 ### Not yet (layer c)
 
-- `JOIN_0`.
+- A machine instance for `JOIN`: the leaf inserts a subtree known only by
+  its hash and sum, so the tree model (positions holding leaves) cannot
+  state the joined tree; it needs positions that can hold nodes.
 - Joint semantics for transitions that consume several protocol coins at
   once (`JOINK`-style): `Compiled.refinement_inputs` gives each protocol
   input its own transition, but no machine transition yet takes several
   states as its source.
 - `ExitCollision`'s hash events are stated as existence of colliding
   messages under the node or leaf tag, not pinned to the spend's items.
-- Several protocol inputs or outputs per transaction (`DETACH`'s child
-  output needs `outs` to carry states, not only `TxOut`s).
 
 ## Not yet
 
