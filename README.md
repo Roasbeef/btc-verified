@@ -266,6 +266,9 @@ statement of what stands.
   modes, under every consensus and policy flag, that agrees with Bitcoin
   Core's script, transaction and Taproot test vectors, and Core's static
   count of signature operations with its bounds and standard-template values.
+  A separate rule set in `Script/Ext/` models proposed opcodes (`OP_CAT`,
+  `OP_CHECKSIGFROMSTACK`, `OP_CHECKCONTRACTVERIFY`, part of `OP_TX`), which
+  are not consensus; the consensus rule is unchanged.
 - [`Chainstate/`](BtcLean/Chainstate/README.md): The set of spendable
   coins and the single action every transaction performs on it, with the
   accounting identity the supply-limit theorem will be built on.

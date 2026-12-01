@@ -380,6 +380,36 @@ The btcd helper returns a single Boolean. The caller still has to distinguish
 ordinary execution, a parse failure, and the upgrade rules for other leaf
 versions. [Lean rule](OpSuccess.lean) · [Machine proofs and cross-checks](../../Verification/Btcd/ScriptVM/README.md#the-tapscript-success-scan)
 
+## Proposed opcodes: an extended tapscript interpreter
+
+**Proposals, not consensus.** [`Ext/`](Ext/README.md) is a separate rule
+set modelling `OP_CAT` (BIP 347), `OP_CHECKSIGFROMSTACK` (BIP 348),
+`OP_CHECKCONTRACTVERIFY` (BIP 443) and two selectors of the draft `OP_TX`,
+as layertree's CCV0 covenant tier uses them. The consensus rule above is
+unchanged and still treats their bytes as `OP_SUCCESSx`. The opcode bytes
+are a parameter (`ExtOpcodes`); every other token is handed to
+`Interpreter.step`; the pre-scan skips the enabled bytes; the leaf sees the
+input's internal key and Merkle root; and BIP 443's transaction-wide amount
+rule is a judgment (`ccvTxOk`) over every input's log of checks.
+
+Checked claims:
+
+- `xVerifyScript_none`, `xVerifyTaproot_none`, `xTxCheck_none` and the
+  other `_none` theorems: with no opcode enabled the extended rule is the
+  consensus rule; `xExecuteWitnessScript_eq_of_tokensInactive`: a script
+  with no enabled token runs as under the consensus rule.
+- `xstep_core`: a token that is not enabled is the consensus step, lifted;
+  the step lemmas LeanScript's combinators use hold for the extended step.
+- `ccvTxOk_iff_sequential`: the log-based amount rule equals BIP 443's
+  sequential pseudocode in every input order.
+- Hoare-style run lemmas for each opcode and each `OP_CHECKCONTRACTVERIFY`
+  mode (`Ext/Run.lean`); `ccvSpk_eq_extract`: layertree's CCV commitment
+  binds its state root and script tree up to an explicit collision.
+
+Why it matters: a covenant built on proposed opcodes can be stated and
+proved against those proposals without touching, or weakening, the
+consensus rule every other theorem here is about.
+
 ## Signature-operation counting
 
 Bitcoin limits how many signature checks a block can demand without running
