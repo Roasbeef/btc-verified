@@ -258,7 +258,7 @@ theorem exit_refines {t : Tree2} (hwf : WellFormed2 t) {flags : Flags} {ctx : Sp
       rcases hnext s' hs' with h | h
       · exact h
       · exact absurd h hcol
-    · intro jo hjo
+    · refine ⟨fun jo hjo => ?_, fun _ h => by cases h⟩
       simp only [exitMachine, hslot, List.mem_singleton] at hjo
       subst hjo
       exact ho1
@@ -319,7 +319,7 @@ theorem exit_complete_machine {t : Tree2} (hwf : WellFormed2 t) {a : Fin 4 × Bo
   have hc1 : c1 < 2 ^ 31 := by omega
   obtain ⟨hspkC, hval⟩ := henc
   simp only [exitMachine] at hspkC hval
-  obtain ⟨hnext, houts⟩ := hreal
+  obtain ⟨hnext, houts, -⟩ := hreal
   have ho1 : ctx.tx.body.outputs.val[1]? = some (payout l.amount l.exitKey) :=
     houts (1, payout l.amount l.exitKey) (by simp [exitMachine, hslot])
   refine ⟨exitStack t p ev l sig, by simp [exitWitness, hslot, hh, hsig], fun weight hw => ?_⟩

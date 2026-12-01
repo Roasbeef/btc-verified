@@ -198,7 +198,7 @@ theorem exit_refinesD (hd : d ≤ 100) {t : Nat → Option Leaf} (hwf : WellForm
       rcases hnext s' hs' with h | h
       · exact h
       · exact absurd h hcol
-    · intro jo hjo
+    · refine ⟨fun jo hjo => ?_, fun _ h => by cases h⟩
       simp only [exitMachineD, hslot, List.mem_singleton] at hjo
       subst hjo
       exact ho1
@@ -255,7 +255,7 @@ theorem exit_complete_machineD (hd : d ≤ 100) {t : Nat → Option Leaf} (hwf :
   obtain ⟨hspkC, hval⟩ := henc
   change ccvSpk (rootD d t).hash _ = _ at hspkC
   change coin.value = UInt64.ofNat (totalD d t) at hval
-  obtain ⟨hnext, houts⟩ := hreal
+  obtain ⟨hnext, houts, -⟩ := hreal
   have ho1 : ctx.tx.body.outputs.val[1]? = some (payout l.amount l.exitKey) :=
     houts (1, payout l.amount l.exitKey) (by simp [exitMachineD, hslot])
   refine ⟨exitStackD d t p ev l sig, by simp [exitWitnessD, hslot, hh, hsig], fun weight hw => ?_⟩

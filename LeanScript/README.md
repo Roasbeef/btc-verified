@@ -439,6 +439,13 @@ Checked claims (registered in `Tests/AxiomAudit.lean`):
   leaf script and its control block are accepted by `xVerifyScript` on the
   coin with the transition's log (given an output key that is true as a
   number).
+- **Children and several inputs** (`Machine.children`,
+  `Compiled.lineageAt`, `Compiled.refinement_inputs`): a transition may
+  create child coins of the machine at given outputs (`Realises` requires
+  each to be encoded there, and `Step` includes them); `lineageAt` follows
+  any chosen output along a chain (an escape is then a step whose chosen
+  output is no protocol coin of the transition); `refinement_inputs` is the
+  refinement for every protocol input of one transaction at once.
 - **Lineage** (`Compiled.lineage`, `lineage_inv`): along any `Chain` of
   accepted spends from a coin encoding `s₀`, the last coin encodes a state
   reachable from `s₀`, or some step of the chain made a terminal transition
@@ -553,8 +560,11 @@ Checked claims (registered in `Tests/AxiomAudit.lean`):
 
 ### Not yet (layer c)
 
-- `JOIN_0`; several protocol inputs per spend; `outs` carrying child
-  states.
+- `JOIN_0`.
+- Joint semantics for transitions that consume several protocol coins at
+  once (`JOINK`-style): `Compiled.refinement_inputs` gives each protocol
+  input its own transition, but no machine transition yet takes several
+  states as its source.
 - `ExitCollision`'s hash events are stated as existence of colliding
   messages under the node or leaf tag, not pinned to the spend's items.
 - Several protocol inputs or outputs per transaction (`DETACH`'s child

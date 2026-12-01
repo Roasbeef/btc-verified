@@ -266,9 +266,11 @@ theorem reachable_totalD {d : Nat} {t₀ t : (exitMachineD d).State}
     (h : (exitMachineD d).Reachable t₀ t) : totalD d t.1 ≤ totalD d t₀.1 :=
   Machine.reachable_inv (M := exitMachineD d) (fun t => totalD d t.1 ≤ totalD d t₀.1) le_rfl
     (fun s s' hs ⟨_, a, _, _, hn⟩ => by
-      simp only [exitMachineD] at hn
-      split_ifs at hn
-      cases hn
-      exact (totalD_remove_le s.1 a.1.2).trans hs) h
+      rcases hn with hn | ⟨j, hj⟩
+      · simp only [exitMachineD] at hn
+        split_ifs at hn
+        cases hn
+        exact (totalD_remove_le s.1 a.1.2).trans hs
+      · cases hj) h
 
 end LeanScript.Layertree
