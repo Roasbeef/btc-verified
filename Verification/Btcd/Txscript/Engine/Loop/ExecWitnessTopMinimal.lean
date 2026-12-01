@@ -45,7 +45,7 @@ import Txscript.Engine.Loop.TableProvedMinimal
     records one previous-output entry per spent output.
   * `Exec.Minimal.newEngine_execute_any`: under `ExecHyps`, the caller facts
     of `wpNewEngine`, the witness bit only with the P2SH bit, and
-    `SpendKinds`, for any value of the policy bits, with previous outputs
+    `SpendVersions` and `TxFits`, for any value of the policy bits, with previous outputs
     that need not resolve: `NewEngine` either returns a non-`nil` error, and `verifyScript` fails
     the spend or `NewEngine` makes a policy rejection the rule does not
     model (`Setup.NewEnginePolicyRejects`: CLEANSTACK without P2SH and
@@ -369,7 +369,7 @@ variable [wire.v2.MessageEncoding.TypeAssumptions]
 
 /-- **`NewEngine` then `Execute`, for every spend, MINIMALDATA free** (module
 header). Under the hypotheses `H`, the caller facts of `wpNewEngine`, the
-witness bit only with the P2SH bit, and `SpendKinds`, for any value of the
+witness bit only with the P2SH bit, `SpendVersions` and `TxFits`, for any value of the
 policy bits, with previous outputs that
 need not resolve and a hash cache that may be `nil`: `NewEngine` either
 returns a non-`nil` error, and then `verifyScript` fails the spend or the
@@ -385,10 +385,10 @@ theorem newEngine_execute_any (H : ExecHyps GF)
     (hspent : spent.length = tx.body.inputs.val.length)
     (hagree : Setup.FetcherAgrees lookup tx spent)
     (hpos : 0 ≤ sint.Z idx) (hinp : tx.body.inputs.val[(sint.Z idx).toNat]? = some inp)
-    (hsiglen : inp.scriptSig.code.val.length < 2 ^ 31)
+    (hfits : TxFits tx)
     (hamount : amount = (⟨spent, (sint.Z idx).toNat, tx⟩ : SpendContext).amount.toBitVec)
     (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
-    (hkinds : SpendKinds (spendParamsOf flags ⟨spent, (sint.Z idx).toNat, tx⟩
+    (hvers : SpendVersions (spendParamsOf flags ⟨spent, (sint.Z idx).toNat, tx⟩
       inp.scriptSig.code.val (toU8 pkBytes))) :
     {{ (TxscriptSighash.ownMsgTx m tx ∗ pk ↦*□ pkBytes ∗
         Setup.FetcherSpec ii lookup ∗ Sig.ownHashCache hashCache tx spent : IProp GF) }}
@@ -404,6 +404,8 @@ theorem newEngine_execute_any (H : ExecHyps GF)
               _root_.BtcLean.Script.verifyScript (flagsOf flags)
                 ⟨spent, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val (toU8 pkBytes)
                 (tx.inputWitness (sint.Z idx).toNat) = .ok ())⌝ }} }} := by
+  have hsiglen := hfits.scriptSig_at hinp
+  have hkinds := hvers.kinds hfits
   have le16 := H.deps.littleEndianUint16Spec
   have le32 := H.deps.littleEndianUint32Spec
   have hEqual := bytesEqualContract_proved (GF := GF)
@@ -460,7 +462,7 @@ theorem newEngine_execute_any (H : ExecHyps GF)
 /-- **The `scriptCheck` corollary, for every spend, MINIMALDATA free.** With
 coins matching the inputs one for one, the spent outputs being the coins'
 outputs and the scriptPubKey being coin `i`'s, under the hypotheses of
-`Exec.Minimal.newEngine_execute_any`, with `SpendKinds` derived from the coin
+`Exec.Minimal.newEngine_execute_any`, with `SpendVersions` derived from the coin
 (for an outpoint that is not coinbase-shaped): `NewEngine` either returns a
 non-`nil` error, and then `scriptCheck` fails input `i` or
 `Setup.NewEnginePolicyRejects` holds; or returns `nil` and
@@ -476,12 +478,11 @@ theorem newEngine_execute_any_scriptCheck (H : ExecHyps GF)
     (hcoin : coins[(sint.Z idx).toNat]? = some coin)
     (hagree : Setup.FetcherAgrees lookup tx (coins.map _root_.BtcLean.Coin.output))
     (hpos : 0 ≤ sint.Z idx) (hinp : tx.body.inputs.val[(sint.Z idx).toNat]? = some inp)
-    (hsiglen : inp.scriptSig.code.val.length < 2 ^ 31)
+    (hfits : TxFits tx)
     (hamount : amount = (⟨coins.map _root_.BtcLean.Coin.output, (sint.Z idx).toNat, tx⟩ :
       SpendContext).amount.toBitVec)
     (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
-    (hnn : TxscriptSighash.isNullOutPoint inp.prevout = false)
-    (hsize : Setup.goWitnessSize (tx.inputWitness (sint.Z idx).toNat) + 50 < 2 ^ 30) :
+    (hnn : TxscriptSighash.isNullOutPoint inp.prevout = false) :
     {{ (TxscriptSighash.ownMsgTx m tx ∗ pk ↦*□ ofU8 coin.output.scriptPubKey.code.val ∗
         Setup.FetcherSpec ii lookup ∗
         Sig.ownHashCache hashCache tx (coins.map _root_.BtcLean.Coin.output) : IProp GF) }}
@@ -500,20 +501,16 @@ theorem newEngine_execute_any_scriptCheck (H : ExecHyps GF)
   have hsc := _root_.BtcLean.Script.scriptCheck_eq (flagsOf flags) hlen hinp hcoin
   have hpkU : toU8 (ofU8 coin.output.scriptPubKey.code.val) = coin.output.scriptPubKey.code.val :=
     TxscriptCrypto.toU8_ofU8 _
-  have hk : SpendKinds (spendParamsOf flags
+  have hk : SpendVersions (spendParamsOf flags
       ⟨coins.map _root_.BtcLean.Coin.output, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val
       coin.output.scriptPubKey.code.val) := by
     obtain ⟨hv0, hv1⟩ := kinds_of_coin flags
       ⟨coins.map _root_.BtcLean.Coin.output, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val
       inp coin.output hinp (by simp [hcoin]) hnn
-    refine ⟨?_, hv0, hv1, hsize⟩
-    change (sint.Z idx).toNat < 2 ^ 63
-    have h1 : sint.Z idx = idx.toInt := rfl
-    have h2 : idx.toInt < 2 ^ 63 := by simpa using BitVec.toInt_lt (x := idx)
-    omega
+    exact ⟨hv0, hv1⟩
   iintro %Φ Hpre HΦ
   iapply (newEngine_execute_any H pk (ofU8 coin.output.scriptPubKey.code.val) m
-    tx idx flags sigCache hashCache amount ii lookup inp _ hspent hagree hpos hinp hsiglen hamount
+    tx idx flags sigCache hashCache amount ii lookup inp _ hspent hagree hpos hinp hfits hamount
     hwb (by rw [hpkU]; exact hk)) $$ [$Hpre]
   inext
   iintro %vm %err Hpost

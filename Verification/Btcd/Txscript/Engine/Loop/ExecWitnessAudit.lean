@@ -94,7 +94,19 @@ run_cmd do
       ``Perennial.TxscriptEngine.Exec.spendsTaproot_v1,
       ``Perennial.TxscriptEngine.Exec.recordedProgram_cases,
       ``Perennial.TxscriptEngine.Exec.recordedProgram_wp,
-      ``Perennial.TxscriptEngine.Exec.kinds_of_coin] do
+      ``Perennial.TxscriptEngine.Exec.kinds_of_coin,
+      ``Perennial.TxscriptEngine.Exec.toNat_sint_lt,
+      ``Perennial.TxscriptEngine.Exec.SpendVersions.kinds,
+      ``Perennial.TxscriptEngine.Exec.length_le_encodeElems,
+      ``Perennial.TxscriptEngine.Exec.encode_bytes_length,
+      ``Perennial.TxscriptEngine.Exec.encodeElems_bytes_length,
+      ``Perennial.TxscriptEngine.Exec.encode_witness_length,
+      ``Perennial.TxscriptEngine.Exec.scriptSig_length_le_inputs,
+      ``Perennial.TxscriptEngine.Exec.scriptSig_length_le_encode,
+      ``Perennial.TxscriptEngine.Exec.goWitnessSize_le_encode,
+      ``Perennial.TxscriptEngine.Exec.TxFits.scriptSig_lt,
+      ``Perennial.TxscriptEngine.Exec.TxFits.scriptSig_at,
+      ``Perennial.TxscriptEngine.Exec.TxFits.witness_lt] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax =>
       !allowed.contains ax && !(ax.toString.splitOn "_native.bv_decide.ax").length > 1

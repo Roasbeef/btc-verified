@@ -50,7 +50,8 @@ import Txscript.Engine.Loop.ExecWitnessTop
   `fmt.Sprintf`, for which no proof is attempted), the item's sighash cache
   (`ownHashCache`: `nil` or built for this transaction and these coins), the
   flag conditions (`PolicyOff`, witness only with P2SH), the item loops'
-  skip of `MaxUint32` outpoint indices (`hskip`), and the two size bounds.
+  skip of `MaxUint32` outpoint indices (`hskip`), and the size bound
+  `TxFits` (a serialization of at most `wire.MaxBlockPayload` bytes).
 
   Checked claims:
   * `notNull_of_vout`: an outpoint whose index is not `0xffffffff` is not
@@ -511,11 +512,9 @@ theorem wpValidateInput [OutPointKeyContract] (H : ExecHyps GF) (B : ErrorBuilde
     (hcoins : CoinsOfView view tx coins)
     (hskip : ∀ inp, tx.body.inputs.val[(sint.Z idx).toNat]? = some inp →
       inp.prevout.vout ≠ 0xffffffff)
-    (hsiglen : ∀ inp, tx.body.inputs.val[(sint.Z idx).toNat]? = some inp →
-      inp.scriptSig.code.val.length < 2 ^ 31)
+    (hfits : TxFits tx)
     (hpol : PolicyOff flags)
-    (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
-    (hsize : Setup.goWitnessSize (tx.inputWitness (sint.Z idx).toNat) + 50 < 2 ^ 30) :
+    (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true) :
     {{ (ItemRep it m sh idx ∗ TxscriptSighash.ownMsgTx m tx ∗ ownUtxoView vp view ∗
         Sig.ownHashCache sh tx (coins.map _root_.BtcLean.Coin.output) : IProp GF) }}
       (App (App (App (App (Val #(functions blockchain.validateInput [])) (Val #it))
@@ -561,9 +560,9 @@ theorem wpValidateInput [OutPointKeyContract] (H : ExecHyps GF) (B : ErrorBuilde
   wp_apply (newEngine_execute_any_scriptCheck H e.pkScript' m coins tx idx flags
     sigCache sh e.amount' ⟨go.GoType.PointerType blockchain.UtxoViewpoint.ty, #vp⟩
     (viewLookup view) inp c (length_of_coins hcoins) hc (fetcherAgrees_of_coins hcoins) hpos hinp
-    (hsiglen inp hinp) hamount hpol hwb
+    hfits hamount hpol hwb
     (fun _ => ⟨Or.inr (allResolve_of_coins hcoins), by simp [viewLookup, hview]⟩)
-    (notNull_of_vout (hskip inp hinp)) hsize) $$ [Hhc] as %vm %err Hpost
+    (notNull_of_vout (hskip inp hinp))) $$ [Hhc] as %vm %err Hpost
   · isplitr
     · iexact Htx
     isplitr
@@ -615,11 +614,9 @@ theorem wpValidateInput_noCache [OutPointKeyContract] (H : ExecHyps GF) (B : Err
     (hcoins : CoinsOfView view tx coins)
     (hskip : ∀ inp, tx.body.inputs.val[(sint.Z idx).toNat]? = some inp →
       inp.prevout.vout ≠ 0xffffffff)
-    (hsiglen : ∀ inp, tx.body.inputs.val[(sint.Z idx).toNat]? = some inp →
-      inp.scriptSig.code.val.length < 2 ^ 31)
+    (hfits : TxFits tx)
     (hpol : PolicyOff flags)
-    (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
-    (hsize : Setup.goWitnessSize (tx.inputWitness (sint.Z idx).toNat) + 50 < 2 ^ 30) :
+    (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true) :
     {{ (ItemRep it m null idx ∗ TxscriptSighash.ownMsgTx m tx ∗ ownUtxoView vp view : IProp GF) }}
       (App (App (App (App (Val #(functions blockchain.validateInput [])) (Val #it))
         (Val #vp)) (Val #flags)) (Val #sigCache))
@@ -628,7 +625,7 @@ theorem wpValidateInput_noCache [OutPointKeyContract] (H : ExecHyps GF) (B : Err
           true⌝ }} := by
   iintro %Φ ⟨#Hit, #Htx, #Hv⟩ HΦ
   iapply (wpValidateInput H B it m vp view coins tx idx flags sigCache null
-    hcoins hskip hsiglen hpol hwb hsize) $$ [] HΦ
+    hcoins hskip hfits hpol hwb) $$ [] HΦ
   isplitr
   · iexact Hit
   isplitr
@@ -764,10 +761,9 @@ theorem wpValidateItems [OutPointKeyContract] (H : ExecHyps GF) (B : ErrorBuilde
     (hidx : ∀ i ∈ idxs, i < 2 ^ 63 ∧ ∀ inp, tx.body.inputs.val[i]? = some inp →
       inp.prevout.vout ≠ 0xffffffff)
     (hcoins : CoinsOfView view tx coins)
-    (hsiglen : ∀ inp ∈ tx.body.inputs.val, inp.scriptSig.code.val.length < 2 ^ 31)
+    (hfits : TxFits tx)
     (hpol : PolicyOff flags)
-    (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
-    (hsize : ∀ i, Setup.goWitnessSize (tx.inputWitness i) + 50 < 2 ^ 30) :
+    (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true) :
     {{ (items ↦*□ its ∗ ([∗list] x ∈ its.zip idxs, ItemRep x.1 m sh (W64 (x.2 : Int))) ∗
         TxscriptSighash.ownMsgTx m tx ∗ ownUtxoView vp view ∗
         Sig.ownHashCache sh tx (coins.map _root_.BtcLean.Coin.output) : IProp GF) }}
@@ -785,7 +781,7 @@ theorem wpValidateItems [OutPointKeyContract] (H : ExecHyps GF) (B : ErrorBuilde
       iintro %Ψ Hp HΨ
       iapply (wpValidateInput H B p m vp view coins tx (W64 (j : Int)) flags
         sigCache sh hcoins (by rw [hjn]; exact hjskip)
-        (fun inp h => hsiglen inp (List.mem_of_getElem? h)) hpol hwb (hsize _)) $$ [Hp]
+        hfits hpol hwb) $$ [Hp]
       · iexact Hp
       iintro %e %he
       iapply HΨ
@@ -1042,10 +1038,9 @@ theorem wpValidateTxInputs [OutPointKeyContract] (H : ExecHyps GF) (B : ErrorBui
     (sigCache sh : Loc)
     (htv : tv.msgTx' = m)
     (hcoins : CoinsOfView view tx coins)
-    (hsiglen : ∀ inp ∈ tx.body.inputs.val, inp.scriptSig.code.val.length < 2 ^ 31)
+    (hfits : TxFits tx)
     (hpol : PolicyOff flags)
-    (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
-    (hsize : ∀ i, Setup.goWitnessSize (tx.inputWitness i) + 50 < 2 ^ 30) :
+    (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true) :
     {{ (t ↦□ tv ∗ TxscriptSighash.ownMsgTx m tx ∗ ownUtxoView vp view ∗
         Sig.ownHashCache sh tx (coins.map _root_.BtcLean.Coin.output) : IProp GF) }}
       (App (App (App (App (App (Val #(functions blockchain.validateTxInputs [])) (Val #t))
@@ -1063,7 +1058,7 @@ theorem wpValidateTxInputs [OutPointKeyContract] (H : ExecHyps GF) (B : ErrorBui
       iintro %Ψ Hp HΨ
       iapply (wpValidateInput H B p m vp view coins tx (W64 (j : Int)) flags
         sigCache sh hcoins (by rw [hjn]; exact hjskip)
-        (fun inp h => hsiglen inp (List.mem_of_getElem? h)) hpol hwb (hsize _)) $$ [Hp]
+        hfits hpol hwb) $$ [Hp]
       · iexact Hp
       iintro %e %he
       iapply HΨ

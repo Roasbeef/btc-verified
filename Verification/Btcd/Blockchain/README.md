@@ -89,7 +89,7 @@ from:
 | Hash cache `nil` or built for this spend | `NewTxSigHashes(tx, view)` or the `HashCache` entry keyed by txid | proved for `nil` (`wpValidateInput_noCache`) and for `NewTxSigHashes(tx.MsgTx(), view)` (`wpNewTxSigHashes_view`, `ownHashCache_of_built`); for a `HashCache` entry, from the entry invariant `hashCacheEntry` (`ownHashCache_of_entry`), which what `AddSigHashes` stores meets (`hashCacheEntry_of_built`) |
 | `PolicyOff` | `checkConnectBlock`'s flag word | `policyOff_blockFlagWord`; discharged in `wpValidateTxInputs_block`, `wpValidateItemsConcurrent_block` |
 | Witness bit only with P2SH | `enforceBIP0016`, `enforceSegWit` | `Activation.witness_bip16_blockFlagWord_of_chain`, from the header rule and `SegwitStateFact`, `SegwitParams`; discharged in the two block-level theorems |
-| Size bounds | not established by the caller | hypotheses `hsiglen`, `hsize` |
+| Size bound: the transaction's serialization is at most `wire.MaxBlockPayload` (4,000,000) bytes | the p2p reader's message limit (`MsgTx.MaxPayloadLength`, `MsgBlock.MaxPayloadLength`), outside the translated code | hypothesis `hfits : TxFits tx`; the scriptSig and witness bounds the engine needs follow from it (`TxFits.scriptSig_lt`, `TxFits.witness_lt`) |
 
 Assumed, besides the hypotheses above:
 

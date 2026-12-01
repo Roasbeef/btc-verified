@@ -343,10 +343,9 @@ theorem wpValidateItemsConcurrent [OutPointKeyContract] (H : ExecHyps GF) (B : E
     (hidx : ∀ i ∈ idxs, i < 2 ^ 63 ∧ ∀ inp, tx.body.inputs.val[i]? = some inp →
       inp.prevout.vout ≠ 0xffffffff)
     (hcoins : CoinsOfView view tx coins)
-    (hsiglen : ∀ inp ∈ tx.body.inputs.val, inp.scriptSig.code.val.length < 2 ^ 31)
+    (hfits : TxFits tx)
     (hpol : PolicyOff flags)
-    (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
-    (hsize : ∀ i, Setup.goWitnessSize (tx.inputWitness i) + 50 < 2 ^ 30) :
+    (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true) :
     {{ (v ↦□ tvl ∗ items ↦*□ its ∗
         ([∗list] x ∈ its.zip idxs, ItemRep x.1 m sh (W64 (x.2 : Int))) ∗
         TxscriptSighash.ownMsgTx m tx ∗ ownUtxoView vp view ∗
@@ -380,7 +379,7 @@ theorem wpValidateItemsConcurrent [OutPointKeyContract] (H : ExecHyps GF) (B : E
     have hjn := sint_W64_toNat hj63
     iapply (wpValidateInput H B p m tvl.utxoView' view coins tx (W64 (j : Int)) tvl.flags'
       tvl.sigCache' sh hcoins (by rw [hjn]; exact hjskip)
-      (fun inp h => hsiglen inp (List.mem_of_getElem? h)) hpol hwb (hsize _)) $$ [] [HΦ']
+      hfits hpol hwb) $$ [] [HΦ']
     · iframe #
     inext
     iintro %e %he
@@ -437,8 +436,7 @@ theorem wpValidateTxInputs_block [OutPointKeyContract] (H : ExecHyps GF) (B : Er
     (hparams : Activation.SegwitParams ts forced startedAt s)
     (htv : tv.msgTx' = m)
     (hcoins : CoinsOfView view tx coins)
-    (hsiglen : ∀ inp ∈ tx.body.inputs.val, inp.scriptSig.code.val.length < 2 ^ 31)
-    (hsize : ∀ i, Setup.goWitnessSize (tx.inputWitness i) + 50 < 2 ^ 30) :
+    (hfits : TxFits tx) :
     {{ (t ↦□ tv ∗ TxscriptSighash.ownMsgTx m tx ∗ ownUtxoView vp view ∗
         Sig.ownHashCache sh tx (coins.map _root_.BtcLean.Coin.output) : IProp GF) }}
       (App (App (App (App (App (Val #(functions blockchain.validateTxInputs [])) (Val #t))
@@ -449,10 +447,10 @@ theorem wpValidateTxInputs_block [OutPointKeyContract] (H : ExecHyps GF) (B : Er
         _root_.BtcLean.Script.scriptCheck
           (flagsOf (blockFlagWord (decide (Activation.bip16Activation ≤ time)) derSig cltv csv
             segwit taproot)) coins i tx = true⌝ }} :=
-  wpValidateTxInputs H B t m vp tv view coins tx _ sigCache sh htv hcoins hsiglen
+  wpValidateTxInputs H B t m vp tv view coins tx _ sigCache sh htv hcoins hfits
     (policyOff_blockFlagWord _ _ _ _ _ _)
     (Activation.witness_bip16_blockFlagWord_of_chain ts p time s derSig cltv csv segwit taproot
-      forced startedAt hp hhdr ht hstate hparams) hsize
+      forced startedAt hp hhdr ht hstate hparams)
 
 variable [blockchain.txValidator.TypeAssumptions] in
 /-- `wpValidateItemsConcurrent` under the flag word `blockScriptFlags` returns
@@ -479,8 +477,7 @@ theorem wpValidateItemsConcurrent_block [OutPointKeyContract] (H : ExecHyps GF)
     (hidx : ∀ i ∈ idxs, i < 2 ^ 63 ∧ ∀ inp, tx.body.inputs.val[i]? = some inp →
       inp.prevout.vout ≠ 0xffffffff)
     (hcoins : CoinsOfView view tx coins)
-    (hsiglen : ∀ inp ∈ tx.body.inputs.val, inp.scriptSig.code.val.length < 2 ^ 31)
-    (hsize : ∀ i, Setup.goWitnessSize (tx.inputWitness i) + 50 < 2 ^ 30) :
+    (hfits : TxFits tx) :
     {{ (v ↦□ tvl ∗ items ↦*□ its ∗
         ([∗list] x ∈ its.zip idxs, ItemRep x.1 m sh (W64 (x.2 : Int))) ∗
         TxscriptSighash.ownMsgTx m tx ∗ ownUtxoView vp view ∗
@@ -495,9 +492,9 @@ theorem wpValidateItemsConcurrent_block [OutPointKeyContract] (H : ExecHyps GF)
           (flagsOf (blockFlagWord (decide (Activation.bip16Activation ≤ time)) derSig cltv csv
             segwit taproot)) coins i tx = true⌝ }} :=
   wpValidateItemsConcurrent H B NC v tvl items its idxs m vp view coins tx _ sigCache sh
-    γv γq γr hvp hfl hsc hlen hidx hcoins hsiglen (policyOff_blockFlagWord _ _ _ _ _ _)
+    γv γq γr hvp hfl hsc hlen hidx hcoins hfits (policyOff_blockFlagWord _ _ _ _ _ _)
     (Activation.witness_bip16_blockFlagWord_of_chain ts p time s derSig cltv csv segwit taproot
-      forced startedAt hp hhdr ht hstate hparams) hsize
+      forced startedAt hp hhdr ht hstate hparams)
 
 end
 

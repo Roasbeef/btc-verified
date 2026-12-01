@@ -327,7 +327,7 @@ theorem newEngine_execute_any_minimal_iff (H : ExecHyps GF)
     (hspent : spent.length = tx.body.inputs.val.length)
     (hagree : Setup.FetcherAgrees lookup tx spent)
     (hpos : 0 ≤ sint.Z idx) (hinp : tx.body.inputs.val[(sint.Z idx).toNat]? = some inp)
-    (hsiglen : inp.scriptSig.code.val.length < 2 ^ 31)
+    (hfits : TxFits tx)
     (hamount : amount = (⟨spent, (sint.Z idx).toNat, tx⟩ : SpendContext).amount.toBitVec)
     (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
     (hspo : hasFlagBit flags flagSigPushOnly = false)
@@ -335,7 +335,7 @@ theorem newEngine_execute_any_minimal_iff (H : ExecHyps GF)
     (hres : Setup.recordedProgram flags inp.scriptSig.code.val (toU8 pkBytes)
         (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) ≠ none →
       (hashCache ≠ null ∨ Setup.AllResolve lookup tx) ∧ (lookup inp.prevout).isSome)
-    (hkinds : SpendKinds (spendParamsOf flags ⟨spent, (sint.Z idx).toNat, tx⟩
+    (hkinds : SpendVersions (spendParamsOf flags ⟨spent, (sint.Z idx).toNat, tx⟩
       inp.scriptSig.code.val (toU8 pkBytes))) :
     {{ (TxscriptSighash.ownMsgTx m tx ∗ pk ↦*□ pkBytes ∗
         Setup.FetcherSpec ii lookup ∗ Sig.ownHashCache hashCache tx spent : IProp GF) }}
@@ -357,7 +357,7 @@ theorem newEngine_execute_any_minimal_iff (H : ExecHyps GF)
   iintro %Φ Hpre HΦ
   by_cases hb : PolicyOff flags
   · iapply (Exec.newEngine_execute_any H pk pkBytes m tx idx flags sigCache
-      hashCache amount ii lookup inp spent hspent hagree hpos hinp hsiglen hamount
+      hashCache amount ii lookup inp spent hspent hagree hpos hinp hfits hamount
       hb hwb hres hkinds) $$ [$Hpre]
     inext
     iintro %vm %err Hpost
@@ -375,7 +375,7 @@ theorem newEngine_execute_any_minimal_iff (H : ExecHyps GF)
     ipureintro
     exact ⟨hv1, hv2.1, fun _ => hv2.2⟩
   · iapply (newEngine_execute_any H pk pkBytes m tx idx flags sigCache
-      hashCache amount ii lookup inp spent hspent hagree hpos hinp hsiglen hamount
+      hashCache amount ii lookup inp spent hspent hagree hpos hinp hfits hamount
       hwb hkinds) $$ [$Hpre]
     inext
     iintro %vm %err Hpost
