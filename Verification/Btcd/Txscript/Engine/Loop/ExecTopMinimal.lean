@@ -95,7 +95,7 @@ theorem loopFacts_initial_any [GooseExts] {flags : BitVec 32} {sc : SpendContext
       [sig, toU8 pkBytes] [] 0 :=
     ⟨hfr.flags, hfr.bip16, hfr.version, hfr.dstackMinimal, hfr.astackMinimal, hfr.witness,
       hchecks, rfl,
-      (hpol flagCleanStack (by decide)), hpol, (fun _ => hfr.taprootCtx), hfacts,
+      hpol, (fun _ => hfr.taprootCtx), hfacts,
       hready, (fun h => by unfold firstStage at h; split at h <;> cases h),
       (fun hwn _ => tame_first hchecks hwn), (fun h => absurd hfr.taprootCtx h)⟩
   refine

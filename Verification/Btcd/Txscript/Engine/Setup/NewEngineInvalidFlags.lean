@@ -20,8 +20,8 @@ import Txscript.Engine.Setup.NewEngineFull
     `wpNewEngine`, with CLEANSTACK set and P2SH and WITNESS clear,
     `NewEngine` returns a non-`nil` error.
   * `wpNewEngine_witness_noP2sh_invalid`: under the caller facts of
-    `wpNewEngine`, `PolicyOffMinimal` and SIGPUSHONLY clear, with WITNESS set and
-    P2SH clear, `NewEngine` returns a non-`nil` error.
+    `wpNewEngine`, `PolicyOffMinimal`, SIGPUSHONLY and CLEANSTACK clear, with
+    WITNESS set and P2SH clear, `NewEngine` returns a non-`nil` error.
 -/
 
 set_option linter.unusedSectionVars false
@@ -206,8 +206,8 @@ theorem wpNewEngine_cleanStack_invalid (le16 : LittleEndianUint16Spec (GF := GF)
 
 /-- **`NewEngine` rejects WITNESS without P2SH.** For an index naming input
 `inp` of a represented transaction, under the caller facts of `wpNewEngine`
-`PolicyOffMinimal` and SIGPUSHONLY clear, a flag word with the WITNESS bit set
-and the P2SH bit clear makes `NewEngine` return a non-`nil` error. -/
+`PolicyOffMinimal`, SIGPUSHONLY and CLEANSTACK clear, a flag word with the
+WITNESS bit set and the P2SH bit clear makes `NewEngine` return a non-`nil` error. -/
 theorem wpNewEngine_witness_noP2sh_invalid (le16 : LittleEndianUint16Spec (GF := GF))
     (le32 : LittleEndianUint32Spec (GF := GF))
     (hIsSH : IsScriptHashScriptContract (GF := GF))
@@ -228,7 +228,8 @@ theorem wpNewEngine_witness_noP2sh_invalid (le16 : LittleEndianUint16Spec (GF :=
     (hamount : amount =
       (⟨spent, (sint.Z idx).toNat, tx⟩ : _root_.BtcLean.Script.SpendContext).amount.toBitVec)
     (hpol : PolicyOffMinimal flags) (hspo : hasFlagBit flags flagSigPushOnly = false)
-    (hwit : hasFlagBit flags flagWitness = true) (hb : hasFlagBit flags flagBip16 = false) :
+    (hcs : hasFlagBit flags flagCleanStack = false) (hwit : hasFlagBit flags flagWitness = true)
+    (hb : hasFlagBit flags flagBip16 = false) :
     {{ (ownMsgTx m tx ∗ pk ↦*□ pkBytes ∗ isOpcodeTable tbl ∗ FetcherSpec ii lookup ∗
         Sig.ownHashCache hashCache tx spent ∗
         globalAddr encoding.binary.LittleEndian ↦□ le : IProp GF) }}
@@ -300,7 +301,7 @@ theorem wpNewEngine_witness_noP2sh_invalid (le16 : LittleEndianUint16Spec (GF :=
     wp_join_done
   ihave ⟨Hvf, HvTx, HvIdx, HvVer, HvB16, HvSC, HvHC, HvPO, HvScr, HvSI, HvOI, HvLCS, HvTok,
     HvSFS, HvD, HvA, HvCS, HvNO, HvWV, HvWP, HvIA, HvTap, HvStep⟩ := Engine_fields vm_ptr _ _ $$ vm
-  have hCS : hasFlagBit flags (W32 32) = false := hpol _ (by decide)
+  have hCS : hasFlagBit flags (W32 32) = false := hcs
   have hSPO : hasFlagBit flags (W32 1024) = false := hspo
   simp only [txscript.v2.ScriptVerifyCleanStack, txscript.v2.ScriptBip16,
     txscript.v2.ScriptVerifyWitness, txscript.v2.ScriptVerifySigPushOnly,

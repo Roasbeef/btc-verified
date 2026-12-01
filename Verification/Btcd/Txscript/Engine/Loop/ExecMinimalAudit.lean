@@ -61,6 +61,8 @@ run_cmd do
       ``Perennial.TxscriptEngine.Exec.Minimal.wpExecute_any,
       ``Perennial.TxscriptEngine.Exec.Minimal.loopFacts_initial_any,
       ``Perennial.TxscriptEngine.Exec.Minimal.entries_of_frame,
+      ``Perennial.TxscriptEngine.Exec.Minimal.hasFlagBit_cleanMode,
+      ``Perennial.TxscriptEngine.Exec.Minimal.checkErrorB_cleanMode,
       ``Perennial.TxscriptEngine.Exec.Minimal.ownReady_of_started_any,
       ``Perennial.TxscriptEngine.Exec.Minimal.verdict_iff_any,
       ``Perennial.TxscriptEngine.Exec.Minimal.newEngine_execute_any,

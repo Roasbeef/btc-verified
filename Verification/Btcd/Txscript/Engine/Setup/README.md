@@ -296,8 +296,8 @@ Checked claims:
   non-`nil` error. The proof follows `wpNewEngine` to the check (the
   input-index and empty-scripts checks, which also return errors).
 * `wpNewEngine_witness_noP2sh_invalid`: under the caller facts of
-  `wpNewEngine`, `PolicyOffMinimal` and SIGPUSHONLY clear, with WITNESS set and
-  P2SH clear, `NewEngine` returns a non-`nil` error. The proof follows `wpNewEngine`
+  `wpNewEngine`, `PolicyOffMinimal`, SIGPUSHONLY and CLEANSTACK clear, with
+  WITNESS set and P2SH clear, `NewEngine` returns a non-`nil` error. The proof follows `wpNewEngine`
   through the script checks and the scripts' construction to the check.
 
 Why it matters: these flag words are outside the top-level theorems'

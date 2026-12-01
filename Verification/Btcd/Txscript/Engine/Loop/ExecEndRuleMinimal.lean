@@ -66,8 +66,8 @@ theorem between_sig (P : SpendParams) (sc : SpendContext)
     rw [hver]
     have hb : P.bip16 = false := by
       rw [hchecks.bip16Eq, hpk]; simp [_root_.BtcLean.Script.isPayToScriptHash]
-    have hcl : hasFlagBit F.mode.flags flagCleanStack = false := by
-      rw [hrel.word]; exact hrel.cleanOff
+    have hcl : hasFlagBit (F.mode.flags &&& ~~~flagCleanStack) flagCleanStack = false :=
+      hasFlagBit_cleanMode F.mode
     have h22 : ¬ sint.Z (W64 ((2 : Nat) : Int)) < sint.Z (W64 (([P.sig, P.pk].length : Nat) :
         Int)) := by simp
     simp only [checkErrorB, htap, ne_eq, not_true_eq_false, false_and, ↓reduceIte,
@@ -100,7 +100,6 @@ theorem between_sig (P : SpendParams) (sc : SpendContext)
         witness := hrel.witness
         checks := hrel.checks
         witnessEq := hrel.witnessEq
-        cleanOff := hrel.cleanOff
         policy := hrel.policy
         wpNone := fun _ => htap
         facts := ⟨rfl, htap, rfl, rfl, rfl, rfl, runScript_of_run P _ _ _ hfin⟩
@@ -128,7 +127,7 @@ theorem between_last (P : SpendParams) (sc : SpendContext) (m : EngineMode)
     (ex : ExtrasState) (s : ExecState) (BL : List (List UInt8)) (items : List (List w8))
     (hidx : m.scriptIdx = W64 (BL.length : Int)) (hlen : BL.length ≤ 3)
     (htap : m.taprootCtx = null) (hwp : m.witnessProgram = slice.nil)
-    (hcl : hasFlagBit m.flags flagCleanStack = false) (hver : P.verdict = topTrue s.stack)
+    (hver : P.verdict = topTrue s.stack)
     (hsz : s.stack.length < 2 ^ 31) :
     Between P sc m ex s BL items := by
   have hz : (sint.Z m.scriptIdx).toNat = BL.length := by
@@ -141,8 +140,8 @@ theorem between_last (P : SpendParams) (sc : SpendContext) (m : EngineMode)
   intro _
   refine ⟨?_, hsz⟩
   rw [hver]
-  exact (checkErrorB_legacy { m with scriptIdx := W64 (BL.length : Int) } _ _ _ htap hwp hcl
-    (le_refl _)).symm
+  exact (checkErrorB_legacy (cleanMode { m with scriptIdx := W64 (BL.length : Int) }) _ _ _ htap
+    hwp (hasFlagBit_cleanMode _) (le_refl _)).symm
 
 
 /-- **The end of the scriptPubKey under BIP16.** For a spend without a
@@ -173,8 +172,8 @@ theorem between_pk_bip16 (P : SpendParams) (sc : SpendContext)
   have hwpn : F.mode.witnessProgram = slice.nil := by
     have := hrel.witness; rw [hnw] at this; exact this.1
   have hchecks := hrel.checks
-  have hcl : hasFlagBit F.mode.flags flagCleanStack = false := by
-    rw [hrel.word]; exact hrel.cleanOff
+  have hcl : hasFlagBit (F.mode.flags &&& ~~~flagCleanStack) flagCleanStack = false :=
+    hasFlagBit_cleanMode F.mode
   have hfits := runScript_sig_fits hchecks.sigSize h0
   have hcnt := runScript_sig_count hchecks.sigSize h0
   have hrl : redeem.length ≤ 520 := hfits redeem (by simp)
@@ -195,8 +194,8 @@ theorem between_pk_bip16 (P : SpendParams) (sc : SpendContext)
     rw [hsk]
     refine ⟨?_, by rw [hs'.1]; simp at hcnt; omega⟩
     rw [hver', hr, run_nil_initial, cont_redeem_ok, hnw, hs'.1]
-    refine (checkErrorB_legacy { F.mode with scriptIdx := W64 ((3 : Nat) : Int) } _ _ _ htap hwpn
-      hcl ?_).symm
+    refine (checkErrorB_legacy (cleanMode { F.mode with scriptIdx := W64 ((3 : Nat) : Int) }) _ _ _
+      htap hwpn (hasFlagBit_cleanMode _) ?_).symm
     simp
   · intro hk
     have hr : redeem ≠ [] := by
@@ -224,7 +223,6 @@ theorem between_pk_bip16 (P : SpendParams) (sc : SpendContext)
         witness := hrel.witness
         checks := hrel.checks
         witnessEq := hrel.witnessEq
-        cleanOff := hrel.cleanOff
         policy := hrel.policy
         wpNone := fun _ => htap
         facts := ⟨rfl, htap, hb, ⟨redeem, rest, rfl, rfl, rfl, rfl⟩, rfl, h0⟩

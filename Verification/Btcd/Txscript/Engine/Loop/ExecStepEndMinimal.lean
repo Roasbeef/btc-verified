@@ -486,12 +486,11 @@ theorem refines_step_end (le16 : LittleEndianUint16Spec (GF := GF))
           isplitl []
           · iexact Htbl
           ipureintro
-          refine ⟨Htnn, between_last P sc _ _ _ BL items ?_ ?_ ?_ ?_ ?_ ?_ ?_⟩
+          refine ⟨Htnn, between_last P sc _ _ _ BL items ?_ ?_ ?_ ?_ ?_ ?_⟩
           · rw [hBL]; rfl
           · rw [hBL]; simp
           · exact htap
           · exact hwpn
-          · rw [hf.rel.word]; exact hf.rel.cleanOff
           · rw [hver2]
             simp [Stage.cont, SpendParams.afterPk, ← hf.rel.bip16, hbb, hnw]
           · simp only; omega
@@ -783,12 +782,11 @@ theorem refines_step_end (le16 : LittleEndianUint16Spec (GF := GF))
         isplitl []
         · iexact Htbl
         ipureintro
-        refine ⟨Htnn, between_last P sc _ _ _ BL items ?_ ?_ ?_ ?_ ?_ ?_ ?_⟩
+        refine ⟨Htnn, between_last P sc _ _ _ BL items ?_ ?_ ?_ ?_ ?_ ?_⟩
         · rw [hBL]; rfl
         · rw [hBL]; simp
         · exact htap
         · exact hwpn
-        · rw [hf.rel.word]; exact hf.rel.cleanOff
         · rw [hver2]
           simp [Stage.cont, hnw]
         · simp only; omega

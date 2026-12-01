@@ -78,7 +78,8 @@ def Between [GooseExts] (P : SpendParams) (sc : SpendContext) (m : EngineMode)
     Prop :=
   0 ≤ sint.Z m.scriptIdx ∧ (sint.Z m.scriptIdx).toNat ≤ BL.length ∧ BL.length ≤ 4 ∧
     (BL.length ≤ skipIdx BL (sint.Z m.scriptIdx).toNat →
-      P.verdict = checkErrorB { m with scriptIdx := W64 (skipIdx BL (sint.Z m.scriptIdx).toNat) }
+      P.verdict = checkErrorB
+        (cleanMode { m with scriptIdx := W64 (skipIdx BL (sint.Z m.scriptIdx).toNat) })
         (W64 BL.length) ex.mustSucceed true s.stack ∧ s.stack.length < 2 ^ 31) ∧
     (skipIdx BL (sint.Z m.scriptIdx).toNat < BL.length →
       ∃ stage ctx script stInit wInit,

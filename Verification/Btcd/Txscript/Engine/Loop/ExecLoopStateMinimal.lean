@@ -10,12 +10,17 @@ import Txscript.Engine.FlagsMinimal
   `Exec.Minimal`, are the same with four fields of `StageRel` changed:
   `dmin` and `amin` say each stack's minimal-data flag is the flag word's
   MINIMALDATA bit (`NewEngine` sets both from it), `policy` is
-  `PolicyOffMinimal`, and `ready` no longer asks for a hash cache or a
+  `PolicyOffMinimal`, `cleanOff` is gone (CLEANSTACK is free), and `ready`
+  no longer asks for a hash cache or a
   resolved previous output, only for one previous-output entry per spent
   output with a recorded program (`NewEngine` fetches one per input, or
   records only the signed input's in a list of that length). `LoopFacts`,
   `LoopState` and `EndPost` are restated over this `StageRel`; `StageFacts`,
-  `SavedRel`, `ownLoopRes` and `ownDone` are those of `Exec`.
+  `SavedRel` and `ownLoopRes` are those of `Exec`. `ownDone` is restated with
+  the verdict being the final `CheckErrorCondition`'s decision for
+  `cleanMode` of the mode (the CLEANSTACK bit cleared): with the bit set,
+  btcd's final check may fail where the rule accepts, never the reverse
+  (`checkErrorB_cleanMode`).
 
   With MINIMALDATA set, `Step` may return an error where the rule's step
   succeeds (a non-minimal push or number), so the end-of-script result is
@@ -24,6 +29,9 @@ import Txscript.Engine.FlagsMinimal
 
   Checked claims:
   * `endPost_strict`: `EndPost` entails `EndPostStrict`.
+  * `hasFlagBit_cleanMode`, `checkErrorB_cleanMode`: `cleanMode` clears
+    CLEANSTACK, and clearing it only turns failures of
+    `CheckErrorCondition`'s decision into successes.
 -/
 
 set_option linter.unusedSectionVars false
@@ -42,6 +50,30 @@ namespace Minimal
 
 open Setup (ExtrasState ownExtras extrasRep tokenizerRep ownElements)
 
+
+/-- The mode with the CLEANSTACK bit of its flag word cleared: the mode whose
+final `CheckErrorCondition` decides the rule's verdict (module header). -/
+abbrev cleanMode (m : EngineMode) : EngineMode :=
+  { m with flags := m.flags &&& ~~~flagCleanStack }
+
+/-- The CLEANSTACK bit of `cleanMode m` is clear. -/
+theorem hasFlagBit_cleanMode (m : EngineMode) :
+    hasFlagBit (cleanMode m).flags flagCleanStack = false := by
+  change decide ((m.flags &&& ~~~flagCleanStack) &&& flagCleanStack = flagCleanStack) = false
+  simp only [decide_eq_false_iff_not]
+  bv_decide
+
+/-- `CheckErrorCondition`'s decision with the CLEANSTACK bit cleared is true
+whenever it is true with the bit as set: the bit only adds a failure. -/
+theorem checkErrorB_cleanMode [GooseExts] (m : EngineMode) (n : w64) (must final : Bool)
+    (st : List (List UInt8)) (h : checkErrorB m n must final st = true) :
+    checkErrorB (cleanMode m) n must final st = true := by
+  have hc := hasFlagBit_cleanMode m
+  have hw : ∀ v, (cleanMode m).witnessActive v = m.witnessActive v := fun _ => rfl
+  unfold checkErrorB at h ⊢
+  simp only [hc, hw, Bool.false_eq_true, false_or] at ⊢
+  revert h
+  split_ifs <;> simp_all
 
 /-- The facts every stage keeps (module header). -/
 structure StageRel [GooseExts] (P : SpendParams) (stage : Stage)
@@ -65,8 +97,6 @@ structure StageRel [GooseExts] (P : SpendParams) (stage : Stage)
   checks : NewEngineChecks P.flags P.sig P.pk P.witness P.bip16 P.wp
   /-- The witness is the spend's. -/
   witnessEq : P.witness = P.sc.tx.inputWitness P.sc.index
-  /-- The clean-stack policy bit is clear. -/
-  cleanOff : hasFlagBit P.word flagCleanStack = false
   /-- No policy bit other than MINIMALDATA is set. -/
   policy : PolicyOffMinimal P.word
   /-- Without a recorded program there is no taproot context. -/
@@ -131,6 +161,14 @@ variable [txscript.v2.TxSigHashes.TypeAssumptions]
 variable [txscript.v2.opcode.TypeAssumptions] [txscript.v2.ScriptTokenizer.TypeAssumptions]
 variable [txscript.v2.stack.TypeAssumptions] [txscript.v2.Engine.TypeAssumptions]
 
+
+/-- What `CheckErrorCondition(true)` reads, with the verdict being its
+decision for the mode with CLEANSTACK cleared (module header). -/
+noncomputable def ownDone (P : SpendParams) (vm : Loc) : IProp GF :=
+  iprop(∃ (m : EngineMode) (scr : GoSlice) (must : Bool) (st : List (List UInt8)),
+    ownMode vm m ∗ structFieldRef txscript.v2.Engine go!"scripts" vm ↦ scr ∗ ownMust m must ∗
+    ownDStack vm m st ∗
+    ⌜P.verdict = checkErrorB (cleanMode m) scr.len must true st ∧ st.length < 2 ^ 31⌝)
 
 /-- **The loop state** (module header). -/
 noncomputable def LoopState (P : SpendParams) (sc : SpendContext) (vm tbl : Loc) : IProp GF :=

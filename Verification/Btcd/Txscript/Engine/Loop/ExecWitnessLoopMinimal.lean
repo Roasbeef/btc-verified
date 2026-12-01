@@ -312,7 +312,7 @@ theorem wpExecuteLoop_any (le16 : LittleEndianUint16Spec (GF := GF))
     iapply HΦ
     ipureintro
     rw [Hv.1]
-    exact Herr.1
+    exact fun h => checkErrorB_cleanMode _ _ _ _ _ (Herr.1 h)
 
 /-- **`Execute`, for any spend, MINIMALDATA free** (module header): from
 `ownReady` and the globals, `vm.Execute()` returns `nil` only when the spend's

@@ -5,8 +5,8 @@ import Txscript.Engine.Loop.ExecWitnessTopMinimal
 
   `Exec.Minimal.newEngine_execute_any_minimal_iff` combines the two
   top-level statements for flag words satisfying `PolicyOffMinimal` and
-  with SIGPUSHONLY clear. For a `PolicyOff` flag word (every policy bit
-  clear, MINIMALDATA and DISCOURAGE_UPGRADABLE_NOPS included)
+  with SIGPUSHONLY and CLEANSTACK clear. For a `PolicyOff` flag word (every
+  policy bit clear, MINIMALDATA and DISCOURAGE_UPGRADABLE_NOPS included)
   `newEngine_execute_any` applies: `Execute` returns `nil` exactly when
   `verifyScript` accepts. Otherwise,
   `Exec.Minimal.newEngine_execute_any` applies: `Execute` returns `nil` only
@@ -16,7 +16,8 @@ import Txscript.Engine.Loop.ExecWitnessTopMinimal
 
   Checked claims:
   * `Exec.Minimal.newEngine_execute_any_minimal_iff`: under the hypotheses of
-    `Exec.Minimal.newEngine_execute_any`, the SIGPUSHONLY bit clear, and the
+    `Exec.Minimal.newEngine_execute_any`, the SIGPUSHONLY and CLEANSTACK bits
+    clear, and the
     resolution assumption of `newEngine_execute_any` (which the converse
     needs), `NewEngine` returns an error only
     when `verifyScript` fails, and otherwise `Execute` returns `nil` only when
@@ -305,7 +306,7 @@ variable [FuncUnfold wire.v2.WriteTxOutBuf [] wire.v2.WriteTxOutBuf.impl]
 
 /-- **`NewEngine` then `Execute`, MINIMALDATA either value** (module header).
 Under the hypotheses of `Exec.Minimal.newEngine_execute_any`, with SIGPUSHONLY
-clear and, with a recorded program, the cache passed or
+and CLEANSTACK clear and, with a recorded program, the cache passed or
 every previous output resolving and the signed input's resolving (used only
 for the converse): `NewEngine` either returns a non-`nil` error, and then
 `verifyScript` fails the spend; or returns `nil` and an engine `vm` on which
@@ -326,6 +327,7 @@ theorem newEngine_execute_any_minimal_iff (H : ExecHyps GF)
     (hpol : PolicyOffMinimal flags)
     (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
     (hspo : hasFlagBit flags flagSigPushOnly = false)
+    (hcs : hasFlagBit flags flagCleanStack = false)
     (hres : Setup.recordedProgram flags inp.scriptSig.code.val (toU8 pkBytes)
         (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) ≠ none →
       (hashCache ≠ null ∨ Setup.AllResolve lookup tx) ∧ (lookup inp.prevout).isSome)
@@ -378,8 +380,9 @@ theorem newEngine_execute_any_minimal_iff (H : ExecHyps GF)
     icases Hpost with (%Herr | ⟨%Hnil, Hwp⟩)
     · ileft; ipureintro
       refine ⟨Herr.1, ?_⟩
-      rcases Herr.2 with h | ⟨h, -⟩
+      rcases Herr.2 with h | ⟨h, -⟩ | ⟨h, -⟩
       · exact h
+      · rw [hcs] at h; cases h
       · rw [hspo] at h; cases h
     iright
     isplitl []

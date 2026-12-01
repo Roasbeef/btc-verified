@@ -28,9 +28,10 @@ import Txscript.Engine.Setup.NewEngineFullFrame
 
   * a non-`nil` error, and then the Lean rule `verifyScript` fails the spend
     (for the flag word's consensus flags, the spend context with the given
-    spent outputs, and the input's witness), or the SIGPUSHONLY policy bit
-    is set and the scriptSig is not push-only (`SigPushOnlyRejects`, a check
-    the rule does not model); `scriptCheck_eq_false_of_error` turns the
+    spent outputs, and the input's witness), or a policy rejection the rule
+    does not model (`NewEnginePolicyRejects`): CLEANSTACK without P2SH and
+    WITNESS (`CleanStackRejects`), or SIGPUSHONLY on a scriptSig that is not
+    push-only (`SigPushOnlyRejects`); `scriptCheck_eq_false_of_error` turns the
     first into a `scriptCheck` failure;
   * a `nil` error and an engine `vm` with `ownStarted`: the `version` and
     `stepCallback` (`nil`) fields `Execute` reads, and, once they are given
@@ -62,8 +63,10 @@ import Txscript.Engine.Setup.NewEngineFullFrame
     (`FetcherAgrees`); a passed hash cache satisfies `ownHashCache` for this
     transaction and spent outputs; `inputAmount` is the signed input's spent
     amount; a scriptSig shorter than `2 ^ 31` bytes;
-  * flag words: every policy bit other than MINIMALDATA and SIGPUSHONLY clear
-    (`PolicyOffMinimal`), and the witness bit only with the P2SH bit. With
+  * flag words: the policy bits of `PolicyOffMinimal` clear, and the witness
+    bit only with the P2SH bit. With CLEANSTACK set, `NewEngine` rejects the
+    word without P2SH and WITNESS and otherwise continues as with the bit
+    clear (the values of the three bits are joined after the test). With
     MINIMALDATA set, `NewEngine` sets the minimal-data flag of both stacks;
     the frame records it (`NewEngineFrame.dstackMinimal`,
     `NewEngineFrame.astackMinimal`). With SIGPUSHONLY set, `NewEngine`
@@ -81,8 +84,8 @@ import Txscript.Engine.Setup.NewEngineFullFrame
     open into the two field points-tos, read-only program bytes, and their
     relation to the recorded program.
   * `wpNewEngine_policy`: the whole `NewEngine` triple described above.
-  * `wpNewEngine`: its corollary with SIGPUSHONLY clear: an error means the
-    rule fails the spend.
+  * `wpNewEngine`: its corollary with SIGPUSHONLY and CLEANSTACK clear: an
+    error means the rule fails the spend.
 -/
 
 set_option linter.unusedSectionVars false
@@ -210,6 +213,18 @@ scriptSig is not push-only. The Lean rule has no such check. -/
 def SigPushOnlyRejects (flags : BitVec 32) (sig : List UInt8) : Prop :=
   hasFlagBit flags flagSigPushOnly = true ∧ _root_.BtcLean.Script.isPushOnly sig = false
 
+/-- The CLEANSTACK policy rejection `NewEngine` makes: the bit is set without
+the P2SH and WITNESS bits (`ErrInvalidFlags`). -/
+def CleanStackRejects (flags : BitVec 32) : Prop :=
+  hasFlagBit flags flagCleanStack = true ∧ hasFlagBit flags flagBip16 = false ∧
+    hasFlagBit flags flagWitness = false
+
+/-- The policy rejections `NewEngine` makes that the Lean rule does not:
+CLEANSTACK without P2SH and WITNESS, and SIGPUSHONLY on a scriptSig that is not
+push-only. -/
+def NewEnginePolicyRejects (flags : BitVec 32) (sig : List UInt8) : Prop :=
+  CleanStackRejects flags ∨ SigPushOnlyRejects flags sig
+
 open Lean Elab Tactic Meta in
 /-- `join_same_goals`: close the second goal with the first when their types
 agree, so that two branches reaching the same program point share one proof
@@ -264,7 +279,7 @@ theorem wpNewEngine_policy (le16 : LittleEndianUint16Spec (GF := GF))
         (⌜err ≠ interface.nil ∧ ((∃ e, _root_.BtcLean.Script.verifyScript (flagsOf flags)
           ⟨spent, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val (toU8 pkBytes)
           (tx.inputWitness (sint.Z idx).toNat) = .error e) ∨
-          SigPushOnlyRejects flags inp.scriptSig.code.val)⌝ ∨
+          NewEnginePolicyRejects flags inp.scriptSig.code.val)⌝ ∨
         ⌜err = interface.nil⌝ ∗ ∃ F, ⌜NewEngineFrame flags inp.scriptSig.code.val pkBytes
             (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) sigCache hashCache idx amount lookup
             tx inp F⌝ ∗
@@ -340,14 +355,67 @@ theorem wpNewEngine_policy (le16 : LittleEndianUint16Spec (GF := GF))
     wp_join_done
   ihave ⟨Hvf, HvTx, HvIdx, HvVer, HvB16, HvSC, HvHC, HvPO, HvScr, HvSI, HvOI, HvLCS, HvTok,
     HvSFS, HvD, HvA, HvCS, HvNO, HvWV, HvWP, HvIA, HvTap, HvStep⟩ := Engine_fields vm_ptr _ _ $$ vm
-  have hCS : hasFlagBit flags (W32 32) = false := hpol _ (by decide)
   simp only [txscript.v2.ScriptVerifyCleanStack, txscript.v2.ScriptBip16,
     txscript.v2.ScriptVerifyWitness, txscript.v2.ScriptVerifySigPushOnly,
     txscript.v2.ScriptVerifyMinimalData]
+  -- CLEANSTACK: rejected without P2SH and WITNESS; otherwise every value of the
+  -- three bits reaches the same continuation.
+  by_cases hCSok : hasFlagBit flags (W32 32) = true →
+      hasFlagBit flags (W32 1) = true ∨ hasFlagBit flags (W32 4096) = true
+  swap
+  · have hcs : hasFlagBit flags (W32 32) = true := by
+      by_contra h; exact hCSok (fun h' => absurd h' h)
+    have hb1 : hasFlagBit flags (W32 1) = false := by
+      cases h : hasFlagBit flags (W32 1)
+      · rfl
+      · exact absurd (fun _ => Or.inl h) hCSok
+    have hw1 : hasFlagBit flags (W32 4096) = false := by
+      cases h : hasFlagBit flags (W32 4096)
+      · rfl
+      · exact absurd (fun _ => Or.inr h) hCSok
+    wp_apply wpHasFlag vm_ptr _ (W32 32) $$ [Hvf] as Hvf
+    · iexact Hvf
+    rw [hcs]
+    wp_auto
+    wp_apply wpHasFlag vm_ptr _ (W32 1) $$ [Hvf] as Hvf
+    · iexact Hvf
+    rw [hb1]
+    wp_auto
+    wp_apply wpHasFlag vm_ptr _ (W32 4096) $$ [Hvf] as Hvf
+    · iexact Hvf
+    rw [hw1]
+    wp_auto
+    simp only [txscript.v2.ErrInvalidFlags]
+    wp_apply wpScriptError
+    iapply HΦ
+    ileft
+    ipureintro
+    exact ⟨by simp [interface.mkOk], Or.inr (Or.inl ⟨hcs, hb1, hw1⟩)⟩
   wp_apply wpHasFlag vm_ptr _ (W32 32) $$ [Hvf] as Hvf
   · iexact Hvf
-  rw [hCS]
-  wp_auto
+  cases hcs : hasFlagBit flags (W32 32)
+  on_goal 2 => (
+    wp_auto
+    wp_apply wpHasFlag vm_ptr _ (W32 1) $$ [Hvf] as Hvf
+    · iexact Hvf
+    cases hb1 : hasFlagBit flags (W32 1)
+    on_goal 1 => (
+      wp_auto
+      wp_apply wpHasFlag vm_ptr _ (W32 4096) $$ [Hvf] as Hvf
+      · iexact Hvf
+      rw [show hasFlagBit flags (W32 4096) = true from
+        (hCSok hcs).resolve_left (by rw [hb1]; decide)]
+      wp_auto
+      clear hb1)
+    on_goal 2 => (
+      wp_auto
+      clear hb1)
+    join_same_goals
+    clear hcs)
+  on_goal 1 => (
+    wp_auto
+    clear hcs)
+  join_same_goals
   have hsigU : (ofU8 inp.scriptSig.code.val).map UInt8.ofBitVec = inp.scriptSig.code.val :=
     TxscriptCrypto.toU8_ofU8 _
   have hsigL : (ofU8 inp.scriptSig.code.val).length < 2 ^ 31 := by
@@ -376,7 +444,7 @@ theorem wpNewEngine_policy (le16 : LittleEndianUint16Spec (GF := GF))
     iapply HΦ
     ileft
     ipureintro
-    exact ⟨by simp [interface.mkOk], Or.inr ⟨hspo, hpo0⟩⟩
+    exact ⟨by simp [interface.mkOk], Or.inr (Or.inr ⟨hspo, hpo0⟩)⟩
   wp_apply wpHasFlag vm_ptr _ (W32 1024) $$ [Hvf] as Hvf
   · iexact Hvf
   cases hspo : hasFlagBit flags (W32 1024)
@@ -1136,7 +1204,8 @@ theorem wpNewEngine_policy (le16 : LittleEndianUint16Spec (GF := GF))
 
 
 /-- For an index naming input `inp` of a represented transaction, under the
-stated contracts and caller facts and with SIGPUSHONLY clear, `NewEngine`
+stated contracts and caller facts and with SIGPUSHONLY and CLEANSTACK clear,
+`NewEngine`
 either returns a non-`nil` error, and then the Lean rule `verifyScript` fails
 the spend; or returns `nil` and an engine with `ownStarted`: once its
 `version` and `nil` `stepCallback` fields are given back, it represents the
@@ -1164,7 +1233,8 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
       (⟨spent, (sint.Z idx).toNat, tx⟩ : _root_.BtcLean.Script.SpendContext).amount.toBitVec)
     (hpol : PolicyOffMinimal flags)
     (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
-    (hspo : hasFlagBit flags flagSigPushOnly = false) :
+    (hspo : hasFlagBit flags flagSigPushOnly = false)
+    (hcs : hasFlagBit flags flagCleanStack = false) :
     {{ (ownMsgTx m tx ∗ pk ↦*□ pkBytes ∗ isOpcodeTable tbl ∗ FetcherSpec ii lookup ∗
         Sig.ownHashCache hashCache tx spent ∗
         globalAddr encoding.binary.LittleEndian ↦□ le : IProp GF) }}
@@ -1190,8 +1260,9 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
   · ileft
     ipureintro
     refine ⟨Herr.1, ?_⟩
-    rcases Herr.2 with h | ⟨h, -⟩
+    rcases Herr.2 with h | ⟨h, -⟩ | ⟨h, -⟩
     · exact h
+    · rw [hcs] at h; cases h
     · rw [hspo] at h; cases h
   · iright
     iexact Hok

@@ -85,7 +85,6 @@ theorem between_sig_w (P : SpendParams) (sc : SpendContext)
       witness := hrel.witness
       checks := hrel.checks
       witnessEq := hrel.witnessEq
-      cleanOff := hrel.cleanOff
       policy := hrel.policy
       wpNone := fun _ => htap
       facts := ⟨rfl, htap, rfl, rfl, rfl, rfl, runScript_of_run P _ _ _ hfin⟩
@@ -176,7 +175,6 @@ theorem between_pk_bip16_w (P : SpendParams) (sc : SpendContext)
       witness := hrel.witness
       checks := hrel.checks
       witnessEq := hrel.witnessEq
-      cleanOff := hrel.cleanOff
       policy := hrel.policy
       wpNone := fun _ => htap
       facts := ⟨rfl, htap, hb, ⟨redeem, [], rfl, rfl, rfl, rfl⟩, rfl, h0⟩
@@ -252,7 +250,8 @@ theorem between_witness_run (P : SpendParams) (sc : SpendContext)
     intro _
     refine ⟨?_, by rw [hs.1]; omega⟩
     rw [hver, finishClean_initial, hs.1,
-      checkErrorB_one { F.mode with scriptIdx := W64 ((k + 1 : Nat) : Int), taprootCtx := t } _ _ _
+      checkErrorB_one
+        (cleanMode { F.mode with scriptIdx := W64 ((k + 1 : Nat) : Int), taprootCtx := t }) _ _ _
         (hone _ rfl rfl rfl)
         (by rw [hBL, sint_W64_small _ (by omega)]; omega)]
     rcases st with _ | ⟨_, _ | ⟨_, _⟩⟩ <;> rfl
@@ -292,7 +291,6 @@ theorem between_witness_run (P : SpendParams) (sc : SpendContext)
         witness := hrel.witness
         checks := hrel.checks
         witnessEq := hrel.witnessEq
-        cleanOff := hrel.cleanOff
         policy := hrel.policy
         wpNone := fun h => by rw [hw] at h; cases h
         facts := by
@@ -357,7 +355,8 @@ theorem between_witness_end (P : SpendParams) (sc : SpendContext)
       by_contra hc
       exact hsv (ite_eq_right (fun h => hc h.1))
     · exact Or.inl ⟨ht, hmust ht⟩
-  rw [hver, hst, checkErrorB_one { F.mode with scriptIdx := W64 ((k + 1 : Nat) : Int) } _ _ _
+  rw [hver, hst, checkErrorB_one (cleanMode { F.mode with scriptIdx := W64 ((k + 1 : Nat) : Int) })
+    _ _ _
     hone (by rw [← hlen, sint_W64_small _ (by omega)]; omega)]
   simp only [finishClean]
   rcases s.stack with _ | ⟨_, _ | ⟨_, _⟩⟩ <;> rfl

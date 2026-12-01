@@ -41,10 +41,11 @@ import Txscript.Engine.Loop.TableProvedMinimal
     of `wpNewEngine`, `PolicyOffMinimal`, the witness bit only with the P2SH
     bit, and `SpendKinds`, with previous outputs that need not resolve:
     `NewEngine` either returns a non-`nil` error, and `verifyScript` fails
-    the spend or the SIGPUSHONLY bit rejects a scriptSig that is not
-    push-only (`Setup.SigPushOnlyRejects`), or returns `nil` and an engine on
-    which `vm.Execute()` returns an error value that is `nil` only when
-    `verifyScript` succeeds.
+    the spend or `NewEngine` makes a policy rejection the rule does not
+    model (`Setup.NewEnginePolicyRejects`: CLEANSTACK without P2SH and
+    WITNESS, or SIGPUSHONLY on a scriptSig that is not push-only), or
+    returns `nil` and an engine on which `vm.Execute()` returns an error
+    value that is `nil` only when `verifyScript` succeeds.
   * `Exec.Minimal.newEngine_execute_any_scriptCheck`: the same against
     `scriptCheck`, for coins matching the inputs.
 -/
@@ -360,7 +361,7 @@ header). Under the hypotheses `H`, the caller facts of `wpNewEngine`, every
 policy bit but MINIMALDATA clear, and `SpendKinds`, with previous outputs that
 need not resolve and a hash cache that may be `nil`: `NewEngine` either
 returns a non-`nil` error, and then `verifyScript` fails the spend or the
-SIGPUSHONLY bit rejects a scriptSig that is not push-only; or returns
+flag word is rejected by a policy check (`Setup.NewEnginePolicyRejects`); or returns
 `nil` and an engine `vm` on which `vm.Execute()` returns an error value that
 is `nil` only when `verifyScript` succeeds. -/
 theorem newEngine_execute_any (H : ExecHyps GF)
@@ -386,7 +387,7 @@ theorem newEngine_execute_any (H : ExecHyps GF)
         ⌜err ≠ interface.nil ∧ ((∃ e, _root_.BtcLean.Script.verifyScript (flagsOf flags)
           ⟨spent, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val (toU8 pkBytes)
           (tx.inputWitness (sint.Z idx).toNat) = .error e) ∨
-          Setup.SigPushOnlyRejects flags inp.scriptSig.code.val)⌝ ∨
+          Setup.NewEnginePolicyRejects flags inp.scriptSig.code.val)⌝ ∨
         ⌜err = interface.nil⌝ ∗
           WP (App (Val (vm @!! go.GoType.PointerType txscript.v2.Engine.ty @!! go!"Execute"))
             (Val #())) {{ v, ∃ e : GoInterface, ⌜v = #e ∧ (e = interface.nil →
@@ -449,8 +450,8 @@ coins matching the inputs one for one, the spent outputs being the coins'
 outputs and the scriptPubKey being coin `i`'s, under the hypotheses of
 `Exec.Minimal.newEngine_execute_any`, with `SpendKinds` derived from the coin
 (for an outpoint that is not coinbase-shaped): `NewEngine` either returns a
-non-`nil` error, and then `scriptCheck` fails input `i` or the SIGPUSHONLY bit
-rejects its scriptSig; or returns `nil` and
+non-`nil` error, and then `scriptCheck` fails input `i` or
+`Setup.NewEnginePolicyRejects` holds; or returns `nil` and
 an engine on which `vm.Execute()` returns `nil` only when `scriptCheck`
 accepts input `i`. -/
 theorem newEngine_execute_any_scriptCheck (H : ExecHyps GF)
@@ -478,7 +479,7 @@ theorem newEngine_execute_any_scriptCheck (H : ExecHyps GF)
     {{ (vm : Loc) (err : GoInterface), RET (PairV #vm #err);
         ⌜err ≠ interface.nil ∧
           (_root_.BtcLean.Script.scriptCheck (flagsOf flags) coins (sint.Z idx).toNat tx =
-            false ∨ Setup.SigPushOnlyRejects flags inp.scriptSig.code.val)⌝ ∨
+            false ∨ Setup.NewEnginePolicyRejects flags inp.scriptSig.code.val)⌝ ∨
         ⌜err = interface.nil⌝ ∗
           WP (App (Val (vm @!! go.GoType.PointerType txscript.v2.Engine.ty @!! go!"Execute"))
             (Val #())) {{ v, ∃ e : GoInterface, ⌜v = #e ∧ (e = interface.nil →

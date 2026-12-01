@@ -98,6 +98,16 @@ variable [FuncUnfold txscript.v2.IsPayToAnchorWitnessProgram []
 local notation "engineField" => structFieldRef txscript.v2.Engine
 local notation "tapField" => structFieldRef txscript.v2.taprootExecutionCtx
 
+/-- **The index past the last script** (module header): what
+`CheckErrorCondition(true)` reads, `lastCodeSep`, and the verdict being its
+decision for the mode with CLEANSTACK cleared (`cleanMode`). -/
+def ownDoneAt (P : SpendParams) (vm : Loc) : IProp GF :=
+  iprop(∃ (m : EngineMode) (scr : GoSlice) (must : Bool) (st : List (List UInt8)) (lw : w64),
+    ownMode vm m ∗ engineField go!"scripts" vm ↦ scr ∗ ownMust m must ∗ ownDStack vm m st ∗
+    engineField go!"lastCodeSep" vm ↦ lw ∗
+    ⌜m.scriptIdx = scr.len ∧ 0 ≤ sint.Z scr.len ∧ sint.Z scr.len < 8 ∧
+      P.verdict = checkErrorB (cleanMode m) scr.len must true st ∧ st.length < 2 ^ 31⌝)
+
 
 /-- **The engine between two scripts** (module header): `ownBetween` with the
 relaxed code separator. -/
@@ -160,8 +170,6 @@ theorem witness_join (ops : Sig.SigOps)
   obtain ⟨hwv, hbytes, hwpne⟩ := hwm
   have hvn : (W64 (pv : Int)).toNat = pv := toNat_W64_small pv hv16
   have hb16 : F.mode.bip16 = P.bip16 := hrel.bip16
-  have hcl : hasFlagBit F.mode.flags flagCleanStack = false := by
-    rw [hrel.word]; exact hrel.cleanOff
   have hvc := verdict_call P P.sc rfl ops hP hS { F.mode with scriptIdx := W64 (k : Int) }
     hrel.word hwv hv16 hbytes [x] (by simpa [hb16] using hverW)
   have hO0 : callOutcome P.sc ops { F.mode with scriptIdx := W64 (k : Int) } P.witness [x] =
@@ -207,8 +215,9 @@ theorem witness_join (ops : Sig.SigOps)
     have hv1 : pv = 1 := outcome_accept hO0.symm
     refine ⟨hlen.symm, by rw [hlen, hkZ]; omega, by rw [hlen, hkZ]; omega, ?_, by simp⟩
     rw [hvc]
-    exact (done_accept { F.mode with scriptIdx := W64 (k : Int) } _ false x htap
-      (hwv.trans (by rw [hv1]; rfl)) hcl (by simp [hlen]) (by simp [hxb, hv1])).symm
+    exact (done_accept (cleanMode { F.mode with scriptIdx := W64 (k : Int) }) _ false x htap
+      (hwv.trans (by rw [hv1]; rfl)) (hasFlagBit_cleanMode _) (by simp [hlen])
+      (by simp [hxb, hv1])).symm
   · -- succeed
     unfold callPost
     icases Hcp with ⟨%Herr, %t, %Ht, Hm, Hds, Hs, Hmust⟩
@@ -249,7 +258,8 @@ theorem witness_join (ops : Sig.SigOps)
       rw [hvn] at this
       exact hv0 this
     rw [hvc]
-    exact (done_keepBottom { F.mode with scriptIdx := W64 (k : Int) } _ false b htap hwv0 hcl
+    exact (done_keepBottom (cleanMode { F.mode with scriptIdx := W64 (k : Int) }) _ false b htap
+      hwv0 (hasFlagBit_cleanMode _)
       (by simp [hlen]) (by rw [hxb]; simpa using hv0)).symm
   · -- a witness v0 run
     obtain ⟨hpv0, htok, hslen, hstl⟩ := outcome_run_v0 hO0.symm

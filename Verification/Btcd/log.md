@@ -1255,3 +1255,26 @@ states its converse for `PolicyOff` flag words.
 `checkErrorB` equal to the verdict and need a one-directional form),
 CONST_SCRIPTCODE, the encoding bits, NULLFAIL, MINIMALIF and the
 witness-program DISCOURAGE bits.
+
+## 2026-12-01 — CLEANSTACK free in the accept-only statement
+
+**Ported.** The three previous commits are rebased onto master at `e8dfc8c`
+(the `ExecHyps` change and `Blockchain/`); only `log.md` needed merging.
+
+**`NewEngine`.** `Setup.wpNewEngine_policy` now also lets CLEANSTACK be set:
+without P2SH and WITNESS the word is rejected (`CleanStackRejects`);
+otherwise the three bits' values are joined after the test. Its error
+disjunct is `NewEnginePolicyRejects` (CLEANSTACK without P2SH and WITNESS,
+or SIGPUSHONLY on a scriptSig that is not push-only). `wpNewEngine` assumes
+both bits clear.
+
+**The loop.** `Exec.Minimal.StageRel` loses `cleanOff`. The facts that state
+the verdict as the final `CheckErrorCondition`'s decision (`Between`,
+`ownDone`, `ownDoneAt`, restated in `Exec.Minimal`) use `cleanMode m`, the
+mode with the bit cleared, for which the end-of-script lemmas apply
+unchanged. `checkErrorB_cleanMode`: a passing check with the bit as set
+passes with it cleared, so `Execute` returning `nil` still means the rule
+accepts.
+
+**Kept.** `newEngine_execute_any_minimal_iff` and
+`wpNewEngine_witness_noP2sh_invalid` assume CLEANSTACK clear.

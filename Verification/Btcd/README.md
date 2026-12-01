@@ -295,10 +295,10 @@ a field of the structure `ExecHyps`
   ([`Blockchain/`](Blockchain/README.md)).
 * **Flag conditions.** `PolicyOff`: the fourteen policy bits of the flag word
   are clear, MINIMALDATA and CONST_SCRIPTCODE among them (the `Exec.Minimal`
-  theorems: `PolicyOffMinimal`, the eleven others but SIGPUSHONLY and
-  DISCOURAGE_UPGRADABLE_NOPS; with SIGPUSHONLY set, `NewEngine` may also
-  return an error for a scriptSig that is not push-only,
-  `Setup.SigPushOnlyRejects`). The witness bit is set
+  theorems: `PolicyOffMinimal`, the ten others but SIGPUSHONLY,
+  DISCOURAGE_UPGRADABLE_NOPS and CLEANSTACK; with those set, `NewEngine` may
+  also return an error for a scriptSig that is not push-only or for
+  CLEANSTACK without P2SH and WITNESS, `Setup.NewEnginePolicyRejects`). The witness bit is set
   only with the P2SH bit. The fork's `blockchain` package only builds flag
   words from P2SH, DERSIG, CHECKLOCKTIMEVERIFY, CHECKSEQUENCEVERIFY, WITNESS,
   STRICTMULTISIG (NULLDUMMY) and TAPROOT, so its words satisfy `PolicyOff`;
@@ -327,8 +327,9 @@ Not proved:
   resolution assumption; the exact `newEngine_execute_any` keeps it, so that
   `Execute` returning `nil` whenever the rule accepts is claimed only for
   spends whose previous outputs resolve (or whose cache is passed).
-* **Policy bits other than MINIMALDATA, SIGPUSHONLY and
-  DISCOURAGE_UPGRADABLE_NOPS, and the witness bit without P2SH.** The
+* **Policy bits other than MINIMALDATA, SIGPUSHONLY,
+  DISCOURAGE_UPGRADABLE_NOPS and CLEANSTACK, and the witness bit without
+  P2SH.** The
   theorems assume them clear; see the
   [flag table](Txscript/Engine/Loop/README.md#flag-words-beyond-policyoff).
 * **The assumptions above.** Each is a hypothesis; the stretch goals that

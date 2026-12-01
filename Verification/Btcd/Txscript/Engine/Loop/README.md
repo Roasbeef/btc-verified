@@ -520,7 +520,7 @@ policy bit.
 | Flag | Where btcd reads it | Status | What is needed |
 | --- | --- | --- | --- |
 | MINIMALDATA | `executeOpcode` (pushes), `MakeScriptNum(…, true, …)` (stack numbers, lock times, multisig counts, `OP_CHECKSIGADD`) | Accept-only, every spend: `Exec.Minimal.newEngine_execute_any`, `…_minimal_iff` | The converse needs a Lean model of the bit. |
-| CLEANSTACK | `CheckErrorCondition(true)`; `NewEngine` rejects it without P2SH and WITNESS | `NewEngine` rejection proved (`Setup.wpNewEngine_cleanStack_invalid`); otherwise assumed clear | `checkErrorB` and the end-of-script lemmas with the bit (an extra one-item check), accept-only. |
+| CLEANSTACK | `CheckErrorCondition(true)`; `NewEngine` rejects it without P2SH and WITNESS | Accept-only, every spend: `Setup.wpNewEngine_policy` (`CleanStackRejects`), the `Exec.Minimal` loop states the verdict as the final check's decision for `cleanMode` of the mode (`checkErrorB_cleanMode`); free in `PolicyOffMinimal` | — |
 | SIGPUSHONLY | `NewEngine` (`ErrNotPushOnly` for a scriptSig that is not push-only) | Accept-only, every spend: `Setup.wpNewEngine_policy` (an error means the rule fails or `SigPushOnlyRejects`), `Exec.Minimal.newEngine_execute_any` (free in `PolicyOffMinimal`) | — (only `NewEngine` reads it). |
 | CONST_SCRIPTCODE | `executeOpcode` (`OP_CODESEPARATOR` outside segwit), `OP_CHECKSIG`/`OP_CHECKMULTISIG` (signature found in the script code; `OP_CHECKSIG` tests it before any other signature check, empty signatures included, since fork commit `9c971df`) | Assumed clear (`ExecCover`, and the `hcs` hypotheses of the `…_strict` step theorems) | An accept-only `executeOpcode` branch and the two handlers' extra error; the loop's policy field. |
 | DISCOURAGE_UPGRADABLE_NOPS | `OP_NOP1`, `OP_NOP4`…`OP_NOP10`; `OP_CHECKLOCKTIMEVERIFY`/`OP_CHECKSEQUENCEVERIFY` with their flags off | Accept-only, every spend: `refines_opcodeNop_strict`, the lock-time `…_strict` theorems with no cover, `HandlerTableMinimal.nop`; free in `PolicyOffMinimal` (`Exec.Minimal.newEngine_execute_any`) | — |
@@ -533,8 +533,8 @@ policy bit.
 
 The `Exec.Minimal` loop's policy predicate is `PolicyOffMinimal`, the bits
 the opcode handlers, the witness call and the end-of-script checks read:
-every policy bit but MINIMALDATA, SIGPUSHONLY and DISCOURAGE_UPGRADABLE_NOPS.
-A bit is freed by dropping
+every policy bit but MINIMALDATA, SIGPUSHONLY, DISCOURAGE_UPGRADABLE_NOPS and
+CLEANSTACK. A bit is freed by dropping
 it from `policyFlagsMinimal` (`../FlagsMinimal.lean`) once every theorem that
 read it clear is restated accept-only; the build then names each place that
 still needs it. SIGPUSHONLY is read only by `NewEngine`, whose triple
@@ -545,12 +545,17 @@ is read by the NOP handler and by the lock-time handlers with their flag
 off; each returns an error with the bit set where the rule's NOP succeeds
 (`refines_opcodeNop_strict`, `refines_opcodeCheckLockTimeVerify_strict`,
 `refines_opcodeCheckSequenceVerify_strict`), so `HandlerTableMinimal` states
-them with no cover and `DispatchCoverMinimal` asks nothing of the bit.
+them with no cover and `DispatchCoverMinimal` asks nothing of the bit. CLEANSTACK is read by `NewEngine` (the word is
+rejected without P2SH and WITNESS, `Setup.CleanStackRejects`) and by the final
+`CheckErrorCondition(true)`, where it only adds a failure: the `Exec.Minimal`
+loop has no `cleanOff`, and its end-of-script facts (`Between`, `ownDone`,
+`ownDoneAt`) give the verdict as the final check's decision for
+`cleanMode m`, the mode with the bit cleared; `Execute` returning `nil` means
+the check passed with the bit as set, hence with it cleared
+(`checkErrorB_cleanMode`).
 
 Each remaining bit was checked against the fork's source to only add
 failures: every read of it returns a script error (or, for CLEANSTACK, a
 `CheckErrorCondition` error) on a path that otherwise continues as with the
 bit clear, and none turns a failure into a success. The cheapest next steps
-are CLEANSTACK (`NewEngine` and the final `CheckErrorCondition`: the loop's
-`cleanOff` and the end-of-script lemmas, which state `checkErrorB` equal to
-the verdict, become one-directional) and the one-handler bit MINIMALIF.
+are the one-handler bit MINIMALIF and the witness-program DISCOURAGE bits.
