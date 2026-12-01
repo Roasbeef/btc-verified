@@ -3,6 +3,7 @@ import Txscript.Engine.Loop.ExecuteTable
 import Txscript.Engine.Loop.Step
 import Txscript.Engine.Loop.StepOfInv
 import Txscript.Engine.Loop.SigCodePre
+import Txscript.Engine.Loop.RunSteps
 import Lean
 
 /-!
@@ -109,7 +110,10 @@ run_cmd do
       ``Perennial.TxscriptEngine.legacyCodeFits_of_count,
       ``Perennial.TxscriptEngine.tokenize_foldl_findAndDelete,
       ``Perennial.TxscriptEngine.witnessV0SigPre_of_count,
-      ``Perennial.TxscriptEngine.multiSigWitnessV0Pre_of_count] do
+      ``Perennial.TxscriptEngine.multiSigWitnessV0Pre_of_count,
+      ``Perennial.TxscriptEngine.Exec.runFuel_eq,
+      ``Perennial.TxscriptEngine.Exec.runFuel_script,
+      ``Perennial.TxscriptEngine.Exec.runWithFuel_eq] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax =>
       !allowed.contains ax && !(ax.toString.splitOn "_native.bv_decide.ax").length > 1
