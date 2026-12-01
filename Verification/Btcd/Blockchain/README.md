@@ -21,6 +21,7 @@ with `blockScriptFlags`. Both are proved here as well.
 | `Struct.lean` | Points-to instances for `txValidateItem`, `UtxoViewpoint`, `UtxoEntry`, `btcutil.Tx`; `UtxoViewpointFacts`. |
 | `View.lean` | `ownUtxoView`, the outpoint key contract, `LookupEntry` and `FetchPrevOutput`, `FetcherSpec` for the view. |
 | `ValidateInput.lean` | `ItemRep`, `ErrorBuilders`, `wpValidateInput`; the item builder `txValidateItems` and the per-transaction check `wpValidateTxInputs`. |
+| `ValidateInputMinimal.lean` | `wpValidateInput_minimal`: the accept-only per-input statement. |
 | `Flags.lean` | The block validator's flag words satisfy `PolicyOff`. |
 | `HashCache.lean` | `NewTxSigHashes(tx, view)` builds a cache for the spend. |
 | `FlagWord.lean` | `blockScriptFlags`, the block validator's flag word, and its properties. |
@@ -50,6 +51,13 @@ only with the P2SH bit. Then `validateInput(it, vp, flags, sigCache)` returns
 `nil` exactly when `scriptCheck (flagsOf flags) coins idx tx` is true.
 `wpValidateInput_noCache` drops the cache precondition for an item whose
 `sigHashes` is `nil`.
+
+`wpValidateInput_minimal` (`ValidateInputMinimal.lean`) has the same
+preconditions except that the flags need only satisfy `PolicyOffMinimal`
+(the bits in `policyFlagsMinimal` clear; the others may be
+set). It states one direction: `validateInput` returns `nil` only when
+`scriptCheck (flagsOf flags) coins idx tx` is true. It is
+`newEngine_execute_any_scriptCheck` at the item's input.
 
 The caller facts of `newEngine_execute_any_scriptCheck`, and where each comes
 from:
@@ -92,6 +100,7 @@ Checked claims:
   `length_of_coins`: the pure caller facts from `CoinsOfView`.
 * `item_input`: the item's input pointer is the transaction's input `idx`.
 * `wpValidateInput`, `wpValidateInput_noCache`: the statement above.
+* `wpValidateInput_minimal`: the accept-only form above.
 * `wpTxValidateItems`: `txValidateItems(t, sh)`, the item builder both
   `checkBlockScripts` and `ValidateTransactionScripts` call (fork commit
   `0692037`), returns one item per input whose outpoint index is not

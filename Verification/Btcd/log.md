@@ -1279,7 +1279,7 @@ accepts.
 **Kept.** `newEngine_execute_any_minimal_iff` and
 `wpNewEngine_witness_noP2sh_invalid` assume CLEANSTACK clear.
 
-## 2026-12-01 — MINIMALIF and the witness-program DISCOURAGE bits free
+## 2026-12-01 — MINIMALIF and the witness-program DISCOURAGE bits free; per-input corollary
 
 **MINIMALIF.** `refines_opcodeIf_strict`, `refines_opcodeNotIf_strict`
 (`IfMinimal.lean`): accept-only refinement of `OP_IF`/`OP_NOTIF` under
@@ -1295,6 +1295,10 @@ taproot leaf version, OP_SUCCESS) are allowed in the accept-only form.
 
 **`PolicyOffMinimal`** now lists LOW_S, NULLFAIL, STRICTENC,
 WITNESS_PUBKEYTYPE, DISCOURAGE_UPGRADEABLE_PUBKEYTYPE and CONST_SCRIPTCODE.
+
+**`Blockchain/`.** `wpValidateInput_minimal`: for `PolicyOffMinimal` flags
+with the witness bit only with P2SH, `validateInput` returns `nil` only
+when `scriptCheck` accepts the input.
 
 **Open.** CONST_SCRIPTCODE and the signature-encoding bits (STRICTENC,
 LOW_S, NULLFAIL, WITNESS_PUBKEYTYPE, DISCOURAGE_UPGRADEABLE_PUBKEYTYPE):
