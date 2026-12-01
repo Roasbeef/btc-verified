@@ -100,7 +100,8 @@ theorem verifyScriptWith_none (flags : Flags) (ctx : SpendContext)
     (scriptSig scriptPubKey : List UInt8) (witness : List (List UInt8)) :
     verifyScriptWith .none flags ctx scriptSig scriptPubKey witness =
       verifyScript flags ctx scriptSig scriptPubKey witness := by
-  unfold verifyScriptWith verifyScript
+  unfold verifyScriptWith verifyScript verifyBareWitnessWith verifyPayToScriptHashStepWith
+    verifyFinalChecksWith
   rw [← verifyLegacyStacksWith_none]
   simp only [verifyWitnessProgramWith_none, show PolicyFlags.none.sigPushOnly = false from rfl,
     show PolicyFlags.none.cleanStack = false from rfl, Bool.false_and, Bool.false_eq_true,
@@ -112,7 +113,8 @@ theorem verifyScriptWith_none (flags : Flags) (ctx : SpendContext)
     rw [← verifyPayToScriptHashWith_none]
     rcases verifyPayToScriptHashWith .none flags ctx scriptSig witness stack with e | ⟨b, n⟩ <;>
     cases flags.witness <;> rcases witnessProgram? scriptPubKey with _ | ⟨v, prog⟩ <;>
-    cases flags.p2sh && isPayToScriptHash scriptPubKey <;> simp [Except.map]
+    cases flags.p2sh && isPayToScriptHash scriptPubKey <;> simp [Except.map] <;>
+    by_cases hs : scriptSig = [] <;> simp [hs]
 
 /-- With every policy flag off, `scriptCheckWith` is `scriptCheck`. -/
 theorem scriptCheckWith_none (flags : Flags) : scriptCheckWith .none flags = scriptCheck flags := by

@@ -30,6 +30,9 @@ import BtcLean.Script.Interpreter.VerifyFlag
   * `VerifyFlags.has_ofList`: a flag is on in `ofList l` exactly when it is
     in `l`.
   * `VerifyFlags.ext`: two flag sets with the same flags on are equal.
+  * `VerifyFlags.le_insert`, `VerifyFlags.insert_consensus`: turning a flag on
+    gives a larger flag set, with the same consensus flags if it is a policy
+    flag.
 -/
 
 namespace BtcLean.Script
@@ -219,6 +222,17 @@ consensus flags with any policy flags. -/
 theorem ofConsensus_le (flags : Flags) (p : PolicyFlags) :
     ofConsensus flags ≤ ⟨flags, p⟩ :=
   le_of_policy_le (PolicyFlags.none_le p)
+
+/-- Turning a flag on gives a larger flag set. -/
+theorem le_insert (v : VerifyFlags) (f : VerifyFlag) : v ≤ v.insert f := by
+  intro g hg
+  simp [insert, hg]
+
+/-- Turning a policy flag on leaves the consensus flags unchanged. -/
+theorem insert_consensus {f : VerifyFlag} (hf : f.isConsensus = false) (v : VerifyFlags) :
+    (v.insert f).consensus = v.consensus := by
+  obtain ⟨⟨_, _, _, _, _, _, _⟩, _⟩ := v
+  cases f <;> first | rfl | (simp [VerifyFlag.isConsensus] at hf)
 
 /-- Core's assertions on the flags `VerifyScript` is called with
 (`interpreter.cpp:2056-2060, 2066-2070`): WITNESS needs P2SH, and CLEANSTACK

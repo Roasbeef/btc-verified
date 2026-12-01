@@ -23,6 +23,7 @@ import BtcLean.Script.Interpreter.PolicySignature
 import BtcLean.Script.Interpreter.PolicyStep
 import BtcLean.Script.Interpreter.PolicyEval
 import BtcLean.Script.Interpreter.PolicyOff
+import BtcLean.Script.Interpreter.SoftFork
 
 /-!
   # The Script interpreter core
@@ -56,7 +57,8 @@ import BtcLean.Script.Interpreter.PolicyOff
     1,000-element / 520-byte invariant;
   * `PolicyEncoding`, `PolicyOperations`, `PolicySignature`, `PolicyStep`,
     `PolicyEval` — the same interpreter with every policy rule (`evalWith`);
-  * `PolicyOff` — with every policy flag off, `evalWith` is `eval`.
+  * `PolicyOff` — with every policy flag off, `evalWith` is `eval`;
+  * `SoftFork` — every flag the interpreter reads only adds failures.
 
   Checked claims are listed in the submodules.
 -/

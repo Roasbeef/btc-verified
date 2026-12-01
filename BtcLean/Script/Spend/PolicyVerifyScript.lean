@@ -63,6 +63,39 @@ def verifyPayToScriptHashWith (p : PolicyFlags) (flags : Flags) (ctx : SpendCont
           fun _ => (true, 1)
       | _, _ => .ok (false, final.length + 1)
 
+/-- The bare witness step under the policy flags (`interpreter.cpp:1989-2006`):
+under WITNESS, a scriptPubKey that is a witness program needs an empty
+scriptSig and `verifyWitnessProgramWith`. Returns whether a witness program
+was verified. -/
+def verifyBareWitnessWith (p : PolicyFlags) (flags : Flags) (ctx : SpendContext)
+    (scriptSig scriptPubKey : List UInt8) (witness : List (List UInt8)) :
+    Except SpendError Bool :=
+  match flags.witness, witnessProgram? scriptPubKey with
+  | true, some (version, program) =>
+    if scriptSig ≠ [] then .error .witnessMalleated
+    else (verifyWitnessProgramWith p flags ctx witness version program false).map fun _ => true
+  | _, _ => .ok false
+
+/-- The P2SH step under the policy flags when it applies (`interpreter.cpp:2008`),
+otherwise no witness program and the final stack size so far (one after a
+bare witness program). -/
+def verifyPayToScriptHashStepWith (p : PolicyFlags) (flags : Flags) (ctx : SpendContext)
+    (scriptSig scriptPubKey : List UInt8) (witness stack final : List (List UInt8))
+    (bareWitness : Bool) : Except SpendError (Bool × Nat) :=
+  if flags.p2sh && isPayToScriptHash scriptPubKey then
+    verifyPayToScriptHashWith p flags ctx scriptSig witness stack
+  else .ok (false, if bareWitness then 1 else final.length)
+
+/-- The checks after the P2SH step (`interpreter.cpp:2056-2073`): CLEANSTACK
+on the final stack size, then, under WITNESS, no witness on an input that
+spent no witness program. -/
+def verifyFinalChecksWith (p : PolicyFlags) (flags : Flags) (witness : List (List UInt8))
+    (bareWitness p2shWitness : Bool) (size : Nat) : Except SpendError Unit :=
+  if p.cleanStack && size != 1 then .error .cleanStack else
+  if flags.witness && !(bareWitness || p2shWitness) && !witness.isEmpty then
+    .error .witnessUnexpected
+  else .ok ()
+
 /-- `VerifyScript` for one input under the policy flags `p` and the consensus
 flags: its scriptSig, the spent scriptPubKey and its witness (bottom element
 first). -/
@@ -72,18 +105,9 @@ def verifyScriptWith (p : PolicyFlags) (flags : Flags) (ctx : SpendContext)
   if p.sigPushOnly && !isPushOnly scriptSig then .error .sigPushOnly else
   let (stack, final) ←
     verifyLegacyStacksWith p flags (ctx.signatureChecker none none) scriptSig scriptPubKey
-  let bareWitness ← match flags.witness, witnessProgram? scriptPubKey with
-    | true, some (version, program) =>
-      if scriptSig ≠ [] then .error .witnessMalleated
-      else (verifyWitnessProgramWith p flags ctx witness version program false).map fun _ => true
-    | _, _ => .ok false
-  let (p2shWitness, size) ←
-    if flags.p2sh && isPayToScriptHash scriptPubKey then
-      verifyPayToScriptHashWith p flags ctx scriptSig witness stack
-    else .ok (false, if bareWitness then 1 else final.length)
-  if p.cleanStack && size != 1 then .error .cleanStack else
-  if flags.witness && !(bareWitness || p2shWitness) && !witness.isEmpty then
-    .error .witnessUnexpected
-  else .ok ()
+  let bareWitness ← verifyBareWitnessWith p flags ctx scriptSig scriptPubKey witness
+  let (p2shWitness, size) ← verifyPayToScriptHashStepWith p flags ctx scriptSig scriptPubKey
+    witness stack final bareWitness
+  verifyFinalChecksWith p flags witness bareWitness p2shWitness size
 
 end BtcLean.Script

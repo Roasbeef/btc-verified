@@ -14,10 +14,15 @@ import Tests.ScriptSpend.Harness
 
   Here each side runs under the extreme combinations of that rule: `success`
   under the entry's flags and, when `final`, also under every flag; `failure`
-  under the entry's flags and under every flag. These are where the
-  restrictions are strongest (`success`) or weakest (`failure`) among the
-  combinations Core checks. This is the only vector source for annexes and
-  tapscript signatures.
+  under the entry's flags and under every flag. By `verifyScript_mono` (the
+  consensus rule is monotone in its flags wherever WITNESS implies P2SH)
+  these extremes decide the whole rule: a success under the entry's flags
+  is a success under each of Core's combinations below them, a success
+  under every flag is a success under each combination, and, as every
+  entry's own flags have WITNESS imply P2SH (checked in
+  `Tests/ScriptSpend.lean`), a failure under the entry's flags is a failure
+  under each combination above them. This is the only vector source for
+  annexes and tapscript signatures.
 -/
 
 namespace Tests.ScriptSpend

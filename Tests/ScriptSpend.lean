@@ -135,6 +135,11 @@ def assetSummary : Nat × Nat × List (Nat × String × String × String) :=
   "cd789a58ec45916e1721cdd14e82ca4c93100959f1cef4e229b22e3bf539f095"
 #guard AssetVectors.sourceCount == 2244
 #guard assetSample.length == 22
+-- Every entry's own flags have WITNESS imply P2SH, so `verifyScript_mono`
+-- extends each `failure` check to every superset of them.
+#guard assetSample.all fun r =>
+  let flags := toFlags (flagNames r.2.2.2.2.1)
+  !flags.witness || flags.p2sh
 #guard assetSummary == (42, 42, [])
 
 end Tests.ScriptSpend
