@@ -1525,7 +1525,7 @@ consensus flags accepts.
 under `StandardVerifyFlags`; removing the now trivial `PolicyOffMinimal`
 from the loop state and the covers.
 
-## 2026-12-01 — the per-transaction check under `StandardVerifyFlags`
+## 2026-12-01: the per-transaction check under `StandardVerifyFlags`
 
 **Item loop.** `wpValidateItems_of` and `wpValidateTxInputs_of`
 (`Blockchain/ValidateInput.lean`) state the item loop and the
@@ -1546,7 +1546,7 @@ when `scriptCheck (flagsOf flags)` accepts every input of `itemIndices tx`.
 `wpValidateTxInputs_standard` (`ValidateInputStandard.lean`): under
 `StandardVerifyFlags`, with all seven consensus flags on.
 
-## 2026-12-01 — the RIPEMD-160 tables from the package initialiser
+## 2026-12-01: the RIPEMD-160 tables from the package initialiser
 
 **Snapshot.** `generate_txscript.py` adds ripemd160 to `INIT_FUNCS`: it
 copies the `golang.org/x/crypto` module (v0.57.0) into its work directory,
