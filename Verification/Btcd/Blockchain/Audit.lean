@@ -1,5 +1,6 @@
 import Blockchain.ValidateInput
 import Blockchain.Flags
+import Blockchain.HashCache
 import Lean
 
 /-!
@@ -40,7 +41,10 @@ run_cmd do
       ``Perennial.BlockchainCheck.wpValidateInput,
       ``Perennial.BlockchainCheck.wpValidateInput_noCache,
       ``Perennial.BlockchainCheck.hasFlagBit_eq_false_of_outside,
-      ``Perennial.BlockchainCheck.policyOff_of_blockFlags] do
+      ``Perennial.BlockchainCheck.policyOff_of_blockFlags,
+      ``Perennial.BlockchainCheck.inputLookups_of_coins,
+      ``Perennial.BlockchainCheck.wpNewTxSigHashes_view,
+      ``Perennial.BlockchainCheck.ownHashCache_of_built] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax =>
       !allowed.contains ax && !(ax.toString.splitOn "_native.bv_decide.ax").length > 1
