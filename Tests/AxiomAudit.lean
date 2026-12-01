@@ -545,6 +545,43 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcLean.Impl.Btcd.RiscV.Tokenizer.read_after_barrier_token
 #assert_axioms BtcLean.Impl.Btcd.RiscV.Tokenizer.returns_one_of_barrier_room
 
+/-! ## Signature-operation counting -/
+
+#assert_axioms BtcLean.Script.sigOpCount_eq
+#assert_axioms BtcLean.Script.sigOpCountFrom_of_read_none
+#assert_axioms BtcLean.Script.sigOpCount_le_sigOpcodes
+#assert_axioms BtcLean.Script.Token.readAll_length_le
+#assert_axioms BtcLean.Script.sigOpCount_le_length
+#assert_axioms BtcLean.Script.sigOpCount_accurate_le
+#assert_axioms BtcLean.Script.sigOpCount_inaccurate_eq
+#assert_axioms BtcLean.Script.isPushOnly_eq_isSome
+#assert_axioms BtcLean.Script.payToScriptHashSigOpCount_of_not_isPayToScriptHash
+#assert_axioms BtcLean.Script.payToScriptHashSigOpCount_of_lastData
+#assert_axioms BtcLean.Script.payToScriptHashSigOpCount_of_not_isPushOnly
+#assert_axioms BtcLean.Script.countWitnessSigOps_of_witness_false
+#assert_axioms BtcLean.Script.countWitnessSigOps_payToWitnessKeyHash
+#assert_axioms BtcLean.Script.countWitnessSigOps_payToWitnessScriptHash
+#assert_axioms BtcLean.Script.countWitnessSigOps_of_version_ne_zero
+#assert_axioms BtcLean.Script.countWitnessSigOps_taproot
+#assert_axioms BtcLean.Script.countWitnessSigOps_nested
+#assert_axioms BtcLean.Script.sigOpCost_eq_inputs
+#assert_axioms BtcLean.Script.sigOpCost_of_coinbase
+#assert_axioms BtcLean.Script.sigOpCost_of_flags
+#assert_axioms BtcLean.Script.legacy_le_sigOpCost
+#assert_axioms BtcLean.Script.inputSigOpCost_payToWitnessKeyHash
+#assert_axioms BtcLean.Script.inputSigOpCost_payToWitnessScriptHash
+#assert_axioms BtcLean.Script.inputSigOpCost_taproot
+#assert_axioms BtcLean.Script.sigOpCount_payToPubKeyHash
+#assert_axioms BtcLean.Script.sigOpCount_payToWitnessKeyHashScript
+#assert_axioms BtcLean.Script.sigOpCount_multiSig_accurate
+#assert_axioms BtcLean.Script.sigOpCount_multiSig_inaccurate
+#assert_axioms BtcLean.Script.blockSigOpCost_of_flags
+#assert_axioms BtcLean.Script.legacySigOpCountRule_holds_of_blockSigOpCostRule
+#assert_axioms BtcLean.Consensus.runningSigOpCostWithinLimit_iff
+#assert_axioms BtcLean.Consensus.blockSigOpCostRule_check_eq_running
+#assert_axioms BtcLean.Consensus.blockSigOpCostRule_check_eq_false
+#assert_axioms BtcLean.Consensus.legacySigOpCountRule_check_eq_false
+
 /-! ## Bitcoin Core's ComputeMerkleRoot -/
 
 #assert_axioms BtcLean.Impl.BitcoinCore.computeRoot_eq_root

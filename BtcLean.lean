@@ -31,6 +31,7 @@ import BtcLean.Script.Interpreter.MultiSig
 import BtcLean.Script.Interpreter.ConditionStack
 import BtcLean.Script.Interpreter.OpcodePosition
 import BtcLean.Script.OpSuccess
+import BtcLean.Script.SigOps
 import BtcLean.Transaction.OutPoint
 import BtcLean.Transaction.TxIn
 import BtcLean.Transaction.TxOut
@@ -61,6 +62,7 @@ import BtcLean.Consensus.CoinbaseStateless
 import BtcLean.Consensus.TxContextual
 import BtcLean.Consensus.Activation.LockTime
 import BtcLean.Consensus.ApplyChecked
+import BtcLean.Consensus.BlockSigOps
 import BtcLean.BitVM.BitCommitment
 import BtcLean.Impl.BitcoinCore.Merkle
 import BtcLean.Impl.Btcd.Finality

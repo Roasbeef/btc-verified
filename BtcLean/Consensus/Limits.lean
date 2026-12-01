@@ -55,6 +55,12 @@ def maxBlockWeight : Nat := 4_000_000
 ([Bitcoin Core v28.0, `consensus.h` line 21](https://github.com/bitcoin/bitcoin/blob/v28.0/src/consensus/consensus.h#L21)). -/
 def witnessScaleFactor : Nat := 4
 
+/-- The maximum total signature-operation cost of a block: legacy and P2SH
+signature operations weigh `witnessScaleFactor`, witness ones weigh 1
+([Bitcoin Core v28.0, `MAX_BLOCK_SIGOPS_COST`, `consensus.h` line
+17](https://github.com/bitcoin/bitcoin/blob/v28.0/src/consensus/consensus.h#L17)). -/
+def maxBlockSigOpsCost : Nat := 80_000
+
 /-- The lock-time axis switch: lock times below it are block heights, at or
 above it UNIX timestamps ([Bitcoin Core v28.0, `LOCKTIME_THRESHOLD`, `script.h`
 lines 44–46](https://github.com/bitcoin/bitcoin/blob/v28.0/src/script/script.h#L44-L46)). -/
