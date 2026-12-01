@@ -255,6 +255,20 @@ def treeRun (sks : List Nat) (sequence : UInt32) : Option (Bool × Nat) := do
     let sig ← (tx.inputWitness 0).head?
     let verdicts ← (d.controls odd).mapM fun p => verdict tx [sig, foreign, p.2]
     pure (verdicts == [false, false])) == some true
+-- An output with an unspendable, state-derived internal key (the
+-- nothing-up-my-sleeve point tweaked by a hash of "state 7") over the same
+-- tree: same merkle root, a different output key, and spendable through the
+-- recovery leaf in an assembled transaction.
+#guard (do
+    let d ← theTreeVault
+    let u ← TapOutput.unspendable (Sha256.sha256 "state 7".toUTF8.toList) d.tree
+    let (_, q) ← d.compile
+    let (_, q') ← u.compile
+    let plan ← InputPlan.ofOutput u theOutpoint 0xfffffffe 100000 (oracle [13]) []
+    let tx ← assemble 2 0 [plan] [payout]
+    let ok := spendVerdict (verifyScript Flags.all ⟨[plan.spent], 0, tx⟩ []
+      plan.spent.scriptPubKey.code.val (tx.inputWitness 0))
+    pure (u.merkleRoot == d.merkleRoot && q != q' && ok)) == some true
 -- A Huffman shape over the same leaves compiles and spends the same way.
 #guard (do
     let d ← theTreeVault
