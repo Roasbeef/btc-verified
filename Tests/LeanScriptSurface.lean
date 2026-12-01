@@ -1,4 +1,5 @@
 import LeanScript
+import BtcLean.Script.Spend
 
 /-!
   # LeanScript's surface syntax
@@ -7,6 +8,8 @@ import LeanScript
 
   * requirement lists (`requires a, b, c`) are the nested `andThen` with
     `verify` inserted where a hand-written term has it;
+  * `policy` definitions are the hand-written `orIf` terms of
+    `LeanScript/Examples/`.
 
   Every example in the book's chapters on the surface syntax is copied
   from this file.
@@ -53,5 +56,58 @@ fun payment recipient => (Cond.verify (Policy.sha256 payment)).andThen (Policy.p
 -/
 #guard_msgs in
 #print claimPath
+
+/-! ## The `policy` command -/
+
+policy htlc (payment recipient sender : List UInt8) (timeout : Nat) where
+  | claim  => sha256 payment, sig recipient
+  | refund => after timeout, sig sender
+
+-- The same term as the hand-written core form.
+example (payment recipient sender : List UInt8) (timeout : Nat) :
+    htlc payment recipient sender timeout =
+      .orIf (.andThen (.verify (Policy.sha256 payment)) (Policy.pk recipient))
+        (.andThen (Policy.after timeout) (Policy.pk sender)) := rfl
+
+-- The generated branch type and branch function.
+example : [htlc.Branch.claim, htlc.Branch.refund].length = 2 := rfl
+example (payment recipient sender : List UInt8) (timeout : Nat) :
+    htlc.branch payment recipient sender timeout .refund =
+      .andThen (Policy.after timeout) (Policy.pk sender) := rfl
+
+policy vault (cold hot : List UInt8) (delay : Nat) where
+  | cold => sig cold
+  | hot  => older delay, sig hot
+
+example (cold hot : List UInt8) (delay : Nat) :
+    vault cold hot delay =
+      .orIf (Policy.pk cold) (.andThen (Policy.older delay) (Policy.pk hot)) := rfl
+
+-- Three branches nest to the right; a branch ending in a `.verify`
+-- requirement is cast to `.bool`.
+policy recover (a b c : List UInt8) (delay : Nat) where
+  | first  => sig a
+  | second => sig b
+  | late   => older delay
+
+example (a b c : List UInt8) (delay : Nat) :
+    recover a b c delay =
+      .orIf (Policy.pk a) (.orIf (Policy.pk b) (.cast (Policy.older delay))) := rfl
+
+-- A single branch is the branch itself.
+policy twoOfThree (a b c : List UInt8) where
+  | signed => multi 2 [a, b, c]
+
+example (a b c : List UInt8) : twoOfThree a b c = Policy.thresh 2 [a, b, c] := rfl
+
+-- Byte-level agreement with the examples, on concrete keys.
+def k₁ : List UInt8 := List.replicate 32 1
+def k₂ : List UInt8 := List.replicate 32 2
+def k₃ : List UInt8 := List.replicate 32 3
+
+#guard (htlc k₁ k₂ k₃ 800000).compile ==
+  (Examples.htlc k₁ k₂ k₃ 800000).compile
+#guard (vault k₁ k₂ 144).compile == (Examples.vault k₁ k₂ 144).compile
+#guard (twoOfThree k₁ k₂ k₃).compile == (Examples.twoOfThree k₁ k₂ k₃).compile
 
 end Tests.LeanScriptSurface
