@@ -18,3 +18,4 @@ import LeanScript.Std.HashRun
 import LeanScript.Std.ThreshRun
 import LeanScript.Std.Spec
 import LeanScript.Correctness
+import LeanScript.Leaf
