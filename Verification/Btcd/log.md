@@ -1217,3 +1217,41 @@ becomes unnecessary for the accept-only statement: the agreement of resolved
 entries, a passed cache built for the spend and the amount fix the sighash,
 and `SpendKinds` and the size bounds are read by the midstates and the Go
 arithmetic. `lake build GoProof` passes (3,120 jobs).
+
+## 2026-12-01 — SIGPUSHONLY and DISCOURAGE_UPGRADABLE_NOPS free in the accept-only statement
+
+**Survey.** Each policy bit was checked against the fork's source
+(`engine.go`, `opcode.go`, `sigvalidate.go`) to only add failures: every read
+returns a script error on a path that otherwise continues as with the bit
+clear. The encoding bits (STRICTENC, LOW_S, WITNESS_PUBKEYTYPE) enable checks
+whose failures are script errors, and the signature is parsed with the lax
+parser whatever the flags; NULLFAIL, CONST_SCRIPTCODE, MINIMALIF, CLEANSTACK
+and the DISCOURAGE bits likewise only return errors. So every flag word is a
+candidate for the accept-only statement.
+
+**How a bit is freed.** `PolicyOffMinimal` is the predicate the `Exec.Minimal`
+loop and its handler covers read; a bit leaves `policyFlagsMinimal` once
+every theorem that read it clear is restated accept-only.
+
+**SIGPUSHONLY.** `Setup.wpNewEngine_policy`: with the bit set, `NewEngine`
+returns an error for a scriptSig that is not push-only
+(`SigPushOnlyRejects`) and otherwise continues as with the bit clear (the
+P2SH push-only test is skipped as already made; the two values of the bit
+are joined after the test). `wpNewEngine` is its corollary with the bit
+clear. `Exec.Minimal.newEngine_execute_any` and its `scriptCheck` form now
+say that a `NewEngine` error means the rule fails or `SigPushOnlyRejects`.
+
+**DISCOURAGE_UPGRADABLE_NOPS.** `refines_opcodeNop_strict` and the lock-time
+`…_strict` theorems hold with no cover: with the bit set an upgradable NOP,
+and a lock-time opcode with its flag off, return an error where the rule's
+NOP succeeds. `HandlerTableMinimal` gains `nop` and states the lock-time
+fields with no cover; `DispatchCoverMinimal` asks nothing of the bit.
+
+**Kept.** `newEngine_execute_any_minimal_iff` assumes SIGPUSHONLY clear and
+states its converse for `PolicyOff` flag words.
+`wpNewEngine_witness_noP2sh_invalid` assumes SIGPUSHONLY clear.
+
+**Open.** CLEANSTACK (the loop's `cleanOff`; the end-of-script lemmas state
+`checkErrorB` equal to the verdict and need a one-directional form),
+CONST_SCRIPTCODE, the encoding bits, NULLFAIL, MINIMALIF and the
+witness-program DISCOURAGE bits.

@@ -12,7 +12,7 @@ import Txscript.Engine.Setup.NewEngineFullFrame
 /-!
   # `NewEngine`: the whole triple
 
-  `wpNewEngine` is the triple of the translated `NewEngine(scriptPubKey, tx,
+  `wpNewEngine_policy` is the triple of the translated `NewEngine(scriptPubKey, tx,
   txIdx, flags, sigCache, hashCache, inputAmount, prevOutFetcher)` (snapshot
   of fork commit `47c2e87`) against the Lean rule, for an index naming input
   `inp` of a represented transaction. It walks the whole body in order: the
@@ -28,8 +28,10 @@ import Txscript.Engine.Setup.NewEngineFullFrame
 
   * a non-`nil` error, and then the Lean rule `verifyScript` fails the spend
     (for the flag word's consensus flags, the spend context with the given
-    spent outputs, and the input's witness); `scriptCheck_eq_false_of_error`
-    turns this into a `scriptCheck` failure;
+    spent outputs, and the input's witness), or the SIGPUSHONLY policy bit
+    is set and the scriptSig is not push-only (`SigPushOnlyRejects`, a check
+    the rule does not model); `scriptCheck_eq_false_of_error` turns the
+    first into a `scriptCheck` failure;
   * a `nil` error and an engine `vm` with `ownStarted`: the `version` and
     `stepCallback` (`nil`) fields `Execute` reads, and, once they are given
     back, `ownEngine (tokenizerRep GF) (extrasRep GF sc) vm F ctx
@@ -60,11 +62,14 @@ import Txscript.Engine.Setup.NewEngineFullFrame
     (`FetcherAgrees`); a passed hash cache satisfies `ownHashCache` for this
     transaction and spent outputs; `inputAmount` is the signed input's spent
     amount; a scriptSig shorter than `2 ^ 31` bytes;
-  * flag words: every policy bit other than MINIMALDATA clear
+  * flag words: every policy bit other than MINIMALDATA and SIGPUSHONLY clear
     (`PolicyOffMinimal`), and the witness bit only with the P2SH bit. With
     MINIMALDATA set, `NewEngine` sets the minimal-data flag of both stacks;
     the frame records it (`NewEngineFrame.dstackMinimal`,
-    `NewEngineFrame.astackMinimal`).
+    `NewEngineFrame.astackMinimal`). With SIGPUSHONLY set, `NewEngine`
+    rejects a scriptSig that is not push-only and otherwise continues as with
+    the bit clear (the P2SH push-only test is then skipped as already made);
+    the two values of the bit are joined after the test (`join_same_goals`).
 
   Snapshot bodies unfolded: `NewEngine`, `Engine.hasFlag`, `scriptError`,
   `IsPushOnlyScript`, `checkScriptParses`, `MakeScriptTokenizer`, and those
@@ -75,7 +80,9 @@ import Txscript.Engine.Setup.NewEngineFullFrame
   * `ownWitnessFields_open`: the witness fields `buildWitnessProgram` leaves
     open into the two field points-tos, read-only program bytes, and their
     relation to the recorded program.
-  * `wpNewEngine`: the whole `NewEngine` triple described above.
+  * `wpNewEngine_policy`: the whole `NewEngine` triple described above.
+  * `wpNewEngine`: its corollary with SIGPUSHONLY clear: an error means the
+    rule fails the spend.
 -/
 
 set_option linter.unusedSectionVars false
@@ -198,6 +205,29 @@ noncomputable def ownStarted (vm : Loc) (sc : _root_.BtcLean.Script.SpendContext
       s2 ↦*□ pkBytes) ∗
     ⌜tokenizerRef vm ≠ null ∧ F.extra.saved = slice.nil⌝)
 
+/-- The SIGPUSHONLY policy rejection `NewEngine` makes: the bit is set and the
+scriptSig is not push-only. The Lean rule has no such check. -/
+def SigPushOnlyRejects (flags : BitVec 32) (sig : List UInt8) : Prop :=
+  hasFlagBit flags flagSigPushOnly = true ∧ _root_.BtcLean.Script.isPushOnly sig = false
+
+open Lean Elab Tactic Meta in
+/-- `join_same_goals`: close the second goal with the first when their types
+agree, so that two branches reaching the same program point share one proof
+(as `merge_two_goals` of `Sig/Go/MultiSigLegacy.lean`). -/
+elab "join_same_goals" : tactic => do
+  match ← getGoals with
+  | g1 :: g2 :: rest =>
+    let t1 ← g1.getType
+    g2.withContext do
+      let t2 ← g2.getType
+      unless ← isDefEq t1 t2 do
+        throwError m!"join_same_goals: the goals differ:{indentExpr t1}\n----{indentExpr t2}"
+    g2.assign (mkMVar g1)
+    setGoals (g1 :: rest)
+  | _ => throwError "join_same_goals: two goals expected"
+
+-- The two SIGPUSHONLY branches are joined by comparing two large goals.
+set_option maxRecDepth 16384 in
 /-- For an index naming input `inp` of a represented transaction, under the
 stated contracts and caller facts, `NewEngine` either returns a non-`nil`
 error, and then the Lean rule `verifyScript` fails the spend; or returns
@@ -205,7 +235,7 @@ error, and then the Lean rule `verifyScript` fails the spend; or returns
 `stepCallback` fields are given back, it represents the rule's initial state
 for the first script (`newEngineContext`, `ExecState.initial [] 0`) with the
 concrete tokenizer and extras, and its frame satisfies `NewEngineFrame`. -/
-theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
+theorem wpNewEngine_policy (le16 : LittleEndianUint16Spec (GF := GF))
     (le32 : LittleEndianUint32Spec (GF := GF))
     (hIsSH : IsScriptHashScriptContract (GF := GF))
     (hIsWit : IsWitnessProgramScriptContract (GF := GF))
@@ -231,9 +261,10 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
         globalAddr encoding.binary.LittleEndian ↦□ le : IProp GF) }}
       (newEngineCall pk m idx flags sigCache hashCache amount (interface.ok ii))
     {{ (vmp : Loc) (err : GoInterface), RET (PairV #vmp #err);
-        (⌜err ≠ interface.nil ∧ ∃ e, _root_.BtcLean.Script.verifyScript (flagsOf flags)
+        (⌜err ≠ interface.nil ∧ ((∃ e, _root_.BtcLean.Script.verifyScript (flagsOf flags)
           ⟨spent, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val (toU8 pkBytes)
-          (tx.inputWitness (sint.Z idx).toNat) = .error e⌝ ∨
+          (tx.inputWitness (sint.Z idx).toNat) = .error e) ∨
+          SigPushOnlyRejects flags inp.scriptSig.code.val)⌝ ∨
         ⌜err = interface.nil⌝ ∗ ∃ F, ⌜NewEngineFrame flags inp.scriptSig.code.val pkBytes
             (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) sigCache hashCache idx amount lookup
             tx inp F⌝ ∗
@@ -291,7 +322,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
     iapply HΦ
     ileft
     ipureintro
-    refine ⟨by simp [interface.mkOk], ?_⟩
+    refine ⟨by simp [interface.mkOk], Or.inl ?_⟩
     rw [hboth.1, show toU8 pkBytes = [] by simp [hboth.2]]
     exact ⟨_, verifyScript_nil_nil _ _ _⟩
   have hnotboth : ¬ (vi.SignatureScript'.len = W64 0 ∧ pk.len = W64 0) := by
@@ -310,7 +341,6 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
   ihave ⟨Hvf, HvTx, HvIdx, HvVer, HvB16, HvSC, HvHC, HvPO, HvScr, HvSI, HvOI, HvLCS, HvTok,
     HvSFS, HvD, HvA, HvCS, HvNO, HvWV, HvWP, HvIA, HvTap, HvStep⟩ := Engine_fields vm_ptr _ _ $$ vm
   have hCS : hasFlagBit flags (W32 32) = false := hpol _ (by decide)
-  have hSPO : hasFlagBit flags (W32 1024) = false := hpol _ (by decide)
   simp only [txscript.v2.ScriptVerifyCleanStack, txscript.v2.ScriptBip16,
     txscript.v2.ScriptVerifyWitness, txscript.v2.ScriptVerifySigPushOnly,
     txscript.v2.ScriptVerifyMinimalData]
@@ -318,18 +348,57 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
   · iexact Hvf
   rw [hCS]
   wp_auto
-  wp_apply wpHasFlag vm_ptr _ (W32 1024) $$ [Hvf] as Hvf
-  · iexact Hvf
-  rw [hSPO]
-  wp_auto
   have hsigU : (ofU8 inp.scriptSig.code.val).map UInt8.ofBitVec = inp.scriptSig.code.val :=
     TxscriptCrypto.toU8_ofU8 _
   have hsigL : (ofU8 inp.scriptSig.code.val).length < 2 ^ 31 := by
     simpa [TxscriptCrypto.ofU8] using hsiglen
+  -- SIGPUSHONLY: a scriptSig that is not push-only is rejected; otherwise
+  -- both flag values reach the same continuation.
+  by_cases hSPOok : hasFlagBit flags (W32 1024) = true →
+      _root_.BtcLean.Script.isPushOnly inp.scriptSig.code.val = true
+  swap
+  · have hspo : hasFlagBit flags (W32 1024) = true := by
+      by_contra h; exact hSPOok (fun h' => absurd h' h)
+    have hpo0 : _root_.BtcLean.Script.isPushOnly inp.scriptSig.code.val = false := by
+      cases h : _root_.BtcLean.Script.isPushOnly inp.scriptSig.code.val
+      · rfl
+      · exact absurd (fun _ => h) hSPOok
+    wp_apply wpHasFlag vm_ptr _ (W32 1024) $$ [Hvf] as Hvf
+    · iexact Hvf
+    rw [hspo]
+    wp_auto
+    rw [FuncUnfold.func_unfold (f := txscript.v2.IsPushOnlyScript) (type_args := [])]
+    wp_apply wpIsPushOnlyScript le16 le32 tbl _ _ hsigL $$ [$Htbl $Hsig]
+    rw [hsigU, ← isPushOnly_eq_token, hpo0]
+    wp_auto
+    simp only [txscript.v2.ErrNotPushOnly]
+    wp_apply wpScriptError
+    iapply HΦ
+    ileft
+    ipureintro
+    exact ⟨by simp [interface.mkOk], Or.inr ⟨hspo, hpo0⟩⟩
+  wp_apply wpHasFlag vm_ptr _ (W32 1024) $$ [Hvf] as Hvf
+  · iexact Hvf
+  cases hspo : hasFlagBit flags (W32 1024)
+  on_goal 2 => (
+    wp_auto
+    rw [FuncUnfold.func_unfold (f := txscript.v2.IsPushOnlyScript) (type_args := [])]
+    wp_apply wpIsPushOnlyScript le16 le32 tbl _ _ hsigL $$ [$Htbl $Hsig]
+    rw [hsigU, ← isPushOnly_eq_token, hSPOok hspo]
+    wp_auto
+    clear hspo)
+  on_goal 1 => (
+    wp_auto
+    clear hspo)
+  join_same_goals
   by_cases hbad : hasFlagBit flags (W32 1) = true ∧
       _root_.BtcLean.Script.isPayToScriptHash (toU8 pkBytes) = true ∧
       _root_.BtcLean.Script.isPushOnly inp.scriptSig.code.val = false
   · obtain ⟨hb1, hsh, hpo⟩ := hbad
+    have hSPO : hasFlagBit flags (W32 1024) = false := by
+      cases h : hasFlagBit flags (W32 1024)
+      · rfl
+      · exact absurd (hSPOok h) (by simp [hpo])
     wp_apply wpHasFlag vm_ptr _ (W32 1) $$ [Hvf] as Hvf
     · iexact Hvf
     rw [hb1]
@@ -350,7 +419,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
     iapply HΦ
     ileft
     ipureintro
-    refine ⟨by simp [interface.mkOk], ?_⟩
+    refine ⟨by simp [interface.mkOk], Or.inl ?_⟩
     exact verifyScript_p2sh_notPushOnly hb1 _ _ hsh hpo
   wp_join (iprop(engineField go!"flags" vm_ptr ↦ flags ∗
       engineField go!"bip16" vm_ptr ↦ (hasFlagBit flags (W32 1) &&
@@ -373,17 +442,20 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
       · wp_auto
         wp_apply wpHasFlag vm_ptr _ (W32 1024) $$ [Hvf] as Hvf
         · iexact Hvf
-        rw [hSPO]
-        wp_auto
-        rw [FuncUnfold.func_unfold (f := txscript.v2.IsPushOnlyScript) (type_args := [])]
-        wp_apply wpIsPushOnlyScript le16 le32 tbl _ _ hsigL $$ [$Htbl $Hsig]
-        have hpo : _root_.BtcLean.Script.isPushOnly inp.scriptSig.code.val = true := by
-          by_contra h
-          exact hbad ⟨hb1, hsh, by simpa using h⟩
-        rw [hsigU, ← isPushOnly_eq_token, hpo]
-        wp_auto
-        simp only [Bool.and_self]
-        wp_join_done
+        cases hSPO : hasFlagBit flags (W32 1024)
+        · wp_auto
+          rw [FuncUnfold.func_unfold (f := txscript.v2.IsPushOnlyScript) (type_args := [])]
+          wp_apply wpIsPushOnlyScript le16 le32 tbl _ _ hsigL $$ [$Htbl $Hsig]
+          have hpo : _root_.BtcLean.Script.isPushOnly inp.scriptSig.code.val = true := by
+            by_contra h
+            exact hbad ⟨hb1, hsh, by simpa using h⟩
+          rw [hsigU, ← isPushOnly_eq_token, hpo]
+          wp_auto
+          simp only [Bool.and_self]
+          wp_join_done
+        · wp_auto
+          simp only [Bool.and_self]
+          wp_join_done
   wp_apply wp_slice_literal [vi.SignatureScript', pk]
   isplitr
   · ipureintro; rfl
@@ -467,7 +539,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
       iapply HΦ
       ileft
       ipureintro
-      refine ⟨by simp [interface.mkOk], hfail _ _ hL.1 (Or.inl (by omega))⟩
+      refine ⟨by simp [interface.mkOk], Or.inl (hfail _ _ hL.1 (Or.inl (by omega)))⟩
     rw [FuncUnfold.func_unfold (f := txscript.v2.checkScriptParses) (type_args := [])]
     wp_apply wpCheckScriptParses le16 le32 tbl (W16 0) sl bs (by omega) $$ [$Htbl $Hel]
       as %err %Herr
@@ -478,7 +550,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
       iapply HΦ
       ileft
       ipureintro
-      refine ⟨by simp, hfail _ _ hL.1 (Or.inr ?_)⟩
+      refine ⟨by simp, Or.inl (hfail _ _ hL.1 (Or.inr ?_))⟩
       have := Herr.not.mp (by simp)
       simpa [TxscriptCrypto.toU8] using this
     | nil =>
@@ -609,7 +681,7 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
         iapply HΦ
         ileft
         ipureintro
-        refine ⟨by simp, ?_⟩
+        refine ⟨by simp, Or.inl ?_⟩
         exact verifyScript_error_of_buildOutcome hwerr0.1 _ _ hwerr0.2
     have hfw : flagWitness = W32 4096 := rfl
     have hfb : flagBip16 = W32 1 := rfl
@@ -1061,6 +1133,68 @@ theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
           itrivial
         · ipureintro; exact ⟨hagreeE, fun h => absurd rfl h⟩
       · ipureintro; exact hrel
+
+
+/-- For an index naming input `inp` of a represented transaction, under the
+stated contracts and caller facts and with SIGPUSHONLY clear, `NewEngine`
+either returns a non-`nil` error, and then the Lean rule `verifyScript` fails
+the spend; or returns `nil` and an engine with `ownStarted`: once its
+`version` and `nil` `stepCallback` fields are given back, it represents the
+rule's initial state for the first script (`newEngineContext`,
+`ExecState.initial [] 0`) with the concrete tokenizer and extras, and its
+frame satisfies `NewEngineFrame`. -/
+theorem wpNewEngine (le16 : LittleEndianUint16Spec (GF := GF))
+    (le32 : LittleEndianUint32Spec (GF := GF))
+    (hIsSH : IsScriptHashScriptContract (GF := GF))
+    (hIsWit : IsWitnessProgramScriptContract (GF := GF))
+    (hExtract : ExtractWitnessProgramInfoContract (GF := GF))
+    (hEqual : BytesEqualContract (GF := GF))
+    [FuncUnfold bytes.Equal [] bytes.Equal.impl] (C : TxscriptCrypto.ScriptCryptoContracts GF)
+    (K : SighashContracts GF)
+    (pk : GoSlice) (pkBytes : List w8) (m tbl : Loc)
+    (tx : _root_.BtcLean.Tx) (idx : w64) (flags : w32) (sigCache hashCache : Loc)
+    (amount : w64) (ii : GoInterfaceOk)
+    (lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut)
+    (le : encoding.binary.littleEndian) (inp : _root_.BtcLean.TxIn)
+    (spent : List _root_.BtcLean.TxOut)
+    (hspent : spent.length = tx.body.inputs.val.length) (hagree : FetcherAgrees lookup tx spent)
+    (hpos : 0 ≤ sint.Z idx) (hinp : tx.body.inputs.val[(sint.Z idx).toNat]? = some inp)
+    (hsiglen : inp.scriptSig.code.val.length < 2 ^ 31)
+    (hamount : amount =
+      (⟨spent, (sint.Z idx).toNat, tx⟩ : _root_.BtcLean.Script.SpendContext).amount.toBitVec)
+    (hpol : PolicyOffMinimal flags)
+    (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
+    (hspo : hasFlagBit flags flagSigPushOnly = false) :
+    {{ (ownMsgTx m tx ∗ pk ↦*□ pkBytes ∗ isOpcodeTable tbl ∗ FetcherSpec ii lookup ∗
+        Sig.ownHashCache hashCache tx spent ∗
+        globalAddr encoding.binary.LittleEndian ↦□ le : IProp GF) }}
+      (newEngineCall pk m idx flags sigCache hashCache amount (interface.ok ii))
+    {{ (vmp : Loc) (err : GoInterface), RET (PairV #vmp #err);
+        (⌜err ≠ interface.nil ∧ ∃ e, _root_.BtcLean.Script.verifyScript (flagsOf flags)
+          ⟨spent, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val (toU8 pkBytes)
+          (tx.inputWitness (sint.Z idx).toNat) = .error e⌝ ∨
+        ⌜err = interface.nil⌝ ∗ ∃ F, ⌜NewEngineFrame flags inp.scriptSig.code.val pkBytes
+            (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) sigCache hashCache idx amount lookup
+            tx inp F⌝ ∗
+          ownStarted vmp ⟨spent, (sint.Z idx).toNat, tx⟩ F
+            (newEngineContext flags ⟨spent, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val
+              (toU8 pkBytes)) inp.scriptSig.code.val pkBytes : IProp GF) }} := by
+  iintro %Φ Hpre HΦ
+  iapply (wpNewEngine_policy le16 le32 hIsSH hIsWit hExtract hEqual C K pk pkBytes m tbl tx idx
+    flags sigCache hashCache amount ii lookup le inp spent hspent hagree hpos hinp hsiglen
+    hamount hpol hwb) $$ [$Hpre]
+  inext
+  iintro %vmp %err Hpost
+  iapply HΦ
+  icases Hpost with (%Herr | Hok)
+  · ileft
+    ipureintro
+    refine ⟨Herr.1, ?_⟩
+    rcases Herr.2 with h | ⟨h, -⟩
+    · exact h
+    · rw [hspo] at h; cases h
+  · iright
+    iexact Hok
 
 end
 

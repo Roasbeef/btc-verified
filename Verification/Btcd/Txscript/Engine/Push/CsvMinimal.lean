@@ -21,8 +21,9 @@ import Txscript.Engine.LiftMinimal
   Checked claims:
   * `refines_opcodeCheckSequenceVerify_strict`: `OP_CHECKSEQUENCEVERIFY`
     (`0xb2`) is accept-only for every flag word and either value of the data
-    stack's minimal flag, given a `LockTimeRep`, under the cover "the
-    discourage-NOPs bit is clear when the flag is off".
+    stack's minimal flag, given a `LockTimeRep`; with the flag off and the
+    discourage-NOPs bit set it returns `ErrDiscourageUpgradableNOPs` where
+    the rule's NOP succeeds.
   * `refines_opcodeCheckSequenceVerify_minimal`: the same under the cover
     of `refines_opcodeCheckSequenceVerify` with the minimal flag set when
     the flag is on.
@@ -54,17 +55,15 @@ variable [FuncUnfold txscript.v2.verifyLockTime [] txscript.v2.verifyLockTime.im
 
 /-- `opcodeCheckSequenceVerify` is accept-only for `OP_CHECKSEQUENCEVERIFY`
 (`0xb2`) for every flag word and either value of the data stack's minimal
-flag, given a lock-time view of the extras, when the discourage-NOPs bit is
-clear if the flag is off. -/
+flag, given a lock-time view of the extras, with the discourage-NOPs bit
+either value. -/
 theorem refines_opcodeCheckSequenceVerify_strict
     [FuncUnfold txscript.v2.opcodeCheckSequenceVerify []
       txscript.v2.opcodeCheckSequenceVerify.impl]
     (I : TokenizerRep GF) (X : ExtrasRep GF) (L : LockTimeRep X) :
-    HandlerRefinesStrict I X
-      (fun F _ => hasFlagBit F.mode.flags flagCheckSequenceVerify = false →
-          hasFlagBit F.mode.flags flagDiscourageUpgradableNops = false)
+    HandlerRefinesStrict I X (fun _ _ => True)
       txscript.v2.opcodeCheckSequenceVerify (· = W8 0xb2) := by
-  intro vm opp dataSl F ctx s value name data hcov hv hpre
+  intro vm opp dataSl F ctx s value name data _ hv hpre
   subst hv
   have hexecuting := runOpcode_of_not_conditional hpre.reachable (by decide)
   rw [runOpcode_of_executing hexecuting,
@@ -87,15 +86,27 @@ theorem refines_opcodeCheckSequenceVerify_strict
     wp_auto
     simp only [txscript.v2.ScriptDiscourageUpgradableNops]
     wp_apply wpHasFlag vm F.mode.flags (W32 4) $$ [$Hf] as Hf
-    rw [show hasFlagBit F.mode.flags (W32 4) = false from hcov hc]
-    wp_auto
-    iapply HΦ
-    simp only [Bool.not_false, ↓reduceIte]
-    rw [handlerPostStrict_ok]
-    ileft
-    isplitr
-    · ipureintro; rfl
-    · iapply Hclose; iframe
+    cases hd : hasFlagBit F.mode.flags (W32 4)
+    · wp_auto
+      iapply HΦ
+      simp only [Bool.not_false, ↓reduceIte]
+      rw [handlerPostStrict_ok]
+      ileft
+      isplitr
+      · ipureintro; rfl
+      · iapply Hclose; iframe
+    · -- DISCOURAGE_UPGRADABLE_NOPS: an error where the rule's NOP succeeds.
+      wp_auto
+      wp_apply wpScriptError
+      iapply HΦ
+      simp only [Bool.not_false, ↓reduceIte]
+      rw [handlerPostStrict_ok]
+      iright
+      isplitr
+      · ipureintro; exact scriptErrorValue_ne_nil _ _
+      · iexists s
+        iapply Hclose
+        iframe
   · wp_auto
     ispecialize Hclose $$ [Hf Hm]
     · iframe
@@ -313,7 +324,7 @@ theorem refines_opcodeCheckSequenceVerify_minimal
         (hasFlagBit F.mode.flags flagCheckSequenceVerify = true →
           F.mode.dstackMinimal = true))
       txscript.v2.opcodeCheckSequenceVerify (· = W8 0xb2) :=
-  (refines_opcodeCheckSequenceVerify_strict I X L).mono (fun _ _ h => h.1)
+  (refines_opcodeCheckSequenceVerify_strict I X L).mono (fun _ _ _ => trivial)
 
 end
 

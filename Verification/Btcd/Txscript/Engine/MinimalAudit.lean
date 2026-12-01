@@ -2,6 +2,7 @@ import Txscript.Engine.FlagsMinimal
 import Txscript.Engine.HandlerMinimal
 import Txscript.Engine.LiftMinimal
 import Txscript.Engine.NumericMinimal
+import Txscript.Engine.NopMinimal
 import Lean
 
 /-!
@@ -19,9 +20,9 @@ run_cmd do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
   for name in [``Perennial.TxscriptEngine.PolicyOff.toMinimal,
       ``Perennial.TxscriptEngine.PolicyOffMinimal.toPolicyOff,
-      ``Perennial.TxscriptEngine.PolicyOffMinimal.discourageUpgradableNops,
       ``Perennial.TxscriptEngine.PolicyOffMinimal.minimalIf,
       ``Perennial.TxscriptEngine.PolicyOffMinimal.constScriptCode,
+      ``Perennial.TxscriptEngine.refines_opcodeNop_strict,
       ``Perennial.TxscriptEngine.handlerPost_strict,
       ``Perennial.TxscriptEngine.handlerPostStrict_ok,
       ``Perennial.TxscriptEngine.handlerPostStrict_error,

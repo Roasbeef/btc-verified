@@ -8,6 +8,7 @@ import Txscript.Engine.Arith.WithinMinimal
 import Txscript.Engine.Rearrange.PickRollMinimal
 import Txscript.Engine.Push.CltvMinimal
 import Txscript.Engine.Push.CsvMinimal
+import Txscript.Engine.NopMinimal
 import Txscript.Engine.Sig.Go.MultiSigRefinesMinimal
 import Txscript.Engine.Sig.Go.MultiSigWitnessV0RefinesMinimal
 import Txscript.Engine.Sig.Go.CheckSigAddRefinesMinimal
@@ -239,6 +240,7 @@ theorem handlerTableMinimal_of_proved (C : ScriptCryptoContracts GF)
     (K : TxscriptSighash.SighashContracts GF) (S : SigRep X) (H : Sig.HashCacheRep S)
     (R : TapSigRep S) :
     HandlerTableMinimal I X S where
+  nop := refines_opcodeNop_strict I X
   pick := refines_opcodePick_strict I X
   roll := refines_opcodeRoll_strict I X
   oneAdd := refines_opcode1Add_strict I X

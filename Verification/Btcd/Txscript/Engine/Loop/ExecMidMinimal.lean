@@ -217,9 +217,7 @@ theorem dispatchCover_legacy (P : SpendParams) (sc : SpendContext)
     | trivial
     | exact ⟨trivial, lastData_of_zero F.tok hnext (by
         apply BitVec.eq_of_toNat_eq; simpa using hc)⟩
-    | exact hpol.discourageUpgradableNops
     | exact hif
-    | (intro _; exact hpol.discourageUpgradableNops)
     | exact Or.inl (Or.inl ⟨hleg, hcs⟩)
     | exact Or.inl (Or.inl ⟨hleg, hms⟩)
     | exact Or.inr htap

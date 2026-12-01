@@ -145,9 +145,7 @@ theorem dispatchCover_loop (P : SpendParams) (sc : SpendContext) (hsc : P.sc = s
         | trivial
         | exact ⟨trivial, lastData_of_zero F.tok hnext (by
             apply BitVec.eq_of_toNat_eq; simpa using hc')⟩
-        | exact hpol.discourageUpgradableNops
         | exact hif
-        | (intro _; exact hpol.discourageUpgradableNops)
         | exact Or.inl (Or.inr ⟨hcov, witnessV0SigPre_of_count hf.inv hci hc
             (by simp only [UInt8.toNat_ofBitVec]; omega) hf.viewScript⟩)
         | exact Or.inl (Or.inr ⟨hcov, multiSigWitnessV0Pre_of_count hf.inv hci hc
@@ -179,9 +177,7 @@ theorem dispatchCover_loop (P : SpendParams) (sc : SpendContext) (hsc : P.sc = s
         | trivial
         | exact ⟨trivial, lastData_of_zero F.tok hnext (by
             apply BitVec.eq_of_toNat_eq; simpa using hc')⟩
-        | exact hpol.discourageUpgradableNops
         | exact hif
-        | (intro _; exact hpol.discourageUpgradableNops)
         | exact Or.inr ⟨hcov, hbud⟩
         | exact Or.inr htap
         | exact Or.inl ⟨hadd, hbud⟩

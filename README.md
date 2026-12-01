@@ -197,7 +197,8 @@ What they assume, in short (the full list, hypothesis by hypothesis, is in
   rule accepts) does not need the previous outputs to resolve, only to match
   where they do: an unresolved one makes the fork return an error.
 - **Flags.** The policy-only flag bits are clear; the witness flag comes with
-  the P2SH flag.
+  the P2SH flag. The accept-only form also allows MINIMALDATA, SIGPUSHONLY
+  and DISCOURAGE_UPGRADABLE_NOPS set.
 - **Size bounds** that consensus-valid data meets.
 - **The Go semantics and the translation.** Perennial's model of Go and Goose
   are trusted.
@@ -214,8 +215,9 @@ first:
    exact statement assumes (the accept-only statement does not).
 2. Discharge more of the standard-library and package-state assumptions, and
    narrow the size bounds.
-3. Extend the loop theorems to the MINIMALDATA flag, then to every flag word
-   consensus code constructs.
+3. Extend the accept-only theorems to the remaining policy flag bits
+   (MINIMALDATA, SIGPUSHONLY and DISCOURAGE_UPGRADABLE_NOPS are done), then
+   to every flag word.
 4. Prove the caller facts for the fork's own block and mempool validation
    paths.
 5. The cryptographic leaves: prove them from source or connect them to an

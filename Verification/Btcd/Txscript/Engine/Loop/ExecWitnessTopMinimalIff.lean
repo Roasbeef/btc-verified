@@ -4,11 +4,11 @@ import Txscript.Engine.Loop.ExecWitnessTopMinimal
   # The Go-source statement with the MINIMALDATA bit either value
 
   `Exec.Minimal.newEngine_execute_any_minimal_iff` combines the two
-  top-level statements for flag words with every policy bit but MINIMALDATA
-  clear (`PolicyOffMinimal`). With the MINIMALDATA bit clear,
-  `PolicyOffMinimal` gives `PolicyOff` (`PolicyOffMinimal.toPolicyOff`) and
+  top-level statements for flag words satisfying `PolicyOffMinimal` and
+  with SIGPUSHONLY clear. For a `PolicyOff` flag word (every policy bit
+  clear, MINIMALDATA and DISCOURAGE_UPGRADABLE_NOPS included)
   `newEngine_execute_any` applies: `Execute` returns `nil` exactly when
-  `verifyScript` accepts. With the bit set,
+  `verifyScript` accepts. Otherwise,
   `Exec.Minimal.newEngine_execute_any` applies: `Execute` returns `nil` only
   when `verifyScript` accepts. The Lean rule models MINIMALDATA as off, so
   with the bit set btcd may reject a spend the rule accepts (a non-minimal
@@ -16,11 +16,11 @@ import Txscript.Engine.Loop.ExecWitnessTopMinimal
 
   Checked claims:
   * `Exec.Minimal.newEngine_execute_any_minimal_iff`: under the hypotheses of
-    `Exec.Minimal.newEngine_execute_any` and the resolution assumption of
-    `newEngine_execute_any` (which the converse needs), `NewEngine` returns
-    an error only
+    `Exec.Minimal.newEngine_execute_any`, the SIGPUSHONLY bit clear, and the
+    resolution assumption of `newEngine_execute_any` (which the converse
+    needs), `NewEngine` returns an error only
     when `verifyScript` fails, and otherwise `Execute` returns `nil` only when
-    `verifyScript` succeeds, and, with the MINIMALDATA bit clear, whenever it
+    `verifyScript` succeeds, and, for a `PolicyOff` flag word, whenever it
     succeeds.
 -/
 
@@ -304,13 +304,13 @@ variable [FuncUnfold wire.v2.writeOutPointBuf [] wire.v2.writeOutPointBuf.impl]
 variable [FuncUnfold wire.v2.WriteTxOutBuf [] wire.v2.WriteTxOutBuf.impl]
 
 /-- **`NewEngine` then `Execute`, MINIMALDATA either value** (module header).
-Under the hypotheses of `Exec.Minimal.newEngine_execute_any` (every policy bit
-but MINIMALDATA clear) and, with a recorded program, the cache passed or every
-previous output resolving and the signed input's resolving (used only for the
-converse): `NewEngine` either returns a non-`nil` error, and then
+Under the hypotheses of `Exec.Minimal.newEngine_execute_any`, with SIGPUSHONLY
+clear and, with a recorded program, the cache passed or
+every previous output resolving and the signed input's resolving (used only
+for the converse): `NewEngine` either returns a non-`nil` error, and then
 `verifyScript` fails the spend; or returns `nil` and an engine `vm` on which
 `vm.Execute()` returns an error value that is `nil` only when `verifyScript`
-succeeds, and, when the MINIMALDATA bit is clear, is `nil` whenever
+succeeds, and, for a `PolicyOff` flag word, is `nil` whenever
 `verifyScript` succeeds. -/
 theorem newEngine_execute_any_minimal_iff (H : ExecHyps GF)
     (pk : GoSlice) (pkBytes : List w8) (m tbl : Loc) (stagL stagB : GoSlice)
@@ -325,6 +325,7 @@ theorem newEngine_execute_any_minimal_iff (H : ExecHyps GF)
     (hamount : amount = (⟨spent, (sint.Z idx).toNat, tx⟩ : SpendContext).amount.toBitVec)
     (hpol : PolicyOffMinimal flags)
     (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
+    (hspo : hasFlagBit flags flagSigPushOnly = false)
     (hres : Setup.recordedProgram flags inp.scriptSig.code.val (toU8 pkBytes)
         (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) ≠ none →
       (hashCache ≠ null ∨ Setup.AllResolve lookup tx) ∧ (lookup inp.prevout).isSome)
@@ -344,15 +345,15 @@ theorem newEngine_execute_any_minimal_iff (H : ExecHyps GF)
               (e = interface.nil → _root_.BtcLean.Script.verifyScript (flagsOf flags)
                 ⟨spent, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val (toU8 pkBytes)
                 (tx.inputWitness (sint.Z idx).toNat) = .ok ()) ∧
-              (hasFlagBit flags flagMinimalData = false →
+              (PolicyOff flags →
                 _root_.BtcLean.Script.verifyScript (flagsOf flags)
                   ⟨spent, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val (toU8 pkBytes)
                   (tx.inputWitness (sint.Z idx).toNat) = .ok () → e = interface.nil)⌝ }} }} := by
   iintro %Φ Hpre HΦ
-  by_cases hb : hasFlagBit flags flagMinimalData = false
+  by_cases hb : PolicyOff flags
   · iapply (Exec.newEngine_execute_any H pk pkBytes m tbl stagL stagB tx idx flags sigCache
       hashCache amount ii lookup inp spent hspent hagree hpos hinp hsiglen hamount
-      (hpol.toPolicyOff hb) hwb hres hkinds) $$ [$Hpre]
+      hb hwb hres hkinds) $$ [$Hpre]
     inext
     iintro %vm %err Hpost
     iapply HΦ
@@ -375,7 +376,11 @@ theorem newEngine_execute_any_minimal_iff (H : ExecHyps GF)
     iintro %vm %err Hpost
     iapply HΦ
     icases Hpost with (%Herr | ⟨%Hnil, Hwp⟩)
-    · ileft; ipureintro; exact Herr
+    · ileft; ipureintro
+      refine ⟨Herr.1, ?_⟩
+      rcases Herr.2 with h | ⟨h, -⟩
+      · exact h
+      · rw [hspo] at h; cases h
     iright
     isplitl []
     · ipureintro; exact Hnil

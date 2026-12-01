@@ -353,7 +353,8 @@ means a non-nil error. A non-nil error on a rule success is allowed.
 
 | Module | Content |
 | --- | --- |
-| `FlagsMinimal.lean` | `PolicyOffMinimal`: every policy bit but MINIMALDATA clear; implied by `PolicyOff`. |
+| `FlagsMinimal.lean` | `PolicyOffMinimal`: every policy bit but MINIMALDATA, SIGPUSHONLY and DISCOURAGE_UPGRADABLE_NOPS clear; implied by `PolicyOff`. |
+| `NopMinimal.lean` | `OP_NOP` and the upgradable NOPs with DISCOURAGE_UPGRADABLE_NOPS free. |
 | `HandlerMinimal.lean` | `HandlerPostStrict`, `HandlerRefinesStrict`; `HandlerRefines.strict`, `HandlerRefinesStrict.or`, `.mono`, `.of_minimal`. |
 | `LiftMinimal.lean` | `readNumberMinimal`, `unaryStackMinimal`, `binaryStackMinimal`, `StackStricter`; `refines_of_stackHandler_minimal`. |
 | `NumericMinimal.lean` | `OP_1ADD`, `OP_ADD`. |
@@ -369,9 +370,13 @@ dispatch, `executeOpcode` and table forms are in `Loop/`
 Checked claims:
 
 * `PolicyOff.toMinimal`, `PolicyOffMinimal.toPolicyOff`,
-  `PolicyOffMinimal.discourageUpgradableNops`, `PolicyOffMinimal.minimalIf`,
-  `PolicyOffMinimal.constScriptCode`: `PolicyOffMinimal` follows from
-  `PolicyOff`, and with the MINIMALDATA bit clear it implies `PolicyOff`.
+  `PolicyOffMinimal.minimalIf`, `PolicyOffMinimal.constScriptCode`:
+  `PolicyOffMinimal` follows from `PolicyOff`, and with the MINIMALDATA,
+  SIGPUSHONLY and DISCOURAGE_UPGRADABLE_NOPS bits clear it implies
+  `PolicyOff`.
+* `refines_opcodeNop_strict` (`NopMinimal.lean`): `opcodeNop` is accept-only
+  for `OP_NOP` and the upgradable NOPs for every flag word (with
+  DISCOURAGE_UPGRADABLE_NOPS set it returns an error on an upgradable NOP).
 * `handlerPost_strict`, `HandlerRefines.strict`, `HandlerRefinesStrict.or`,
   `HandlerRefinesStrict.mono`, `HandlerRefinesStrict.of_minimal`: every
   `HandlerRefines` theorem is a `HandlerRefinesStrict` theorem; covers
@@ -401,9 +406,9 @@ Checked claims:
 * The `…_strict` counterparts (`refines_opcodeAdd_strict`,
   `refines_opcodeNegate_strict`, `refines_opcodeWithin_strict`,
   `refines_opcodePick_strict`, `refines_opcodeCheckLockTimeVerify_strict` and
-  the rest of the same families): accept-only with no minimal-data cover; the
-  lock-time ones keep the cover that the discourage-NOPs bit is clear when
-  that flag is off.
+  the rest of the same families): accept-only with no minimal-data cover;
+  the lock-time ones with no cover at all (with their flag off and the
+  discourage-NOPs bit set they return an error).
 
 Not proved here: the exact statement of any of these handlers with the flag
 set. The accept-only form does not exclude a handler returning an error where

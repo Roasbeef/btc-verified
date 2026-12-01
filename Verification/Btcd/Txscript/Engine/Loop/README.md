@@ -200,11 +200,12 @@ Checked claims:
   `refines_dispatchOpcode_tableMinimal`: from `HandlerTable` and
   `HandlerTableMinimal`, `dispatchOpcode` is accept-only at every byte under
   `DispatchCoverMinimal`, the cover of `DispatchCover` without the
-  minimal-data parts: no cover for the numeric handlers and
-  `OP_PICK`/`OP_ROLL`, the discourage-NOPs part only for the lock-time
-  handlers, and `PolicyOffMinimal` in place of `PolicyOff` for the
-  `OP_CHECKSIG(VERIFY)`, multisig and `OP_CHECKSIGADD` handlers. No part of
-  `DispatchCoverMinimal` asks for the MINIMALDATA bit to be clear.
+  minimal-data and discourage-NOPs parts: no cover for the numeric handlers,
+  `OP_PICK`/`OP_ROLL`, the NOPs and the lock-time handlers (`nop` is
+  `refines_opcodeNop_strict`), and `PolicyOffMinimal` in place of
+  `PolicyOff` for the `OP_CHECKSIG(VERIFY)`, multisig and `OP_CHECKSIGADD`
+  handlers. No part of `DispatchCoverMinimal` asks for the MINIMALDATA or
+  the DISCOURAGE_UPGRADABLE_NOPS bit to be clear.
 * `handlerTableMinimal_of_proved`: `HandlerTableMinimal` follows from the
   `…_strict` and `…_minimal` handler theorems and their hypotheses.
 * `refines_executeOpcode_minimal`: with only CONST_SCRIPTCODE off,
@@ -520,9 +521,9 @@ policy bit.
 | --- | --- | --- | --- |
 | MINIMALDATA | `executeOpcode` (pushes), `MakeScriptNum(…, true, …)` (stack numbers, lock times, multisig counts, `OP_CHECKSIGADD`) | Accept-only, every spend: `Exec.Minimal.newEngine_execute_any`, `…_minimal_iff` | The converse needs a Lean model of the bit. |
 | CLEANSTACK | `CheckErrorCondition(true)`; `NewEngine` rejects it without P2SH and WITNESS | `NewEngine` rejection proved (`Setup.wpNewEngine_cleanStack_invalid`); otherwise assumed clear | `checkErrorB` and the end-of-script lemmas with the bit (an extra one-item check), accept-only. |
-| SIGPUSHONLY | `NewEngine` (`ErrNotPushOnly` for a scriptSig that is not push-only) | Assumed clear | An accept-only `wpNewEngine` error branch (an error with no rule failure). |
+| SIGPUSHONLY | `NewEngine` (`ErrNotPushOnly` for a scriptSig that is not push-only) | Accept-only, every spend: `Setup.wpNewEngine_policy` (an error means the rule fails or `SigPushOnlyRejects`), `Exec.Minimal.newEngine_execute_any` (free in `PolicyOffMinimal`) | — (only `NewEngine` reads it). |
 | CONST_SCRIPTCODE | `executeOpcode` (`OP_CODESEPARATOR` outside segwit), `OP_CHECKSIG`/`OP_CHECKMULTISIG` (signature found in the script code; `OP_CHECKSIG` tests it before any other signature check, empty signatures included, since fork commit `9c971df`) | Assumed clear (`ExecCover`, and the `hcs` hypotheses of the `…_strict` step theorems) | An accept-only `executeOpcode` branch and the two handlers' extra error; the loop's policy field. |
-| DISCOURAGE_UPGRADABLE_NOPS | `OP_NOP1`, `OP_NOP4`…`OP_NOP10`; `OP_CHECKLOCKTIMEVERIFY`/`OP_CHECKSEQUENCEVERIFY` with their flags off | Assumed clear (`NopCover`, the lock-time covers) | Accept-only NOP handlers (one handler file); the loop's policy field. |
+| DISCOURAGE_UPGRADABLE_NOPS | `OP_NOP1`, `OP_NOP4`…`OP_NOP10`; `OP_CHECKLOCKTIMEVERIFY`/`OP_CHECKSEQUENCEVERIFY` with their flags off | Accept-only, every spend: `refines_opcodeNop_strict`, the lock-time `…_strict` theorems with no cover, `HandlerTableMinimal.nop`; free in `PolicyOffMinimal` (`Exec.Minimal.newEngine_execute_any`) | — |
 | STRICTENC, LOW_S, WITNESS_PUBKEYTYPE | `checkHashTypeEncoding`, `checkSignatureEncoding`, `checkPubKeyEncoding` (`Sig/Encoding.lean` transcribes them) | Assumed clear (`PolicyOffMinimal`) | Accept-only versions of `checkSig_agrees` and the multisig model theorem, then the handler, table and loop. |
 | NULLFAIL | `OP_CHECKSIG(VERIFY)`, `OP_CHECKMULTISIG(VERIFY)` on a failed check with a non-empty signature | Assumed clear | As for STRICTENC: the two model theorems, accept-only. |
 | DISCOURAGE_UPGRADEABLE_PUBKEYTYPE | tapscript key check with an unknown key type (`checkTapscriptPubKeyEncoding`, `sigvalidate.go`; applied to empty signatures too) | Assumed clear | The tapscript `OP_CHECKSIG`/`OP_CHECKSIGADD` models, accept-only. |
@@ -530,8 +531,26 @@ policy bit.
 | DISCOURAGE_UPGRADEABLE_WITNESS_PROGRAM, DISCOURAGE_UPGRADEABLE_TAPROOT_VERSION, DISCOURAGE_OP_SUCCESS | `verifyWitnessProgram` (unknown program versions, leaf versions, `OP_SUCCESS` in a base-version leaf) | Assumed clear (`wpWitnessCall`) | An accept-only `verifyWitnessProgram` outcome (an error with no rule failure) and its join. |
 | WITNESS without P2SH | `NewEngine` (`ErrInvalidFlags`) | `NewEngine` returns an error for this flag word (`Setup.wpNewEngine_witness_noP2sh_invalid`, under `PolicyOffMinimal`); the top-level theorems assume it absent (`hwb`) | — |
 
-Every bit but MINIMALDATA enters the loop through `StageRel.policy`, so
-lifting any of them to the top level also needs the loop's policy predicate
-generalised (or another `Exec.*` copy); the cheapest next steps are the
-`NewEngine`-only bit SIGPUSHONLY and the one-handler bits
-(DISCOURAGE_UPGRADABLE_NOPS, MINIMALIF).
+The `Exec.Minimal` loop's policy predicate is `PolicyOffMinimal`, the bits
+the opcode handlers, the witness call and the end-of-script checks read:
+every policy bit but MINIMALDATA, SIGPUSHONLY and DISCOURAGE_UPGRADABLE_NOPS.
+A bit is freed by dropping
+it from `policyFlagsMinimal` (`../FlagsMinimal.lean`) once every theorem that
+read it clear is restated accept-only; the build then names each place that
+still needs it. SIGPUSHONLY is read only by `NewEngine`, whose triple
+(`Setup.wpNewEngine_policy`) now allows the policy rejection, so the
+top-level `Exec.Minimal` theorems hold with it free; the exact theorems and
+`newEngine_execute_any_minimal_iff` assume it clear. DISCOURAGE_UPGRADABLE_NOPS
+is read by the NOP handler and by the lock-time handlers with their flag
+off; each returns an error with the bit set where the rule's NOP succeeds
+(`refines_opcodeNop_strict`, `refines_opcodeCheckLockTimeVerify_strict`,
+`refines_opcodeCheckSequenceVerify_strict`), so `HandlerTableMinimal` states
+them with no cover and `DispatchCoverMinimal` asks nothing of the bit.
+
+Each remaining bit was checked against the fork's source to only add
+failures: every read of it returns a script error (or, for CLEANSTACK, a
+`CheckErrorCondition` error) on a path that otherwise continues as with the
+bit clear, and none turns a failure into a success. The cheapest next steps
+are CLEANSTACK (`NewEngine` and the final `CheckErrorCondition`: the loop's
+`cleanOff` and the end-of-script lemmas, which state `checkErrorB` equal to
+the verdict, become one-directional) and the one-handler bit MINIMALIF.

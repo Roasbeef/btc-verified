@@ -600,7 +600,7 @@ theorem newEngine_execute_any (H : ExecHyps GF)
     Setup.isWitnessProgramScriptContract_holds Setup.extractWitnessProgramInfoContract_holds
     hEqual H.crypto H.sighash pk pkBytes m tbl tx idx
     flags sigCache hashCache amount ii lookup H.deps.le inp spent hspent hagree hpos hinp
-    hsiglen hamount hpol.toMinimal hwb) $$ [$Htx $Hpk $Htbl $Hf $Hhc $Hle]
+    hsiglen hamount hpol.toMinimal hwb (hpol _ (by decide))) $$ [$Htx $Hpk $Htbl $Hf $Hhc $Hle]
   inext
   iintro %vm %err Hpost
   iapply HΦ

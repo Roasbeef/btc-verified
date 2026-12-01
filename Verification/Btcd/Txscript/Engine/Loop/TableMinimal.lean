@@ -17,9 +17,8 @@ import Txscript.Engine.Sig.Go.TapscriptRefinesMinimal
   which clears the MINIMALDATA bit). `HandlerTableMinimal` has one field for
   each of these, in the accept-only shape (`HandlerRefinesStrict`,
   `Sig.SigHandlerRefinesStrict`) with that part of the cover removed: no
-  cover for the numeric handlers and `OP_PICK`/`OP_ROLL`, the
-  discourage-NOPs part only for the lock-time handlers
-  (`CltvCoverMinimal`, `CsvCoverMinimal`), and `PolicyOffMinimal` in place of
+  cover for the numeric handlers, `OP_PICK`/`OP_ROLL` and the lock-time
+  handlers, and `PolicyOffMinimal` in place of
   `PolicyOff` for the multisig and `OP_CHECKSIGADD` handlers
   (`Sig.LegacySigCoverMinimal`, `Sig.WitnessV0SigCoverMinimal`,
   `Sig.CheckSigAddCoverMinimal`). The `OP_CHECKSIG(VERIFY)` handlers do not
@@ -35,8 +34,14 @@ import Txscript.Engine.Sig.Go.TapscriptRefinesMinimal
   signature) where an entry or the cache they read is missing, a non-nil
   error where the rule may accept.
 
+  The DISCOURAGE_UPGRADABLE_NOPS bit is free as well: the NOP handler
+  (`nop`, `refines_opcodeNop_strict`) and the lock-time handlers with their
+  flag off return an error with the bit set where the rule's NOP succeeds,
+  so their fields are accept-only with no cover.
+
   `DispatchCoverMinimal n` is `DispatchCover n` with those covers; no part of
-  it asks for the MINIMALDATA bit to be clear. From the two tables every byte
+  it asks for the MINIMALDATA or the DISCOURAGE_UPGRADABLE_NOPS bit to be
+  clear. From the two tables every byte
   is accept-only under it: the changed fields directly, the others through
   `ByteRefines.strict`.
 
@@ -69,24 +74,17 @@ variable [wire.v2.MsgTx.TypeAssumptions]
 
 variable (I : TokenizerRep GF) (X : ExtrasRep GF) (S : SigRep X)
 
-/-- The cover of `OP_CHECKLOCKTIMEVERIFY` with MINIMALDATA free: with its
-flag off the discourage-NOPs bit is clear. -/
-def CltvCoverMinimal (F : EngineFrame I.State X.State) (_ctx : Context) : Prop :=
-  hasFlagBit F.mode.flags flagCheckLockTimeVerify = false →
-    hasFlagBit F.mode.flags flagDiscourageUpgradableNops = false
-
-/-- The cover of `OP_CHECKSEQUENCEVERIFY` with MINIMALDATA free: with its
-flag off the discourage-NOPs bit is clear. -/
-def CsvCoverMinimal (F : EngineFrame I.State X.State) (_ctx : Context) : Prop :=
-  hasFlagBit F.mode.flags flagCheckSequenceVerify = false →
-    hasFlagBit F.mode.flags flagDiscourageUpgradableNops = false
-
 /-- **The minimal-data-free table**: for each handler whose `HandlerTable`
 field carries a minimal-data cover (the numeric handlers, `OP_PICK`,
 `OP_ROLL`, the lock-time handlers, the legacy and witness v0 multisig
 handlers and `OP_CHECKSIGADD` in tapscript), an accept-only statement with
 that cover removed. -/
 structure HandlerTableMinimal : Prop where
+  /-- `OP_NOP` and the upgradable NOPs, with DISCOURAGE_UPGRADABLE_NOPS
+  free. -/
+  nop : HandlerRefinesStrict I X (fun _ _ => True) txscript.v2.opcodeNop
+    (fun v => Opcode.ofByte (UInt8.ofBitVec v) = .nop ∨
+      Opcode.ofByte (UInt8.ofBitVec v) = .upgradableNop)
   /-- `OP_PICK`. -/
   pick : HandlerRefinesStrict I X (fun _ _ => True) txscript.v2.opcodePick
     (· = W8 121)
@@ -189,10 +187,10 @@ structure HandlerTableMinimal : Prop where
     txscript.v2.opcodeCheckSigAdd (· = W8 0xba)
   /-- `OP_CHECKLOCKTIMEVERIFY`. -/
   checkLockTimeVerify : HandlerRefinesStrict I X
-      (CltvCoverMinimal I X) txscript.v2.opcodeCheckLockTimeVerify
+      (fun _ _ => True) txscript.v2.opcodeCheckLockTimeVerify
     (· = W8 177)
   /-- `OP_CHECKSEQUENCEVERIFY`. -/
-  checkSequenceVerify : HandlerRefinesStrict I X (CsvCoverMinimal I X)
+  checkSequenceVerify : HandlerRefinesStrict I X (fun _ _ => True)
     txscript.v2.opcodeCheckSequenceVerify (· = W8 178)
 
 /-- The precondition the two tables give for the byte `n`: `DispatchCover`
@@ -207,7 +205,7 @@ def DispatchCoverMinimal (n : Nat) : StepPre I X :=
   else if 81 ≤ n ∧ n ≤ 96 then fun _ _ _ _ => True
   else if n = 97 ∨ n = 176 ∨ n = 179 ∨ n = 180 ∨ n = 181 ∨ n = 182 ∨ n = 183 ∨ n = 184 ∨
     n = 185 then
-    fun F ctx _ _ => NopCover I X F ctx
+    fun _ _ _ _ => True
   else if n = 99 then fun F _ _ _ => IfModeAgrees F.mode
   else if n = 100 then fun F _ _ _ => IfModeAgrees F.mode
   else if n = 103 then fun _ _ _ _ => True
@@ -285,8 +283,8 @@ def DispatchCoverMinimal (n : Nat) : StepPre I X :=
       ((Sig.LegacySigCoverMinimal I S F ctx ∧ Sig.MultiSigPre I S F ctx s) ∨
         (Sig.WitnessV0SigCoverMinimal I S F ctx ∧ Sig.MultiSigWitnessV0Pre I S F ctx s)) ∨
       F.mode.taprootCtx ≠ null
-  else if n = 177 then fun F ctx _ _ => CltvCoverMinimal I X F ctx
-  else if n = 178 then fun F ctx _ _ => CsvCoverMinimal I X F ctx
+  else if n = 177 then fun _ _ _ _ => True
+  else if n = 178 then fun _ _ _ _ => True
   else if n = 186 then
     fun F ctx s _ =>
       (Sig.CheckSigAddCoverMinimal I S F ctx ∧ Sig.TapBudgetFits I F ctx s) ∨
@@ -335,8 +333,7 @@ theorem HandlerTableMinimal.byteRefinesStrict (T : HandlerTable I X S)
   by_cases h : n = 97 ∨ n = 176 ∨ n = 179 ∨ n = 180 ∨ n = 181 ∨ n = 182 ∨ n = 183 ∨
       n = 184 ∨ n = 185
   · rw [ite_eq_left h, ite_eq_left h]
-    refine ByteRefines.strict ?_
-    exact byteRefines_of_handlerRefines T.nop (by rw [hv]; exact ofByte_nop n hlt h)
+    exact byteRefinesStrict_of_handlerRefinesStrict M.nop (by rw [hv]; exact ofByte_nop n hlt h)
   rw [ite_eq_right h, ite_eq_right h]
   by_cases h : n = 99
   · rw [ite_eq_left h, ite_eq_left h]

@@ -32,6 +32,7 @@ run_cmd do
       ``Perennial.TxscriptEngine.Setup.recordedProgram_rule,
       ``Perennial.TxscriptEngine.Setup.scriptCheck_eq_false_of_error,
       ``Perennial.TxscriptEngine.Setup.ownWitnessFields_open,
+      ``Perennial.TxscriptEngine.Setup.wpNewEngine_policy,
       ``Perennial.TxscriptEngine.Setup.wpNewEngine,
       ``Perennial.TxscriptEngine.Setup.wpNewEngine_cleanStack_invalid,
       ``Perennial.TxscriptEngine.Setup.wpNewEngine_witness_noP2sh_invalid] do

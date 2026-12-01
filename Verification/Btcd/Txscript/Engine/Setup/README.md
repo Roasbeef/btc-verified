@@ -172,14 +172,15 @@ can replace each Go check by the rule's definition.
 | --- | --- |
 | `NewEngineFullRule.lean` | `firstScript`, `newEngineContext`, `recordedProgram`, `FetcherAgrees`, `expectedEntries`; the rule-side lemmas. |
 | `NewEngineFullFrame.lean` | `WitnessModeRel`, `NewEngineFrame`: the Go values of the returned engine. |
-| `NewEngineFull.lean` | `ownWitnessFields_open`, **`wpNewEngine`**. |
+| `NewEngineFull.lean` | `ownWitnessFields_open`, `SigPushOnlyRejects`, **`wpNewEngine_policy`**, `wpNewEngine`. |
 | `NewEngineFullAudit.lean` | Axiom audit (`lake build Txscript.Engine.Setup.NewEngineFullAudit`). |
 
 Checked claims:
 
-* `wpNewEngine`: for an index naming input `inp` of a represented transaction,
-  `NewEngine` either returns a non-`nil` error, and the Lean rule
-  `verifyScript` fails the spend; or returns `nil` and an engine with
+* `wpNewEngine_policy`: for an index naming input `inp` of a represented
+  transaction, `NewEngine` either returns a non-`nil` error, and the Lean
+  rule `verifyScript` fails the spend or the SIGPUSHONLY bit rejects a
+  scriptSig that is not push-only (`SigPushOnlyRejects`); or returns `nil` and an engine with
   `ownEngine (tokenizerRep GF) (extrasRep GF sc)` in the rule's initial state
   for the first script (`newEngineContext`, `ExecState.initial [] 0`), with
   `NewEngineFrame`: mode fields, a fresh tokenizer, the witness fields of
@@ -191,10 +192,11 @@ Checked claims:
   `FetcherSpec` and agreeing with the spent outputs (`FetcherAgrees`), one
   spent output per input, a passed cache built for the spend, `inputAmount`
   the spent amount, a scriptSig shorter than `2 ^ 31` bytes,
-  `PolicyOffMinimal` (every policy bit but MINIMALDATA clear; with
-  MINIMALDATA set, both stacks' minimal-data flags are set, and
+  `PolicyOffMinimal` (every policy bit but MINIMALDATA, SIGPUSHONLY and
+  DISCOURAGE_UPGRADABLE_NOPS clear; with MINIMALDATA set, both stacks' minimal-data flags are set, and
   `NewEngineFrame` records them as the bit), and the witness bit only with
-  the P2SH bit.
+  the P2SH bit. `wpNewEngine` is its corollary with SIGPUSHONLY clear: an
+  error means the rule fails the spend.
 * `recordedProgram_rule`, `recordedProgram_eq_rule`, `verifyScript_native`: the
   program the engine records is the one the rule verifies (native: the
   scriptPubKey's, with an empty scriptSig; nested: the stack top the
@@ -294,8 +296,8 @@ Checked claims:
   non-`nil` error. The proof follows `wpNewEngine` to the check (the
   input-index and empty-scripts checks, which also return errors).
 * `wpNewEngine_witness_noP2sh_invalid`: under the caller facts of
-  `wpNewEngine` and `PolicyOffMinimal`, with WITNESS set and P2SH clear,
-  `NewEngine` returns a non-`nil` error. The proof follows `wpNewEngine`
+  `wpNewEngine`, `PolicyOffMinimal` and SIGPUSHONLY clear, with WITNESS set and
+  P2SH clear, `NewEngine` returns a non-`nil` error. The proof follows `wpNewEngine`
   through the script checks and the scripts' construction to the check.
 
 Why it matters: these flag words are outside the top-level theorems'
