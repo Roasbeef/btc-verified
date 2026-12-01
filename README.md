@@ -131,7 +131,8 @@ flowchart LR
 The fork changes btcd where the original source cannot be translated or
 reasoned about (function-valued opcode tables, maps built at start-up,
 logging, interface dispatch on the signature path). Each change is one commit
-on [`script-verify`](https://github.com/Roasbeef/btcd/tree/script-verify) and
+on [`script-verify`](https://github.com/Roasbeef/btcd/tree/script-verify),
+which is based on upstream btcd master at `2c467023` (November 23, 2026), and
 is recorded in [`decisions.md`](Verification/Btcd/decisions.md). The claim is
 about the fork, not about a btcd release.
 

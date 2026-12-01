@@ -108,7 +108,8 @@ execution and the final stack verdict remain open. [Boolean rule](../../../BtcLe
 ### The fork route
 
 The primary btcd claim is now over Go source, for the `script-verify` branch of
-`roasbeef/btcd`, based on v0.26.0 (`280d4d2`). A Goose spike on November 29, 2026 at Perennial pin `4b18a8f`
+`roasbeef/btcd`, first based on v0.26.0 (`280d4d2`) and since December 1,
+2026 on upstream btcd master at `2c467023` (November 23, 2026). A Goose spike on November 29, 2026 at Perennial pin `4b18a8f`
 translated all of `txscript/v2` v2.0.0 with zero errors: 347 function bodies and
 about 31.8K lines of output. It rejected `secp256k1/v4` (two overlapping struct
 copies `*f = *val` and one function-literal initialiser) and
@@ -119,9 +120,12 @@ no model for 13 of the 28 imported packages and no total-correctness logic.
 Ten refactors prepare the engine, and two specification alignments follow
 them. All twelve commits are pushed, ending at `ebe90b4`. Every step kept
 txscript's tests green, and Goose still translates the package with zero
-errors. The branch has moved on since: the snapshot the proofs use is the fork
-at `24e83b1`. The later commits named in the
-[findings register](../findings.md) are `c15308e` (`int` instead of `int32`
+errors. The branch has moved on since: it is now based on upstream btcd
+master at `2c467023` (November 23, 2026), and the snapshot the proofs use is
+the fork at `9c971df`. The commit hashes in this section, including the
+table, are those of the branch on v0.26.0, before the rebase; the rebased
+commits keep their messages and order, and `24e83b1` is now `9c971df`. The
+later commits named in the [findings register](../findings.md) are `c15308e` (`int` instead of `int32`
 slice bounds, which Goose translates), `fa77fb7` and `a94a61e` (BIP341's
 infinity check on the tweaked key, and the exported Taproot helpers following
 BIP341), `06a0fee` (signature parsing follows Bitcoin Core's lax DER parser,

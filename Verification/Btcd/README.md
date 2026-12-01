@@ -86,7 +86,8 @@ dependency package, `Base` (names, type descriptors, constants), one module of
 function bodies per Go file, and `Types` (structures and per-type
 assumptions); `TxscriptGoose.lean` is the umbrella. [Snapshot](TxscriptGoose.lean) · [Left out](TxscriptGoose/Dropped.txt)
 
-The snapshot is of the fork at `24e83b1`: about 27.0K lines, 251 txscript
+The snapshot is of the fork at `9c971df`, the branch based on upstream btcd
+master at `2c467023` (November 23, 2026): about 27.1K lines, 252 txscript
 function bodies and 20 modules, with 38 declarations dropped by the generator
 and listed in `Dropped.txt`. Besides the spend-path files, the generator
 translates the `standard.go`, `pkscript.go`, `consensus.go` and `taproot.go`
@@ -184,7 +185,7 @@ no build was run for this documentation change.
 ## The Go-source statement
 
 `newEngine_execute_any` ([`Engine/Loop/ExecWitnessTop.lean`](Txscript/Engine/Loop/ExecWitnessTop.lean))
-states, for the fork at `24e83b1`, that for a spend meeting the assumptions
+states, for the fork at `9c971df`, that for a spend meeting the assumptions
 below, `NewEngine` either returns a non-nil error and the Lean rule
 `verifyScript` fails the spend, or returns `nil` and an engine on which
 `vm.Execute()` returns `nil` exactly when `verifyScript` accepts it. The spend
@@ -194,7 +195,8 @@ path or script path, or a witness version without rules.
 coins matching the inputs one for one. Both are in
 `Engine/Loop/ExecWitnessAudit.lean`, which checks their axioms.
 
-Since fork commit `24e83b1` the engine checks the top stack element after the
+Since fork commit `9c971df` (`24e83b1` before the fork was rebased) the
+engine checks the top stack element after the
 script that leaves a witness program (the scriptPubKey of a native program,
 the redeem script of a nested one) before it verifies the program, with
 `CheckErrorCondition(false)`, in the order of BIP 141 and of the rule's

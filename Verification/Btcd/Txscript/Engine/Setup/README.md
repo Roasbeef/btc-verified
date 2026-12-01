@@ -4,7 +4,7 @@ The opcode-handler theorems of `Engine/` are stated over abstract
 interfaces: a tokenizer `TokenizerRep`, engine extras `ExtrasRep`, and the
 views `LockTimeRep`, `SigRep`, `HashCacheRep` and `TapSigRep` over them. This
 directory gives each one a concrete instance over the fork's real `Engine`
-struct (snapshot of fork commit `24e83b1`), proves the previous-output
+struct (snapshot of fork commit `9c971df`), proves the previous-output
 helpers `NewEngine` calls, the whole `NewEngine` triple (`wpNewEngine`) and
 `verifyWitnessProgram` (`wpVerifyWitnessProgram`). The first sections cover the
 representation and the first three `NewEngine` rejections; the later ones the
@@ -237,8 +237,9 @@ Checked claims:
   `witnessPost` of `goWitnessOutcome` says: on a run, the script appended to
   `vm.scripts`, the stack set, and for tapscript a taproot context with the
   annex, tapleaf hash, budget `50 + SerializeSize` and `codeSepPos`
-  `0xFFFFFFFF`; on the key path, an OP_SUCCESSx leaf or a leaf version
-  without rules, a context marked to succeed. The cases:
+  `0xFFFFFFFF`; on the key path, a leaf of the base version `0xc0` with an
+  OP_SUCCESSx, or a leaf version without rules (whose script is not scanned
+  for OP_SUCCESSx, fork commit `9c971df`), a context marked to succeed. The cases:
   `wpVerifyWitnessProgram_v0`, `_taproot`, `_other`.
 * `verifyWitnessProgram_of_outcome`, `witnessOutcome_rule`: every outcome is
   the rule's `verifyWitnessProgram`: a rejection fails it, a run is

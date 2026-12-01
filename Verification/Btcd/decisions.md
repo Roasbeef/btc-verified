@@ -107,7 +107,9 @@ framework makes the source level unnecessary.
 **Adopted November 29, 2026.** Successor to
 [D3](#d3--keep-the-pinned-btcd-release-unchanged), which kept the pinned
 release unchanged. btcd may now be modified on the `script-verify` branch of
-`roasbeef/btcd`, based on v0.26.0 (`280d4d2`). A spike on this date found that
+`roasbeef/btcd`, first based on v0.26.0 (`280d4d2`), now on upstream btcd
+master at `2c467023` (November 23, 2026; see the last update below). A spike
+on this date found that
 Goose translates all of `txscript/v2` v2.0.0 (347 function bodies) but rejects
 `secp256k1/v4` and `secp256k1/v4/ecdsa`, and that Perennial at the pinned
 revision has no model for 13 of the 28 imported packages. Ten refactors close
@@ -117,7 +119,7 @@ fixes ([D14](#d14--align-the-fork-with-the-bips-where-the-library-differs)):
 twelve commits ending at `ebe90b4`, and Goose still translates the package
 with zero errors. Update, November 30: the fork is now seventeen commits
 ending at `b2f0ec5`; the later five follow BIP341, Bitcoin Core's lax DER
-parser and Core's `FindAndDelete`, and change the Go slice bounds to `int`. Update, November 30: the snapshot is now of `47c2e87`, eighteen commits; the added commit makes the fork's `NewEngine` build the sighash cache when none is supplied. Update, November 30: the snapshot is now of `9c0c0db`, twenty commits; the added two build the canonical push and the P2PKH template of the spend path directly and recognise witness programs byte by byte, so the `standard.go` and `taproot.go` declarations the spend path calls are translated with their bodies. Update, November 30: the snapshot is now of `730d3af`, twenty-one commits; the added commit writes `LockTimeThreshold` as the integer `500000000`, tests the null outpoint's hash with `bytes.Equal` and converts `Depth()` to `int` in `getStack`, so the constant, the hash test and `getStack` are proved from the translation. D3 stays in the register as the record of the Update, December 1: the snapshot is now of `713a2a4`, twenty-two commits; the added commit makes the signature paths return the new script error `ErrMissingPrevOut` where they would read a previous output, or a sighash midstate built from the previous outputs, that the engine could not resolve, and leaves every returning execution unchanged.
+parser and Core's `FindAndDelete`, and change the Go slice bounds to `int`. Update, November 30: the snapshot is now of `47c2e87`, eighteen commits; the added commit makes the fork's `NewEngine` build the sighash cache when none is supplied. Update, November 30: the snapshot is now of `9c0c0db`, twenty commits; the added two build the canonical push and the P2PKH template of the spend path directly and recognise witness programs byte by byte, so the `standard.go` and `taproot.go` declarations the spend path calls are translated with their bodies. Update, November 30: the snapshot is now of `730d3af`, twenty-one commits; the added commit writes `LockTimeThreshold` as the integer `500000000`, tests the null outpoint's hash with `bytes.Equal` and converts `Depth()` to `int` in `getStack`, so the constant, the hash test and `getStack` are proved from the translation. D3 stays in the register as the record of the Update, December 1: the snapshot is now of `713a2a4`, twenty-two commits; the added commit makes the signature paths return the new script error `ErrMissingPrevOut` where they would read a previous output, or a sighash midstate built from the previous outputs, that the engine could not resolve, and leaves every returning execution unchanged. Update, December 1: the branch is rebased onto upstream btcd master at `2c467023` (November 23, 2026); its twenty-three commits keep their messages and order, the last being `9c971df` (`24e83b1` before the rebase), and the snapshot is now of `9c971df`. Earlier commit hashes in this register are those of the branch on v0.26.0.
 earlier choice. Consequence: results about the fork are not results about the
 release until the changes are upstreamed or the equivalence is proved. Revisit
 if a refactor cannot be kept behaviour-preserving. [Fork route](ScriptVM/README.md#the-fork-route)
@@ -242,7 +244,7 @@ Lean rule check, after the script that leaves a witness program, that the
 stack is non-empty and its top element true, and only then verify the
 program. The fork's `Step` now makes the same check with
 `CheckErrorCondition(false)`, the check it already makes after the
-scriptPubKey of a P2SH spend (fork commit `24e83b1`), in place of the
+scriptPubKey of a P2SH spend (fork commit `9c971df`; `24e83b1` before the fork was rebased), in place of the
 top-level theorem assuming the condition of the recorded program.
 Consequence: `newEngine_execute_any`, its `scriptCheck` corollary and the
 `Exec.Minimal` statements lose the hypotheses `hprog` and `hcommit`, and the
@@ -251,3 +253,23 @@ result about the fork is a result about the release, as in
 [D14](#d14--align-the-fork-with-the-bips-where-the-library-differs). Revisit
 if upstream adopts the same order.
 [Finding 30](findings.md#30--the-top-stack-element-is-checked-before-the-witness-program-per-bip-141)
+
+## D18 · Base the fork on upstream btcd master
+
+**Adopted December 1, 2026.** The `script-verify` branch is rebased from
+v0.26.0 onto upstream btcd master at `2c467023` (November 23, 2026); the
+twenty-three fork commits keep their messages and order, ending at `9c971df`.
+The snapshot is regenerated there. Upstream's changes on the spend path are
+in the signature opcodes and `verifyWitnessProgram`: `opcodeCheckSig` tests
+CONST_SCRIPTCODE first and passes a signature that does not parse to the
+NULLFAIL test, the tapscript key rules move into
+`checkTapscriptPubKeyEncoding` and apply to empty signatures too,
+`OP_CHECKMULTISIG` checks the key's encoding for an empty signature, the
+OP_SUCCESSx scan runs only in a leaf of the base version `0xc0`, and the
+script error `ErrInvalidSigHashSingleIndex` takes the code before
+`ErrMissingPrevOut` (now `82`). The Go-order models follow the new order, and
+the proofs show that with the policy bits clear each new check passes and
+each verdict is the one before; a leaf of another version succeeds without
+the scan, as in the rule's `verifyTaproot`. Consequence: the top-level
+statements keep their hypotheses; results are about the fork on that base,
+not about a btcd release. Revisit when the fork is rebased again.

@@ -64,7 +64,7 @@ Checked claims:
   shorter than `2 ^ 31` bytes).
 * `wpVerifySegwitV0`, `wpVerifyWitnessV0`: `Verify` of a witness v0 verifier
   is ECDSA over the BIP143 sighash of `witnessScriptCode` of the script code
-  at the engine's input amount, with match flag `false` (`segwitResult`),
+  at the engine's input amount (`segwitResult`),
   whether `vm.hashCache` is set (`ownHashCache`) or built by
   `newTxSigHashes`; assumes some input counts as version 0 and, with no cache,
   entries that build it (`BuildsCache`; `buildsCache_of_allPrevOuts` for fully
@@ -76,7 +76,7 @@ Checked claims:
 * `wpOpcodeCheckSigWitnessV0_any`: the same without the resolution of the
   previous outputs: with no hash cache and a previous output `newTxSigHashes`
   reads unresolved, the handler returns the script error `ErrMissingPrevOut`
-  (code `81`, fork commit `713a2a4`) and otherwise the Go-order model's
+  (code `82` at fork commit `9c971df`; added in `713a2a4`) and otherwise the Go-order model's
   outcome; `wpOpcodeCheckSigWitnessV0` is its corollary.
 * `refines_opcodeCheckSig_witnessV0`, `refines_opcodeCheckSigVerify_witnessV0`:
   `SigHandlerRefines` on `0xac` and `0xad` under `WitnessV0SigCover` (no

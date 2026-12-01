@@ -2,7 +2,7 @@
 
 The snapshot-independent half of the five signature handlers
 (`opcodeCheckSig`, `opcodeCheckSigVerify`, `opcodeCheckSigAdd`,
-`opcodeCheckMultiSig`, `opcodeCheckMultiSigVerify`, fork revision `b2f0ec5`).
+`opcodeCheckMultiSig`, `opcodeCheckMultiSigVerify`, fork revision `9c971df`).
 Each handler is a pure Lean function that follows the Go control flow
 statement by statement, over the Lean `ExecState`, with the cryptography and
 sighash calls as a record of pure functions (`SigOps`). A theorem then shows
@@ -46,6 +46,15 @@ Checked claims:
 
 Modelled away, as stated assumptions for the triples: the signature cache
 and the hash cache are transparent (`Ops.lean`).
+
+At fork commit `9c971df` (the fork on upstream btcd master `2c467023`),
+`opcodeCheckSig` tests CONST_SCRIPTCODE before any other check, passes a
+signature that does not parse to the NULLFAIL test with a false verdict, and
+checks a tapscript key with `checkTapscriptPubKeyEncoding`, for an empty
+signature too, as `opcodeCheckSigAdd` does; `opcodeCheckMultiSig` checks the
+key's encoding for an empty signature. The models follow that order. With the
+policy bits clear each of these checks passes, which the three agreement
+theorems use.
 
 Why it matters: these are the orders in which btcd and Core check signature
 encodings, remove signatures from the script code, count multisig keys and

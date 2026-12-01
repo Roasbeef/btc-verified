@@ -971,3 +971,44 @@ the `hprog` argument of `loopFacts_initial_any`; `okB_verifyWitnessProgram_v0`,
 `run_payToWitnessKeyHashScript_error`, `outcome_rejectStack_of_false` and
 `done_accept_top`. Finding 30 is resolved (decision D17). `lake build
 GoProof` passes (3,118 jobs).
+
+## 2026-12-01 — The fork on upstream btcd master, at `9c971df`
+
+**Fork base.** The `script-verify` branch is rebased onto upstream btcd
+master at `2c467023` (November 23, 2026). Its twenty-three commits keep their
+messages and order; the last, `24e83b1` before the rebase, is now `9c971df`
+(decision D18). `go build ./...` in `txscript` passes at the new tip; the
+txscript tests were not rerun for this entry.
+
+**Snapshot.** Regenerated at `9c971df`: about 27.1K lines, 252 txscript
+function bodies, 20 modules, 38 declarations dropped. Upstream's changes on
+the translated spend path: `opcodeCheckSig` tests CONST_SCRIPTCODE first
+(with no witness program, empty signatures included), builds the verdict as
+`err == nil && verifier.Verify().sigValid` so that a signature that does not
+parse reaches the NULLFAIL test, guards the witness v0 `ErrMissingPrevOut`
+test by `err == nil`, and checks tapscript keys with the new
+`Engine.checkTapscriptPubKeyEncoding`; `opcodeCheckSigAdd` uses the same key
+check; `opcodeCheckMultiSig` runs `checkPubKeyEncoding` on the key of an
+empty signature; `newBaseTapscriptSigVerifier` no longer tests the key type;
+`baseSigVerifier.Verify` ignores the removal's match, and `verifyResult` has
+only `sigValid`; `verifyWitnessProgram` scans for OP_SUCCESSx only in a leaf
+of version `0xc0`; `ErrInvalidSigHashSingleIndex` takes code `81`, so
+`ErrMissingPrevOut` is `82`. In `script.go`, `removeOpcodeCanonical` is
+renamed `removeMatchingDataPush` (no proof uses either).
+
+**Proved.** The Go-order models follow the new order (`checkSig` with
+`finishValid` and an optional verifier, `checkTapscriptPubKeyEncoding`,
+`newBaseTapscriptSigVerifier` without the key-type tests, the multisig key
+walk's key check, `VerifyResult` with one field); `checkSig_agrees`,
+`checkSigAdd_agrees`, `checkSigAdd_agrees_minimal`, `multiSigLoop_agrees` and
+the multisig theorems keep their statements, the new checks passing with the
+policy bits clear. `wpCheckTapscriptPubKeyEncoding` (any flag word) is new;
+`wpNewBaseTapscriptSigVerifier` drops its `SigEnv` argument. The legacy,
+witness v0 and tapscript `opcodeCheckSig` triples, the `OP_CHECKSIGADD`
+triples and the four multisig triples step through the new branches;
+`ErrMissingPrevOut` is stated with code `82`. `goWitnessOutcome` scans only a
+base-version leaf; `verifyWitnessProgram_of_outcome` and
+`wpVerifyWitnessProgram_taproot` are reproved: a leaf of another version
+succeeds without the scan, as in the rule's `verifyTaproot`, so the
+outcome is the rule's on every input. The top-level statements keep their
+hypotheses. `lake build GoProof` passes (3,118 jobs).
