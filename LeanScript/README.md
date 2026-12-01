@@ -581,6 +581,15 @@ Checked claims (registered in `Tests/AxiomAudit.lean`):
   (`Tests/ExtInterpreter/VectorsJoin.lean`: joins into a populated and the
   empty tree, and mutated sum, hash and direction) against
   `joinScriptD d 0 key` and checks the verdicts and logs.
+- **The rest of the reference taptree, generated** (`RefScripts.lean`).
+  layertree's reference option set compiles `EXIT_1`, `JOIN_0`, `JOINK_2`,
+  `UPDATE`, `EVICT_SUBTREE_1` and `EVICT_SUBTREE_2`. `joinKTokens`
+  (`CCV0JoinScript(d, 0, key, false, k)`: `k` joins in one spend, each
+  later one's old root checked against the previous new root by
+  `checkPrev`) and `updateTokens` (`CCV0UpdateScript(d, key, false)`: a
+  leaf rewrite signed by the operator and the leaf's owner, ending in
+  `finalSel`) are transcribed; the tests check their bytes against
+  layertree's at depths 2 and 4. Neither is proved yet.
 
 ### Hypotheses, by class
 

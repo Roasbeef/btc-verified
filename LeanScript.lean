@@ -74,6 +74,7 @@ import LeanScript.Machine.Layertree.JoinLeaf
 import LeanScript.Machine.Layertree.JoinCompiled
 import LeanScript.Machine.Layertree.LayerOp
 import LeanScript.Machine.Layertree.LayertreeD
+import LeanScript.Machine.Layertree.RefScripts
 import LeanScript.Examples.Vault
 import LeanScript.Examples.Multisig
 import LeanScript.Examples.Htlc
