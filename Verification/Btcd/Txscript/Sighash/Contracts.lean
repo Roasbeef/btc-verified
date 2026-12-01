@@ -314,8 +314,9 @@ def WriteVarBytesBufContract : Prop :=
 
 /-- `msg.SerializeNoWitness(w)`, that is `msg.BtcEncode(w, 0, BaseEncoding)`,
 writes the witness-free encoding of the transaction body `msg` represents and
-returns `nil`. Stated for the method itself: its translated body passes the
-opaque constant `wire.BaseEncoding`, which the WP tactics cannot step. -/
+returns `nil`. Stated for the method itself; `StdSerialize.lean` proves it
+from the translated bodies of `SerializeNoWitness`, `BtcEncode`,
+`btcEncode` and `writeTxInBuf` (`serializeNoWitnessContract_of`). -/
 def SerializeNoWitnessContract : Prop :=
   ∀ (ii : GoInterfaceOk) (S : List w8 → IProp GF) (bs : List w8)
     (m : Loc) (body : _root_.BtcLean.TxBody) (q : DFrac),

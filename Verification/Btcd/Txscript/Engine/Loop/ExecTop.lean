@@ -571,6 +571,8 @@ variable [FuncUnfold wire.v2.WriteTxOutBuf [] wire.v2.WriteTxOutBuf.impl]
 variable [FuncUnfold encoding.binary.Write [] encoding.binary.Write.impl]
 variable [FuncUnfold encoding.binary.intDataSize [] encoding.binary.intDataSize.impl]
 variable [FuncUnfold encoding.binary.encodeFast [] encoding.binary.encodeFast.impl]
+variable [FuncUnfold wire.v2.writeTxInBuf [] wire.v2.writeTxInBuf.impl]
+variable [wire.v2.MessageEncoding.TypeAssumptions]
 
 /-- **`NewEngine` then `Execute`, without a witness program.** Under the
 hypotheses `H` and the caller facts of `wpNewEngine`, for a spend whose engine

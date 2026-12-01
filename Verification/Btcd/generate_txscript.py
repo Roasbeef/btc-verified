@@ -92,7 +92,9 @@ SPEND_PATH_DECLS = {
 WIRE_DECLS = ["OutPoint", "TxIn", "TxOut", "TxWitness", "MsgTx", "MsgTx.SerializeNoWitness",
               "MsgTx.TxHash", "TxWitness.SerializeSize", "WriteOutPoint", "WriteTxOut",
               "WriteVarBytes", "VarIntSerializeSize", "WriteVarIntBuf", "WriteVarBytesBuf",
-              "writeOutPointBuf", "WriteTxOutBuf", "littleEndian"]
+              "writeOutPointBuf", "WriteTxOutBuf", "littleEndian", "BaseEncoding",
+              "WitnessEncoding", "TxFlagMarker", "WitnessFlag", "MsgTx.BtcEncode",
+              "MsgTx.btcEncode", "writeTxInBuf", "MessageEncoding"]
 CHAINHASH_DECLS = ["Hash", "DoubleHashH", "DoubleHashRaw", "HashB", "HashH", "TaggedHash",
                    "TagTapBranch", "TagTapLeaf", "TagTapSighash"]
 # The non-test Go files of the cryptographic boundary package.

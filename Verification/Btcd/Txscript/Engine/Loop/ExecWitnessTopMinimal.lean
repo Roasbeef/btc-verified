@@ -358,6 +358,8 @@ variable [FuncUnfold wire.v2.WriteTxOutBuf [] wire.v2.WriteTxOutBuf.impl]
 variable [FuncUnfold encoding.binary.Write [] encoding.binary.Write.impl]
 variable [FuncUnfold encoding.binary.intDataSize [] encoding.binary.intDataSize.impl]
 variable [FuncUnfold encoding.binary.encodeFast [] encoding.binary.encodeFast.impl]
+variable [FuncUnfold wire.v2.writeTxInBuf [] wire.v2.writeTxInBuf.impl]
+variable [wire.v2.MessageEncoding.TypeAssumptions]
 
 /-- **`NewEngine` then `Execute`, for every spend, MINIMALDATA free** (module
 header). Under the hypotheses `H`, the caller facts of `wpNewEngine`, every

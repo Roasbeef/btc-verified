@@ -350,8 +350,6 @@ opaque InvType.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque InvVect.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
-opaque MessageEncoding.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 opaque Message.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque messageHeader.underlying [GooseExts] [GoGlobalContext] : go.GoType
@@ -551,9 +549,11 @@ opaque CmdSendAddrV2 [GooseExts] [GoGlobalContext] : val
 
 opaque CmdWTxIdRelay [GooseExts] [GoGlobalContext] : val
 
-opaque BaseEncoding [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def BaseEncoding [GooseExts] [GoGlobalContext] : val :=
+  #(W32 1)
 
-opaque WitnessEncoding [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def WitnessEncoding [GooseExts] [GoGlobalContext] : val :=
+  #(W32 2)
 
 opaque MaxAddrPerMsg [GooseExts] [GoGlobalContext] : val
 
@@ -653,9 +653,11 @@ opaque maxWitnessItemsPerInput [GooseExts] [GoGlobalContext] : val
 
 opaque maxWitnessItemSize [GooseExts] [GoGlobalContext] : val
 
-opaque TxFlagMarker [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def TxFlagMarker [GooseExts] [GoGlobalContext] : val :=
+  #(0 : Int)
 
-opaque WitnessFlag [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def WitnessFlag [GooseExts] [GoGlobalContext] : val :=
+  #(W8 1)
 
 opaque scriptSlabSize [GooseExts] [GoGlobalContext] : val
 
@@ -1541,6 +1543,299 @@ noncomputable def MsgTx.TxHash.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty))) (Var "$res0"))))))
 
+/-- BtcEncode encodes the receiver to w using the bitcoin protocol encoding.
+    This is part of the Message interface implementation.
+    See Serialize for encoding transactions to be stored to disk, such as in a
+    database, as opposed to encoding transactions for the wire.
+
+    go: msgtx.go:729:19 -/
+noncomputable def MsgTx.BtcEncode.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "msg"
+  (Lam "w"
+  (Lam "pver"
+  (Lam "enc"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val wrapDefer)
+  (Lam "$defer"
+  (Let "msg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType MsgTx.ty)))) (Var "msg"))
+  (Let "enc" (App (Val (GoInstruction (GoAlloc MessageEncoding.ty))) (Var "enc"))
+  (Let "pver" (App (Val (GoInstruction (GoAlloc go.uint32))) (Var "pver"))
+  (Let "w" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.Writer.ty))) (Var "w"))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType binaryFreeList.ty) go!"Borrow"))) (App (Val (GoInstruction (GlobalVarAddr binarySerializer))) (Val #()))) (Val #()))
+  (Let "buf" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "w"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint32))) (Var "pver"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad MessageEncoding.ty))) (Var "enc"))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "buf"))
+  (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType MsgTx.ty) go!"btcEncode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MsgTx.ty)))) (Var "msg"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "buf"))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType binaryFreeList.ty) go!"Return"))) (App (Val (GoInstruction (GlobalVarAddr binarySerializer))) (Val #())))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Var "$a0"))
+  (App (Var "$oldf") (Val #())))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "buf") (Var "$r0")))))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))))
+
+/-- go: msgtx.go:737:19 -/
+noncomputable def MsgTx.btcEncode.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "msg"
+  (Lam "w"
+  (Lam "pver"
+  (Lam "enc"
+  (Lam "buf"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "msg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType MsgTx.ty)))) (Var "msg"))
+  (Let "buf" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "buf"))
+  (Let "enc" (App (Val (GoInstruction (GoAlloc MessageEncoding.ty))) (Var "enc"))
+  (Let "pver" (App (Val (GoInstruction (GoAlloc go.uint32))) (Var "pver"))
+  (Let "w" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.Writer.ty))) (Var "w"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (If (App (Val (GoInstruction (GoOp GoEquals MessageEncoding.ty))) (Pair (App (Val (GoInstruction (GoLoad MessageEncoding.ty))) (Var "enc")) (Val WitnessEncoding))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType MsgTx.ty) go!"HasWitness"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MsgTx.ty)))) (Var "msg"))) (Val #())) (Val #false))
+  (Let "doWitness" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType TxIn.ty))))) (App (Val (GoInstruction (StructFieldRef MsgTx.ty go!"TxIn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MsgTx.ty)))) (Var "msg"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType TxIn.ty))]))) (Val #())) (Var "$a0"))))
+  (Let "count" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "w"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint32))) (Var "pver"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "count"))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "buf"))
+  (App (App (App (App (App (Val (GoInstruction (FuncResolve WriteVarIntBuf []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType TxOut.ty))))) (App (Val (GoInstruction (StructFieldRef MsgTx.ty go!"TxOut"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MsgTx.ty)))) (Var "msg"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType TxOut.ty))]))) (Val #())) (Var "$a0"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "w"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint32))) (Var "pver"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "count"))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "buf"))
+  (App (App (App (App (App (Val (GoInstruction (FuncResolve WriteVarIntBuf []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "buf"))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 4)))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.io.Writer.ty go!"Write"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "w"))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "buf"))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 4)))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint32))) (App (Val (GoInstruction (StructFieldRef MsgTx.ty go!"LockTime"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MsgTx.ty)))) (Var "msg"))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.littleEndian.ty) go!"PutUint32"))) (App (Val (GoInstruction (GlobalVarAddr littleEndian))) (Val #()))) (Var "$a0")) (Var "$a1"))))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "doWitness"))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType TxIn.ty))))) (App (Val (GoInstruction (StructFieldRef MsgTx.ty go!"TxIn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MsgTx.ty)))) (Var "msg"))))
+  (Let "ti" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType TxIn.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType TxIn.ty)))) (Val #())))
+  (App (App (Val (slice.forRange (go.GoType.PointerType TxIn.ty))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "w"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint32))) (Var "pver"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef MsgTx.ty go!"Version"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MsgTx.ty)))) (Var "msg"))))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad TxWitness.ty))) (App (Val (GoInstruction (StructFieldRef TxIn.ty go!"Witness"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TxIn.ty)))) (Var "ti"))))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "buf"))
+  (App (App (App (App (App (App (Val (GoInstruction (FuncResolve writeTxWitnessBuf []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType TxIn.ty)))) (Pair (Var "ti") (Var "$value"))))))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType TxOut.ty))))) (App (Val (GoInstruction (StructFieldRef MsgTx.ty go!"TxOut"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MsgTx.ty)))) (Var "msg"))))
+  (Let "to" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType TxOut.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType TxOut.ty)))) (Val #())))
+  (App (App (Val (slice.forRange (go.GoType.PointerType TxOut.ty))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "w"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint32))) (Var "pver"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef MsgTx.ty go!"Version"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MsgTx.ty)))) (Var "msg"))))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TxOut.ty)))) (Var "to"))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "buf"))
+  (App (App (App (App (App (App (Val (GoInstruction (FuncResolve WriteTxOutBuf []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType TxOut.ty)))) (Pair (Var "to") (Var "$value")))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "count") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType TxIn.ty))))) (App (Val (GoInstruction (StructFieldRef MsgTx.ty go!"TxIn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MsgTx.ty)))) (Var "msg"))))
+  (Let "ti" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType TxIn.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType TxIn.ty)))) (Val #())))
+  (App (App (Val (slice.forRange (go.GoType.PointerType TxIn.ty))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "w"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint32))) (Var "pver"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef MsgTx.ty go!"Version"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MsgTx.ty)))) (Var "msg"))))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TxIn.ty)))) (Var "ti"))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "buf"))
+  (App (App (App (App (App (App (Val (GoInstruction (FuncResolve writeTxInBuf []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType TxIn.ty)))) (Pair (Var "ti") (Var "$value")))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "count") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "doWitness"))
+  (Let "__p" (Let "$a0" (Let "$v0" (App (Val (GoInstruction (Convert go.untypedInt go.byte))) (Val TxFlagMarker))
+  (Let "$v1" (Val WitnessFlag)
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$v0"))), (KeyedElement none (ElementExpression TxFlag.ty (Var "$v1")))]))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.io.Writer.ty go!"Write"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "w"))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "doWitness") (Var "$r0")))))))))
+  (Let "__p" (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "buf"))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 4)))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.io.Writer.ty go!"Write"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "w"))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0"))))))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "buf"))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 4)))))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.int32 go.uint32))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef MsgTx.ty go!"Version"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MsgTx.ty)))) (Var "msg")))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.littleEndian.ty) go!"PutUint32"))) (App (Val (GoInstruction (GlobalVarAddr littleEndian))) (Val #()))) (Var "$a0")) (Var "$a1"))))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))))
+
 /-- SerializeNoWitness encodes the transaction to w in an identical manner to
     Serialize, however even if the source transaction has inputs with witness
     data, the old serialization format will still be used.
@@ -1683,6 +1978,90 @@ noncomputable def writeOutPointBuf.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
   (App (Val doExecute)
   (Var "$r0")))))))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))))
+
+/-- writeTxInBuf encodes ti to the bitcoin protocol encoding for a transaction
+    input (TxIn) to w. If b is non-nil, the provided buffer will be used for
+    serializing small values. Otherwise a buffer will be drawn from the
+    binarySerializer's pool and return when the method finishes.
+
+    go: msgtx.go:1094:6 -/
+noncomputable def writeTxInBuf.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "w"
+  (Lam "pver"
+  (Lam "version"
+  (Lam "ti"
+  (Lam "buf"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "buf" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "buf"))
+  (Let "ti" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType TxIn.ty)))) (Var "ti"))
+  (Let "version" (App (Val (GoInstruction (GoAlloc go.int32))) (Var "version"))
+  (Let "pver" (App (Val (GoInstruction (GoAlloc go.uint32))) (Var "pver"))
+  (Let "w" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.Writer.ty))) (Var "w"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "w"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint32))) (Var "pver"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.int32))) (Var "version"))
+  (Let "$a3" (App (Val (GoInstruction (StructFieldRef TxIn.ty go!"PreviousOutPoint"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TxIn.ty)))) (Var "ti")))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "buf"))
+  (App (App (App (App (App (App (Val (GoInstruction (FuncResolve writeOutPointBuf []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "w"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint32))) (Var "pver"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef TxIn.ty go!"SignatureScript"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TxIn.ty)))) (Var "ti"))))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "buf"))
+  (App (App (App (App (App (Val (GoInstruction (FuncResolve WriteVarBytesBuf []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "buf"))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 4)))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.io.Writer.ty go!"Write"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "w"))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "buf"))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 4)))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint32))) (App (Val (GoInstruction (StructFieldRef TxIn.ty go!"Sequence"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TxIn.ty)))) (Var "ti"))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.littleEndian.ty) go!"PutUint32"))) (App (Val (GoInstruction (GlobalVarAddr littleEndian))) (Val #()))) (Var "$a0")) (Var "$a1"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))))
 
 /-- WriteTxOut encodes to into the bitcoin protocol encoding for a transaction
@@ -1960,26 +2339,17 @@ attribute [instance] InvVect.TypeAssumptions.type_repr
   InvVect.TypeAssumptions.method_set
   InvVect.TypeAssumptions.ptr_method_set
 
-opaque MessageEncoding.nonempty_type : NonemptyType.{0}
+abbrev MessageEncoding [GooseExts] : Type := w32
 
-def MessageEncoding : Type := MessageEncoding.nonempty_type.type
-
-instance MessageEncoding.nonempty : Nonempty MessageEncoding := MessageEncoding.nonempty_type.property
-
-opaque MessageEncoding.zero_val : ZeroVal MessageEncoding := ⟨Classical.ofNonempty⟩
-
-attribute [instance] MessageEncoding.zero_val
+@[reducible] noncomputable def MessageEncoding.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  go.uint32
 
 class MessageEncoding.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying MessageEncoding.underlying MessageEncoding
   underlying : go.UnderlyingDirectedEq MessageEncoding.ty MessageEncoding.underlying
-  isUnderlying : go.IsUnderlying MessageEncoding.underlying MessageEncoding.underlying
   method_set : go.MethodSetIs MessageEncoding.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType MessageEncoding.ty) []
 
-attribute [instance] MessageEncoding.TypeAssumptions.type_repr
-  MessageEncoding.TypeAssumptions.underlying
-  MessageEncoding.TypeAssumptions.isUnderlying
+attribute [instance] MessageEncoding.TypeAssumptions.underlying
   MessageEncoding.TypeAssumptions.method_set
   MessageEncoding.TypeAssumptions.ptr_method_set
 
@@ -2981,8 +3351,10 @@ class MsgTx.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
   set_LockTime : ∀ (x : MsgTx) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet MsgTx.underlying go!"LockTime") (PairV #x #y) (Val #(({ x with LockTime' := y } : MsgTx)))
   method_set : go.MethodSetIs MsgTx.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType MsgTx.ty) [(go!"AddTxIn", (some (go.signature.Signature [(go.GoType.PointerType TxIn.ty)] false []))), (go!"AddTxOut", (some (go.signature.Signature [(go.GoType.PointerType TxOut.ty)] false []))), (go!"BtcDecode", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty, go.uint32, MessageEncoding.ty] false [go.error]))), (go!"BtcEncode", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, go.uint32, MessageEncoding.ty] false [go.error]))), (go!"Command", (some (go.signature.Signature [] false [go.string]))), (go!"Copy", (some (go.signature.Signature [] false [(go.GoType.PointerType MsgTx.ty)]))), (go!"Deserialize", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty] false [go.error]))), (go!"DeserializeNoWitness", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty] false [go.error]))), (go!"HasWitness", (some (go.signature.Signature [] false [go.bool]))), (go!"MaxPayloadLength", (some (go.signature.Signature [go.uint32] false [go.uint32]))), (go!"PkScriptLocs", (some (go.signature.Signature [] false [(go.GoType.SliceType go.int)]))), (go!"Serialize", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.error]))), (go!"SerializeNoWitness", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.error]))), (go!"SerializeSize", (some (go.signature.Signature [] false [go.int]))), (go!"SerializeSizeStripped", (some (go.signature.Signature [] false [go.int]))), (go!"TxHash", (some (go.signature.Signature [] false [_root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty]))), (go!"TxID", (some (go.signature.Signature [] false [go.string]))), (go!"WitnessHash", (some (go.signature.Signature [] false [_root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty]))), (go!"github.com/btcsuite/btcd/wire/v2.baseSize", (some (go.signature.Signature [] false [go.int]))), (go!"github.com/btcsuite/btcd/wire/v2.btcDecode", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty, go.uint32, MessageEncoding.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.error]))), (go!"github.com/btcsuite/btcd/wire/v2.btcEncode", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, go.uint32, MessageEncoding.ty, (go.GoType.SliceType go.byte)] false [go.error])))]
+  ptr_BtcEncode_unfold : MethodUnfold (go.GoType.PointerType MsgTx.ty) go!"BtcEncode" MsgTx.BtcEncode.impl
   ptr_SerializeNoWitness_unfold : MethodUnfold (go.GoType.PointerType MsgTx.ty) go!"SerializeNoWitness" MsgTx.SerializeNoWitness.impl
   ptr_TxHash_unfold : MethodUnfold (go.GoType.PointerType MsgTx.ty) go!"TxHash" MsgTx.TxHash.impl
+  ptr_btcEncode_unfold : MethodUnfold (go.GoType.PointerType MsgTx.ty) go!"btcEncode" MsgTx.btcEncode.impl
 
 attribute [instance] MsgTx.TypeAssumptions.type_repr
   MsgTx.TypeAssumptions.underlying
@@ -2996,8 +3368,10 @@ attribute [instance] MsgTx.TypeAssumptions.type_repr
   MsgTx.TypeAssumptions.set_LockTime
   MsgTx.TypeAssumptions.method_set
   MsgTx.TypeAssumptions.ptr_method_set
+  MsgTx.TypeAssumptions.ptr_BtcEncode_unfold
   MsgTx.TypeAssumptions.ptr_SerializeNoWitness_unfold
   MsgTx.TypeAssumptions.ptr_TxHash_unfold
+  MsgTx.TypeAssumptions.ptr_btcEncode_unfold
 
 opaque MsgVerAck.nonempty_type : NonemptyType.{0}
 

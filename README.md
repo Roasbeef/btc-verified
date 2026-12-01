@@ -183,15 +183,14 @@ What they assume, in short (the full list, hypothesis by hypothesis, is in
   contracts on byte slices: each is assumed to return what its Lean
   specification says.
 - **Some standard-library and package state.** The SHA-256 digest object,
-  `binary.Write` of the named hash type, the transaction serialiser and the
-  `wire` free list, the
+  `binary.Write` of the named hash type, the `wire` free list, the
   signature cache, two legacy signature helpers stated as contracts, and
   that Go runs the package initialisers: the package state, the opcode
   table included, is what a translated, proved initialisation leaves. The
   facts with a proof from a translated body (`bytes.Buffer`,
   `bytes.Compare`, `errors.As`, the `wire` output, outpoint and CompactSize
-  writers, `binary.Write` of plain integers) are not assumptions of the
-  statement.
+  writers, the witness-free transaction serialiser, `binary.Write` of plain
+  integers) are not assumptions of the statement.
 - **Caller facts.** The index names an input, the previous outputs resolve and
   match the spent outputs, a supplied sighash cache was built for this
   transaction, the amount is the spent amount. The accept-only form

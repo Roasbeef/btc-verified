@@ -1376,3 +1376,25 @@ value) and the named `SigHashType` (legacy hash type).
 contract as the field of `SighashResidual` (`binaryWriteSigHash`). A named
 type has no case in `intDataSize`, so Go encodes it through `reflect`,
 which Perennial does not model.
+
+## 2026-12-01 — `MsgTx.SerializeNoWitness` from its translated body
+
+**Snapshot.** `generate_txscript.py` adds `MsgTx.BtcEncode`,
+`MsgTx.btcEncode`, `writeTxInBuf`, `MessageEncoding`, `BaseEncoding`,
+`WitnessEncoding`, `TxFlagMarker` and `WitnessFlag` to `WIRE_DECLS`; the
+regenerated snapshot changes only `TxscriptGoose/Wire.lean` (the constants
+were opaque, `BaseEncoding` is now `W32 1` and `WitnessEncoding` `W32 2`).
+The fork commit is unchanged (`9c971df`).
+
+**Proved.** `Sighash/StdSerialize.lean`: `wpWriteTxInBuf` (outpoint,
+CompactSize-prefixed `SignatureScript`, sequence), `wpBtcEncodeBase` (the
+version, the two counted loops over the inputs and outputs, the lock time;
+the witness branch is not taken since `BaseEncoding` is not
+`WitnessEncoding`), against `Codec.encode` of the `TxBody`, and
+`serializeNoWitnessContract_of`: `SerializeNoWitness`, through `BtcEncode`
+with its borrowed scratch slice and deferred `Return`, meets
+`SerializeNoWitnessContract`, given the free list's `Borrow` and `Return`
+contracts and wire's `littleEndian`. `SighashResidual` drops the
+`serializeNoWitness` field. Remaining fields: the digest predicate,
+`sha256New`, `digestSumNil`, `binaryWriteSigHash`, `doubleHashRaw`,
+`borrow`, `ret`.
