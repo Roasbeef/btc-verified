@@ -2,19 +2,22 @@
 
 The source is the root module of the btcd fork (branch `script-verify` of
 github.com/Roasbeef/btcd) at the commit FORK below, read with `git archive`
-so the checkout's HEAD does not matter. FORK is BASE, the commit of the
-`TxscriptGoose` snapshot, plus one commit that changes only `blockchain/`;
-the generator checks both facts. Before translating, it points the root
-module's `txscript/v2` requirement at the fork's own `txscript/` directory
-(`go mod edit -replace`), so the Go types the translation is checked against
-are those of the script engine the `TxscriptGoose` snapshot translates.
+so the checkout's HEAD does not matter. FORK descends from BASE, the commit
+of the `TxscriptGoose` snapshot, and differs from it only in `blockchain/` and
+the root `go.mod`; the generator checks both facts. The root `go.mod` replaces
+`txscript/v2` by the fork's own `txscript/` directory; the generator checks
+that the directive is present (adding it with `go mod edit -replace` if it is
+not), so the Go types the translation is checked against are those of the
+script engine the `TxscriptGoose` snapshot translates.
 
 Translated (Goose `translate` lists):
 * from `blockchain`: the work item `txValidateItem`, the utxo view types
   `UtxoEntry` (with `txoFlags`) and `UtxoViewpoint`, the accessors
   `UtxoEntry.Amount` and `UtxoEntry.PkScript`, the view's `LookupEntry` and
   `FetchPrevOutput`, the per-input check `validateInput`, its two error
-  builders, and `RuleError`, `ErrorCode`, `ruleError` and the three error
+  builders, the item builder `txValidateItems`, the sequential checks
+  `validateItems` and `validateTxInputs`, the flag word
+  `blockScriptFlags`, and `RuleError`, `ErrorCode`, `ruleError` and the three error
   codes `validateInput` returns;
 * from `btcutil/v2`: `Tx` and its `MsgTx` accessor.
 
@@ -48,7 +51,7 @@ from generate_txscript import (FORK as BASE, HEAD, QUALIFIED, STRUCTURAL, TOKEN,
                                commands, lean_ns, pkg_id_block)
 
 HERE = Path(__file__).resolve().parent
-FORK = "897179897ade1009f65efd475c0df7955d9f2081"
+FORK = "cf9cc61ddb4f5143aa8627b8036f50f086cfb99d"
 BLOCKCHAIN = "github.com/btcsuite/btcd/blockchain"
 BTCUTIL = "github.com/btcsuite/btcd/btcutil/v2"
 TXSCRIPT = "github.com/btcsuite/btcd/txscript/v2"
@@ -56,7 +59,9 @@ BLOCKCHAIN_DECLS = ["txValidateItem", "UtxoEntry", "txoFlags", "UtxoViewpoint",
                     "UtxoEntry.Amount", "UtxoEntry.PkScript", "UtxoViewpoint.LookupEntry",
                     "UtxoViewpoint.FetchPrevOutput", "validateInput", "missingInputError",
                     "inputScriptError", "RuleError", "ErrorCode", "ruleError",
-                    "ErrMissingTxOut", "ErrScriptMalformed", "ErrScriptValidation"]
+                    "ErrMissingTxOut", "ErrScriptMalformed", "ErrScriptValidation",
+                    "txValidateItems", "validateItems", "validateTxInputs",
+                    "blockScriptFlags"]
 BTCUTIL_DECLS = ["Tx", "Tx.MsgTx"]
 # Generated packages, in dependency order, with their module names.
 TRANSLATED = [("Btcutil", BTCUTIL), ("Blockchain", BLOCKCHAIN)]
@@ -95,11 +100,13 @@ def main():
         parser.error("use a clean checkout of Perennial at " + PERENNIAL)
     if run(["git", "rev-parse", FORK + "^{commit}"], fork) != FORK:
         parser.error("the btcd checkout does not contain commit " + FORK)
-    if run(["git", "rev-parse", FORK + "^"], fork) != BASE:
-        parser.error(f"{FORK} is not one commit on {BASE}")
+    if subprocess.run(["git", "merge-base", "--is-ancestor", BASE, FORK],
+                      cwd=fork).returncode:
+        parser.error(f"{FORK} does not descend from {BASE}")
     changed = run(["git", "diff", "--name-only", BASE, FORK], fork).split()
-    if any(not path.startswith("blockchain/") for path in changed):
-        parser.error("the commit changes files outside blockchain/: " + ", ".join(changed))
+    if any(not path.startswith("blockchain/") and path != "go.mod" for path in changed):
+        parser.error("the commits change files outside blockchain/ and go.mod: "
+                     + ", ".join(changed))
     env = dict(os.environ, GOTOOLCHAIN="go1.26.11", CGO_ENABLED="0", GOFLAGS="", GOEXPERIMENT="")
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
@@ -112,7 +119,10 @@ def main():
         archive = subprocess.run(["git", "archive", FORK], cwd=fork,
                                  check=True, capture_output=True).stdout
         subprocess.run(["tar", "-x", "-C", str(module)], input=archive, check=True)
-        run(["go", "mod", "edit", "-replace", TXSCRIPT + "=./txscript"], module, env)
+        replaces = json.loads(run(["go", "mod", "edit", "-json"], module, env)).get("Replace") or []
+        if not any(r["Old"]["Path"] == TXSCRIPT and r["New"]["Path"] == "./txscript"
+                   for r in replaces):
+            run(["go", "mod", "edit", "-replace", TXSCRIPT + "=./txscript"], module, env)
         config = work / "config"
         for package, names in [(BLOCKCHAIN, BLOCKCHAIN_DECLS), (BTCUTIL, BTCUTIL_DECLS)]:
             path = config / (package.replace("github.com", "github_com") + ".toml")
@@ -305,11 +315,11 @@ UMBRELLA = """import BlockchainGoose.Blockchain
   Generated by generate_blockchain.py from the root module of the btcd fork
   at commit
   {fork},
-  which is the commit of the `TxscriptGoose` snapshot,
+  which descends from the commit of the `TxscriptGoose` snapshot,
   {base},
-  plus one commit that changes only `blockchain/`. The module is translated
-  with `txscript/v2` replaced by the fork's `txscript/` directory, the engine
-  `TxscriptGoose` translates. `BlockchainGoose/Btcutil.lean` holds
+  and differs from it only in `blockchain/` and the root `go.mod`, whose
+  `replace` directive builds the root module against the fork's in-tree
+  `txscript/` directory, the engine `TxscriptGoose` translates. `BlockchainGoose/Btcutil.lean` holds
   `btcutil.Tx` and its `MsgTx` accessor, `BlockchainGoose/Blockchain.lean`
   the work item, the utxo view, its lookups and `validateInput`.
 -/
