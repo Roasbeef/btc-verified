@@ -396,6 +396,17 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcLean.Script.verifyScriptWith_of_insert
 #assert_axioms BtcLean.Script.verifyScript_mono
 #assert_axioms BtcLean.Script.scriptCheck_mono
+#assert_axioms BtcLean.Script.Interpreter.matchSignatures_eq_ok_true_iff
+#assert_axioms BtcLean.Script.Interpreter.matchSignatures_isOk
+#assert_axioms BtcLean.Script.ConditionStack.ofList_cons
+#assert_axioms BtcLean.Script.ConditionStack.popBack_ofList_cons
+#assert_axioms BtcLean.Script.ConditionStack.toggleTop_ofList_cons
+#assert_axioms BtcLean.Script.ConditionStack.allTrue_ofList
+#assert_axioms BtcLean.Script.ConditionStack.isEmpty_ofList
+#assert_axioms BtcLean.Script.Interpreter.step_pos
+#assert_axioms BtcLean.Script.Interpreter.run_pos
+#assert_axioms BtcLean.Script.evalState_opcodePosition_le
+#assert_axioms BtcLean.Script.toNat_ofNat_opcodePosition
 #assert_axioms BtcLean.Script.read_of_isOpSuccess
 #assert_axioms BtcLean.Script.OpSuccessScan.scan_eq_iff
 #assert_axioms BtcLean.Script.OpSuccessScan.scan_eq_found_iff

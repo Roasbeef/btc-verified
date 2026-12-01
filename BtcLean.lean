@@ -27,6 +27,9 @@ import BtcLean.Script.Sighash.Taproot
 import BtcLean.Script.Taproot
 import BtcLean.Script.Interpreter
 import BtcLean.Script.Spend
+import BtcLean.Script.Interpreter.MultiSig
+import BtcLean.Script.Interpreter.ConditionStack
+import BtcLean.Script.Interpreter.OpcodePosition
 import BtcLean.Script.OpSuccess
 import BtcLean.Transaction.OutPoint
 import BtcLean.Transaction.TxIn
