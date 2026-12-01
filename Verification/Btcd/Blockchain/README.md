@@ -88,7 +88,9 @@ Assumed, besides the hypotheses above:
   `RuleError`. They call `btcutil.Tx.Hash`, which is not translated, and
   `fmt.Sprintf`.
 * `ExecHyps`, as for the engine theorem (the package state, opcode table
-  included, follows from `ExecHyps.globals`).
+  included, follows from `ExecHyps.globals`; `removeSignature` and
+  `calcSignatureHash` are proved, so the signature cache's method is the one
+  signature contract left).
 
 Checked claims:
 
@@ -141,8 +143,10 @@ Not proved here:
   from the deployment state and does not relate them, so
   `enforceSegWit → enforceBIP0016` is a hypothesis.
 * The mempool and block template paths. They pass
-  `txscript.StandardVerifyFlags`, which sets policy bits, so the engine
-  theorem's flag condition does not hold there.
+  `txscript.StandardVerifyFlags` (decoded in `Engine/FlagsDecode.lean`,
+  `verifyFlagsOf_standard`), which sets every policy bit but SIGPUSHONLY,
+  among them the six bits `PolicyOffMinimal` assumes clear, so neither the
+  exact nor the accept-only flag condition holds there.
 
 Why it matters: this is the first theorem about the node rather than the
 engine. Its hypotheses about the transaction, the coins and the fetcher

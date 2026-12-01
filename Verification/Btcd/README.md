@@ -350,9 +350,14 @@ Not proved:
   off (`verifyScriptWith_none`), and every bit only adds failures
   (`verifyScriptWith_mono`). The one-directional MINIMALDATA and other
   flag theorems here can therefore later be strengthened to exact
-  statements against `verifyScriptWith` under the full flag word; the
-  proofs in this directory are unchanged and still state agreement with
-  the consensus rule.
+  statements against `verifyScriptWith` under the full flag word.
+  `Exec.newEngine_execute_any_with` states the exact theorem against
+  `verifyScriptWith (policyOf flags) (flagsOf flags)`, where `policyOf`
+  decodes btcd's policy bits by meaning (`Engine/FlagsDecode.lean`), for
+  words with every policy bit clear; no policy bit set has an exact
+  statement yet (the
+  [flag table](Txscript/Engine/Loop/README.md#flag-words-beyond-policyoff)
+  lists which are accept-only and which are assumed clear).
 * **Unresolved previous outputs in the exact statement.** The accept-only
   statement (`Exec.Minimal.newEngine_execute_any`) holds without the
   resolution assumption; the exact `newEngine_execute_any` keeps it, so that

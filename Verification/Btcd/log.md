@@ -1463,3 +1463,23 @@ every step (`step_fits`). `dispatchCover_legacy` takes the frame relation
 are unchanged apart from `ExecHyps`, whose fields are now `state`,
 `globals`, `sigCache`, `crypto`, `sighashStd`, `ops`, `schnorrPubKey` and
 `schnorrSig`.
+
+## 2026-12-01 — btcd's flag word decoded into the rule's flag set
+
+**Decoding.** `Engine/FlagsDecode.lean`: `policyOf` reads btcd's fourteen
+policy bits by meaning (btcd's positions differ from Core's) and
+`verifyFlagsOf` pairs it with `flagsOf`. `policyOf_eq_none`: a `PolicyOff`
+word decodes to `PolicyFlags.none`; `verifyScriptWith_policyOf`: the full
+rule under the decoded word is then `verifyScript`. `standardVerifyFlags`
+is `txscript.StandardVerifyFlags` (`standard.go`, `0x1ffbff`, every bit but
+SIGPUSHONLY; opaque in the snapshot, written from the source);
+`verifyFlagsOf_standard` decodes it.
+
+**Exact statement.** `Exec.newEngine_execute_any_with`: the statement of
+`newEngine_execute_any` against `verifyScriptWith (policyOf flags)
+(flagsOf flags)`.
+
+**Open.** Exact statements with a policy bit set; the six bits
+`PolicyOffMinimal` still assumes clear (CONST_SCRIPTCODE and the
+signature-encoding bits), whose handler triples read them clear, and with
+them the `StandardVerifyFlags` corollaries.

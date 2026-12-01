@@ -571,6 +571,27 @@ read by `verifyWitnessProgram`, which with one set returns an error where
 its outcome would accept or succeed; `Setup.wpVerifyWitnessProgram_any`
 holds for any value of them.
 
+Against the full rule. The Lean rule models every policy flag
+(`verifyScriptWith`, `BtcLean/Script/`), and `FlagsDecode.lean` decodes a
+btcd flag word into the rule's flag set by meaning (`flagsOf` for the
+consensus part, `policyOf` for the policy part; btcd's bit positions differ
+from Core's). `Exec.newEngine_execute_any_with` is the exact statement
+against `verifyScriptWith (policyOf flags) (flagsOf flags)`, for words with
+every policy bit clear (`verifyScriptWith_policyOf`). No policy bit has an
+exact statement of its own yet: with a bit set, the statements are the
+accept-only ones above (nil only when the consensus rule `verifyScript`
+accepts, which `verifyScript_of_verifyScriptWith` relates to the full rule),
+or the bit is assumed clear. `standardVerifyFlags` is btcd's
+`txscript.StandardVerifyFlags` (every bit but SIGPUSHONLY,
+`verifyFlagsOf_standard`); it sets the six bits `PolicyOffMinimal` still
+assumes clear, so no statement covers that word yet.
+
+| Status | Flags |
+| --- | --- |
+| Exact against `verifyScriptWith` | words with every policy bit clear (`newEngine_execute_any_with`) |
+| Accept-only (against `verifyScript`) | MINIMALDATA, SIGPUSHONLY, DISCOURAGE_UPGRADABLE_NOPS, CLEANSTACK, MINIMALIF, DISCOURAGE_UPGRADEABLE_WITNESS_PROGRAM, DISCOURAGE_UPGRADEABLE_TAPROOT_VERSION, DISCOURAGE_OP_SUCCESS |
+| Assumed clear (`PolicyOffMinimal`) | CONST_SCRIPTCODE, STRICTENC, LOW_S, NULLFAIL, WITNESS_PUBKEYTYPE, DISCOURAGE_UPGRADEABLE_PUBKEYTYPE |
+
 Each remaining bit was checked against the fork's source to only add
 failures: every read of it returns a script error (or, for CLEANSTACK, a
 `CheckErrorCondition` error) on a path that otherwise continues as with the

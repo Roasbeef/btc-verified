@@ -1,5 +1,6 @@
 import Txscript.Engine.Loop.ExecTop
 import Txscript.Engine.Loop.ExecWitnessLoop
+import Txscript.Engine.FlagsDecode
 
 /-!
   # `NewEngine` then `Execute` against `verifyScript`, for every spend
@@ -46,6 +47,9 @@ import Txscript.Engine.Loop.ExecWitnessLoop
     counting as version 1.
   * `newEngine_execute_any`, `newEngine_execute_any_scriptCheck`: the
     statements above.
+  * `newEngine_execute_any_with`: `newEngine_execute_any` against the full
+    rule `verifyScriptWith` under the flag word's decoded policy flags
+    (`policyOf`, `FlagsDecode.lean`).
 -/
 
 set_option linter.unusedSectionVars false
@@ -729,6 +733,50 @@ theorem newEngine_execute_any_scriptCheck (H : ExecHyps GF)
     coin.output.scriptPubKey.code.val (tx.inputWitness (sint.Z idx).toNat) <;>
     simp [_root_.BtcLean.Script.spendVerdict]
 
+
+
+/-- **`NewEngine` then `Execute` against the full rule.** Under the
+hypotheses of `newEngine_execute_any`, the same statement with the rule
+taking the decoded policy flags of the word as well
+(`verifyScriptWith (policyOf flags) (flagsOf flags)`): `NewEngine` either
+returns a non-`nil` error, and then the rule fails the spend, or an engine on
+which `vm.Execute()` returns `nil` exactly when the rule accepts. Since the
+word has every policy bit clear, the decoded policy is `PolicyFlags.none`
+(`verifyScriptWith_policyOf`). -/
+theorem newEngine_execute_any_with (H : ExecHyps GF)
+    (pk : GoSlice) (pkBytes : List w8) (m : Loc)
+    (tx : _root_.BtcLean.Tx) (idx : w64) (flags : w32) (sigCache hashCache : Loc)
+    (amount : w64) (ii : GoInterfaceOk)
+    (lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut)
+    (inp : _root_.BtcLean.TxIn) (spent : List _root_.BtcLean.TxOut)
+    (hspent : spent.length = tx.body.inputs.val.length)
+    (hagree : Setup.FetcherAgrees lookup tx spent)
+    (hpos : 0 ≤ sint.Z idx) (hinp : tx.body.inputs.val[(sint.Z idx).toNat]? = some inp)
+    (hsiglen : inp.scriptSig.code.val.length < 2 ^ 31)
+    (hamount : amount = (⟨spent, (sint.Z idx).toNat, tx⟩ : SpendContext).amount.toBitVec)
+    (hpol : PolicyOff flags)
+    (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
+    (hres : Setup.recordedProgram flags inp.scriptSig.code.val (toU8 pkBytes)
+        (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) ≠ none →
+      (hashCache ≠ null ∨ Setup.AllResolve lookup tx) ∧ (lookup inp.prevout).isSome)
+    (hkinds : SpendKinds (spendParamsOf flags ⟨spent, (sint.Z idx).toNat, tx⟩
+      inp.scriptSig.code.val (toU8 pkBytes))) :
+    {{ (TxscriptSighash.ownMsgTx m tx ∗ pk ↦*□ pkBytes ∗
+        Setup.FetcherSpec ii lookup ∗ Sig.ownHashCache hashCache tx spent : IProp GF) }}
+      (Setup.newEngineCall pk m idx flags sigCache hashCache amount (interface.ok ii))
+    {{ (vm : Loc) (err : GoInterface), RET (PairV #vm #err);
+        ⌜err ≠ interface.nil ∧ ∃ e, _root_.BtcLean.Script.verifyScriptWith (policyOf flags)
+          (flagsOf flags) ⟨spent, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val
+          (toU8 pkBytes) (tx.inputWitness (sint.Z idx).toNat) = .error e⌝ ∨
+        ⌜err = interface.nil⌝ ∗
+          WP (App (Val (vm @!! go.GoType.PointerType txscript.v2.Engine.ty @!! go!"Execute"))
+            (Val #())) {{ v, ∃ e : GoInterface, ⌜v = #e ∧ (e = interface.nil ↔
+              _root_.BtcLean.Script.verifyScriptWith (policyOf flags) (flagsOf flags)
+                ⟨spent, (sint.Z idx).toNat, tx⟩ inp.scriptSig.code.val (toU8 pkBytes)
+                (tx.inputWitness (sint.Z idx).toNat) = .ok ())⌝ }} }} := by
+  simp only [verifyScriptWith_policyOf hpol]
+  exact newEngine_execute_any H pk pkBytes m tx idx flags sigCache hashCache amount ii lookup inp
+    spent hspent hagree hpos hinp hsiglen hamount hpol hwb hres hkinds
 
 end
 
