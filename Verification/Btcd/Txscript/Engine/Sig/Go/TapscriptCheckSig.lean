@@ -16,7 +16,9 @@ import Txscript.Engine.Sig.Go.CheckSigLegacy
   the engine's input index, with the taproot context's annex and tapleaf
   hash; `env` is read from the mode fields and the running script.
 
-  The triple assumes `PolicyOffMinimal` of the flag word, a budget of at least
+  The flag word is arbitrary (a key of unknown type with
+  DISCOURAGE_UPGRADEABLE_PUBKEYTYPE set returns that error, as the model
+  does). The triple assumes a budget of at least
   `-2 ^ 31 + 50` (`tallysigOp` does not wrap), a hash cache holding the BIP341
   sub-hashes (`sigHashesV1`), and `prevOuts` holding the signed input's spent
   output.
@@ -185,7 +187,7 @@ theorem wpOpcodeCheckSigTapscript_any
     (tx : _root_.BtcLean.Tx) (spent : List _root_.BtcLean.TxOut)
     (outs : List (Option _root_.BtcLean.TxOut)) (leaf : _root_.BtcLean.Hash256)
     (htap : m.taprootCtx ≠ null) (hprog : m.witnessProgram ≠ slice.nil)
-    (hver : m.witnessVersion ≠ W64 0) (hpol : PolicyOffMinimal m.flags)
+    (hver : m.witnessVersion ≠ W64 0)
     (hbud : -2 ^ 31 + 50 ≤ s.validationWeight) (hsmall : s.stack.length < 2 ^ 30)
     (hidx : 0 ≤ sint.Z v.txIdx) (hspent : spent.length = tx.body.inputs.val.length)
     (hag : (sint.Z v.txIdx).toNat < tx.body.inputs.val.length → ∀ o,
@@ -292,18 +294,18 @@ theorem wpOpcodeCheckSigTapscript_any
   have hLsig := sliceLen_Z HlenSig
   simp only [List.length_map] at hLpk hLsig
   have e0sig : so2.len = W64 0 ↔ (ofU8 sig).length = 0 := sliceLen_eq_iff HlenSig 0 (by norm_num)
-  -- The key check: with the unknown-key-type bit clear, only an empty key fails.
+  -- The key check: an empty key fails, and a key that is not 32 bytes long
+  -- fails with the unknown-key-type bit set.
   have hK : ∀ pk : List UInt8, checkTapscriptPubKeyEncoding
       ⟨m.flags, m.dstackMinimal, false, false, true, toU8 v.scriptBytes⟩ pk =
-        if pk.length = 0 then .error .taprootPubkeyIsEmpty else .ok () := by
-    intro pk
-    have hd : hasFlagBit m.flags 524288#32 = false := hpol _ (by decide)
-    simp [checkTapscriptPubKeyEncoding, SigEnv.hasFlag, hd]
-  simp only [hK]
+        if pk.length = 0 then .error .taprootPubkeyIsEmpty
+        else if pk.length ≠ 32 ∧ hasFlagBit m.flags 524288#32 = true then
+          .error .discourageUpgradeablePubKeyType
+        else .ok () := fun _ => rfl
   rcases sig with _ | ⟨b0, sigt⟩
   · -- An empty signature: no budget, then the key test and the empty push.
     rw [decide_eq_false (by rw [hLsig]; decide)]
-    simp only [List.length_nil, gt_iff_lt, Nat.lt_irrefl, ↓reduceIte, Pure.pure, Except.pure]
+    simp only [List.length_nil, gt_iff_lt, Nat.lt_irrefl, ↓reduceIte]
     wp_auto
     wp_apply wpCheckTapscriptPubKeyEncoding
       ⟨m.flags, m.dstackMinimal, false, false, true, toU8 v.scriptBytes⟩ vm m.flags rfl so
@@ -311,14 +313,17 @@ theorem wpOpcodeCheckSigTapscript_any
     on_goal 1 => iexact Hpk
     rw [TxscriptCrypto.toU8_ofU8, hK] at Hkerr
     rcases pk with _ | ⟨p0, pkt⟩
-    · simp only [List.length_nil, ↓reduceIte, ScriptErrRel] at Hkerr
+    · rw [show checkTapscriptPubKeyEncoding
+          ⟨m.flags, m.dstackMinimal, false, false, true, toU8 v.scriptBytes⟩ [] =
+          .error .taprootPubkeyIsEmpty from rfl]
+      simp only [List.length_nil, ↓reduceIte, ScriptErrRel] at Hkerr
       obtain ⟨kc, kd, rfl⟩ := Hkerr
       simp only [interface.mkOk]
       wp_auto
       iapply HΦ
       ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
       iframe
-      simp only [List.length_nil, ↓reduceIte, TapModelPost]
+      simp only [TapModelPost]
       isplitr
       · ipureintro; simp
       · iexists _, wt
@@ -326,6 +331,34 @@ theorem wpOpcodeCheckSigTapscript_any
         · iExactEq Hd; rfl
         · iapply ownTapBudget_close m htap b _ Hbv $$ Hb
     simp only [List.length_cons, Nat.add_one_ne_zero, ↓reduceIte, ScriptErrRel] at Hkerr
+    by_cases hdk : pkt.length + 1 ≠ 32 ∧ hasFlagBit m.flags 524288#32 = true
+    · -- An unknown key type with DISCOURAGE_UPGRADEABLE_PUBKEYTYPE set.
+      rw [ite_eq_left hdk] at Hkerr
+      rw [show checkTapscriptPubKeyEncoding
+          ⟨m.flags, m.dstackMinimal, false, false, true, toU8 v.scriptBytes⟩ (p0 :: pkt) =
+          .error .discourageUpgradeablePubKeyType by
+        rw [hK]; simp only [List.length_cons, Nat.add_one_ne_zero, ↓reduceIte]
+        exact ite_eq_left hdk]
+      obtain ⟨kc, kd, rfl⟩ := Hkerr
+      simp only [interface.mkOk]
+      wp_auto
+      iapply HΦ
+      ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
+      iframe
+      simp only [TapModelPost]
+      isplitr
+      · ipureintro; simp
+      · iexists _, wt
+        isplitl [Hd]
+        · iExactEq Hd; rfl
+        · iapply ownTapBudget_close m htap b _ Hbv $$ Hb
+    rw [ite_eq_right hdk] at Hkerr
+    change kerr = interface.nil at Hkerr
+    rw [show checkTapscriptPubKeyEncoding
+        ⟨m.flags, m.dstackMinimal, false, false, true, toU8 v.scriptBytes⟩ (p0 :: pkt) =
+        .ok () by
+      rw [hK]; simp only [List.length_cons, Nat.add_one_ne_zero, ↓reduceIte]
+      exact ite_eq_right hdk]
     subst Hkerr
     wp_auto
     rw [decide_eq_true (e0sig.mpr rfl)]
@@ -343,7 +376,7 @@ theorem wpOpcodeCheckSigTapscript_any
 
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
-    simp only [List.length_cons, List.length_nil, Nat.add_one_ne_zero, ↓reduceIte, TapModelPost,
+    simp only [TapModelPost,
       pushByteArray]
     isplitr
     · ipureintro; trivial
@@ -384,14 +417,17 @@ theorem wpOpcodeCheckSigTapscript_any
   on_goal 1 => iexact Hpk
   rw [TxscriptCrypto.toU8_ofU8, hK] at Hkerr
   rcases pk with _ | ⟨p0, pkt⟩
-  · simp only [List.length_nil, ↓reduceIte, ScriptErrRel] at Hkerr
+  · rw [show checkTapscriptPubKeyEncoding
+        ⟨m.flags, m.dstackMinimal, false, false, true, toU8 v.scriptBytes⟩ [] =
+        .error .taprootPubkeyIsEmpty from rfl]
+    simp only [List.length_nil, ↓reduceIte, ScriptErrRel] at Hkerr
     obtain ⟨kc, kd, rfl⟩ := Hkerr
     simp only [interface.mkOk]
     wp_auto
     iapply HΦ
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
-    simp only [List.length_nil, ↓reduceIte, TapModelPost]
+    simp only [TapModelPost]
     isplitr
     · ipureintro; simp
     · iexists _, (wt - 50)
@@ -399,6 +435,34 @@ theorem wpOpcodeCheckSigTapscript_any
       · iExactEq Hd; rfl
       · iapply ownTapBudget_close m htap b' _ hb' $$ Hb
   simp only [List.length_cons, Nat.add_one_ne_zero, ↓reduceIte, ScriptErrRel] at Hkerr
+  by_cases hdk : pkt.length + 1 ≠ 32 ∧ hasFlagBit m.flags 524288#32 = true
+  · -- An unknown key type with DISCOURAGE_UPGRADEABLE_PUBKEYTYPE set.
+    rw [ite_eq_left hdk] at Hkerr
+    rw [show checkTapscriptPubKeyEncoding
+        ⟨m.flags, m.dstackMinimal, false, false, true, toU8 v.scriptBytes⟩ (p0 :: pkt) =
+        .error .discourageUpgradeablePubKeyType by
+      rw [hK]; simp only [List.length_cons, Nat.add_one_ne_zero, ↓reduceIte]
+      exact ite_eq_left hdk]
+    obtain ⟨kc, kd, rfl⟩ := Hkerr
+    simp only [interface.mkOk]
+    wp_auto
+    iapply HΦ
+    ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
+    iframe
+    simp only [TapModelPost]
+    isplitr
+    · ipureintro; simp
+    · iexists _, (wt - 50)
+      isplitl [Hd]
+      · iExactEq Hd; rfl
+      · iapply ownTapBudget_close m htap b' _ hb' $$ Hb
+  rw [ite_eq_right hdk] at Hkerr
+  change kerr = interface.nil at Hkerr
+  rw [show checkTapscriptPubKeyEncoding
+      ⟨m.flags, m.dstackMinimal, false, false, true, toU8 v.scriptBytes⟩ (p0 :: pkt) =
+        .ok () by
+    rw [hK]; simp only [List.length_cons, Nat.add_one_ne_zero, ↓reduceIte]
+    exact ite_eq_right hdk]
   subst Hkerr
   wp_auto
   rw [decide_eq_false (fun h => by simpa using e0sig.mp h)]
@@ -457,9 +521,7 @@ theorem wpOpcodeCheckSigTapscript_any
     generalize hval : (tapscriptResult ops
       (SigEnv.codeSepPos ⟨rest, alt, conds, opc, opos, csep, wt - 50⟩) (p0 :: pkt) sig' h) = res
     obtain ⟨val⟩ := res
-    simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte,
-      Bool.and_true, List.length_cons, bne_iff_ne, ne_eq, Nat.add_one_ne_zero, not_false_eq_true,
-      decide_true, Bool.and_false]
+    simp only [Bool.and_true, List.length_cons, decide_true, Bool.and_false]
     cases val
     · wp_auto
       rw [decide_eq_false htap]
@@ -527,7 +589,7 @@ theorem wpOpcodeCheckSigTapscript
     (tx : _root_.BtcLean.Tx) (spent : List _root_.BtcLean.TxOut)
     (outs : List (Option _root_.BtcLean.TxOut)) (leaf : _root_.BtcLean.Hash256)
     (htap : m.taprootCtx ≠ null) (hprog : m.witnessProgram ≠ slice.nil)
-    (hver : m.witnessVersion ≠ W64 0) (hpol : PolicyOffMinimal m.flags)
+    (hver : m.witnessVersion ≠ W64 0)
     (hbud : -2 ^ 31 + 50 ≤ s.validationWeight) (hsmall : s.stack.length < 2 ^ 30)
     (hidx : 0 ≤ sint.Z v.txIdx) (hspent : spent.length = tx.body.inputs.val.length)
     (hprev : ∀ o, spent[(sint.Z v.txIdx).toNat]? = some o →
@@ -577,7 +639,7 @@ theorem wpOpcodeCheckSigTapscript
       exact Or.inr (Or.inr ⟨fun _ => Hshnn, fun _ => ⟨so, hprev so hso⟩⟩)
     · exact Or.inr (Or.inl (by omega))
   iapply (wpOpcodeCheckSigTapscript_any D T C K ops vm opp dataSl m s v tx spent outs leaf htap
-    hprog hver hpol hbud hsmall hidx hspent hag hleaf hP hS
+    hprog hver hbud hsmall hidx hspent hag hleaf hP hS
     (fun h pos => by simp only [hR' h, ↓reduceIte]; exact hT h pos)
     hV) $$ [Hm Hd Hbud Hpos Hsh]
   · isplitl [Hm]; iexact Hm

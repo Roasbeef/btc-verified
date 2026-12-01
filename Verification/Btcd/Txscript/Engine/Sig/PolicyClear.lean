@@ -189,7 +189,7 @@ theorem parseBaseSigAndPubkey_error_cases {ops : SigOps} {env : SigEnv}
             rw [checkPubKeyEncoding_isScriptError hp] at hse; cases hse
           | ok u'' =>
             simp only
-            split_ifs <;> intro h <;> cases h <;> first | rfl | cases hse
+            split_ifs <;> intro h <;> cases h <;> rfl
   · left
     exact ⟨rfl, by rintro rfl; cases hse⟩
 

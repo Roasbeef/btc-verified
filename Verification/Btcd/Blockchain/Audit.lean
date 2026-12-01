@@ -1,5 +1,6 @@
 import Blockchain.ValidateInput
 import Blockchain.ValidateInputMinimal
+import Blockchain.ValidateInputStandard
 import Blockchain.Flags
 import Blockchain.HashCache
 import Blockchain.FlagWord
@@ -42,6 +43,9 @@ run_cmd do
       ``Perennial.BlockchainCheck.item_input,
       ``Perennial.BlockchainCheck.wpValidateInput,
       ``Perennial.BlockchainCheck.wpValidateInput_minimal,
+      ``Perennial.BlockchainCheck.witness_bip16_standardVerifyFlags,
+      ``Perennial.BlockchainCheck.flagsOf_standardVerifyFlags,
+      ``Perennial.BlockchainCheck.wpValidateInput_standard,
       ``Perennial.BlockchainCheck.wpValidateInput_noCache,
       ``Perennial.BlockchainCheck.hasFlagBit_eq_false_of_outside,
       ``Perennial.BlockchainCheck.policyOff_of_blockFlags,

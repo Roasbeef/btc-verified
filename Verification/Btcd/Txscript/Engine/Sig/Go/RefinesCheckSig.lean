@@ -273,7 +273,7 @@ theorem refines_opcodeCheckSig_legacy
   icases Hcs with ⟨⟨%lcs, Hlcs, %Hlcsv⟩, Htcs⟩
   ihave #Hg := D.globals
   wp_apply wpOpcodeCheckSigLegacy D C (SigOps.ofSpend sc annex leaf) vm opp dataSl F.mode s
-    (S.view F.extra) (S.tx F.extra) lcs hcov.taproot hcov.noWitness hcov.policy.toMinimal
+    (S.view F.extra) (S.tx F.extra) lcs hcov.taproot hcov.noWitness
     hcov.scriptIdx
     Hlcsv hcs (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
     (by have := hpre.small; omega) hfits.removal (fun _ => rfl) rfl (fun _ _ _ => rfl)
@@ -375,7 +375,7 @@ theorem refines_opcodeCheckSigVerify_legacy
   ihave #Hg := D.globals
   wp_auto
   wp_apply wpOpcodeCheckSigLegacy D C (SigOps.ofSpend sc annex leaf) vm opp dataSl F.mode s
-    (S.view F.extra) (S.tx F.extra) lcs hcov.taproot hcov.noWitness hcov.policy.toMinimal
+    (S.view F.extra) (S.tx F.extra) lcs hcov.taproot hcov.noWitness
     hcov.scriptIdx
     Hlcsv hcs (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
     (by have := hpre.small; omega) hfits.removal (fun _ => rfl) rfl (fun _ _ _ => rfl)

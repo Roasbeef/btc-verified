@@ -143,7 +143,7 @@ theorem refines_opcodeCheckMultiSig_witnessV0_minimal
   wp_apply wpOpcodeCheckMultiSigWitnessV0_any D C K
       (SigOps.ofSpend sc annex leaf) vm opp dataSl
     F.mode s (S.view F.extra) (S.tx F.extra) (S.spentOutputs F.extra) lcs nops hcov.taproot
-    hcov.program hcov.version hcov.policy (scriptIdx_nonneg hcov.scriptIdxWitness)
+    hcov.program hcov.version (scriptIdx_nonneg hcov.scriptIdxWitness)
     Hlcsv hcs hp2 Hnv hopc (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
     (S.prevOutEntries F.extra) (fun hn => ⟨by rw [hcov.entries hn, hspent], hag⟩) hspent
     hcov.v0Inputs (by have := hpre.small; omega)
@@ -265,7 +265,7 @@ theorem refines_opcodeCheckMultiSigVerify_witnessV0_minimal
   wp_apply wpOpcodeCheckMultiSigWitnessV0_any D C K
       (SigOps.ofSpend sc annex leaf) vm opp dataSl
     F.mode s (S.view F.extra) (S.tx F.extra) (S.spentOutputs F.extra) lcs nops hcov.taproot
-    hcov.program hcov.version hcov.policy (scriptIdx_nonneg hcov.scriptIdxWitness)
+    hcov.program hcov.version (scriptIdx_nonneg hcov.scriptIdxWitness)
     Hlcsv hcs hp2 Hnv hopc (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
     (S.prevOutEntries F.extra) (fun hn => ⟨by rw [hcov.entries hn, hspent], hag⟩) hspent
     hcov.v0Inputs (by have := hpre.small; omega)

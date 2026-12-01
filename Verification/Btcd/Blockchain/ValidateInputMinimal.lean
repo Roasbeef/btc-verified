@@ -322,7 +322,6 @@ theorem wpValidateInput_minimal [OutPointKeyContract] (H : ExecHyps GF) (B : Err
       inp.prevout.vout ≠ 0xffffffff)
     (hsiglen : ∀ inp, tx.body.inputs.val[(sint.Z idx).toNat]? = some inp →
       inp.scriptSig.code.val.length < 2 ^ 31)
-    (hpol : PolicyOffMinimal flags)
     (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
     (hsize : Setup.goWitnessSize (tx.inputWitness (sint.Z idx).toNat) + 50 < 2 ^ 30) :
     {{ (ItemRep it m sh idx ∗ TxscriptSighash.ownMsgTx m tx ∗ ownUtxoView vp view ∗
@@ -370,7 +369,7 @@ theorem wpValidateInput_minimal [OutPointKeyContract] (H : ExecHyps GF) (B : Err
   wp_apply (Exec.Minimal.newEngine_execute_any_scriptCheck H e.pkScript' m coins tx
     idx flags sigCache sh e.amount' ⟨go.GoType.PointerType blockchain.UtxoViewpoint.ty, #vp⟩
     (viewLookup view) inp c (length_of_coins hcoins) hc (fetcherAgrees_of_coins hcoins) hpos hinp
-    (hsiglen inp hinp) hamount hpol hwb
+    (hsiglen inp hinp) hamount hwb
     (notNull_of_vout (hskip inp hinp)) hsize) $$ [Hhc] as %vm %err Hpost
   · isplitr
     · iexact Htx

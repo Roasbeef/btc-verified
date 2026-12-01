@@ -217,7 +217,7 @@ theorem refines_opcodeCheckSig_tapscript
   ihave #Htg := T.globals
   wp_apply wpOpcodeCheckSigTapscript D T C K (SigOps.ofSpend sc annex leaf) vm opp dataSl F.mode s
     (S.view F.extra) (S.tx F.extra) (S.spentOutputs F.extra) (S.prevOutEntries F.extra)
-    leaf hcov.taproot hcov.prog hcov.version hcov.policy.toMinimal hbud
+    leaf hcov.taproot hcov.prog hcov.version hbud
     (by have := hpre.small; omega)
     (by rw [hidxZ]; omega) (by rw [hlenS])
     hcov.prevOut hleaf (fun _ => rfl) rfl
@@ -323,7 +323,7 @@ theorem refines_opcodeCheckSigVerify_tapscript
   wp_auto
   wp_apply wpOpcodeCheckSigTapscript D T C K (SigOps.ofSpend sc annex leaf) vm opp dataSl F.mode s
     (S.view F.extra) (S.tx F.extra) (S.spentOutputs F.extra) (S.prevOutEntries F.extra)
-    leaf hcov.taproot hcov.prog hcov.version hcov.policy.toMinimal hbud
+    leaf hcov.taproot hcov.prog hcov.version hbud
     (by have := hpre.small; omega)
     (by rw [hidxZ]; omega) (by rw [hlenS])
     hcov.prevOut hleaf (fun _ => rfl) rfl

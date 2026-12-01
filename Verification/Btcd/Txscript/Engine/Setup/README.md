@@ -192,9 +192,10 @@ Checked claims:
   `FetcherSpec` and agreeing with the spent outputs (`FetcherAgrees`), one
   spent output per input, a passed cache built for the spend, `inputAmount`
   the spent amount, a scriptSig shorter than `2 ^ 31` bytes,
-  `PolicyOffMinimal` (every policy bit but MINIMALDATA, SIGPUSHONLY and
-  DISCOURAGE_UPGRADABLE_NOPS clear; with MINIMALDATA set, both stacks' minimal-data flags are set, and
-  `NewEngineFrame` records them as the bit), and the witness bit only with
+  `PolicyOffMinimal` (which holds of every flag word,
+  `policyOffMinimal_any`; with MINIMALDATA set, both stacks' minimal-data
+  flags are set, and `NewEngineFrame` records them as the bit), and the
+  witness bit only with
   the P2SH bit. `wpNewEngine` is its corollary with SIGPUSHONLY clear: an
   error means the rule fails the spend.
 * `recordedProgram_rule`, `recordedProgram_eq_rule`, `verifyScript_native`: the

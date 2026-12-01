@@ -29,7 +29,7 @@ Checked claims:
 * `checkSig_agrees`, `checkMultiSig_agrees` (each for `verify` false and
   true), `checkSigAdd_agrees`: the model and the rule both fail, or both
   succeed with the same state, for every consensus flag word, under
-  `PolicyOff`, `ctx.flags = flagsOf env.flags`, `env.script = ctx.script`,
+  `PolicyOff` (`checkSig_agrees`: `SigPolicyOff`), `ctx.flags = flagsOf env.flags`, `env.script = ctx.script`,
   `env.ModeAgrees ctx.sigVersion`, `SigLink ops ctx.checker ctx.sigVersion`
   (whose Schnorr clause is asked only of tapscript), and for the
   `PopInt` users `env.dstackMinimal = false`.
@@ -73,7 +73,7 @@ with the same value, and a rule failure is a model failure.
 | Module | Content |
 | --- | --- |
 | `StackMinimal.lean` | `AgreesStrict`. |
-| `EncodingMinimal.lean` | The three encoding checks under `PolicyOffMinimal`. |
+| `EncodingMinimal.lean` | The three encoding checks under `SigPolicyOff`. |
 | `CheckSigAddMinimal.lean` | `OP_CHECKSIGADD`. |
 | `MultiSigMinimal.lean` | `OP_CHECKMULTISIG(VERIFY)`. |
 | `TapReadyMono.lean` | A tapscript sighash that may be undefined only removes successes. |
@@ -84,16 +84,16 @@ Checked claims:
 * `Agrees.strict`, `AgreesStrict.eq_ok`, `AgreesStrict.eq_error`: `Agrees`
   implies `AgreesStrict`, which gives the rule's success from a model success
   and a model failure from a rule failure.
-* `checkSignatureEncoding_of_policyOffMinimal`,
-  `checkHashTypeEncoding_of_policyOffMinimal`,
-  `checkPubKeyEncoding_of_policyOffMinimal`: the three encoding lemmas hold
-  under `PolicyOffMinimal`, which leaves the MINIMALDATA bit free.
+* `checkSignatureEncoding_of_sigPolicyOff`,
+  `checkHashTypeEncoding_of_sigPolicyOff`,
+  `checkPubKeyEncoding_of_sigPolicyOff`: the three encoding lemmas hold
+  under `SigPolicyOff`, which leaves the MINIMALDATA bit free.
 * `checkSigAdd_agrees_minimal`: the `OP_CHECKSIGADD` model agrees accept-only
-  with the rule under `PolicyOffMinimal`, for either value of the data
+  with the rule under `SigPolicyOff`, for either value of the data
   stack's minimal flag.
 * `multiSigLoop_agrees_policyMinimal`, `checkMultiSig_agrees_minimal`: the key
   walk agrees with `matchSignatures`, and the `OP_CHECKMULTISIG(VERIFY)` model
-  agrees accept-only with the rule, under `PolicyOffMinimal`.
+  agrees accept-only with the rule, under `SigPolicyOff`.
 
 * `verify_restrictTap`, `finishCheckSig_restrictTap`,
   `selectVerifier_tap_nonempty`, `checkSig_restrictTap`,
@@ -106,4 +106,28 @@ Checked claims:
   verifier report an invalid signature, and an invalid non-empty signature
   fails in a tapscript.
 
-Not proved here: an accept-only comparison for `OP_CHECKSIG(VERIFY)`.
+## Any flag word: the policy bits only add failures
+
+`PolicyClear.lean`. The Go-order models read six policy bits
+(CONST_SCRIPTCODE, STRICTENC, LOW_S, NULLFAIL, WITNESS_PUBKEYTYPE,
+DISCOURAGE_UPGRADEABLE_PUBKEYTYPE); `SigEnv.clear` clears them
+(`sigClear`, `FlagsMinimal.lean`), keeping the rule's flags.
+
+Checked claims:
+
+* `checkSig_clear`, `checkSigVerify_clear`, `checkSigAdd_clear`,
+  `checkMultiSig_clear`, `checkMultiSigVerify_clear` (with the piecewise
+  lemmas for the encoding checks, `parseBaseSigAndPubkey`, the verifier
+  switch, the verdict tests, the key walk and the signature removal): a
+  model success under a flag word is a success with the same state under
+  the word with the six bits cleared.
+* `checkSig_agrees_any`, `checkMultiSig_agrees_any`,
+  `checkSigAdd_agrees_any`: each model compares accept-only with the rule
+  for every flag word: a model success is the rule's success with the same
+  state, and a rule failure is a model failure.
+* `parseBaseSigAndPubkey_error_cases`: a parse failure is a script error or
+  `.ecdsaParse`, which the Go triples use to follow every encoding error.
+
+The exact comparisons (`checkSig_agrees`, `checkMultiSig_agrees_minimal`,
+`checkSigAdd_agrees_minimal`) now assume `SigPolicyOff`, the six bits
+clear, which `sigClear` gives.

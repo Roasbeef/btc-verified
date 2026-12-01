@@ -7,11 +7,10 @@ import Txscript.Engine.Sig.EncodingMinimal
   `wpOpcodeCheckMultiSigLegacy` (`MultiSigLegacy.lean`) is stated for every
   value of the data stack's minimal flag (the model reads the counts with
   `popInt env.dstackMinimal`), but under `PolicyOff`, which also clears the
-  MINIMALDATA bit of the flag word. The proof reads only the CONST_SCRIPTCODE,
-  NULLFAIL, STRICTENC, LOW_S and WITNESS_PUBKEYTYPE bits, so it holds under
-  `PolicyOffMinimal` (`FlagsMinimal.lean`): `wpOpcodeCheckMultiSigLegacy_minimal`
-  is its statement with that hypothesis, by the same proof with the
-  `…_of_policyOffMinimal` encoding lemmas (`EncodingMinimal.lean`).
+  MINIMALDATA bit of the flag word. `wpOpcodeCheckMultiSigLegacy_minimal` is
+  its statement for any flag word: the proof follows the CONST_SCRIPTCODE,
+  NULLFAIL, STRICTENC, LOW_S and WITNESS_PUBKEYTYPE tests either way, each
+  returning its error where the model fails.
 
   CONST_SCRIPTCODE is free: the signature-removal loop carries, besides the
   script code removed so far, that the model's `removeSignatures` over all
@@ -86,7 +85,7 @@ set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 -- The handler is one Go function with four loops, proved in one Iris proof.
 /-- **`opcodeCheckMultiSig` in a legacy script.** With no taproot context and
-no witness program, under `PolicyOffMinimal`, with the last code separator inside the
+no witness program, for any flag word, with the last code separator inside the
 running script, an input index naming an input, an operation count below
 `2 ^ 62` and a small data stack, `opcodeCheckMultiSig` returns the Go-order
 model's outcome `checkMultiSig ops (legacyEnv m v) s` on the data stack and
@@ -98,7 +97,7 @@ theorem wpOpcodeCheckMultiSigLegacy_minimal
     (vm opp : Loc) (dataSl : GoSlice) (m : EngineMode) (s : ExecState) (v : SigView)
     (tx : _root_.BtcLean.Tx) (lcs nops : w64)
     (htap : m.taprootCtx = null) (hprog : m.witnessProgram = slice.nil)
-    (hpol : PolicyOffMinimal m.flags) (hsi : 0 ≤ sint.Z m.scriptIdx)
+    (hsi : 0 ≤ sint.Z m.scriptIdx)
     (hlcs : sint.Z lcs = (SigEnv.lastCodeSep s : Int))
     (hlcs2 : SigEnv.lastCodeSep s ≤ v.scriptBytes.length)
     (hnops : sint.Z nops = (s.opCount : Int)) (hopc : s.opCount < 2 ^ 62)
@@ -827,7 +826,7 @@ theorem wpOpcodeCheckMultiSigLegacy_minimal
           rw [← hsigs, List.any_map, List.any_eq_false]
           intro x hx
           have := Hj.2.2 x (by rw [hjm, ← hil, List.take_length]; exact hx)
-          simp [Function.comp_def, this]
+          simp [this]
         simp only [hany, Bool.false_eq_true, ↓reduceIte] at hR
         try wp_auto
         wp_apply wpPushBool (dstackRef vm) m.dstackMinimal (rest.map ofU8) false $$ [$Hd] as Hd

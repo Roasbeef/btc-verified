@@ -22,6 +22,7 @@ with `blockScriptFlags`. Both are proved here as well.
 | `View.lean` | `ownUtxoView`, the outpoint key contract, `LookupEntry` and `FetchPrevOutput`, `FetcherSpec` for the view. |
 | `ValidateInput.lean` | `ItemRep`, `ErrorBuilders`, `wpValidateInput`; the item builder `txValidateItems` and the per-transaction check `wpValidateTxInputs`. |
 | `ValidateInputMinimal.lean` | `wpValidateInput_minimal`: the accept-only per-input statement. |
+| `ValidateInputStandard.lean` | `wpValidateInput_standard`: the same under `StandardVerifyFlags`, the mempool's flag word. |
 | `Flags.lean` | The block validator's flag words satisfy `PolicyOff`. |
 | `HashCache.lean` | `NewTxSigHashes(tx, view)` builds a cache for the spend. |
 | `FlagWord.lean` | `blockScriptFlags`, the block validator's flag word, and its properties. |
@@ -54,9 +55,9 @@ only with the P2SH bit. Then `validateInput(it, vp, flags, sigCache)` returns
 `sigHashes` is `nil`.
 
 `wpValidateInput_minimal` (`ValidateInputMinimal.lean`) has the same
-preconditions except that the flags need only satisfy `PolicyOffMinimal`
-(the bits in `policyFlagsMinimal` clear; the others may be
-set). It states one direction: `validateInput` returns `nil` only when
+preconditions except that the flags may have any policy bit set (only the
+witness bit is still required to come with the P2SH bit). It states one
+direction: `validateInput` returns `nil` only when
 `scriptCheck (flagsOf flags) coins idx tx` is true. It is
 `newEngine_execute_any_scriptCheck` at the item's input.
 
@@ -105,6 +106,11 @@ Checked claims:
 * `item_input`: the item's input pointer is the transaction's input `idx`.
 * `wpValidateInput`, `wpValidateInput_noCache`: the statement above.
 * `wpValidateInput_minimal`: the accept-only form above.
+* `witness_bip16_standardVerifyFlags`, `flagsOf_standardVerifyFlags`,
+  `wpValidateInput_standard` (`ValidateInputStandard.lean`): under
+  `StandardVerifyFlags`, the word the mempool and the block template pass,
+  `validateInput` returns `nil` only when `scriptCheck` with all seven
+  consensus flags on accepts the input.
 * `wpTxValidateItems`: `txValidateItems(t, sh)`, the item builder both
   `checkBlockScripts` and `ValidateTransactionScripts` call (fork commit
   `0692037`), returns one item per input whose outpoint index is not
@@ -142,11 +148,12 @@ Not proved here:
   computes `enforceBIP0016` from the block's timestamp and `enforceSegWit`
   from the deployment state and does not relate them, so
   `enforceSegWit → enforceBIP0016` is a hypothesis.
-* The mempool and block template paths. They pass
+* The mempool and block template paths beyond one direction. They pass
   `txscript.StandardVerifyFlags` (decoded in `Engine/FlagsDecode.lean`,
-  `verifyFlagsOf_standard`), which sets every policy bit but SIGPUSHONLY,
-  among them the six bits `PolicyOffMinimal` assumes clear, so neither the
-  exact nor the accept-only flag condition holds there.
+  `verifyFlagsOf_standard`), which sets every policy bit but SIGPUSHONLY;
+  `wpValidateInput_standard` states that `validateInput` returns `nil` only
+  when the consensus rule accepts, and nothing about the inputs it rejects.
+  The per-transaction form under that word is not stated.
 
 Why it matters: this is the first theorem about the node rather than the
 engine. Its hypotheses about the transaction, the coins and the fetcher

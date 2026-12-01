@@ -15,7 +15,8 @@ import TxscriptScriptNum
   (the contracts' parses, `Ecdsa.verifyEncoded false`, and the BIP143 sighash
   of the represented transaction at the engine's input index and input
   amount); `env` is read from the mode fields and the running script. The
-  cover is `PolicyOffMinimal` of the flag word.
+  flag word is arbitrary: the encoding checks and the NULLFAIL test return
+  their errors, as the model does.
 
   The proof follows the Go as `wpOpcodeCheckSigLegacy` does, with the second
   case of the verifier switch (`vm.isWitnessVersionActive(0)`):
@@ -127,7 +128,7 @@ theorem wpOpcodeCheckSigWitnessV0_any
     (tx : _root_.BtcLean.Tx) (spent : List _root_.BtcLean.TxOut) (lcs : w64)
     (htap : m.taprootCtx = null) (hprog : m.witnessProgram ≠ slice.nil)
     (hwv : m.witnessVersion = W64 0)
-    (hpol : PolicyOffMinimal m.flags) (hsi : 0 ≤ sint.Z m.scriptIdx)
+    (hsi : 0 ≤ sint.Z m.scriptIdx)
     (hlcs : sint.Z lcs = (SigEnv.lastCodeSep s : Int))
     (hlcs2 : SigEnv.lastCodeSep s ≤ v.scriptBytes.length)
     (hp2wpkh : isP2WPKHProgram (v.scriptBytes.drop (SigEnv.lastCodeSep s)) = false)
@@ -234,8 +235,6 @@ theorem wpOpcodeCheckSigWitnessV0_any
       DFrac.discard $$ [$Hf $Hwp $Hwv] as %err ⟨Hf, Hwp, Hwv, -, %Herr⟩
     on_goal 1 => iexact Hpk
     rw [env_v0, TxscriptCrypto.toU8_ofU8] at Herr
-    have hpeE : checkPubKeyEncoding env.flags env.witnessV0Active pk =
-        checkPubKeyEncoding m.flags true pk := rfl
     rcases hpe : checkPubKeyEncoding m.flags true pk with e0 | u0
     · -- A key encoding error (STRICTENC or WITNESS_PUBKEYTYPE).
       rw [hpe] at Herr
@@ -246,8 +245,8 @@ theorem wpOpcodeCheckSigWitnessV0_any
       ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
       iframe
       ileft
-      simp only [eT, eW, Bool.not_false, Bool.true_and, List.length_nil, Nat.lt_one_iff,
-        decide_true, ↓reduceIte, hpeE, hpe, ModelPost, bind, Except.bind]
+      simp only [eT, Bool.not_false, Bool.true_and, List.length_nil, Nat.lt_one_iff,
+        decide_true, ↓reduceIte, ModelPost]
       isplitr
       · ipureintro; exact scriptErrorValue_ne_nil _ _
       · iexists _; iexact Hd
@@ -260,9 +259,8 @@ theorem wpOpcodeCheckSigWitnessV0_any
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
     ileft
-    simp only [eT, eW, eF, Bool.not_false, Bool.true_and, List.length_nil, Nat.lt_one_iff,
-      decide_true, ↓reduceIte, hpeE, hpe, ModelPost, pushBool, bind, Except.bind,
-      pushByteArray]
+    simp only [eT, Bool.not_false, Bool.true_and, List.length_nil, Nat.lt_one_iff,
+      decide_true, ↓reduceIte, ModelPost, pushBool, pushByteArray]
     isplitr
     · ipureintro; trivial
     · iExactEq Hd; rw [boolBytes_eq_ofU8]; rfl
@@ -537,7 +535,7 @@ theorem wpOpcodeCheckSigWitnessV0
     (tx : _root_.BtcLean.Tx) (spent : List _root_.BtcLean.TxOut) (lcs : w64)
     (htap : m.taprootCtx = null) (hprog : m.witnessProgram ≠ slice.nil)
     (hwv : m.witnessVersion = W64 0)
-    (hpol : PolicyOffMinimal m.flags) (hsi : 0 ≤ sint.Z m.scriptIdx)
+    (hsi : 0 ≤ sint.Z m.scriptIdx)
     (hlcs : sint.Z lcs = (SigEnv.lastCodeSep s : Int))
     (hlcs2 : SigEnv.lastCodeSep s ≤ v.scriptBytes.length)
     (hp2wpkh : isP2WPKHProgram (v.scriptBytes.drop (SigEnv.lastCodeSep s)) = false)
@@ -570,7 +568,7 @@ theorem wpOpcodeCheckSigWitnessV0
   iintro %Φ Hpre HΦ
   have hb := buildsCache_of_allPrevOuts (body := tx.body) hspent houts
   iapply (wpOpcodeCheckSigWitnessV0_any D C K ops vm opp dataSl m s v tx spent lcs htap hprog
-    hwv hpol hsi hlcs hlcs2 hp2wpkh hidx hidx2 outs
+    hwv hsi hlcs hlcs2 hp2wpkh hidx hidx2 outs
     (fun h => ⟨(hb h).1, (hb h).2.1⟩) hspent hv0 hsmall hP hS hV hW) $$ [$Hpre]
   inext
   iintro %err ⟨H1, H2, H3, Hpost⟩

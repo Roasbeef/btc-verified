@@ -120,7 +120,7 @@ theorem refines_opcodeCheckMultiSig_legacy_minimal
   ihave #Hg := D.globals
   wp_apply wpOpcodeCheckMultiSigLegacy_minimal D C
       (SigOps.ofSpend sc annex leaf) vm opp dataSl F.mode s
-    (S.view F.extra) (S.tx F.extra) lcs nops hcov.taproot hcov.noWitness hcov.policy
+    (S.view F.extra) (S.tx F.extra) lcs nops hcov.taproot hcov.noWitness
     hcov.scriptIdx Hlcsv hms.1 Hnv hms.2 (by rw [hidxZ]; omega)
     (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
     (by have := hpre.small; omega) hfits.1 hfits.2.1 hfits.2.2 (fun _ => rfl) rfl
@@ -217,7 +217,7 @@ theorem refines_opcodeCheckMultiSigVerify_legacy_minimal
   wp_auto
   wp_apply wpOpcodeCheckMultiSigLegacy_minimal D C
       (SigOps.ofSpend sc annex leaf) vm opp dataSl F.mode s
-    (S.view F.extra) (S.tx F.extra) lcs nops hcov.taproot hcov.noWitness hcov.policy
+    (S.view F.extra) (S.tx F.extra) lcs nops hcov.taproot hcov.noWitness
     hcov.scriptIdx Hlcsv hms.1 Hnv hms.2 (by rw [hidxZ]; omega)
     (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
     (by have := hpre.small; omega) hfits.1 hfits.2.1 hfits.2.2 (fun _ => rfl) rfl

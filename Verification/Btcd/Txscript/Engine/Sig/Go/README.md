@@ -35,7 +35,7 @@ Checked claims:
   sighash of the script code with the signature removed, with the removal
   flag (`baseResult`).
 * `wpOpcodeCheckSigLegacy`: with no witness program and no taproot context,
-  under `PolicyOffMinimal`, `opcodeCheckSig` returns nil exactly when the Go-order
+  for any flag word, `opcodeCheckSig` returns nil exactly when the Go-order
   model succeeds, with its stack.
 * `refines_opcodeCheckSig_legacy`, `refines_opcodeCheckSigVerify_legacy`:
   `SigHandlerRefines` (the template plus the precondition `LegacySigPre`:
@@ -69,7 +69,7 @@ Checked claims:
   entries that build it (`BuildsCache`; `buildsCache_of_allPrevOuts` for fully
   resolved ones).
 * `wpOpcodeCheckSigWitnessV0`: with a version 0 witness program and no
-  taproot context, under `PolicyOffMinimal`, `opcodeCheckSig` returns nil exactly
+  taproot context, for any flag word, `opcodeCheckSig` returns nil exactly
   when the Go-order model succeeds, with its stack; assumes the script code
   is not a P2WPKH program.
 * `wpOpcodeCheckSigWitnessV0_any`: the same without the resolution of the
@@ -173,8 +173,8 @@ Why it matters: with these, `OP_CHECKSIG(VERIFY)` and `OP_CHECKMULTISIG(VERIFY)`
 
 Checked claims:
 
-* `wpOpcodeCheckMultiSigWitnessV0_any`: with a version 0 witness program and no taproot context, under `PolicyOffMinimal`, `opcodeCheckMultiSig` returns nil exactly when the Go-order model succeeds, with its data stack and operation count, except that with no hash cache and a previous output `newTxSigHashes` reads unresolved it may return the script error `ErrMissingPrevOut` (code `82`). The proof follows the legacy one with the same loop invariants; the signature-removal loop is skipped, and in each round that reaches the sighash the two hash cache branches (`vm.hashCache`, or `newTxSigHashes`, `wpNewTxSigHashes_entries`) are joined on either `ownTxSigHashes` before `calcWitnessSignatureHashRaw` or the return of `ErrMissingPrevOut` from inside the key walk, which leaves through the handler's postcondition. It assumes, besides the legacy triple's hypotheses, a hash cache that is `nil` or built for the represented transaction and spent outputs, with no cache previous-output entries one per input agreeing with the spent outputs where resolved, some input counting as version 0, and a script code that is not a P2WPKH program.
-* `wpOpcodeCheckMultiSigWitnessV0`: its corollary under `PolicyOff` for fully resolved previous outputs when the cache is `nil`: the Go-order model's outcome.
+* `wpOpcodeCheckMultiSigWitnessV0_any`: with a version 0 witness program and no taproot context, for any flag word, `opcodeCheckMultiSig` returns nil exactly when the Go-order model succeeds, with its data stack and operation count, except that with no hash cache and a previous output `newTxSigHashes` reads unresolved it may return the script error `ErrMissingPrevOut` (code `82`). The proof follows the legacy one with the same loop invariants; the signature-removal loop is skipped, and in each round that reaches the sighash the two hash cache branches (`vm.hashCache`, or `newTxSigHashes`, `wpNewTxSigHashes_entries`) are joined on either `ownTxSigHashes` before `calcWitnessSignatureHashRaw` or the return of `ErrMissingPrevOut` from inside the key walk, which leaves through the handler's postcondition. It assumes, besides the legacy triple's hypotheses, a hash cache that is `nil` or built for the represented transaction and spent outputs, with no cache previous-output entries one per input agreeing with the spent outputs where resolved, some input counting as version 0, and a script code that is not a P2WPKH program.
+* `wpOpcodeCheckMultiSigWitnessV0`: its corollary for fully resolved previous outputs when the cache is `nil`: the Go-order model's outcome.
 * `witnessV0Env_facts`: in a witness v0 frame the witness v0 `SigEnv` agrees with the rule's signature version and MINIMALDATA is clear.
 * `refines_opcodeCheckMultiSig_witnessV0`, `refines_opcodeCheckMultiSigVerify_witnessV0`: `SigHandlerRefines` on `0xae` and `0xaf` under `WitnessV0SigCover`, with the precondition `MultiSigWitnessV0Pre` (`WitnessV0SigPre` and an operation count below `2 ^ 62`), given `SigDeps`, `ScriptCryptoContracts`, `SighashContracts`, a `SigRep` and a `HashCacheRep`.
 * `wpOpcodeCheckMultiSig_tapscript`, `refines_opcodeCheckMultiSig_tapscript`, `refines_opcodeCheckMultiSigVerify_tapscript`: with a taproot context the Go handlers return a non-nil error (`ErrTapscriptCheckMultisig`) and the rule fails (BIP342 disables both opcodes); `HandlerRefines` on `0xae` and `0xaf` with no hypotheses beyond the cover.
@@ -262,7 +262,7 @@ the package-state and cache facts do.
 | `LegacySigCoverMinimal.lean`, `WitnessV0SigCoverMinimal.lean`, `CheckSigAddCoverMinimal.lean` | The covers with `PolicyOffMinimal` in place of `PolicyOff`, and without the resolution of the previous outputs or a hash cache. |
 | `MultiSigLegacyMinimal.lean`, `MultiSigWitnessV0Minimal.lean`, `CheckSigAddTapscriptMinimal.lean` | The handler triples with MINIMALDATA free. |
 | `MultiSigRefinesMinimal.lean`, `MultiSigWitnessV0RefinesMinimal.lean`, `CheckSigAddRefinesMinimal.lean` | The accept-only refinements. |
-| `RefinesCheckSigLegacyMinimal.lean`, `RefinesCheckSigWitnessV0Minimal.lean`, `TapscriptRefinesMinimal.lean` | `OP_CHECKSIG(VERIFY)` under the covers with `PolicyOffMinimal` (legacy exact, witness v0 and tapscript accept-only); `TapSigCoverMinimal`. |
+| `RefinesCheckSigLegacyMinimal.lean`, `RefinesCheckSigWitnessV0Minimal.lean`, `TapscriptRefinesMinimal.lean` | `OP_CHECKSIG(VERIFY)` under the covers with `PolicyOffMinimal` (all accept-only); `TapSigCoverMinimal`. |
 | `TapscriptAny.lean` | `tapOpsAny`: the sighash restricted to `TapReady`; `tapModelPost_of_restrict`, `ownHashCache_sigHashesV1`. |
 | `MinimalAudit.lean` | Axiom audit. |
 
@@ -277,7 +277,7 @@ Checked claims:
   the MINIMALDATA bit.
 * `wpOpcodeCheckMultiSigLegacy_minimal`,
   `wpOpcodeCheckMultiSigWitnessV0_minimal`, `wpOpcodeCheckSigAdd_minimal`: the
-  handlers return the Go-order models under `PolicyOffMinimal` for either
+  handlers return the Go-order models for any flag word and either
   value of the data stack's minimal flag
   (`wpOpcodeCheckMultiSigWitnessV0_minimal` is a corollary of
   `wpOpcodeCheckMultiSigWitnessV0_any`).
@@ -293,9 +293,9 @@ Checked claims:
 
 * `TapSigCover.toMinimal`: the tapscript cover implies `TapSigCoverMinimal`.
 * `refines_opcodeCheckSig_legacy_minimal`,
-  `refines_opcodeCheckSigVerify_legacy_minimal`: `SigHandlerRefines` (the
-  exact template) on `0xac` and `0xad` under `LegacySigCoverMinimal`, with
-  the preconditions and hypotheses of the `PolicyOff` theorems.
+  `refines_opcodeCheckSigVerify_legacy_minimal`: `SigHandlerRefinesStrict`
+  on `0xac` and `0xad` under `LegacySigCoverMinimal`, with the
+  preconditions and hypotheses of the `PolicyOff` theorems.
 * `refines_opcodeCheckSig_witnessV0_minimal`,
   `refines_opcodeCheckSigVerify_witnessV0_minimal`,
   `refines_opcodeCheckSig_tapscript_minimal`,
@@ -315,7 +315,13 @@ Checked claims:
   and never read the MINIMALDATA bit; `wpOpcodeCheckSigLegacy`,
   `wpOpcodeCheckSigWitnessV0`,
   `wpOpcodeCheckSigTapscript` and the model theorem `checkSig_agrees` now
-  assume `PolicyOffMinimal`, which `PolicyOff` implies.
+  hold for any flag word: they follow each policy bit's test and return its
+  error, as the models do, and the minimal refinements compare the models
+  with the rule through `Sig.checkSig_agrees_any` and its multisig and
+  `OP_CHECKSIGADD` forms (`../PolicyClear.lean`), so every signature
+  handler is accept-only with the policy bits free; the legacy
+  `OP_CHECKSIG(VERIFY)` refinements under `LegacySigCoverMinimal` are now
+  accept-only too.
 
 With these, every byte of the dispatch switch has a theorem with the
 MINIMALDATA bit free. The model-level comparison with the rule is in

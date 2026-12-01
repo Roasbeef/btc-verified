@@ -4,19 +4,25 @@ import Txscript.Engine.Loop.ExecWitnessLoopMinimal
 import Txscript.Engine.Loop.TableProvedMinimal
 
 /-!
-  # The Go-source statement for every spend, MINIMALDATA free
+  # The Go-source statement for every spend and every flag word
 
   `Exec.Minimal.newEngine_execute_any` is `newEngine_execute_any`
-  (`ExecWitnessTop.lean`) for flag words with every policy bit but
-  MINIMALDATA clear (`PolicyOffMinimal`). The Lean rule models MINIMALDATA as
+  (`ExecWitnessTop.lean`) for every flag word with the witness bit only with
+  the P2SH bit: each of btcd's fourteen policy bits may be set. The policy
+  bits only add failures in btcd, and the statement is accept-only against
+  the consensus rule `verifyScript (flagsOf flags)`. For MINIMALDATA, the
+  bit this section was first written for: the Lean rule models MINIMALDATA as
   off and has no minimal-push or minimal-number check, while btcd with the
   bit set rejects a non-minimal push (`checkMinimalDataPush`) or a
   non-minimal number operand (`MakeScriptNum(…, true, …)`). The statement is
   therefore accept-only: `NewEngine` returns an error only when
   `verifyScript` fails the spend, and `Execute` returns `nil` only when
-  `verifyScript` accepts it. With the bit clear, `PolicyOffMinimal` gives
-  `PolicyOff`, and `newEngine_execute_any` gives the exact statement
+  `verifyScript` accepts it. With every policy bit clear,
+  `newEngine_execute_any` gives the exact statement
   (`newEngine_execute_any_minimal_iff`, `ExecWitnessTopMinimalIff.lean`).
+  The loop's policy predicate `PolicyOffMinimal` names no bit any more
+  (`policyOffMinimal_any`), so the theorem has no hypothesis on the policy
+  bits.
 
   The proof is that of `newEngine_execute_any`, over the loop state of
   `ExecLoopStateMinimal.lean`: `NewEngine` under `PolicyOffMinimal`
@@ -38,9 +44,9 @@ import Txscript.Engine.Loop.TableProvedMinimal
   * `Exec.Minimal.entries_of_frame`: with a recorded program, `NewEngine`
     records one previous-output entry per spent output.
   * `Exec.Minimal.newEngine_execute_any`: under `ExecHyps`, the caller facts
-    of `wpNewEngine`, `PolicyOffMinimal`, the witness bit only with the P2SH
-    bit, and `SpendKinds`, with previous outputs that need not resolve:
-    `NewEngine` either returns a non-`nil` error, and `verifyScript` fails
+    of `wpNewEngine`, the witness bit only with the P2SH bit, and
+    `SpendKinds`, for any value of the policy bits, with previous outputs
+    that need not resolve: `NewEngine` either returns a non-`nil` error, and `verifyScript` fails
     the spend or `NewEngine` makes a policy rejection the rule does not
     model (`Setup.NewEnginePolicyRejects`: CLEANSTACK without P2SH and
     WITNESS, or SIGPUSHONLY on a scriptSig that is not push-only), or
@@ -362,8 +368,9 @@ variable [FuncUnfold wire.v2.writeTxInBuf [] wire.v2.writeTxInBuf.impl]
 variable [wire.v2.MessageEncoding.TypeAssumptions]
 
 /-- **`NewEngine` then `Execute`, for every spend, MINIMALDATA free** (module
-header). Under the hypotheses `H`, the caller facts of `wpNewEngine`, every
-policy bit but MINIMALDATA clear, and `SpendKinds`, with previous outputs that
+header). Under the hypotheses `H`, the caller facts of `wpNewEngine`, the
+witness bit only with the P2SH bit, and `SpendKinds`, for any value of the
+policy bits, with previous outputs that
 need not resolve and a hash cache that may be `nil`: `NewEngine` either
 returns a non-`nil` error, and then `verifyScript` fails the spend or the
 flag word is rejected by a policy check (`Setup.NewEnginePolicyRejects`); or returns
@@ -380,7 +387,6 @@ theorem newEngine_execute_any (H : ExecHyps GF)
     (hpos : 0 ≤ sint.Z idx) (hinp : tx.body.inputs.val[(sint.Z idx).toNat]? = some inp)
     (hsiglen : inp.scriptSig.code.val.length < 2 ^ 31)
     (hamount : amount = (⟨spent, (sint.Z idx).toNat, tx⟩ : SpendContext).amount.toBitVec)
-    (hpol : PolicyOffMinimal flags)
     (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
     (hkinds : SpendKinds (spendParamsOf flags ⟨spent, (sint.Z idx).toNat, tx⟩
       inp.scriptSig.code.val (toU8 pkBytes))) :
@@ -401,6 +407,7 @@ theorem newEngine_execute_any (H : ExecHyps GF)
   have le16 := H.deps.littleEndianUint16Spec
   have le32 := H.deps.littleEndianUint32Spec
   have hEqual := bytesEqualContract_proved (GF := GF)
+  have hpol := policyOffMinimal_any flags
   let tbl := globalAddr txscript.v2.opcodeArray
   let stagL := H.state.tagLeaf
   let stagB := H.state.tagBranch
@@ -472,7 +479,6 @@ theorem newEngine_execute_any_scriptCheck (H : ExecHyps GF)
     (hsiglen : inp.scriptSig.code.val.length < 2 ^ 31)
     (hamount : amount = (⟨coins.map _root_.BtcLean.Coin.output, (sint.Z idx).toNat, tx⟩ :
       SpendContext).amount.toBitVec)
-    (hpol : PolicyOffMinimal flags)
     (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
     (hnn : TxscriptSighash.isNullOutPoint inp.prevout = false)
     (hsize : Setup.goWitnessSize (tx.inputWitness (sint.Z idx).toNat) + 50 < 2 ^ 30) :
@@ -508,7 +514,7 @@ theorem newEngine_execute_any_scriptCheck (H : ExecHyps GF)
   iintro %Φ Hpre HΦ
   iapply (newEngine_execute_any H pk (ofU8 coin.output.scriptPubKey.code.val) m
     tx idx flags sigCache hashCache amount ii lookup inp _ hspent hagree hpos hinp hsiglen hamount
-    hpol hwb (by rw [hpkU]; exact hk)) $$ [$Hpre]
+    hwb (by rw [hpkU]; exact hk)) $$ [$Hpre]
   inext
   iintro %vm %err Hpost
   iapply HΦ

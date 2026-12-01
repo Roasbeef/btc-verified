@@ -164,8 +164,12 @@ no build was run for this documentation change.
   With MINIMALDATA on, the numeric, `OP_PICK`/`OP_ROLL`, lock-time,
   multisig and `OP_CHECKSIGADD` handlers have accept-only theorems
   (`HandlerRefinesStrict`: a nil error comes with the rule's result, and a
-  rule failure with a non-nil error), and `OP_CHECKSIG(VERIFY)`, which does
-  not read the bit, has exact theorems under `PolicyOffMinimal`.
+  rule failure with a non-nil error). With the signature policy bits
+  (CONST_SCRIPTCODE, STRICTENC, LOW_S, NULLFAIL, WITNESS_PUBKEYTYPE,
+  DISCOURAGE_UPGRADEABLE_PUBKEYTYPE) set, every signature handler is
+  accept-only: its Go triple follows the bit and the Go-order model compares
+  with the rule for any flag word (`Sig.checkSig_agrees_any` and its
+  multisig and `OP_CHECKSIGADD` forms).
 * Taproot verification ([`Txscript/Taproot/`](Txscript/Taproot/README.md)):
   `tapLeafHash`, `tapBranchHash`, `tapscriptRootHash`,
   `parseControlBlockFields`, `verifyTaprootLeafCommitmentFields` and the
@@ -220,12 +224,18 @@ program whose bytes read as false.
 no minimal-push check and reads numbers without the minimality requirement
 (`ScriptNum.read false`). btcd with the bit set also rejects an executed push
 that is not minimal (`checkMinimalDataPush`) and a number operand that is not
-minimally encoded. For flag words with every policy bit but MINIMALDATA clear
-(`PolicyOffMinimal`), `Exec.Minimal.newEngine_execute_any`
+minimally encoded. The other policy bits likewise only add failures in
+btcd. `Exec.Minimal.newEngine_execute_any`
 ([`ExecWitnessTopMinimal.lean`](Txscript/Engine/Loop/ExecWitnessTopMinimal.lean))
-is therefore accept-only: `NewEngine` returns an error only when
-`verifyScript` fails, and `Execute` returns `nil` only when `verifyScript`
-accepts. It does not assume that the previous outputs resolve.
+holds for every flag word with the witness bit only with the P2SH bit, any
+of the fourteen policy bits set, and is accept-only against the consensus
+rule `verifyScript (flagsOf flags)`: `NewEngine` returns an error only when
+`verifyScript` fails or for a policy rejection the rule does not model
+(`Setup.NewEnginePolicyRejects`), and `Execute` returns `nil` only when
+`verifyScript` accepts. It does not assume that the previous outputs
+resolve. For btcd's `StandardVerifyFlags`, the mempool's word, the node's
+per-input check returns `nil` only when `scriptCheck` with every consensus
+flag accepts (`Blockchain.wpValidateInput_standard`).
 `Exec.Minimal.newEngine_execute_any_minimal_iff` adds the converse when the
 bit is clear, with the resolution assumption. Both take the other
 assumptions below unchanged and are audited in
@@ -316,11 +326,10 @@ a field of the structure `ExecHyps`
   ([`Blockchain/`](Blockchain/README.md)).
 * **Flag conditions.** `PolicyOff`: the fourteen policy bits of the flag word
   are clear, MINIMALDATA and CONST_SCRIPTCODE among them (the `Exec.Minimal`
-  theorems: `PolicyOffMinimal`, only CONST_SCRIPTCODE and the
-  signature-encoding bits STRICTENC, LOW_S, NULLFAIL, WITNESS_PUBKEYTYPE and
-  DISCOURAGE_UPGRADEABLE_PUBKEYTYPE; with SIGPUSHONLY or CLEANSTACK set, `NewEngine` may
-  also return an error for a scriptSig that is not push-only or for
-  CLEANSTACK without P2SH and WITNESS, `Setup.NewEnginePolicyRejects`). The witness bit is set
+  theorems: no condition on the policy bits; with SIGPUSHONLY or CLEANSTACK
+  set, `NewEngine` may also return an error for a scriptSig that is not
+  push-only or for CLEANSTACK without P2SH and WITNESS,
+  `Setup.NewEnginePolicyRejects`). The witness bit is set
   only with the P2SH bit. The fork's `blockchain` package only builds flag
   words from P2SH, DERSIG, CHECKLOCKTIMEVERIFY, CHECKSEQUENCEVERIFY, WITNESS,
   STRICTMULTISIG (NULLDUMMY) and TAPROOT, so its words satisfy `PolicyOff`;
@@ -357,16 +366,21 @@ Not proved:
   words with every policy bit clear; no policy bit set has an exact
   statement yet (the
   [flag table](Txscript/Engine/Loop/README.md#flag-words-beyond-policyoff)
-  lists which are accept-only and which are assumed clear).
+  lists each bit's accept-only theorems).
 * **Unresolved previous outputs in the exact statement.** The accept-only
   statement (`Exec.Minimal.newEngine_execute_any`) holds without the
   resolution assumption; the exact `newEngine_execute_any` keeps it, so that
   `Execute` returning `nil` whenever the rule accepts is claimed only for
   spends whose previous outputs resolve (or whose cache is passed).
-* **CONST_SCRIPTCODE and the signature-encoding policy bits, and the
-  witness bit without P2SH.** The
-  theorems assume them clear; see the
+* **The witness bit without P2SH.** `NewEngine` rejects that word
+  (`Setup.wpNewEngine_witness_noP2sh_invalid`); the top-level theorems
+  assume it absent. Every policy bit may be set in the accept-only
+  statements; see the
   [flag table](Txscript/Engine/Loop/README.md#flag-words-beyond-policyoff).
+* **Exact statements with a policy bit set.** With a policy bit set the
+  statements are accept-only against `verifyScript`; whether btcd rejects
+  exactly what `verifyScriptWith` under the decoded policy flags rejects is
+  not claimed.
 * **The assumptions above.** Each is a hypothesis; the stretch goals that
   would discharge them are in
   [issue #10](https://github.com/Roasbeef/btclean/issues/10): the

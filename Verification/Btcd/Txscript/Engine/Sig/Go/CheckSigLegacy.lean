@@ -16,10 +16,11 @@ import Txscript.Engine.Loop.CodeReach
   ECDSA fields are the Lean functions the Go calls compute (the contracts'
   parses, `Ecdsa.verifyEncoded false`, the legacy sighash of the represented
   transaction at the engine's input index); `env` is read from the mode fields
-  and the running script. The cover is `PolicyOffMinimal` of the flag word,
-  which leaves CONST_SCRIPTCODE free: with the bit set the handler removes the
-  signature from `vm.subScript()` (`removeSignature`, `SigDeps`) and returns
-  `ErrNonConstScriptCode` on a match, as the model does.
+  and the running script. The flag word is arbitrary: with CONST_SCRIPTCODE
+  set the handler removes the signature from `vm.subScript()`
+  (`removeSignature`, `SigDeps`) and returns `ErrNonConstScriptCode` on a
+  match, and the encoding checks and the NULLFAIL test return their errors,
+  as the model does.
 
   The proof follows the Go (fork commit `9c971df`): two `PopByteArray`, the
   CONST_SCRIPTCODE test (policy bit, either value), the empty-signature branch
@@ -167,7 +168,7 @@ theorem wpOpcodeCheckSigLegacy
     (vm opp : Loc) (dataSl : GoSlice) (m : EngineMode) (s : ExecState) (v : SigView)
     (tx : _root_.BtcLean.Tx) (lcs : w64)
     (htap : m.taprootCtx = null) (hprog : m.witnessProgram = slice.nil)
-    (hpol : PolicyOffMinimal m.flags) (hsi : 0 ≤ sint.Z m.scriptIdx)
+    (hsi : 0 ≤ sint.Z m.scriptIdx)
     (hlcs : sint.Z lcs = (SigEnv.lastCodeSep s : Int))
     (hlcs2 : SigEnv.lastCodeSep s ≤ v.scriptBytes.length)
     (hidx : 0 ≤ sint.Z v.txIdx) (hidx2 : (sint.Z v.txIdx).toNat < tx.body.inputs.val.length)
@@ -323,8 +324,6 @@ theorem wpOpcodeCheckSigLegacy
       DFrac.discard $$ [$Hf $Hwp $Hwv] as %err ⟨Hf, Hwp, Hwv, -, %Herr⟩
     on_goal 1 => iexact Hpk
     rw [env_v0, TxscriptCrypto.toU8_ofU8] at Herr
-    have hpeE : checkPubKeyEncoding env.flags env.witnessV0Active pk =
-        checkPubKeyEncoding m.flags false pk := rfl
     rcases hpe : checkPubKeyEncoding m.flags false pk with e0 | u0
     · -- A key encoding error (STRICTENC or WITNESS_PUBKEYTYPE).
       rw [hpe] at Herr
@@ -334,8 +333,8 @@ theorem wpOpcodeCheckSigLegacy
       iapply HΦ
       ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
       iframe
-      simp only [eT, eW, Bool.not_false, Bool.true_and, List.length_nil, Nat.lt_one_iff,
-        decide_true, ↓reduceIte, hpeE, hpe, ModelPost, bind, Except.bind]
+      simp only [eT, Bool.not_false, Bool.true_and, List.length_nil, Nat.lt_one_iff,
+        decide_true, ↓reduceIte, ModelPost]
       isplitr
       · ipureintro; exact scriptErrorValue_ne_nil _ _
       · iexists _; iexact Hd
@@ -347,9 +346,8 @@ theorem wpOpcodeCheckSigLegacy
     iapply HΦ
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
-    simp only [eT, eW, eF, Bool.not_false, Bool.true_and, List.length_nil, Nat.lt_one_iff,
-      decide_true, ↓reduceIte, hpeE, hpe, ModelPost, pushBool, bind, Except.bind,
-      pushByteArray]
+    simp only [eT, Bool.not_false, Bool.true_and, List.length_nil, Nat.lt_one_iff,
+      decide_true, ↓reduceIte, ModelPost, pushBool, pushByteArray]
     isplitr
     · ipureintro; trivial
     · iExactEq Hd; rw [boolBytes_eq_ofU8]; rfl

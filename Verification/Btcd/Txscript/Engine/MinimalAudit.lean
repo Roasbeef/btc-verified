@@ -22,6 +22,7 @@ run_cmd do
   for name in [``Perennial.TxscriptEngine.PolicyOff.toMinimal,
       ``Perennial.TxscriptEngine.PolicyOffMinimal.toPolicyOff,
       ``Perennial.TxscriptEngine.PolicyOff.toSigPolicyOff,
+      ``Perennial.TxscriptEngine.policyOffMinimal_any,
       ``Perennial.TxscriptEngine.sigPolicyOff_sigClear,
       ``Perennial.TxscriptEngine.hasFlagBit_sigClear,
       ``Perennial.TxscriptEngine.flagsOf_sigClear,

@@ -1483,3 +1483,44 @@ SIGPUSHONLY; opaque in the snapshot, written from the source);
 `PolicyOffMinimal` still assumes clear (CONST_SCRIPTCODE and the
 signature-encoding bits), whose handler triples read them clear, and with
 them the `StandardVerifyFlags` corollaries.
+
+## 2026-12-01 — every policy bit free in the accept-only statement
+
+**Models.** `Engine/Sig/PolicyClear.lean`: the six policy bits the
+signature models read (CONST_SCRIPTCODE, STRICTENC, LOW_S, NULLFAIL,
+WITNESS_PUBKEYTYPE, DISCOURAGE_UPGRADEABLE_PUBKEYTYPE) only add failures:
+a success of `checkSig`, `checkSigVerify`, `checkSigAdd`, `checkMultiSig`
+or `checkMultiSigVerify` under a flag word is a success with the same
+state under `sigClear` of the word (`FlagsMinimal.lean`), which keeps the
+rule's flags. With the exact comparisons (now under `SigPolicyOff`) this
+gives `checkSig_agrees_any`, `checkMultiSig_agrees_any` and
+`checkSigAdd_agrees_any`: each model compares accept-only with the rule
+for every flag word.
+
+**Go triples.** The signature triples follow both values of each bit:
+the CONST_SCRIPTCODE removal test in legacy `OP_CHECKSIG` and in the
+multisig removal loop (whose invariant carries the model's
+`removeSignatures` over the signatures not yet removed), the NULLFAIL test
+in `OP_CHECKSIG` and the multisig scan over the signatures after a failed
+key walk (the key walk's invariant records that the signature infos keep
+their signatures), every encoding error of `parseBaseSigAndPubkey` and of
+the multisig key walk, and the tapscript unknown-key-type error. The
+triples no longer take a policy hypothesis. `executeOpcode` returns
+`ErrCodeSeparator` for `OP_CODESEPARATOR` outside segwit with
+CONST_SCRIPTCODE set (`refines_executeOpcode_minimal`), and the step
+theorems drop their CONST_SCRIPTCODE hypothesis.
+
+**Loop and top level.** `policyFlagsMinimal` is empty
+(`policyOffMinimal_any`), and `Exec.Minimal.newEngine_execute_any` and
+`newEngine_execute_any_scriptCheck` take no hypothesis on the policy
+bits: for every flag word with the witness bit only with the P2SH bit,
+`NewEngine` errs only when `verifyScript (flagsOf flags)` fails or for a
+policy rejection the rule does not model, and `Execute` returns `nil` only
+when `verifyScript` accepts. `Blockchain/ValidateInputStandard.lean`:
+`wpValidateInput_standard`, under `StandardVerifyFlags` the node's
+per-input check returns `nil` only when `scriptCheck` with all seven
+consensus flags accepts.
+
+**Open.** Exact statements with a policy bit set; the per-transaction check
+under `StandardVerifyFlags`; removing the now trivial `PolicyOffMinimal`
+from the loop state and the covers.

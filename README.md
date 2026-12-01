@@ -197,9 +197,9 @@ What they assume, in short (the full list, hypothesis by hypothesis, is in
   rule accepts) does not need the previous outputs to resolve, only to match
   where they do: an unresolved one makes the fork return an error.
 - **Flags.** The policy-only flag bits are clear; the witness flag comes with
-  the P2SH flag. The accept-only form also allows MINIMALDATA, SIGPUSHONLY,
-  DISCOURAGE_UPGRADABLE_NOPS, CLEANSTACK, MINIMALIF and the three
-  witness-program DISCOURAGE bits set.
+  the P2SH flag. The accept-only form allows every policy bit set, so it
+  covers the mempool's `StandardVerifyFlags`: with any flag word `Execute`
+  returns `nil` only when the consensus rule accepts.
 - **Size bounds** that consensus-valid data meets.
 - **The Go semantics and the translation.** Perennial's model of Go and Goose
   are trusted.

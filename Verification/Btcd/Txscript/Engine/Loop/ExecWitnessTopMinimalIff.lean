@@ -329,7 +329,6 @@ theorem newEngine_execute_any_minimal_iff (H : ExecHyps GF)
     (hpos : 0 ≤ sint.Z idx) (hinp : tx.body.inputs.val[(sint.Z idx).toNat]? = some inp)
     (hsiglen : inp.scriptSig.code.val.length < 2 ^ 31)
     (hamount : amount = (⟨spent, (sint.Z idx).toNat, tx⟩ : SpendContext).amount.toBitVec)
-    (hpol : PolicyOffMinimal flags)
     (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
     (hspo : hasFlagBit flags flagSigPushOnly = false)
     (hcs : hasFlagBit flags flagCleanStack = false)
@@ -377,7 +376,7 @@ theorem newEngine_execute_any_minimal_iff (H : ExecHyps GF)
     exact ⟨hv1, hv2.1, fun _ => hv2.2⟩
   · iapply (newEngine_execute_any H pk pkBytes m tx idx flags sigCache
       hashCache amount ii lookup inp spent hspent hagree hpos hinp hsiglen hamount
-      hpol hwb hkinds) $$ [$Hpre]
+      hwb hkinds) $$ [$Hpre]
     inext
     iintro %vm %err Hpost
     iapply HΦ

@@ -54,25 +54,23 @@ namespace TxscriptEngine
 `ScriptDiscourageUpgradableNops`, `ScriptVerifyCleanStack`,
 `ScriptVerifyMinimalIf`, the three witness-program DISCOURAGE bits,
 `ScriptVerifyConstScriptCode`, `ScriptVerifyNullFail`, `ScriptVerifyStrictEncoding`,
-`ScriptVerifyLowS` and `ScriptVerifyWitnessPubKeyType`. -/
-def policyFlagsMinimal : List (BitVec 32) :=
-  [flagDiscourageUpgradeablePubkeyType]
+`ScriptVerifyLowS`, `ScriptVerifyWitnessPubKeyType` and
+`ScriptVerifyDiscourageUpgradeablePubkeyType`: none. -/
+def policyFlagsMinimal : List (BitVec 32) := []
 
 /-- Every policy bit of `policyFlagsMinimal` is clear. -/
 def PolicyOffMinimal (w : BitVec 32) : Prop := ∀ f ∈ policyFlagsMinimal, hasFlagBit w f = false
 
 /-- With every policy bit clear, every policy bit of `policyFlagsMinimal` is
 clear. -/
-theorem PolicyOff.toMinimal {w : BitVec 32} (h : PolicyOff w) : PolicyOffMinimal w := by
+theorem PolicyOff.toMinimal {w : BitVec 32} (_h : PolicyOff w) : PolicyOffMinimal w := by
   intro f hf
-  simp only [policyFlagsMinimal, List.mem_cons, List.not_mem_nil, or_false] at hf
-  subst hf
-  exact h _ (by decide)
+  simp [policyFlagsMinimal] at hf
 
 /-- With `PolicyOffMinimal` and the MINIMALDATA, SIGPUSHONLY,
 DISCOURAGE_UPGRADABLE_NOPS, CLEANSTACK, MINIMALIF, witness-program
 DISCOURAGE and CONST_SCRIPTCODE bits clear, every policy bit is clear. -/
-theorem PolicyOffMinimal.toPolicyOff {w : BitVec 32} (h : PolicyOffMinimal w)
+theorem PolicyOffMinimal.toPolicyOff {w : BitVec 32} (_h : PolicyOffMinimal w)
     (hm : hasFlagBit w flagMinimalData = false) (hs : hasFlagBit w flagSigPushOnly = false)
     (hn : hasFlagBit w flagDiscourageUpgradableNops = false)
     (hc : hasFlagBit w flagCleanStack = false) (hi : hasFlagBit w flagMinimalIf = false)
@@ -82,7 +80,8 @@ theorem PolicyOffMinimal.toPolicyOff {w : BitVec 32} (h : PolicyOffMinimal w)
     (hk : hasFlagBit w flagConstScriptCode = false)
     (hnf : hasFlagBit w flagNullFail = false) (hl : hasFlagBit w flagLowS = false)
     (hse : hasFlagBit w flagStrictEncoding = false)
-    (hwp : hasFlagBit w flagWitnessPubKeyType = false) : PolicyOff w := by
+    (hwp : hasFlagBit w flagWitnessPubKeyType = false)
+    (hd : hasFlagBit w flagDiscourageUpgradeablePubkeyType = false) : PolicyOff w := by
   intro f hf
   simp only [policyFlags, List.mem_cons, List.not_mem_nil, or_false] at hf
   rcases hf with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
@@ -101,7 +100,13 @@ theorem PolicyOffMinimal.toPolicyOff {w : BitVec 32} (h : PolicyOffMinimal w)
     | exact hl
     | exact hse
     | exact hwp
-    | exact h _ (by decide)
+    | exact hd
+
+/-- Every flag word satisfies `PolicyOffMinimal`: no policy bit is left in
+`policyFlagsMinimal`. -/
+theorem policyOffMinimal_any (w : BitVec 32) : PolicyOffMinimal w := by
+  intro f hf
+  simp [policyFlagsMinimal] at hf
 
 /-- The six policy bits the signature opcodes read (module header). -/
 def sigPolicyFlags : List (BitVec 32) :=

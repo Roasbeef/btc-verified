@@ -11,7 +11,7 @@ import Txscript.Engine.Sig.Go.LegacySigCoverMinimal
   byte arrays, not numbers. The theorems here are the same refinements under
   `LegacySigCoverMinimal`, in the accept-only template
   `SigHandlerRefinesStrict`: the Go triple `wpOpcodeCheckSigLegacy` assumes
-  only `PolicyOffMinimal`, which leaves CONST_SCRIPTCODE free, and returns the
+  nothing of the flag word, and returns the
   Go-order model's outcome; `checkSig_agrees_any` (`../PolicyClear.lean`)
   compares that model accept-only with the rule for any flag word. A model
   failure is a non-nil error, which the accept-only post allows.
@@ -76,7 +76,7 @@ variable [FuncUnfold txscript.v2.fromBool [] txscript.v2.fromBool.impl]
 
 /-- **`OP_CHECKSIG` in legacy scripts, MINIMALDATA free.** `opcodeCheckSig` is
 accept-only for the Lean rule on `0xac` for every represented engine running a
-legacy script under `PolicyOffMinimal`, given a signature view
+legacy script under any flag word, given a signature view
 of the extras, the dependencies and the crypto contracts (module header). -/
 theorem refines_opcodeCheckSig_legacy_minimal
     [FuncUnfold txscript.v2.opcodeCheckSig [] txscript.v2.opcodeCheckSig.impl]
@@ -109,7 +109,7 @@ theorem refines_opcodeCheckSig_legacy_minimal
   icases Hcs with ⟨⟨%lcs, Hlcs, %Hlcsv⟩, Htcs⟩
   ihave #Hg := D.globals
   wp_apply wpOpcodeCheckSigLegacy D C (SigOps.ofSpend sc annex leaf) vm opp dataSl F.mode s
-    (S.view F.extra) (S.tx F.extra) lcs hcov.taproot hcov.noWitness hcov.policy
+    (S.view F.extra) (S.tx F.extra) lcs hcov.taproot hcov.noWitness
     hcov.scriptIdx
     Hlcsv hcs (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
     (by have := hpre.small; omega) hfits.removal (fun _ => rfl) rfl (fun _ _ _ => rfl)
@@ -205,7 +205,7 @@ theorem refines_opcodeCheckSigVerify_legacy_minimal
   ihave #Hg := D.globals
   wp_auto
   wp_apply wpOpcodeCheckSigLegacy D C (SigOps.ofSpend sc annex leaf) vm opp dataSl F.mode s
-    (S.view F.extra) (S.tx F.extra) lcs hcov.taproot hcov.noWitness hcov.policy
+    (S.view F.extra) (S.tx F.extra) lcs hcov.taproot hcov.noWitness
     hcov.scriptIdx
     Hlcsv hcs (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
     (by have := hpre.small; omega) hfits.removal (fun _ => rfl) rfl (fun _ _ _ => rfl)

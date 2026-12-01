@@ -468,7 +468,7 @@ Checked claims (names in `Exec.Minimal` unless stated):
 * `wpExecuteLoop_any`, `wpExecute_any`: `execute` and `Execute` return `nil`
   only when the spend's engine-order verdict is true.
 * `newEngine_execute_any`: under `ExecHyps`, the caller facts,
-  `PolicyOffMinimal`, the witness bit only with the P2SH bit and
+  any value of the policy bits, the witness bit only with the P2SH bit and
   `SpendKinds`, with previous outputs that need not resolve,
   `NewEngine` returns an error only when `verifyScript` fails the spend, and
   otherwise `Execute` returns `nil` only when `verifyScript` accepts;
@@ -476,7 +476,7 @@ Checked claims (names in `Exec.Minimal` unless stated):
 * `newEngine_execute_any_minimal_iff`: both of the above, and, with the
   resolution assumption and the MINIMALDATA bit clear, also `Execute`
   returning `nil` whenever `verifyScript` accepts (from
-  `newEngine_execute_any` and `PolicyOffMinimal.toPolicyOff`).
+  `newEngine_execute_any`).
 
 Previous outputs that need not resolve. The `Exec.Minimal` loop does not
 assume readiness: its `StageRel.ready` records only one previous-output
@@ -536,40 +536,44 @@ policy bit.
 | DISCOURAGE_UPGRADABLE_NOPS | `OP_NOP1`, `OP_NOP4`…`OP_NOP10`; `OP_CHECKLOCKTIMEVERIFY`/`OP_CHECKSEQUENCEVERIFY` with their flags off | Accept-only, every spend: `refines_opcodeNop_strict`, the lock-time `…_strict` theorems with no cover, `HandlerTableMinimal.nop`; free in `PolicyOffMinimal` (`Exec.Minimal.newEngine_execute_any`) | — |
 | STRICTENC, LOW_S, WITNESS_PUBKEYTYPE | `checkHashTypeEncoding`, `checkSignatureEncoding`, `checkPubKeyEncoding` (`Sig/Encoding.lean` transcribes them) | Accept-only, every spend: the legacy and witness v0 `OP_CHECKSIG` and `OP_CHECKMULTISIG` triples return each check's error (`Sig.parseBaseSigAndPubkey_error_cases`), and the handlers compare with the rule through `Sig.checkSig_agrees_any` / `checkMultiSig_agrees_any`, which clear the bits (`Sig/PolicyClear.lean`); free in `PolicyOffMinimal` | — |
 | NULLFAIL | `OP_CHECKSIG(VERIFY)`, `OP_CHECKMULTISIG(VERIFY)` on a failed check with a non-empty signature | Accept-only, every spend: the legacy and witness v0 `OP_CHECKSIG` triples return `ErrNullFail` with the bit set, the multisig triples (`wpOpcodeCheckMultiSigLegacy_minimal`, `wpOpcodeCheckMultiSigWitnessV0_any`) scan the signatures as Go does, and the handlers compare with the rule through `Sig.checkSig_agrees_any` / `checkMultiSig_agrees_any`; free in `PolicyOffMinimal` | — |
-| DISCOURAGE_UPGRADEABLE_PUBKEYTYPE | tapscript key check with an unknown key type (`checkTapscriptPubKeyEncoding`, `sigvalidate.go`; applied to empty signatures too) | Assumed clear | The tapscript `OP_CHECKSIG`/`OP_CHECKSIGADD` models, accept-only. |
+| DISCOURAGE_UPGRADEABLE_PUBKEYTYPE | tapscript key check with an unknown key type (`checkTapscriptPubKeyEncoding`, `sigvalidate.go`; applied to empty signatures too) | Accept-only, every spend: `wpOpcodeCheckSigTapscript_any` returns `ErrDiscourageUpgradeablePubKeyType` with the bit set (`OP_CHECKSIGADD`'s triple already followed both values), and the handlers compare with the rule through `Sig.checkSig_agrees_any` / `checkSigAdd_agrees_any`; free in `PolicyOffMinimal` | — |
 | MINIMALIF | `OP_IF`/`OP_NOTIF` in witness v0 scripts (tapscript's rule is consensus and modelled) | Accept-only, every spend: `refines_opcodeIf_strict`, `refines_opcodeNotIf_strict` under `IfModeWeak`, `HandlerTableMinimal.opIf`/`notIf`; free in `PolicyOffMinimal` | — |
 | DISCOURAGE_UPGRADEABLE_WITNESS_PROGRAM, DISCOURAGE_UPGRADEABLE_TAPROOT_VERSION, DISCOURAGE_OP_SUCCESS | `verifyWitnessProgram` (unknown program versions, leaf versions, `OP_SUCCESS` in a base-version leaf) | Accept-only, every spend: `Setup.wpVerifyWitnessProgram_any` holds for any value of the three bits (`wpVerifyWitnessProgram_other_gen`, `wpVerifyWitnessProgram_taproot_gen` return an error where the outcome succeeds); free in `PolicyOffMinimal` | — |
 | WITNESS without P2SH | `NewEngine` (`ErrInvalidFlags`) | `NewEngine` returns an error for this flag word (`Setup.wpNewEngine_witness_noP2sh_invalid`, under `PolicyOffMinimal`); the top-level theorems assume it absent (`hwb`) | — |
 
 The `Exec.Minimal` loop's policy predicate is `PolicyOffMinimal`, the bits
-the opcode handlers, the witness call and the end-of-script checks read:
-CONST_SCRIPTCODE and the signature-encoding bits (STRICTENC, LOW_S,
-NULLFAIL, WITNESS_PUBKEYTYPE, DISCOURAGE_UPGRADEABLE_PUBKEYTYPE). A bit is
-freed by dropping
-it from `policyFlagsMinimal` (`../FlagsMinimal.lean`) once every theorem that
-read it clear is restated accept-only; the build then names each place that
-still needs it. SIGPUSHONLY is read only by `NewEngine`, whose triple
-(`Setup.wpNewEngine_policy`) now allows the policy rejection, so the
-top-level `Exec.Minimal` theorems hold with it free; the exact theorems and
-`newEngine_execute_any_minimal_iff` assume it clear. DISCOURAGE_UPGRADABLE_NOPS
-is read by the NOP handler and by the lock-time handlers with their flag
-off; each returns an error with the bit set where the rule's NOP succeeds
-(`refines_opcodeNop_strict`, `refines_opcodeCheckLockTimeVerify_strict`,
-`refines_opcodeCheckSequenceVerify_strict`), so `HandlerTableMinimal` states
-them with no cover and `DispatchCoverMinimal` asks nothing of the bit. CLEANSTACK is read by `NewEngine` (the word is
-rejected without P2SH and WITNESS, `Setup.CleanStackRejects`) and by the final
-`CheckErrorCondition(true)`, where it only adds a failure: the `Exec.Minimal`
-loop has no `cleanOff`, and its end-of-script facts (`Between`, `ownDone`,
-`ownDoneAt`) give the verdict as the final check's decision for
-`cleanMode m`, the mode with the bit cleared; `Execute` returning `nil` means
-the check passed with the bit as set, hence with it cleared
-(`checkErrorB_cleanMode`). MINIMALIF is read by `popIfBool`: with the
-bit set btcd applies the minimal-`OP_IF` test in witness v0 scripts too, so
-`OP_IF`/`OP_NOTIF` are accept-only under `IfModeWeak` (the test applies at
-least where the rule's does). The three witness-program DISCOURAGE bits are
-read by `verifyWitnessProgram`, which with one set returns an error where
-its outcome would accept or succeed; `Setup.wpVerifyWitnessProgram_any`
-holds for any value of them.
+of `policyFlagsMinimal` (`../FlagsMinimal.lean`). Each bit was freed by
+dropping it from that list once every theorem that read it clear was
+restated accept-only; the list is now empty (`policyOffMinimal_any`), and
+the top-level `Exec.Minimal` theorems take no hypothesis on the policy
+bits. SIGPUSHONLY is read only by `NewEngine`, whose triple
+(`Setup.wpNewEngine_policy`) allows the policy rejection; the exact
+theorems and `newEngine_execute_any_minimal_iff` assume it clear.
+DISCOURAGE_UPGRADABLE_NOPS is read by the NOP handler and by the lock-time
+handlers with their flag off; each returns an error with the bit set where
+the rule's NOP succeeds (`refines_opcodeNop_strict`,
+`refines_opcodeCheckLockTimeVerify_strict`,
+`refines_opcodeCheckSequenceVerify_strict`). CLEANSTACK is read by
+`NewEngine` (the word is rejected without P2SH and WITNESS,
+`Setup.CleanStackRejects`) and by the final `CheckErrorCondition(true)`,
+where it only adds a failure: the loop states the verdict as the final
+check's decision for `cleanMode m` (`checkErrorB_cleanMode`). MINIMALIF is
+read by `popIfBool`; `OP_IF`/`OP_NOTIF` are accept-only under `IfModeWeak`.
+The three witness-program DISCOURAGE bits are read by
+`verifyWitnessProgram`, which with one set returns an error where its
+outcome would succeed (`Setup.wpVerifyWitnessProgram_any`).
+CONST_SCRIPTCODE is read by `executeOpcode`, which returns
+`ErrCodeSeparator` for an `OP_CODESEPARATOR` outside segwit with the bit set
+(`refines_executeOpcode_minimal`; the step theorems no longer take a
+CONST_SCRIPTCODE hypothesis), and by the legacy `OP_CHECKSIG` and
+`OP_CHECKMULTISIG`. The signature bits (CONST_SCRIPTCODE, STRICTENC, LOW_S,
+NULLFAIL, WITNESS_PUBKEYTYPE, DISCOURAGE_UPGRADEABLE_PUBKEYTYPE) are read by
+the signature handlers: their Go triples follow both values of each bit and
+return each check's error, and the Go-order models compare with the rule
+accept-only for any flag word (`Sig.checkSig_agrees_any`,
+`checkMultiSig_agrees_any`, `checkSigAdd_agrees_any`, `Sig/PolicyClear.lean`):
+a model success under a flag word is a success with the same state with the
+six bits cleared, where the exact comparisons apply.
 
 Against the full rule. The Lean rule models every policy flag
 (`verifyScriptWith`, `BtcLean/Script/`), and `FlagsDecode.lean` decodes a
@@ -583,18 +587,15 @@ accept-only ones above (nil only when the consensus rule `verifyScript`
 accepts, which `verifyScript_of_verifyScriptWith` relates to the full rule),
 or the bit is assumed clear. `standardVerifyFlags` is btcd's
 `txscript.StandardVerifyFlags` (every bit but SIGPUSHONLY,
-`verifyFlagsOf_standard`); it sets the six bits `PolicyOffMinimal` still
-assumes clear, so no statement covers that word yet.
+`verifyFlagsOf_standard`); the accept-only statements cover it
+(`Blockchain.wpValidateInput_standard` for the node's per-input check).
 
 | Status | Flags |
 | --- | --- |
 | Exact against `verifyScriptWith` | words with every policy bit clear (`newEngine_execute_any_with`) |
-| Accept-only (against `verifyScript`) | MINIMALDATA, SIGPUSHONLY, DISCOURAGE_UPGRADABLE_NOPS, CLEANSTACK, MINIMALIF, DISCOURAGE_UPGRADEABLE_WITNESS_PROGRAM, DISCOURAGE_UPGRADEABLE_TAPROOT_VERSION, DISCOURAGE_OP_SUCCESS, CONST_SCRIPTCODE, NULLFAIL, STRICTENC, LOW_S, WITNESS_PUBKEYTYPE |
-| Assumed clear (`PolicyOffMinimal`) | DISCOURAGE_UPGRADEABLE_PUBKEYTYPE |
+| Accept-only (against `verifyScript`) | MINIMALDATA, SIGPUSHONLY, DISCOURAGE_UPGRADABLE_NOPS, CLEANSTACK, MINIMALIF, DISCOURAGE_UPGRADEABLE_WITNESS_PROGRAM, DISCOURAGE_UPGRADEABLE_TAPROOT_VERSION, DISCOURAGE_OP_SUCCESS, CONST_SCRIPTCODE, NULLFAIL, STRICTENC, LOW_S, WITNESS_PUBKEYTYPE, DISCOURAGE_UPGRADEABLE_PUBKEYTYPE: all fourteen |
 
-Each remaining bit was checked against the fork's source to only add
-failures: every read of it returns a script error (or, for CLEANSTACK, a
+Each bit was checked against the fork's source to only add failures: every
+read of it returns a script error (or, for CLEANSTACK, a
 `CheckErrorCondition` error) on a path that otherwise continues as with the
-bit clear, and none turns a failure into a success. The cheapest next steps
-are CONST_SCRIPTCODE (one `executeOpcode` branch and the signature models)
-and the signature-encoding bits.
+bit clear, and none turns a failure into a success.

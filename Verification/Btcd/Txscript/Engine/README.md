@@ -355,7 +355,7 @@ means a non-nil error. A non-nil error on a rule success is allowed.
 
 | Module | Content |
 | --- | --- |
-| `FlagsMinimal.lean` | `PolicyOffMinimal`: every policy bit but MINIMALDATA, SIGPUSHONLY and DISCOURAGE_UPGRADABLE_NOPS clear; implied by `PolicyOff`. |
+| `FlagsMinimal.lean` | `PolicyOffMinimal`: the policy bits the accept-only loop still assumes clear, now none (`policyOffMinimal_any`); `SigPolicyOff` and `sigClear` for the six bits the signature models read. |
 | `NopMinimal.lean` | `OP_NOP` and the upgradable NOPs with DISCOURAGE_UPGRADABLE_NOPS free. |
 | `HandlerMinimal.lean` | `HandlerPostStrict`, `HandlerRefinesStrict`; `HandlerRefines.strict`, `HandlerRefinesStrict.or`, `.mono`, `.of_minimal`. |
 | `LiftMinimal.lean` | `readNumberMinimal`, `unaryStackMinimal`, `binaryStackMinimal`, `StackStricter`; `refines_of_stackHandler_minimal`. |
@@ -372,10 +372,12 @@ dispatch, `executeOpcode` and table forms are in `Loop/`
 Checked claims:
 
 * `PolicyOff.toMinimal`, `PolicyOffMinimal.toPolicyOff`,
-  `PolicyOffMinimal.minimalIf`, `PolicyOffMinimal.constScriptCode`:
-  `PolicyOffMinimal` follows from `PolicyOff`, and with the MINIMALDATA,
-  SIGPUSHONLY and DISCOURAGE_UPGRADABLE_NOPS bits clear it implies
-  `PolicyOff`.
+  `policyOffMinimal_any`: `PolicyOffMinimal` follows from `PolicyOff`, holds
+  of every flag word (it names no bit), and with every policy bit clear
+  gives `PolicyOff`.
+* `PolicyOff.toSigPolicyOff`, `sigPolicyOff_sigClear`,
+  `hasFlagBit_sigClear`, `flagsOf_sigClear`: `sigClear` clears the six
+  signature policy bits and keeps every other bit and the rule's flags.
 * `refines_opcodeNop_strict` (`NopMinimal.lean`): `opcodeNop` is accept-only
   for `OP_NOP` and the upgradable NOPs for every flag word (with
   DISCOURAGE_UPGRADABLE_NOPS set it returns an error on an upgradable NOP).

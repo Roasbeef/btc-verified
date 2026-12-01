@@ -5,9 +5,7 @@ import Txscript.Engine.Sig.EncodingMinimal
   # `opcodeCheckMultiSig` in a witness v0 script, MINIMALDATA free
 
   `wpOpcodeCheckMultiSigWitnessV0_any` (`MultiSigWitnessV0.lean`) is stated
-  for every value of the data stack's minimal flag, under `PolicyOffMinimal`
-  (`FlagsMinimal.lean`): the proof reads only the CONST_SCRIPTCODE, NULLFAIL,
-  STRICTENC, LOW_S and WITNESS_PUBKEYTYPE bits.
+  for every value of the data stack's minimal flag and every flag word.
   `wpOpcodeCheckMultiSigWitnessV0_minimal` is its corollary for fully
   resolved previous outputs when the hash cache is `nil`, where only the
   Go-order model's outcome remains.
@@ -93,7 +91,7 @@ attribute [-instance] go.SliceSemantics.composite_literal_slice
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
 /-- **`opcodeCheckMultiSig` in a witness v0 script.** With no taproot context
-and a version 0 witness program, under `PolicyOffMinimal`, with the last code
+and a version 0 witness program, for any flag word, with the last code
 separator inside the running script and the script code from it on not a
 P2WPKH program, an input index naming an input, a hash cache that is `nil` or
 built for the represented transaction and spent outputs (one per input, some
@@ -110,7 +108,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0_minimal
     (tx : _root_.BtcLean.Tx) (spent : List _root_.BtcLean.TxOut) (lcs nops : w64)
     (htap : m.taprootCtx = null) (hprog : m.witnessProgram ≠ slice.nil)
     (hwv : m.witnessVersion = W64 0)
-    (hpol : PolicyOffMinimal m.flags) (hsi : 0 ≤ sint.Z m.scriptIdx)
+    (hsi : 0 ≤ sint.Z m.scriptIdx)
     (hlcs : sint.Z lcs = (SigEnv.lastCodeSep s : Int))
     (hlcs2 : SigEnv.lastCodeSep s ≤ v.scriptBytes.length)
     (hp2wpkh : isP2WPKHProgram (v.scriptBytes.drop (SigEnv.lastCodeSep s)) = false)
@@ -142,7 +140,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0_minimal
   iintro %Φ Hpre HΦ
   have hb := buildsCache_of_allPrevOuts (body := tx.body) hspent houts
   iapply (wpOpcodeCheckMultiSigWitnessV0_any D C K ops vm opp dataSl m s v tx spent lcs nops
-    htap hprog hwv hpol hsi hlcs hlcs2 hp2wpkh hnops hopc hidx hidx2 outs
+    htap hprog hwv hsi hlcs hlcs2 hp2wpkh hnops hopc hidx hidx2 outs
     (fun h => ⟨(hb h).1, (hb h).2.1⟩) hspent hv0in hsmall hP hS hV hW) $$ [$Hpre]
   inext
   iintro %err ⟨H1, H2, H3, Hpost⟩
