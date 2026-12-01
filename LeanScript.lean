@@ -21,6 +21,7 @@ import LeanScript.Correctness
 import LeanScript.Leaf
 import LeanScript.Bip340
 import LeanScript.Policy
+import LeanScript.Surface.Requirements
 import LeanScript.Sign
 import LeanScript.TaprootRule
 import LeanScript.TapTree
