@@ -826,5 +826,20 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms LeanScript.Compiled.completeness
 #assert_axioms LeanScript.Compiled.lineage
 #assert_axioms LeanScript.Compiled.lineage_inv
+#assert_axioms LeanScript.XAbs.of_initial
+#assert_axioms LeanScript.execute_abs
+#assert_axioms LeanScript.execOp_abs
+#assert_axioms LeanScript.xstep_inactive
+#assert_axioms LeanScript.astep_spec
+#assert_axioms LeanScript.arun_spec
+#assert_axioms LeanScript.xExecuteWitnessScript_eq_ok_iff_arun
+#assert_axioms LeanScript.Machine.Examples.counter_sound
+#assert_axioms LeanScript.Machine.Examples.counter_complete
+#assert_axioms LeanScript.Machine.Examples.counter
+#assert_axioms LeanScript.Machine.Examples.counter_reachable
+#assert_axioms LeanScript.Machine.Examples.counter_refinement
+#assert_axioms LeanScript.Machine.Examples.counter_lineage
+#assert_axioms LeanScript.Layertree.exit1Script_depth2
+#assert_axioms LeanScript.Layertree.exit1Script_depth4
 
 end Tests.AxiomAudit

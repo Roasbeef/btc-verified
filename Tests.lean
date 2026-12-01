@@ -19,3 +19,4 @@ import Tests.ScriptPolicy
 import Tests.SigOps
 import Tests.LeanScript
 import Tests.ExtInterpreter
+import Tests.LeanScriptMachine

@@ -42,6 +42,13 @@ import LeanScript.Machine.Compiled
 import LeanScript.Machine.Refinement
 import LeanScript.Machine.SpendStep
 import LeanScript.Machine.Lineage
+import LeanScript.Abs.SimpAttr
+import LeanScript.Abs.Bytes
+import LeanScript.Abs.XAbs
+import LeanScript.Abs.AStep
+import LeanScript.Machine.Examples.CounterLeaf
+import LeanScript.Machine.Examples.Counter
+import LeanScript.Machine.Layertree.Script
 import LeanScript.Examples.Vault
 import LeanScript.Examples.Multisig
 import LeanScript.Examples.Htlc

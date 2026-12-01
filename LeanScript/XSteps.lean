@@ -471,6 +471,23 @@ theorem xrunTokens_cons_xok_eq {t : Token} {ts : List Token} {s : XState}
   xrunTokens_cons_of_ok (by rw [hstep, xok_eq_ok_iff]; exact ⟨hroom, rfl⟩)
     (by simp [hh])
 
+/-- A run whose first step succeeds without halting reaches what the rest
+reaches. -/
+theorem xrun_step_ok {t : Token} {ts : List Token} {s s₁ : XState} {P : XState → Prop}
+    (h₁ : xstep ops v ctx t 0 s = .ok s₁) (hh : s₁.halted = false)
+    (h : ∃ s', xrunTokens ops v ctx ts s₁ = .ok s' ∧ P s') :
+    ∃ s', xrunTokens ops v ctx (t :: ts) s = .ok s' ∧ P s' := by
+  rw [xrunTokens_cons_of_ok h₁ hh]; exact h
+
+/-- A run whose first step is a plain step to `xok` with room reaches what
+the rest reaches from the advanced state. -/
+theorem xrun_xok_step {t : Token} {ts : List Token} {s : XState} {P : XState → Prop}
+    {stack alt : List (List UInt8)} (hstep : xstep ops v ctx t 0 s = xok s stack alt)
+    (hh : s.halted = false) (hroom : stack.length + alt.length ≤ 1000)
+    (h : ∃ s', xrunTokens ops v ctx ts (xadv s stack alt) = .ok s' ∧ P s') :
+    ∃ s', xrunTokens ops v ctx (t :: ts) s = .ok s' ∧ P s' := by
+  rw [xrunTokens_cons_xok_eq hstep hh hroom]; exact h
+
 /-- `OP_DUP` on a known stack. -/
 theorem xstep_dup {x : List UInt8} {rest : List (List UInt8)}
     (hv : ctx.sigVersion = .tapscript) (hexec : s.core.conditions.all id = true)
