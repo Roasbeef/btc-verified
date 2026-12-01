@@ -23,7 +23,7 @@ import Txscript.Engine.Sig.Link
 
   ## The interface
 
-  `SigRep X` has eight fields.
+  `SigRep X` has nine fields.
 
   * `view : X.State → SigView`: the Go values listed above.
   * `view_own`: `X.own vm m st` yields, without being consumed,
@@ -56,6 +56,10 @@ import Txscript.Engine.Sig.Link
     amount are the spend's, and in tapscript the annex and tapleaf hash are
     the taproot context's. It is read off the ownership because which
     checker the extras represent depends on the mode.
+  * `view_agree`: `X.own` yields, without being consumed, that every
+    resolved entry of `prevOutEntries` is its input's spent output. With
+    previous outputs that need not resolve, the handler theorems without the
+    resolution precondition take this agreement instead.
 
   ## What an instantiation must provide
 
@@ -188,6 +192,12 @@ structure SigRep (X : ExtrasRep GF) where
   view_link : ∀ (vm : Loc) (m : EngineMode) (st : X.State) (c : SignatureChecker),
     X.checker st c →
     X.own vm m st ⊢ X.own vm m st ∗ ⌜SigViewLink (view st) m (tx st) (spentOutputs st) c⌝
+  /-- Every resolved previous-output entry is the spent output of its
+  input. -/
+  view_agree : ∀ (vm : Loc) (m : EngineMode) (st : X.State),
+    X.own vm m st ⊢ X.own vm m st ∗
+      ⌜∀ (i : Nat) (o : _root_.BtcLean.TxOut),
+        (prevOutEntries st)[i]? = some (some o) → (spentOutputs st)[i]? = some o⌝
 
 end
 

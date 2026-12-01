@@ -2,15 +2,20 @@ import Txscript.Engine.Sig.Go.CheckSigAddTapscriptMinimal
 import Txscript.Engine.Sig.Go.CheckSigAddCoverMinimal
 import Txscript.Engine.Sig.Go.SigHandlerMinimal
 import Txscript.Engine.Sig.CheckSigAddMinimal
+import Txscript.Engine.Sig.Go.TapscriptAny
+import Txscript.Engine.Sig.Go.HashCacheRep
 
 /-!
   # `OP_CHECKSIGADD` in tapscripts with MINIMALDATA free
 
   `refines_opcodeCheckSigAdd` (`CheckSigAddRefines.lean`) composes the Go
   triple with `checkSigAdd_agrees` under `CheckSigAddCover`, which keeps
-  every policy bit and the data stack's minimal flag clear. Here the
-  composition is of `wpOpcodeCheckSigAdd_minimal` (the handler returns the
-  model for either value of the minimal flag) with
+  every policy bit and the data stack's minimal flag clear, the signed
+  input's previous output resolved and the hash cache not `nil`. Here the
+  composition is of `wpOpcodeCheckSigAdd_minimal_any` (the handler returns
+  the model for either value of the minimal flag, with a cache that may be
+  `nil` and previous outputs that need not resolve, for the restricted
+  sighash `tapOpsAny`) with `checkSigAdd_restrictTap` and
   `checkSigAdd_agrees_minimal` (the model agrees accept-only with the rule
   under `PolicyOffMinimal`), under `CheckSigAddCoverMinimal`. The result is
   the accept-only `SigHandlerRefinesStrict`: a nil error comes with the
@@ -87,7 +92,8 @@ variable [FuncUnfold txscript.v2.fromBool [] txscript.v2.fromBool.impl]
 /-- **`OP_CHECKSIGADD` in tapscripts, MINIMALDATA free.** `opcodeCheckSigAdd`
 is accept-only for `0xba` on every represented engine with a taproot
 context, every policy bit but MINIMALDATA clear, either value of the data
-stack's minimal flag and a budget of at least `-2 ^ 31 + 50`, given a
+stack's minimal flag and a budget of at least `-2 ^ 31 + 50`, with a hash
+cache that may be `nil` and previous outputs that need not resolve, given a
 signature view and the hash cache of the extras, the dependencies and the
 contracts. -/
 theorem refines_opcodeCheckSigAdd_minimal
@@ -97,7 +103,8 @@ theorem refines_opcodeCheckSigAdd_minimal
       txscript.v2.checkMinimalDataEncoding.impl]
     [FuncUnfold txscript.v2.MakeScriptNum [] txscript.v2.MakeScriptNum.impl]
     (D : SigDeps GF) (T : TapSigDeps GF D) (C : ScriptCryptoContracts GF)
-    (K : TxscriptSighash.SighashContracts GF) (S : SigRep X) (R : TapSigRep S) :
+    (K : TxscriptSighash.SighashContracts GF) (S : SigRep X) (H : HashCacheRep S)
+    (R : TapSigRep S) :
     SigHandlerRefinesStrict I X (CheckSigAddCoverMinimal I S) (TapBudgetFits I)
       txscript.v2.opcodeCheckSigAdd
       (· = W8 0xba) := by
@@ -112,9 +119,10 @@ theorem refines_opcodeCheckSigAdd_minimal
   icases Heng with ⟨Hm, Hd, Ha, Hc, Hn, Hcs, Hb, Ht, Hx, %Hrel⟩
   icases S.view_own vm F.mode F.extra $$ Hx with ⟨Hx, #Hview⟩
   icases S.view_tx vm F.mode F.extra $$ Hx with ⟨Hx, #Htx, #Hpo⟩
-  icases R.hashCache_own vm F.mode F.extra hcov.taproot $$ Hx with ⟨Hx, #Hhc⟩
+  icases H.view_hashCache vm F.mode F.extra $$ Hx with ⟨Hx, #Hhc⟩
   icases R.hasV1 vm F.mode F.extra hcov.taproot $$ Hx with ⟨Hx, %hv1⟩
-  ihave Hsh := TxscriptSighash.ownTxSigHashes_sigHashesV1 _ _ _ hv1 $$ Hhc
+  icases S.view_agree vm F.mode F.extra $$ Hx with ⟨Hx, %hag⟩
+  ihave Hsh := ownHashCache_sigHashesV1 _ _ _ hv1 $$ Hhc
   icases S.view_link vm F.mode F.extra ctx.checker Hrel.checker $$ Hx with ⟨Hx, %hlink⟩
   obtain ⟨sc, annex, leaf, hsl, hscTx, hspS, hlenS, hidxv, hidxlt, -, htapl⟩ := hlink
   obtain ⟨hann, hleaf⟩ := htapl hcov.taproot
@@ -130,19 +138,40 @@ theorem refines_opcodeCheckSigAdd_minimal
   icases ownCodeSep_tap_open vm F.mode s.codeSeparator hcov.taproot $$ Hcs with ⟨Hlcs, Htcs⟩
   ihave #Hg := D.globals
   ihave #Htg := T.globals
-  wp_apply wpOpcodeCheckSigAdd_minimal D T C K (SigOps.ofSpend sc annex leaf) vm opp dataSl F.mode s
+  wp_apply wpOpcodeCheckSigAdd_minimal_any D T C K
+    (tapOpsAny sc annex leaf (S.view F.extra).hashCache (S.prevOutEntries F.extra)
+      (S.tx F.extra).body.inputs.val.length (sint.Z (S.view F.extra).txIdx).toNat)
+    vm opp dataSl F.mode s
     (S.view F.extra) (S.tx F.extra) (S.spentOutputs F.extra) (S.prevOutEntries F.extra)
     leaf hcov.taproot hbud (by have := hpre.small; omega)
     (by rw [hidxZ]; omega) (by rw [hlenS])
-    hcov.prevOut hleaf (fun _ => rfl) rfl
+    (fun _ o h => hag _ o h) hleaf (fun _ => rfl) rfl
     (by
       intro h pos
-      simp only [SigOps.ofSpend]
-      rw [hidxN, ← hscTx, ← hspS, ← hann])
+      simp only [tapOpsAny, SigOps.restrictTap]
+      split
+      · simp only [SigOps.ofSpend]
+        rw [hidxN, ← hscTx, ← hspS, ← hann]
+      · rfl)
     (fun _ _ _ => rfl) $$ [$Hm $Hd $Hb $Htcs $Hsh] as %err ⟨Hm, Htcs, Hpost⟩
   on_goal 1 => (
     isplitr; iexact Hview; isplitr; iexact Htx; isplitr; iexact Hpo; isplitr; iexact Hg
     iexact Htg)
+  unfold tapOpsAny
+  icases tapModelPost_of_restrict vm F.mode (fun s' h => checkSigAdd_restrictTap
+    (tapRestricts_tapOpsAny _ _ _ _ _ _ _)
+    ⟨F.mode.flags, F.mode.dstackMinimal, false, false, true, toU8 (S.view F.extra).scriptBytes⟩
+    h) err $$ Hpost with (Hpost | ⟨%Hne, %st, %w, Hd, Hb⟩)
+  rotate_left
+  · iapply HΦ
+    iapply handlerPostStrict_of_error
+    isplitr
+    · ipureintro; exact Hne
+    iexists { s with stack := st, validationWeight := w }
+    ihave Hcs := ownCodeSep_tap_close vm F.mode s.codeSeparator hcov.taproot $$ [$Hlcs $Htcs]
+    unfold ownEngine
+    iframe
+    ipureintro; exact Hrel
   have hagree := checkSigAdd_agrees_minimal (SigOps.ofSpend sc annex leaf)
     ⟨F.mode.flags, F.mode.dstackMinimal, false, false, true, toU8 (S.view F.extra).scriptBytes⟩
     ctx s hcov.policy
@@ -196,11 +225,12 @@ theorem refines_opcodeCheckSigAdd_strict
       txscript.v2.checkMinimalDataEncoding.impl]
     [FuncUnfold txscript.v2.MakeScriptNum [] txscript.v2.MakeScriptNum.impl]
     (D : SigDeps GF) (T : TapSigDeps GF D) (C : ScriptCryptoContracts GF)
-    (K : TxscriptSighash.SighashContracts GF) (S : SigRep X) (R : TapSigRep S) :
+    (K : TxscriptSighash.SighashContracts GF) (S : SigRep X) (H : HashCacheRep S)
+    (R : TapSigRep S) :
     SigHandlerRefinesStrict I X (CheckSigAddCover I S) (TapBudgetFits I)
       txscript.v2.opcodeCheckSigAdd (· = W8 0xba) :=
   fun vm opp dataSl F ctx s value name data hcov hbud hv hpre =>
-    refines_opcodeCheckSigAdd_minimal I D T C K S R vm opp dataSl F ctx s value name data
+    refines_opcodeCheckSigAdd_minimal I D T C K S H R vm opp dataSl F ctx s value name data
       hcov.toMinimal hbud hv hpre
 
 end

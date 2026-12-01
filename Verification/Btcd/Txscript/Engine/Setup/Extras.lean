@@ -30,8 +30,9 @@ import Txscript.Engine.Sig.Go.TapscriptRep
   * `ownPrevOuts st.sig.prevOuts st.prevOutEntries`: the `prevOuts` slice,
     one entry per element, a represented output wherever resolved;
   * `ownHashCache st.sig.hashCache sc.tx sc.spentOutputs`: the cache is
-    `nil` or the one `newTxSigHashes` builds for the spend; with a taproot
-    context it is that cache (`ownTxSigHashes`);
+    `nil` or the one `newTxSigHashes` builds for the spend, with a taproot
+    context as well (`ownTapHashCache`; the previous outputs need not
+    resolve, and the signature paths then return `ErrMissingPrevOut`);
   * `ownExtrasRest vm m st`: the remaining fields no opcode handler reads,
     owned in full: `opcodeIdx` and `stepCallback` with any value,
     `savedFirstStack` and, with a taproot context, its `mustSucceed` with
@@ -162,11 +163,12 @@ noncomputable def ownExtrasRest (vm : Loc) (m : EngineMode) (st : ExtrasState) :
     (if m.taprootCtx = null then True else tapField go!"mustSucceed" m.taprootCtx ↦ st.mustSucceed))
 
 open Classical in
-/-- With a taproot context, the hash cache is the one `newTxSigHashes` builds
-for the spend; without one, nothing. -/
+/-- With a taproot context, the hash cache is `nil` or the one
+`newTxSigHashes` builds for the spend (`Sig.ownHashCache`); without one,
+nothing. -/
 noncomputable def ownTapHashCache (m : EngineMode) (hc : Loc) (sc : SpendContext) : IProp GF :=
   iprop(if m.taprootCtx = null then True
-    else TxscriptSighash.ownTxSigHashes hc sc.tx sc.spentOutputs)
+    else Sig.ownHashCache hc sc.tx sc.spentOutputs)
 
 instance ownTapHashCache_persistent (m : EngineMode) (hc : Loc) (sc : SpendContext) :
     Persistent (ownTapHashCache GF m hc sc) := by

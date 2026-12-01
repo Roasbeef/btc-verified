@@ -39,9 +39,9 @@ open Setup (ExtrasState extrasRep tokenizerRep ownElements)
 
 /-- **The loop facts of the engine `NewEngine` returns, for any spend.** For
 a frame with `NewEngineFrame`'s facts and every policy bit but MINIMALDATA
-clear, when, with a recorded program, the hash cache is not
-`nil` and the signed input's entry holds its spent output, the loop facts of
-the first stage hold in the rule's initial state. -/
+clear, when, with a recorded program, there is one previous-output entry per
+spent output, the loop facts of the first stage hold in the rule's initial
+state. -/
 theorem loopFacts_initial_any [GooseExts] {flags : BitVec 32} {sc : SpendContext}
     {sig : List UInt8} {pkBytes : List w8} {sigCache hashCache : Loc} {idx amount : w64}
     {lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut}
@@ -50,8 +50,7 @@ theorem loopFacts_initial_any [GooseExts] {flags : BitVec 32} {sc : SpendContext
       sigCache hashCache idx amount lookup sc.tx inp F)
     (hpol : PolicyOffMinimal flags)
     (hready : (spendParamsOf flags sc sig (toU8 pkBytes)).wp ≠ none →
-      F.extra.sig.hashCache ≠ null ∧ ∀ o, sc.spentOutputs[sc.index]? = some o →
-        F.extra.prevOutEntries[sc.index]? = some (some o)) :
+      F.extra.prevOutEntries.length = sc.spentOutputs.length) :
     LoopFacts (spendParamsOf flags sc sig (toU8 pkBytes)) (firstStage sig) F
       (Setup.newEngineContext flags sc sig (toU8 pkBytes)) (ExecState.initial [] 0)
       [sig, toU8 pkBytes] [] 0 := by

@@ -10,9 +10,11 @@ import Txscript.Engine.Sig.MultiSigMinimal
   `refines_opcodeCheckMultiSig_witnessV0` (`MultiSigWitnessV0Refines.lean`)
   composes the Go triple with `checkMultiSig_agrees` under
   `WitnessV0SigCover`, whose `PolicyOff` clears the MINIMALDATA bit. Here the
-  composition is of `wpOpcodeCheckMultiSigWitnessV0_minimal` with
-  `checkMultiSig_agrees_minimal`, under `WitnessV0SigCoverMinimal`, giving the
-  accept-only `SigHandlerRefinesStrict`.
+  composition is of `wpOpcodeCheckMultiSigWitnessV0_any` (the model's
+  outcome, or `ErrMissingPrevOut` with no hash cache and an unresolved
+  entry) with `checkMultiSig_agrees_minimal`, under
+  `WitnessV0SigCoverMinimal` (previous outputs that need not resolve),
+  giving the accept-only `SigHandlerRefinesStrict`.
 
   Checked claims:
   * `refines_opcodeCheckMultiSig_witnessV0_minimal` (`0xae`),
@@ -92,9 +94,11 @@ variable [FuncUnfold txscript.v2.prevOutsResolved [] txscript.v2.prevOutsResolve
 variable [FuncUnfold txscript.v2.calcHashInputScripts [] txscript.v2.calcHashInputScripts.impl]
 variable [FuncUnfold chainhash.v2.HashH [] chainhash.v2.HashH.impl]
 
-/-- **`OP_CHECKMULTISIG` in witness v0 scripts.** `opcodeCheckMultiSig`
-refines the Lean rule on `0xae` for every represented engine running the
-witness script of a version 0 spend with no policy bit set, given signature
+/-- **`OP_CHECKMULTISIG` in witness v0 scripts, MINIMALDATA free.**
+`opcodeCheckMultiSig` is accept-only for the Lean rule on `0xae` for every
+represented engine running the witness script of a version 0 spend with no
+policy bit other than MINIMALDATA set and previous outputs that need not
+resolve, given signature
 and hash cache views of the extras, the dependencies, the crypto and sighash
 contracts and the `[32]byte` comparison step, for states whose script code is
 not a P2WPKH program and whose operation count is below `2 ^ 62` (module
@@ -119,6 +123,7 @@ theorem refines_opcodeCheckMultiSig_witnessV0_minimal
   icases S.view_tx vm F.mode F.extra $$ Hx with ⟨Hx, #Htx, #Hpo⟩
   icases H.view_hashCache vm F.mode F.extra $$ Hx with ⟨Hx, #Hhc⟩
   icases S.view_link vm F.mode F.extra ctx.checker Hrel.checker $$ Hx with ⟨Hx, %hlink⟩
+  icases S.view_agree vm F.mode F.extra $$ Hx with ⟨Hx, %hag⟩
   icases S.scripts_open vm F.mode F.extra $$ Hx with ⟨Hscr, Hx⟩
   obtain ⟨sc, annex, leaf, hsl, hscTx, -, hspent, hidxv, hidxlt, hamt, -⟩ := hlink
   ihave %Hlt := ownMsgTx_inputs_lt _ (S.tx F.extra) $$ Htx
@@ -134,12 +139,13 @@ theorem refines_opcodeCheckMultiSig_witnessV0_minimal
   unfold ownNumOps
   icases Hn with ⟨%nops, Hn, %Hnv⟩
   ihave #Hg := D.globals
-  wp_apply wpOpcodeCheckMultiSigWitnessV0_minimal D C K
+  wp_apply wpOpcodeCheckMultiSigWitnessV0_any D C K
       (SigOps.ofSpend sc annex leaf) vm opp dataSl
     F.mode s (S.view F.extra) (S.tx F.extra) (S.spentOutputs F.extra) lcs nops hcov.taproot
     hcov.program hcov.version hcov.policy (scriptIdx_nonneg hcov.scriptIdxWitness)
     Hlcsv hcs hp2 Hnv hopc (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
-    (S.prevOutEntries F.extra) hcov.prevOuts hspent hcov.v0Inputs (by have := hpre.small; omega)
+    (S.prevOutEntries F.extra) (fun hn => ⟨by rw [hcov.entries hn, hspent], hag⟩) hspent
+    hcov.v0Inputs (by have := hpre.small; omega)
     (fun _ => rfl) rfl (fun _ _ _ => rfl)
     (fun code ht => by rw [hidxZ, ← hscTx, hamt]; rfl) $$ [$Hm $Hd $Hlcs $Hn $Hscr]
     as %err ⟨Hm, Hlcs, Hscr, Hpost⟩
@@ -153,6 +159,19 @@ theorem refines_opcodeCheckMultiSig_witnessV0_minimal
       hcov.scriptIdxWitness]
     exact ⟨rfl, rfl, rfl⟩
   ispecialize Hx $$ Hscr
+  icases Hpost with (Hpost | ⟨%Hmiss, ⟨%st, Hd⟩, %n, Hn⟩)
+  rotate_left
+  · obtain ⟨-, -, d, rfl⟩ := Hmiss
+    iapply HΦ
+    iapply handlerPostStrict_of_error
+    isplitr
+    · ipureintro; simp [interface.mkOk]
+    iexists { s with stack := st, opCount := n }
+    unfold ownEngine ownCodeSep
+    iframe
+    isplitr
+    · ipureintro; exact Hlcsv
+    · ipureintro; exact Hrel
   have hagree := checkMultiSig_agrees_minimal (SigOps.ofSpend sc annex leaf)
     (witnessV0Env F.mode (S.view F.extra)) ctx s false hcov.policy Hrel.flags hmode
     hcov.script (by rw [Hrel.sigVersion]; exact hsl)
@@ -196,10 +215,10 @@ theorem refines_opcodeCheckMultiSig_witnessV0_minimal
     · ipureintro; exact Hlcsv
     · ipureintro; exact Hrel
 
-/-- **`OP_CHECKMULTISIGVERIFY` in witness v0 scripts.**
-`opcodeCheckMultiSigVerify` refines the Lean rule on `0xaf` under the same
-cover, precondition and hypotheses as `refines_opcodeCheckMultiSig_witnessV0`.
--/
+/-- **`OP_CHECKMULTISIGVERIFY` in witness v0 scripts, MINIMALDATA free.**
+`opcodeCheckMultiSigVerify` is accept-only for the Lean rule on `0xaf` under
+the same cover, precondition and hypotheses as
+`refines_opcodeCheckMultiSig_witnessV0_minimal`. -/
 theorem refines_opcodeCheckMultiSigVerify_witnessV0_minimal
     [FuncUnfold txscript.v2.opcodeCheckMultiSig [] txscript.v2.opcodeCheckMultiSig.impl]
     [FuncUnfold txscript.v2.opcodeCheckMultiSigVerify []
@@ -225,6 +244,7 @@ theorem refines_opcodeCheckMultiSigVerify_witnessV0_minimal
   icases S.view_tx vm F.mode F.extra $$ Hx with ⟨Hx, #Htx, #Hpo⟩
   icases H.view_hashCache vm F.mode F.extra $$ Hx with ⟨Hx, #Hhc⟩
   icases S.view_link vm F.mode F.extra ctx.checker Hrel.checker $$ Hx with ⟨Hx, %hlink⟩
+  icases S.view_agree vm F.mode F.extra $$ Hx with ⟨Hx, %hag⟩
   icases S.scripts_open vm F.mode F.extra $$ Hx with ⟨Hscr, Hx⟩
   obtain ⟨sc, annex, leaf, hsl, hscTx, -, hspent, hidxv, hidxlt, hamt, -⟩ := hlink
   ihave %Hlt := ownMsgTx_inputs_lt _ (S.tx F.extra) $$ Htx
@@ -241,12 +261,13 @@ theorem refines_opcodeCheckMultiSigVerify_witnessV0_minimal
   icases Hn with ⟨%nops, Hn, %Hnv⟩
   ihave #Hg := D.globals
   wp_auto
-  wp_apply wpOpcodeCheckMultiSigWitnessV0_minimal D C K
+  wp_apply wpOpcodeCheckMultiSigWitnessV0_any D C K
       (SigOps.ofSpend sc annex leaf) vm opp dataSl
     F.mode s (S.view F.extra) (S.tx F.extra) (S.spentOutputs F.extra) lcs nops hcov.taproot
     hcov.program hcov.version hcov.policy (scriptIdx_nonneg hcov.scriptIdxWitness)
     Hlcsv hcs hp2 Hnv hopc (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
-    (S.prevOutEntries F.extra) hcov.prevOuts hspent hcov.v0Inputs (by have := hpre.small; omega)
+    (S.prevOutEntries F.extra) (fun hn => ⟨by rw [hcov.entries hn, hspent], hag⟩) hspent
+    hcov.v0Inputs (by have := hpre.small; omega)
     (fun _ => rfl) rfl (fun _ _ _ => rfl)
     (fun code ht => by rw [hidxZ, ← hscTx, hamt]; rfl) $$ [$Hm $Hd $Hlcs $Hn $Hscr]
     as %err ⟨Hm, Hlcs, Hscr, Hpost⟩
@@ -260,6 +281,20 @@ theorem refines_opcodeCheckMultiSigVerify_witnessV0_minimal
       hcov.scriptIdxWitness]
     exact ⟨rfl, rfl, rfl⟩
   ispecialize Hx $$ Hscr
+  icases Hpost with (Hpost | ⟨%Hmiss, ⟨%st, Hd⟩, %n, Hn⟩)
+  rotate_left
+  · obtain ⟨-, -, d, rfl⟩ := Hmiss
+    wp_auto
+    iapply HΦ
+    iapply handlerPostStrict_of_error
+    isplitr
+    · ipureintro; simp [interface.mkOk]
+    iexists { s with stack := st, opCount := n }
+    unfold ownEngine ownCodeSep
+    iframe
+    isplitr
+    · ipureintro; exact Hlcsv
+    · ipureintro; exact Hrel
   have hagree := checkMultiSig_agrees_minimal (SigOps.ofSpend sc annex leaf)
     (witnessV0Env F.mode (S.view F.extra)) ctx s true hcov.policy Hrel.flags hmode
     hcov.script (by rw [Hrel.sigVersion]; exact hsl)

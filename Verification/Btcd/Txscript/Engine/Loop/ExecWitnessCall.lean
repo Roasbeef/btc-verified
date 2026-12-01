@@ -592,7 +592,6 @@ theorem wpWitnessCall (C : ScriptCryptoContracts GF) (K : TxscriptSighash.Sighas
     isplitl []
     · unfold Setup.ownTapHashCache
       simp only [Ht, ↓reduceIte]
-      iapply ownHashCache_built _ _ _ hnn
       iexact Hhc
     isplitl [Hrest Hmust]
     · unfold ownExtrasRest

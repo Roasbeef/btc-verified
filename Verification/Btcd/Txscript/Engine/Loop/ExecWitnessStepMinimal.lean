@@ -12,7 +12,10 @@ import Txscript.Engine.Loop.ExecWitnessJoinMinimal
   off in place of `ExecCover`. The token runs through
   `refines_executeOpcode_minimal`; where it returns an error on a rule
   success, `Step` returns that error. The rest of the proof is that of
-  `refines_step_end_witness`, with `Exec.Minimal.wpWitnessCall`.
+  `refines_step_end_witness`, with `Exec.Minimal.wpWitnessCall`, which needs
+  neither the signed input's previous output resolved nor a hash cache on
+  the key path; its errors, like the token's, are returned without a claim
+  about the verdict.
 
   Checked claims:
   * `Exec.Minimal.refines_step_end_witness`: for a spend recording a witness
@@ -116,10 +119,10 @@ contracts of `verifyWitnessProgram` and the globals it reads, an accept-only
 dispatch refinement of that token and its precondition after counting,
 CONST_SCRIPTCODE off, `PolicyOffMinimal`, a witness Go size below
 `2 ^ 30 - 50`, the extras'
-spend being the spend's with an index below `2 ^ 63`, the signed input's
-previous-output entry resolved, under the key path's inputs a hash cache that
-is not `nil` and some input counting as spending a version 1 output, and in
-the witness stage the witness script's index: `vm.Step()` returns a non-nil
+spend being the spend's with an index below `2 ^ 63`, under the key path's
+inputs some input counting as spending a version 1 output (previous outputs
+need not resolve, and the hash cache may be `nil`), and in the witness stage
+the witness script's index: `vm.Step()` returns a non-nil
 error, `(true, nil)` with the
 verdict being `CheckErrorCondition(true)`'s decision on the engine it leaves,
 or `(false, nil)` with the loop state of the next stage. -/
@@ -136,10 +139,8 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
     (F : EngineFrame TokenizerState ExtrasState) (ctx : Context) (s : ExecState)
     (stage : Stage) (BL stInit : List (List UInt8)) (wInit : Int)
     (hf : LoopFacts P stage F ctx s BL stInit wInit)
-    (hres : ∃ o, F.extra.prevOutEntries[sc.index]? = some (some o))
     (hkey : Setup.keyPathInputs F.mode.witnessProgramBytes F.mode.witnessVersion F.mode.flags
-      F.mode.bip16 → F.extra.sig.hashCache ≠ null ∧
-        TxscriptSighash.hasV1Inputs sc.tx.body sc.spentOutputs = true)
+      F.mode.bip16 → TxscriptSighash.hasV1Inputs sc.tx.body sc.spentOutputs = true)
     (hwidx : stage = .witness → F.mode.scriptIdx = (if F.mode.bip16 then W64 3 else W64 2))
     (hnext : F.tok.next.1 = true)
     (DR : DispatchRefinesStrict (tokenizerRep GF) (extrasRep GF sc) pre
@@ -388,7 +389,7 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
         (⌜v = executeVal⌝ ∗ done_ptr ↦ zero_val Bool ∗ err_ptr ↦ interface.nil ∗ vm_ptr ↦ vm ∗
           ownDoneAt P vm) ∨
         (⌜v = returnVal #()⌝ ∗ ∃ e : GoInterface, done_ptr ↦ false ∗ err_ptr ↦ e ∗
-          ⌜e ≠ interface.nil ∧ P.verdict = false⌝)) : IProp GF)) at next with [-HΦ]
+          ⌜e ≠ interface.nil⌝)) : IProp GF)) at next with [-HΦ]
     · have hfin : run ctx ctx.script (ExecState.initial stInit wInit) =
           .ok { s1 with opcodePosition := s1.opcodePosition + 1 } := by
         rw [hrun]
@@ -548,9 +549,7 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
             iexists _
             iframe
             ipureintro
-            refine ⟨hne, ?_⟩
-            rw [hverW]
-            simp [htt]
+            exact hne
           have hcn : cerr = interface.nil := Hcerr.2 htt
           subst hcn
           have hsx' : s1.stack = [pp, x] := hsx
@@ -575,7 +574,7 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
               tbl stagL stagB htap hf.rel.version hwpne (by simpa [hf.rel.word] using hpol)
               (by simp)
               (by have := length_le_goWitnessSize P.witness; omega) (by omega) Hrel.checker.2 hidx63
-              (by rw [hf.rel.witnessEq, hsc]) hres hkey)
+              (by rw [hf.rel.witnessEq, hsc]) hkey)
             $$ [Hm2 Hds2 Hx Hcap Hitems] as %err Hcp
           · isplitl [Hm2]
             · iExactEq Hm2; rfl
@@ -608,7 +607,7 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
             ipureintro; exact Htnn
           icases Hj with (%Herr | ⟨%Herr, Hj⟩)
           · -- an error
-            obtain ⟨hne, hvf⟩ := Herr
+            have hne := Herr
             cases err
             all_goals first | exact absurd rfl hne | skip
             wp_auto
@@ -619,7 +618,7 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
             iexists _
             iframe
             ipureintro
-            exact ⟨hne, hvf⟩
+            exact hne
           · subst Herr
             wp_auto
             icases Hj with (Hb | Hd)
@@ -702,9 +701,7 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
             iexists _
             iframe
             ipureintro
-            refine ⟨hne, ?_⟩
-            rw [hver2]
-            simp [Stage.cont, SpendParams.afterPk, hb16, htt]
+            exact hne
           have hcn : cerr = interface.nil := Hcerr.2 htt
           subst hcn
           unfold Setup.ownElements
@@ -759,9 +756,7 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
             iexists _
             iframe
             ipureintro
-            refine ⟨hne, ?_⟩
-            rw [hver2]
-            simp [Stage.cont, SpendParams.afterPk, hb16, htt, goRedeem, htk]
+            exact hne
           have hpn : perr = interface.nil := Hperr.2 ⟨rfl, htk⟩
           subst hpn
           wp_auto
@@ -961,9 +956,7 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
           iexists _
           iframe
           ipureintro
-          refine ⟨hne, ?_⟩
-          rw [hverW]
-          simp [htt]
+          exact hne
         have hcn : cerr = interface.nil := Hcerr.2 htt
         subst hcn
         have hsx' : s1.stack = [pp, x] := hsx
@@ -988,7 +981,7 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
             tbl stagL stagB htap hf.rel.version hwpne (by simpa [hf.rel.word] using hpol)
             (by simp)
             (by have := length_le_goWitnessSize P.witness; omega) (by omega) Hrel.checker.2 hidx63
-            (by rw [hf.rel.witnessEq, hsc]) hres hkey)
+            (by rw [hf.rel.witnessEq, hsc]) hkey)
           $$ [Hm2 Hds2 Hx Hcap Hitems] as %err Hcp
         · isplitl [Hm2]
           · iExactEq Hm2; rfl
@@ -1021,7 +1014,7 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
           ipureintro; exact Htnn
         icases Hj with (%Herr | ⟨%Herr, Hj⟩)
         · -- an error
-          obtain ⟨hne, hvf⟩ := Herr
+          have hne := Herr
           cases err
           all_goals first | exact absurd rfl hne | skip
           wp_auto
@@ -1032,7 +1025,7 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
           iexists _
           iframe
           ipureintro
-          exact ⟨hne, hvf⟩
+          exact hne
         · subst Herr
           wp_auto
           icases Hj with (Hb | Hd)
@@ -1435,8 +1428,7 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
     · subst hv
       wp_auto
       iapply HΦ
-      iapply endPost_strict
-      unfold EndPost
+      unfold EndPostStrict
       ileft
       ipureintro
       exact He

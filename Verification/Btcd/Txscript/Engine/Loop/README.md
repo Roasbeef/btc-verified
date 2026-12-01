@@ -327,14 +327,14 @@ The readiness assumptions are now carried by the loop state (next section).
 Since fork commit `713a2a4` the signature paths return `ErrMissingPrevOut`
 where a previous output or the sighash cache they read is missing; the
 triples without readiness are `wpOpcodeCheckSigWitnessV0_any`,
-`wpOpcodeCheckSigTapscript_any`, `wpOpcodeCheckSigAdd_any`,
-`wpOpcodeCheckSigAdd_minimal_any` ([`../Sig/Go/`](../Sig/Go/README.md)) and
-`wpVerifyTaprootKeySpend_any` ([`../Setup/`](../Setup/README.md)). Both loops
-keep the readiness facts: without them a signature opcode may return an
-error where the rule accepts, which the exact loop does not allow; the
-accept-only loop (`Exec.Minimal`) would allow it, but its loop state still
-records readiness (`StageRel.ready`) and its handler table takes the
-handler theorems with readiness.
+`wpOpcodeCheckMultiSigWitnessV0_any`, `wpOpcodeCheckSigTapscript_any`,
+`wpOpcodeCheckSigAdd_any`, `wpOpcodeCheckSigAdd_minimal_any`
+([`../Sig/Go/`](../Sig/Go/README.md)), `wpVerifyTaprootKeySpend_any` and
+`wpVerifyWitnessProgram_any` ([`../Setup/`](../Setup/README.md)). The exact
+loop keeps the readiness facts: without them a signature opcode may return
+an error where the rule accepts, which the exact loop does not allow. The
+accept-only loop (`Exec.Minimal`, last section) allows it and no longer
+assumes readiness.
 
 ## Witness scripts in the loop, and the statement for every spend
 
@@ -434,7 +434,7 @@ records.
 | `ExecWitnessBetweenMinimal.lean`, `ExecWitnessCallMinimal.lean`, `ExecWitnessJoinMinimal.lean` | The witness transitions; `wpWitnessCall` under `PolicyOffMinimal`; `witness_join`. |
 | `ExecWitnessStepMinimal.lean`, `ExecWitnessMidMinimal.lean` | `refines_step_end_witness`; `dispatchCover_loop` (to `DispatchCoverMinimal`). |
 | `ExecLoopMinimal.lean`, `ExecWitnessLoopMinimal.lean` | `ownReady`; `refines_step_mid_any`, `refines_step_loop_any`, `wpExecuteLoop_any`, `wpExecute_any`. |
-| `ExecTopMinimal.lean`, `ExecWitnessTopMinimal.lean` | `loopFacts_initial_any`, `ownReady_of_started_any`, `verdict_iff_any`; `newEngine_execute_any`, `newEngine_execute_any_scriptCheck`. |
+| `ExecTopMinimal.lean`, `ExecWitnessTopMinimal.lean` | `loopFacts_initial_any`, `ownReady_of_started_any`, `verdict_iff_any`; `entries_of_frame`, `newEngine_execute_any`, `newEngine_execute_any_scriptCheck`. |
 | `ExecWitnessTopMinimalIff.lean` | `newEngine_execute_any_minimal_iff`. |
 | `ExecMinimalAudit.lean` | Axiom audit. |
 
@@ -457,19 +457,49 @@ Checked claims (names in `Exec.Minimal` unless stated):
 * `wpExecuteLoop_any`, `wpExecute_any`: `execute` and `Execute` return `nil`
   only when the spend's engine-order verdict is true.
 * `newEngine_execute_any`: under `ExecHyps`, the caller facts,
-  `PolicyOffMinimal`, the witness bit only with the P2SH bit, the cache and
-  resolution facts and `SpendKinds`,
+  `PolicyOffMinimal`, the witness bit only with the P2SH bit and
+  `SpendKinds`, with previous outputs that need not resolve,
   `NewEngine` returns an error only when `verifyScript` fails the spend, and
   otherwise `Execute` returns `nil` only when `verifyScript` accepts;
   `newEngine_execute_any_scriptCheck`: the same against `scriptCheck`.
-* `newEngine_execute_any_minimal_iff`: both of the above, and with the
-  MINIMALDATA bit clear also `Execute` returning `nil` whenever
-  `verifyScript` accepts (from `newEngine_execute_any` and
-  `PolicyOffMinimal.toPolicyOff`).
+* `newEngine_execute_any_minimal_iff`: both of the above, and, with the
+  resolution assumption and the MINIMALDATA bit clear, also `Execute`
+  returning `nil` whenever `verifyScript` accepts (from
+  `newEngine_execute_any` and `PolicyOffMinimal.toPolicyOff`).
+
+Previous outputs that need not resolve. The `Exec.Minimal` loop does not
+assume readiness: its `StageRel.ready` records only one previous-output
+entry per spent output under a recorded program (`entries_of_frame`; the
+entries of `NewEngine` are always of that length), the signature covers
+`WitnessV0SigCoverMinimal`, `TapSigCoverMinimal` and
+`CheckSigAddCoverMinimal` drop the resolution and cache fields, the
+witness v0 and tapscript fields of `HandlerTableMinimal` are accept-only
+(`SigHandlerRefinesStrict`) and come from the `_any` triples, and the
+witness call is `wpVerifyWitnessProgram_any`. Two interface changes support
+this: `SigRep.view_agree` (every resolved entry is its input's spent
+output) and `TapSigRep.hashCache_own`, which now needs a hash cache that is
+not `nil`; under a taproot context the extras hold a cache that is `nil` or
+built for the spend (`Setup.ownTapHashCache`). The exact covers
+`TapSigCover` and `CheckSigAddCover` gain the matching `hashCache` field,
+which the exact loop gives from its readiness facts. For the tapscript
+handlers, `checkSig_restrictTap` and `checkSigAdd_restrictTap`
+(`../Sig/TapReadyMono.lean`): a success of the Go-order model whose sighash is
+undefined where `TapReady` fails is a success, with the same state, of the
+model with the full sighash.
+
+* `entries_of_frame`: with a recorded program, `NewEngine` records one
+  previous-output entry per spent output.
+* `newEngine_execute_any`, `newEngine_execute_any_scriptCheck`: hold without
+  the resolution of the previous outputs (`hres` of the exact theorem).
+  The other caller facts stay: the agreement of resolved entries with the
+  spent outputs (`FetcherAgrees`), a passed cache built for the spend and the
+  input amount decide the sighash a signature is checked against, and
+  `SpendKinds` and the size bounds are read by the midstates and the Go
+  arithmetic.
 
 Not proved: which spends btcd rejects with the bit set beyond the rule's
 rejections (that needs a Lean model of MINIMALDATA); termination; the
-assumptions of `newEngine_execute_any`.
+assumptions of `newEngine_execute_any` other than the resolution.
 
 Why it matters: the fork's script check with MINIMALDATA on never accepts a
 spend the Lean rule rejects, for every kind of spend.

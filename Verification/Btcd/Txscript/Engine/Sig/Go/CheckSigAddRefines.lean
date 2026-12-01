@@ -7,8 +7,8 @@ import Txscript.Engine.Sig.Go.TapscriptRefines
   `refines_opcodeCheckSigAdd`: the fork's `opcodeCheckSigAdd` refines the
   Lean `runOpcode` on `OP_CHECKSIGADD` (`0xba`) in the handler template's
   sense, for engines with a taproot context, under `PolicyOff`, with
-  MINIMALDATA off on the data stack and the signed input's previous-output
-  entry resolved (`CheckSigAddCover`). It composes
+  MINIMALDATA off on the data stack, the signed input's previous-output
+  entry resolved and a hash cache that is not `nil` (`CheckSigAddCover`). It composes
   `wpOpcodeCheckSigAdd` (the Go handler returns the Go-order model) with
   `checkSigAdd_agrees` (the model gives the rule's verdict and state).
 
@@ -92,6 +92,8 @@ structure CheckSigAddCover (S : SigRep X) (F : EngineFrame I.State X.State) (_ct
   output. -/
   prevOut : ∀ o, (S.spentOutputs F.extra)[(sint.Z (S.view F.extra).txIdx).toNat]? = some o →
     (S.prevOutEntries F.extra)[(sint.Z (S.view F.extra).txIdx).toNat]? = some (some o)
+  /-- The hash cache is not `nil`. -/
+  hashCache : (S.view F.extra).hashCache ≠ null
 
 variable [wire.v2.MsgTx.TypeAssumptions] [wire.v2.TxIn.TypeAssumptions]
 variable [wire.v2.TxOut.TypeAssumptions] [wire.v2.OutPoint.TypeAssumptions]
@@ -162,7 +164,7 @@ theorem refines_opcodeCheckSigAdd
   icases Heng with ⟨Hm, Hd, Ha, Hc, Hn, Hcs, Hb, Ht, Hx, %Hrel⟩
   icases S.view_own vm F.mode F.extra $$ Hx with ⟨Hx, #Hview⟩
   icases S.view_tx vm F.mode F.extra $$ Hx with ⟨Hx, #Htx, #Hpo⟩
-  icases R.hashCache_own vm F.mode F.extra hcov.taproot $$ Hx with ⟨Hx, #Hhc⟩
+  icases R.hashCache_own vm F.mode F.extra hcov.taproot hcov.hashCache $$ Hx with ⟨Hx, #Hhc⟩
   icases R.hasV1 vm F.mode F.extra hcov.taproot $$ Hx with ⟨Hx, %hv1⟩
   ihave Hsh := TxscriptSighash.ownTxSigHashes_sigHashesV1 _ _ _ hv1 $$ Hhc
   icases S.view_link vm F.mode F.extra ctx.checker Hrel.checker $$ Hx with ⟨Hx, %hlink⟩

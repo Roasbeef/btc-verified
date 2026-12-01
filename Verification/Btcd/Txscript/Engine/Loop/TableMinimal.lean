@@ -23,10 +23,17 @@ import Txscript.Engine.Sig.Go.TapscriptRefinesMinimal
   `PolicyOff` for the multisig and `OP_CHECKSIGADD` handlers
   (`Sig.LegacySigCoverMinimal`, `Sig.WitnessV0SigCoverMinimal`,
   `Sig.CheckSigAddCoverMinimal`). The `OP_CHECKSIG(VERIFY)` handlers do not
-  read the MINIMALDATA bit; their fields keep the exact shape
-  (`Sig.SigHandlerRefines`) under the same three-mode covers with
-  `PolicyOffMinimal` (`Sig.LegacySigCoverMinimal`,
-  `Sig.WitnessV0SigCoverMinimal`, `Sig.TapSigCoverMinimal`).
+  read the MINIMALDATA bit; their fields are stated under the same three-mode
+  covers with `PolicyOffMinimal` (`Sig.LegacySigCoverMinimal`,
+  `Sig.WitnessV0SigCoverMinimal`, `Sig.TapSigCoverMinimal`), the legacy ones
+  in the exact shape (`Sig.SigHandlerRefines`), the witness v0 and tapscript
+  ones accept-only.
+
+  The witness v0 and tapscript covers do not ask for the previous outputs to
+  resolve or, in tapscript, for a hash cache: their handlers are stated with
+  the triples that return `ErrMissingPrevOut` (or report an invalid
+  signature) where an entry or the cache they read is missing, a non-nil
+  error where the rule may accept.
 
   `DispatchCoverMinimal n` is `DispatchCover n` with those covers; no part of
   it asks for the MINIMALDATA bit to be clear. From the two tables every byte
@@ -149,20 +156,20 @@ structure HandlerTableMinimal : Prop where
   /-- `OP_CHECKSIG` in legacy scripts (exact). -/
   checkSigLegacy : Sig.SigHandlerRefines I X (Sig.LegacySigCoverMinimal I S)
     (Sig.CodeSepInScript I S) txscript.v2.opcodeCheckSig (· = W8 0xac)
-  /-- `OP_CHECKSIG` in witness v0 scripts (exact). -/
-  checkSigWitnessV0 : Sig.SigHandlerRefines I X (Sig.WitnessV0SigCoverMinimal I S)
+  /-- `OP_CHECKSIG` in witness v0 scripts. -/
+  checkSigWitnessV0 : Sig.SigHandlerRefinesStrict I X (Sig.WitnessV0SigCoverMinimal I S)
     (Sig.WitnessV0SigPre I S) txscript.v2.opcodeCheckSig (· = W8 0xac)
-  /-- `OP_CHECKSIG` in tapscripts (exact). -/
-  checkSigTapscript : Sig.SigHandlerRefines I X (Sig.TapSigCoverMinimal I S)
+  /-- `OP_CHECKSIG` in tapscripts. -/
+  checkSigTapscript : Sig.SigHandlerRefinesStrict I X (Sig.TapSigCoverMinimal I S)
     (Sig.TapBudgetFits I) txscript.v2.opcodeCheckSig (· = W8 0xac)
   /-- `OP_CHECKSIGVERIFY` in legacy scripts (exact). -/
   checkSigVerifyLegacy : Sig.SigHandlerRefines I X (Sig.LegacySigCoverMinimal I S)
     (Sig.CodeSepInScript I S) txscript.v2.opcodeCheckSigVerify (· = W8 0xad)
-  /-- `OP_CHECKSIGVERIFY` in witness v0 scripts (exact). -/
-  checkSigVerifyWitnessV0 : Sig.SigHandlerRefines I X (Sig.WitnessV0SigCoverMinimal I S)
+  /-- `OP_CHECKSIGVERIFY` in witness v0 scripts. -/
+  checkSigVerifyWitnessV0 : Sig.SigHandlerRefinesStrict I X (Sig.WitnessV0SigCoverMinimal I S)
     (Sig.WitnessV0SigPre I S) txscript.v2.opcodeCheckSigVerify (· = W8 0xad)
-  /-- `OP_CHECKSIGVERIFY` in tapscripts (exact). -/
-  checkSigVerifyTapscript : Sig.SigHandlerRefines I X (Sig.TapSigCoverMinimal I S)
+  /-- `OP_CHECKSIGVERIFY` in tapscripts. -/
+  checkSigVerifyTapscript : Sig.SigHandlerRefinesStrict I X (Sig.TapSigCoverMinimal I S)
     (Sig.TapBudgetFits I) txscript.v2.opcodeCheckSigVerify (· = W8 0xad)
   /-- `OP_CHECKMULTISIG` in legacy scripts. -/
   checkMultiSigLegacy : Sig.SigHandlerRefinesStrict I X (Sig.LegacySigCoverMinimal I S)
@@ -588,18 +595,16 @@ theorem HandlerTableMinimal.byteRefinesStrict (T : HandlerTable I X S)
   by_cases h : n = 172
   · rw [ite_eq_left h, ite_eq_left h]
     subst h
-    refine ByteRefines.strict ?_
-    exact ((byteRefines_of_sigHandlerRefines M.checkSigLegacy hv).or
-      (byteRefines_of_sigHandlerRefines M.checkSigWitnessV0 hv)).or
-      (byteRefines_of_sigHandlerRefines M.checkSigTapscript hv)
+    exact ((byteRefines_of_sigHandlerRefines M.checkSigLegacy hv).strict.or
+      (byteRefinesStrict_of_sigHandlerRefinesStrict M.checkSigWitnessV0 hv)).or
+      (byteRefinesStrict_of_sigHandlerRefinesStrict M.checkSigTapscript hv)
   rw [ite_eq_right h, ite_eq_right h]
   by_cases h : n = 173
   · rw [ite_eq_left h, ite_eq_left h]
     subst h
-    refine ByteRefines.strict ?_
-    exact ((byteRefines_of_sigHandlerRefines M.checkSigVerifyLegacy hv).or
-      (byteRefines_of_sigHandlerRefines M.checkSigVerifyWitnessV0 hv)).or
-      (byteRefines_of_sigHandlerRefines M.checkSigVerifyTapscript hv)
+    exact ((byteRefines_of_sigHandlerRefines M.checkSigVerifyLegacy hv).strict.or
+      (byteRefinesStrict_of_sigHandlerRefinesStrict M.checkSigVerifyWitnessV0 hv)).or
+      (byteRefinesStrict_of_sigHandlerRefinesStrict M.checkSigVerifyTapscript hv)
   rw [ite_eq_right h, ite_eq_right h]
   by_cases h : n = 174
   · rw [ite_eq_left h, ite_eq_left h]

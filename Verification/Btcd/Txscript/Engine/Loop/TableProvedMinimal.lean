@@ -263,16 +263,16 @@ theorem handlerTableMinimal_of_proved (C : ScriptCryptoContracts GF)
   within := refines_opcodeWithin_strict I X
   checkSigLegacy := Sig.refines_opcodeCheckSig_legacy_minimal I D C S
   checkSigWitnessV0 := Sig.refines_opcodeCheckSig_witnessV0_minimal I D C K S H
-  checkSigTapscript := Sig.refines_opcodeCheckSig_tapscript_minimal I D T C K S R
+  checkSigTapscript := Sig.refines_opcodeCheckSig_tapscript_minimal I D T C K S H R
   checkSigVerifyLegacy := Sig.refines_opcodeCheckSigVerify_legacy_minimal I D C S
   checkSigVerifyWitnessV0 := Sig.refines_opcodeCheckSigVerify_witnessV0_minimal I D C K S H
-  checkSigVerifyTapscript := Sig.refines_opcodeCheckSigVerify_tapscript_minimal I D T C K S R
+  checkSigVerifyTapscript := Sig.refines_opcodeCheckSigVerify_tapscript_minimal I D T C K S H R
   checkMultiSigLegacy := Sig.refines_opcodeCheckMultiSig_legacy_minimal I D C S
   checkMultiSigWitnessV0 := Sig.refines_opcodeCheckMultiSig_witnessV0_minimal I D C K S H
   checkMultiSigVerifyLegacy := Sig.refines_opcodeCheckMultiSigVerify_legacy_minimal I D C S
   checkMultiSigVerifyWitnessV0 :=
     Sig.refines_opcodeCheckMultiSigVerify_witnessV0_minimal I D C K S H
-  checkSigAddTapscript := Sig.refines_opcodeCheckSigAdd_minimal I D T C K S R
+  checkSigAddTapscript := Sig.refines_opcodeCheckSigAdd_minimal I D T C K S H R
   checkLockTimeVerify := refines_opcodeCheckLockTimeVerify_strict I X L
   checkSequenceVerify := refines_opcodeCheckSequenceVerify_strict I X L
 

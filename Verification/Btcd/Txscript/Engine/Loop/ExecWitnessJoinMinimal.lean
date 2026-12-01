@@ -6,10 +6,14 @@ import Txscript.Engine.Loop.ExecWitnessCallMinimal
 
   `ownBetweenW` and `witness_join` of `ExecWitnessJoin.lean` over the
   `StageRel` and `Between` of the namespace `Exec.Minimal`, with the same
-  proofs.
+  proofs. The call's post may also be a bare non-`nil` error
+  (`Exec.Minimal.wpWitnessCall`), and the error case of the result no longer
+  carries a false verdict (the accept-only loop does not use it).
 
   Checked claims:
-  * `Exec.Minimal.witness_join`: the statement of `ExecWitnessJoin.lean`.
+  * `Exec.Minimal.witness_join`: the statement of `ExecWitnessJoin.lean`,
+    accept-only: a non-`nil` error, or `nil` with the engine between two
+    scripts or past the last one.
 -/
 
 set_option linter.unusedSectionVars false
@@ -112,10 +116,10 @@ program popped by `CheckErrorCondition(false)` so that the data stack is the
 version push `x`, the scripts `BL` (`k` of them, held by the `scripts` slice
 of length `k`), the verdict being the rule's `verifyWitnessProgram`
 succeeding and the witness's Go size below `2 ^ 30 - 50`:
-what `wpWitnessCall` leaves on the stack `[x]`, with the alt stack,
-condition stack and counter reset and the rest of the engine, is a non-`nil`
-error with a false verdict, or `nil` with the engine between two scripts
-(`Between`) or past the last script (`ownDoneAt`). -/
+what `wpWitnessCall` leaves on the stack `[x]` (`callPost` or a non-`nil`
+error), with the alt stack, condition stack and counter reset and the rest of
+the engine, is a non-`nil` error, or `nil` with the engine between two
+scripts (`Between`) or past the last script (`ownDoneAt`). -/
 theorem witness_join (ops : Sig.SigOps)
     (hP : ∀ pk, ops.schnorrPubKeyParses pk =
       (_root_.BtcLean.Secp256k1.parseXOnly pk).isSome)
@@ -134,13 +138,14 @@ theorem witness_join (ops : Sig.SigOps)
     (hverW : P.verdict =
       okB (_root_.BtcLean.Script.verifyWitnessProgram P.flags P.sc P.witness pv pp P.bip16))
     (hchk : extrasChecker sc F.extra (P.sc.signatureChecker none none)) (err : GoInterface) :
-    (callPost sc vm { F.mode with scriptIdx := W64 (k : Int) } F.mode.scriptIdx F.extra [x]
-        (callOutcome sc ops { F.mode with scriptIdx := W64 (k : Int) } P.witness [x]) err ∗
+    ((callPost sc vm { F.mode with scriptIdx := W64 (k : Int) } F.mode.scriptIdx F.extra [x]
+        (callOutcome sc ops { F.mode with scriptIdx := W64 (k : Int) } P.witness [x]) err ∨
+        ⌜err ≠ interface.nil⌝) ∗
       ownAStack vm F.mode [] ∗ ownCondStack vm [] ∗ ownNumOps vm 0 ∗
       ownCodeSep vm F.mode s1.codeSeparator ∗ (∃ tst, ownTokenizer (tokenizerRef vm) tst) ∗
       ownScripts F.extra.sig.scriptList BL ∗ ownElements F.extra.saved items ∗ isOpcodeTable tbl ∗
       ⌜tokenizerRef vm ≠ null⌝ : IProp GF) ⊢
-    ⌜err ≠ interface.nil ∧ P.verdict = false⌝ ∨
+    ⌜err ≠ interface.nil⌝ ∨
       (⌜err = interface.nil⌝ ∗
         ((∃ (m : EngineMode) (j : w64) (ex : ExtrasState) (st : ExecState)
             (BL' : List (List UInt8)) (its : List (List w8)),
@@ -169,6 +174,10 @@ theorem witness_join (ops : Sig.SigOps)
   generalize hO : callOutcome P.sc ops { F.mode with scriptIdx := W64 (k : Int) } P.witness
     [x] = O at hvc hO0 ⊢
   iintro ⟨Hcp, Has, Hc, Hn, Hcs, Ht, #Hscr, #Hsaved, #Htbl, %Htnn⟩
+  icases Hcp with (Hcp | %Hne)
+  rotate_left
+  · ileft
+    ipureintro; exact Hne
   unfold ownCodeSep
   icases Hcs with ⟨⟨%lw, Hlcs, -⟩, -⟩
   rcases O with _ | _ | _ | a | b | ⟨script, st', _ | ⟨annex, l, w'⟩⟩
@@ -177,7 +186,7 @@ theorem witness_join (ops : Sig.SigOps)
     icases Hcp with %Herr
     ileft
     ipureintro
-    exact ⟨Herr, hvc⟩
+    exact Herr
   · -- rejectStack: not for the version push
     exact absurd hO0.symm (outcome_ne_rejectStack hxb hxl)
   · -- accept

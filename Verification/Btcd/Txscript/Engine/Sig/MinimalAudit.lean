@@ -2,13 +2,15 @@ import Txscript.Engine.Sig.StackMinimal
 import Txscript.Engine.Sig.EncodingMinimal
 import Txscript.Engine.Sig.MultiSigMinimal
 import Txscript.Engine.Sig.CheckSigAddMinimal
+import Txscript.Engine.Sig.TapReadyMono
 import Lean
 
 /-!
   # Axiom audit for the signature models with MINIMALDATA free
 
   Checks the transitive axiom dependencies of every theorem in the
-  `…Minimal` modules of this directory against the repository's allowlist:
+  `…Minimal` modules and `TapReadyMono.lean` of this directory against the
+  repository's allowlist:
   `propext`, `Classical.choice`, `Quot.sound`.
 -/
 
@@ -23,7 +25,13 @@ run_cmd do
       ``Perennial.TxscriptEngine.Sig.checkPubKeyEncoding_of_policyOffMinimal,
       ``Perennial.TxscriptEngine.Sig.multiSigLoop_agrees_policyMinimal,
       ``Perennial.TxscriptEngine.Sig.checkMultiSig_agrees_minimal,
-      ``Perennial.TxscriptEngine.Sig.checkSigAdd_agrees_minimal] do
+      ``Perennial.TxscriptEngine.Sig.checkSigAdd_agrees_minimal,
+      ``Perennial.TxscriptEngine.Sig.verify_restrictTap,
+      ``Perennial.TxscriptEngine.Sig.finishCheckSig_restrictTap,
+      ``Perennial.TxscriptEngine.Sig.selectVerifier_tap_nonempty,
+      ``Perennial.TxscriptEngine.Sig.checkSig_restrictTap,
+      ``Perennial.TxscriptEngine.Sig.checkSigVerify_restrictTap,
+      ``Perennial.TxscriptEngine.Sig.checkSigAdd_restrictTap] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax => !allowed.contains ax
     unless extra.isEmpty do

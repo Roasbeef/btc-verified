@@ -22,8 +22,9 @@ import Txscript.Engine.Sig.Go.RefinesCheckSig
 
   The cover (`TapSigCover`): a taproot context, a witness program whose
   version is not 0, a policy-free flag word, the running script is the
-  context's, and the signed input's previous-output entry is resolved to its
-  spent output (the sighash reads it under `SIGHASH_ANYONECANPAY`).
+  context's, the signed input's previous-output entry is resolved to its
+  spent output (the sighash reads it under `SIGHASH_ANYONECANPAY`), and the
+  hash cache is not `nil`.
 
   Checked claims:
   * `checkSig_tap_frame`: in a tapscript the model changes only the data
@@ -94,6 +95,8 @@ structure TapSigCover (S : SigRep X) (F : EngineFrame I.State X.State) (ctx : Co
   output. -/
   prevOut : ∀ o, (S.spentOutputs F.extra)[(sint.Z (S.view F.extra).txIdx).toNat]? = some o →
     (S.prevOutEntries F.extra)[(sint.Z (S.view F.extra).txIdx).toNat]? = some (some o)
+  /-- The hash cache is not `nil`. -/
+  hashCache : (S.view F.extra).hashCache ≠ null
 
 /-- The state precondition of the tapscript signature handlers: the
 validation-weight budget is at least `-2 ^ 31 + 50`. -/
@@ -194,7 +197,7 @@ theorem refines_opcodeCheckSig_tapscript
   icases Heng with ⟨Hm, Hd, Ha, Hc, Hn, Hcs, Hb, Ht, Hx, %Hrel⟩
   icases S.view_own vm F.mode F.extra $$ Hx with ⟨Hx, #Hview⟩
   icases S.view_tx vm F.mode F.extra $$ Hx with ⟨Hx, #Htx, #Hpo⟩
-  icases R.hashCache_own vm F.mode F.extra hcov.taproot $$ Hx with ⟨Hx, #Hhc⟩
+  icases R.hashCache_own vm F.mode F.extra hcov.taproot hcov.hashCache $$ Hx with ⟨Hx, #Hhc⟩
   icases R.hasV1 vm F.mode F.extra hcov.taproot $$ Hx with ⟨Hx, %hv1⟩
   ihave Hsh := TxscriptSighash.ownTxSigHashes_sigHashesV1 _ _ _ hv1 $$ Hhc
   icases S.view_link vm F.mode F.extra ctx.checker Hrel.checker $$ Hx with ⟨Hx, %hlink⟩
@@ -299,7 +302,7 @@ theorem refines_opcodeCheckSigVerify_tapscript
   icases Heng with ⟨Hm, Hd, Ha, Hc, Hn, Hcs, Hb, Ht, Hx, %Hrel⟩
   icases S.view_own vm F.mode F.extra $$ Hx with ⟨Hx, #Hview⟩
   icases S.view_tx vm F.mode F.extra $$ Hx with ⟨Hx, #Htx, #Hpo⟩
-  icases R.hashCache_own vm F.mode F.extra hcov.taproot $$ Hx with ⟨Hx, #Hhc⟩
+  icases R.hashCache_own vm F.mode F.extra hcov.taproot hcov.hashCache $$ Hx with ⟨Hx, #Hhc⟩
   icases R.hasV1 vm F.mode F.extra hcov.taproot $$ Hx with ⟨Hx, %hv1⟩
   ihave Hsh := TxscriptSighash.ownTxSigHashes_sigHashesV1 _ _ _ hv1 $$ Hhc
   icases S.view_link vm F.mode F.extra ctx.checker Hrel.checker $$ Hx with ⟨Hx, %hlink⟩

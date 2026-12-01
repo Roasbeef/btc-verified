@@ -1,20 +1,26 @@
 import Txscript.Engine.Loop.ExecWitnessCall
 import Txscript.Engine.Loop.ExecWitnessBetweenMinimal
+import Txscript.Engine.Sig.Go.TapscriptAny
 
 /-!
   # `verifyWitnessProgram` between two engine representations, MINIMALDATA free
 
   `native_stack` and `nested_stack` of `ExecWitnessCall.lean` over the
   `StageRel` of the namespace `Exec.Minimal`, with the same proofs, and
-  `wpWitnessCall` with `PolicyOffMinimal` in place of `PolicyOff`: the call
+  `wpWitnessCall` with `PolicyOffMinimal` in place of `PolicyOff` (the call
   reads only the three DISCOURAGE bits of the flag word, which
-  `PolicyOffMinimal` clears.
+  `PolicyOffMinimal` clears) and without the resolution of the signed
+  input's previous output or a hash cache on the key path: it composes
+  `wpVerifyWitnessProgram_any`, so its post is `callPost` or a non-`nil`
+  error.
 
   Checked claims:
   * `Exec.Minimal.native_stack`, `Exec.Minimal.nested_stack`: the statements
     of `ExecWitnessCall.lean`.
   * `Exec.Minimal.wpWitnessCall`: the statement of `wpWitnessCall` under
-    `PolicyOffMinimal`.
+    `PolicyOffMinimal`, with previous outputs that need not resolve and a
+    hash cache that may be `nil`, accept-only: `callPost` or a non-`nil`
+    error.
 -/
 
 set_option linter.unusedSectionVars false
@@ -163,11 +169,12 @@ local notation "tapField" => structFieldRef txscript.v2.taprootExecutionCtx
 three DISCOURAGE bits clear (`PolicyOffMinimal`), no taproot context, script
 version 0, a recorded program, a data stack and witness of fewer than
 `2 ^ 31` items, a witness Go size below `2 ^ 31 - 50`, extras consistent
-with the spend `sc` (index below `2 ^ 63`, whose witness is `wit`), the
-signed input's previous-output entry resolved, and, when the key path's
-inputs are needed, a hash cache that is not `nil` and some input counting as
-spending a version 1 output: `vm.verifyWitnessProgram(wsl)` returns `err`
-and leaves the engine as `callPost` of `callOutcome` says. -/
+with the spend `sc` (index below `2 ^ 63`, whose witness is `wit`), and,
+when the key path's inputs are needed, some input counting as spending a
+version 1 output, with a hash cache that may be `nil` and previous outputs
+that need not resolve: `vm.verifyWitnessProgram(wsl)` returns `err` and
+leaves the engine as `callPost` of `callOutcome` says, or returns a non-`nil`
+error. -/
 theorem wpWitnessCall (C : ScriptCryptoContracts GF) (K : TxscriptSighash.SighashContracts GF)
     (T : TxscriptTaproot.TaprootVerifyContracts GF) (D : Sig.SigDeps GF)
     (TD : Sig.TapSigDeps GF D) (W : Setup.WitnessProgramDeps T)
@@ -177,9 +184,8 @@ theorem wpWitnessCall (C : ScriptCryptoContracts GF) (K : TxscriptSighash.Sighas
     (hpol : PolicyOffMinimal m.flags) (hstk : st.length < 2 ^ 31) (hwl : wit.length < 2 ^ 31)
     (hsize : Setup.goWitnessSize wit + 50 < 2 ^ 31) (hcons : Setup.ExtrasConsistent sc ex)
     (hidx63 : sc.index < 2 ^ 63) (hwit : wit = sc.tx.inputWitness sc.index)
-    (hres : ∃ o, ex.prevOutEntries[sc.index]? = some (some o))
     (hkey : Setup.keyPathInputs m.witnessProgramBytes m.witnessVersion m.flags m.bip16 →
-      ex.sig.hashCache ≠ null ∧ TxscriptSighash.hasV1Inputs sc.tx.body sc.spentOutputs = true) :
+      TxscriptSighash.hasV1Inputs sc.tx.body sc.spentOutputs = true) :
     {{ (ownMode vm m ∗ ownDStack vm m st ∗ ownExtras GF sc vm { m with scriptIdx := j } ex ∗
         ownSliceCap GoSlice ex.sig.scripts (DFrac.own 1) ∗
         Setup.ownWitnessGlobals tbl stagL stagB T D TD ∗ Setup.ownWitnessItems wsl wit :
@@ -187,7 +193,8 @@ theorem wpWitnessCall (C : ScriptCryptoContracts GF) (K : TxscriptSighash.Sighas
       (App (Val (vm @!! go.GoType.PointerType txscript.v2.Engine.ty @!! go!"verifyWitnessProgram"))
         (Val #wsl))
     {{ (err : GoInterface), RET #err;
-        callPost sc vm m j ex st (callOutcome sc W.ops m wit st) err }} := by
+        callPost sc vm m j ex st (callOutcome sc W.ops m wit st) err ∨
+          ⌜err ≠ interface.nil⌝ }} := by
   obtain ⟨hin, hsp, htxi, -, -, -, -, -, -⟩ := hcons
   have hidxZ : sint.Z ex.sig.txIdx = sc.index := by rw [htxi]; exact sint_ofNat_small _ hidx63
   obtain ⟨inp, hinp⟩ : ∃ inp, sc.tx.body.inputs.val[sc.index]? = some inp :=
@@ -210,41 +217,47 @@ theorem wpWitnessCall (C : ScriptCryptoContracts GF) (K : TxscriptSighash.Sighas
   unfold ownExtras
   icases Hx with ⟨#Hs, Hscr, #Hl, #Htx, #Hpo, #Hhc, #Htaph, Hrest, %Hf⟩
   obtain ⟨hag, -⟩ := Hf
-  have hprev : ∀ o, sc.spentOutputs[(sint.Z ex.sig.txIdx).toNat]? = some o →
-      ex.prevOutEntries[(sint.Z ex.sig.txIdx).toNat]? = some (some o) := by
-    rw [hidxZ]
-    simp only [Int.toNat_natCast]
-    obtain ⟨o, hoe⟩ := hres
-    exact Setup.prevOutEntry_of_resolved hag hoe
+  have hag' : (sint.Z ex.sig.txIdx).toNat < sc.tx.body.inputs.val.length → ∀ o,
+      ex.prevOutEntries[(sint.Z ex.sig.txIdx).toNat]? = some (some o) →
+      sc.spentOutputs[(sint.Z ex.sig.txIdx).toNat]? = some o :=
+    fun _ o h => hag _ o h
   unfold ownSigView
   icases Hs with ⟨#H1, #H2, #H3, #H4, #H5, #Hsl, #H7, %H8, -⟩
-  ihave #Hkey : Setup.ownKeySpendInputs (GF := GF) vm sc.tx ex.sig.txIdx ex.sig.prevOuts
-      ex.prevOutEntries ex.sig.hashCache ex.sig.sigCache sc.spentOutputs
-      (Setup.keyPathInputs m.witnessProgramBytes m.witnessVersion m.flags m.bip16) $$ []
-  · unfold Setup.ownKeySpendInputs
+  ihave #Hkey : Setup.ownKeySpendInputsWith (GF := GF) vm sc.tx ex.sig.txIdx ex.sig.prevOuts
+      ex.prevOutEntries ex.sig.hashCache ex.sig.sigCache
+      (Setup.keyPathInputs m.witnessProgramBytes m.witnessVersion m.flags m.bip16)
+      iprop(⌜ex.sig.hashCache = null⌝ ∨
+        TxscriptSighash.sigHashesV1 ex.sig.hashCache sc.tx.body sc.spentOutputs) $$ []
+  · unfold Setup.ownKeySpendInputsWith
     iframe Htx H1 H3 Hpo H5 H4
     by_cases hk : Setup.keyPathInputs m.witnessProgramBytes m.witnessVersion m.flags m.bip16
-    · obtain ⟨hnn, hv1⟩ := hkey hk
-      simp only [hk, ↓reduceIte]
-      iapply TxscriptSighash.ownTxSigHashes_sigHashesV1 _ _ _ hv1
-      iapply ownHashCache_built _ _ _ hnn
+    · simp only [hk, ↓reduceIte]
+      iapply Sig.ownHashCache_sigHashesV1 _ _ _ (hkey hk)
       iexact Hhc
     · simp only [hk, ↓reduceIte]
       itrivial
-  have spec := Setup.wpVerifyWitnessProgram C K T D TD W vm wsl wit m.witnessProgram
+  have spec := Setup.wpVerifyWitnessProgram_any C K T D TD W vm wsl wit m.witnessProgram
       m.witnessProgramBytes m.witnessVersion m.flags m.bip16 ex.sig.scripts ex.sig.scriptList
       m.dstackMinimal (st.map ofU8) tbl stagL stagB sc.tx ex.sig.txIdx ex.sig.prevOuts
       ex.prevOutEntries ex.sig.hashCache ex.sig.sigCache sc.spentOutputs inp w
       (hpol _ (by decide)) (hpol _ (by decide)) (hpol _ (by decide)) hwp
       (by simpa using hstk) hwl hsize (by rw [hidxZ]; omega)
-      (by rw [hidxZ]; simpa using hinp) (by rw [hidxZ]; simpa using hw) hwit' hsp hprev
-  unfold Setup.VerifyWitnessProgramSpec at spec
+      (by rw [hidxZ]; simpa using hinp) (by rw [hidxZ]; simpa using hw) hwit' hsp hag'
+  unfold Setup.VerifyWitnessProgramSpecAny Setup.VerifyWitnessProgramSpecWith at spec
   iapply wp_fupd
   wp_apply spec $$ [Hfl Hv Hbp Hwv Hwp Hscr Hcap Htp Hds] as %err ⟨Hmode, Hpost⟩
   · unfold Setup.ownWitnessMode
     rw [htap, hv0]
     iframe
     iframe Hwpb Hsl Hwit Hglob Hkey
+  icases Hpost with (Hpost | ⟨-, Hpost⟩)
+  rotate_left
+  · unfold Setup.witnessPost
+    icases Hpost with ⟨%Herr, -⟩
+    imodintro
+    iapply HΦ
+    iright
+    ipureintro; exact Herr
   rw [← ho]
   have hshape := fun a l w' script st' (h : callOutcome sc W.ops m wit st =
       .run script st' (some (a, l, w'))) => outcome_run_tap h
@@ -257,18 +270,21 @@ theorem wpWitnessCall (C : ScriptCryptoContracts GF) (K : TxscriptSighash.Sighas
     icases Hpost with ⟨%Herr, -⟩
     imodintro
     iapply HΦ
+    ileft
     ipureintro; exact Herr
   · -- rejectStack
     unfold Setup.witnessPost callPost
     icases Hpost with ⟨%Herr, -⟩
     imodintro
     iapply HΦ
+    ileft
     ipureintro; exact Herr
   · -- accept
     unfold Setup.witnessPost callPost
     icases Hpost with ⟨%Herr, Hscr, Htp, Hds⟩
     imodintro
     iapply HΦ
+    ileft
     isplitr
     · ipureintro; exact Herr
     isplitl [Hfl Hv Hbp Hsi Hwv Hwp Htp]
@@ -282,6 +298,7 @@ theorem wpWitnessCall (C : ScriptCryptoContracts GF) (K : TxscriptSighash.Sighas
     icases Hpost with ⟨%Herr, Hscr, Hds, %t, Htp, %Ht, Hmust, -, -, -, -⟩
     imodintro
     iapply HΦ
+    ileft
     isplitr
     · ipureintro; exact Herr
     iexists t
@@ -304,6 +321,7 @@ theorem wpWitnessCall (C : ScriptCryptoContracts GF) (K : TxscriptSighash.Sighas
     icases Hpost with ⟨%Herr, Hscr, Htp, Hds⟩
     imodintro
     iapply HΦ
+    ileft
     isplitr
     · ipureintro; exact Herr
     isplitl [Hfl Hv Hbp Hsi Hwv Hwp Htp]
@@ -319,6 +337,7 @@ theorem wpWitnessCall (C : ScriptCryptoContracts GF) (K : TxscriptSighash.Sighas
     icases Hpost with ⟨%Herr, ⟨%ss', %x, Hscr, #Hss, Hcap, #Hx⟩, Hds, Htp⟩
     imodintro
     iapply HΦ
+    ileft
     isplitr
     · ipureintro; exact Herr
     iexists ss', x
@@ -367,7 +386,7 @@ theorem wpWitnessCall (C : ScriptCryptoContracts GF) (K : TxscriptSighash.Sighas
       refine ⟨?_, by simpa [toU8] using hl32, hb16, htf⟩
       apply BitVec.eq_of_toNat_eq
       rw [hv1]; rfl
-    obtain ⟨hnn, hv1in⟩ := hkey hkp
+    have hv1in := hkey hkp
     unfold Setup.witnessPost callPost
     icases Hpost with ⟨%Herr, ⟨%ss', %x, Hscr, #Hss, Hcap, #Hx⟩, Hds, %t, Htp, %Ht, Hann, Hleaf,
       Hbud, Hcsp, Hmust⟩
@@ -377,6 +396,7 @@ theorem wpWitnessCall (C : ScriptCryptoContracts GF) (K : TxscriptSighash.Sighas
     ipersist Hleaf
     imodintro
     iapply HΦ
+    ileft
     isplitr
     · ipureintro; exact Herr
     iexists ss', x, a, ab, t
@@ -428,7 +448,6 @@ theorem wpWitnessCall (C : ScriptCryptoContracts GF) (K : TxscriptSighash.Sighas
     isplitl []
     · unfold Setup.ownTapHashCache
       simp only [Ht, ↓reduceIte]
-      iapply ownHashCache_built _ _ _ hnn
       iexact Hhc
     isplitl [Hrest Hmust]
     · unfold ownExtrasRest

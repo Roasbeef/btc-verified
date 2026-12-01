@@ -219,9 +219,11 @@ minimally encoded. For flag words with every policy bit but MINIMALDATA clear
 ([`ExecWitnessTopMinimal.lean`](Txscript/Engine/Loop/ExecWitnessTopMinimal.lean))
 is therefore accept-only: `NewEngine` returns an error only when
 `verifyScript` fails, and `Execute` returns `nil` only when `verifyScript`
-accepts. `Exec.Minimal.newEngine_execute_any_minimal_iff` adds the converse
-when the bit is clear. Both take the other assumptions below unchanged and are
-audited in `Engine/Loop/ExecMinimalAudit.lean`.
+accepts. It does not assume that the previous outputs resolve.
+`Exec.Minimal.newEngine_execute_any_minimal_iff` adds the converse when the
+bit is clear, with the resolution assumption. Both take the other
+assumptions below unchanged and are audited in
+`Engine/Loop/ExecMinimalAudit.lean`.
 
 The theorems assume the following. Each item is a hypothesis of the theorem or
 a field of the structure `ExecHyps`
@@ -278,8 +280,13 @@ a field of the structure `ExecHyps`
   `wpOpcodeCheckMultiSigWitnessV0_any`, the tapscript
   `wpOpcodeCheckSigTapscript_any`, `wpOpcodeCheckSigAdd_any` and
   `wpOpcodeCheckSigAdd_minimal_any`, the key path's
-  `wpVerifyTaprootKeySpend_any`, and `wpVerifyWitnessProgram_any`). The loop
-  and the two top-level theorems still take it whole. `SpendKinds`: for a
+  `wpVerifyTaprootKeySpend_any`, and `wpVerifyWitnessProgram_any`). The
+  accept-only loop and `Exec.Minimal.newEngine_execute_any` (and its
+  `scriptCheck` form) do not assume it: they record only one previous-output
+  entry per spent output, and every `ErrMissingPrevOut` is an error they
+  allow. The exact theorems `newEngine_execute_any` and
+  `newEngine_execute_any_scriptCheck` keep it, for `Execute` returning `nil`
+  whenever the rule accepts. `SpendKinds`: for a
   version 0 program some input
   counts as version 0, and for an unwrapped 32-byte version 1 program some
   input counts as version 1. For the node's own call site, `validateInput` in
@@ -312,12 +319,11 @@ Not proved:
   not model. With the bit on, the top-level statement is accept-only
   (`Exec.Minimal.newEngine_execute_any`), and nothing characterises the
   spends btcd rejects beyond the rule's rejections.
-* **Unresolved previous outputs at the engine level.** The signature handlers
-  and the key path have triples without the resolution assumption; the loop
-  and the top-level theorems
-  (`newEngine_execute_any` and `Exec.Minimal.newEngine_execute_any`) still
-  carry it in their loop state, so they assume it for safety as well as for
-  the agreement.
+* **Unresolved previous outputs in the exact statement.** The accept-only
+  statement (`Exec.Minimal.newEngine_execute_any`) holds without the
+  resolution assumption; the exact `newEngine_execute_any` keeps it, so that
+  `Execute` returning `nil` whenever the rule accepts is claimed only for
+  spends whose previous outputs resolve (or whose cache is passed).
 * **Policy bits other than MINIMALDATA, and the witness bit without P2SH.**
   The theorems assume them clear; see the
   [flag table](Txscript/Engine/Loop/README.md#flag-words-beyond-policyoff).

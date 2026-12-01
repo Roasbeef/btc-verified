@@ -16,7 +16,9 @@ import Txscript.Engine.Loop.ExecWitnessTopMinimal
 
   Checked claims:
   * `Exec.Minimal.newEngine_execute_any_minimal_iff`: under the hypotheses of
-    `Exec.Minimal.newEngine_execute_any`, `NewEngine` returns an error only
+    `Exec.Minimal.newEngine_execute_any` and the resolution assumption of
+    `newEngine_execute_any` (which the converse needs), `NewEngine` returns
+    an error only
     when `verifyScript` fails, and otherwise `Execute` returns `nil` only when
     `verifyScript` succeeds, and, with the MINIMALDATA bit clear, whenever it
     succeeds.
@@ -303,7 +305,9 @@ variable [FuncUnfold wire.v2.WriteTxOutBuf [] wire.v2.WriteTxOutBuf.impl]
 
 /-- **`NewEngine` then `Execute`, MINIMALDATA either value** (module header).
 Under the hypotheses of `Exec.Minimal.newEngine_execute_any` (every policy bit
-but MINIMALDATA clear): `NewEngine` either returns a non-`nil` error, and then
+but MINIMALDATA clear) and, with a recorded program, the cache passed or every
+previous output resolving and the signed input's resolving (used only for the
+converse): `NewEngine` either returns a non-`nil` error, and then
 `verifyScript` fails the spend; or returns `nil` and an engine `vm` on which
 `vm.Execute()` returns an error value that is `nil` only when `verifyScript`
 succeeds, and, when the MINIMALDATA bit is clear, is `nil` whenever
@@ -366,7 +370,7 @@ theorem newEngine_execute_any_minimal_iff (H : ExecHyps GF)
     exact ⟨hv1, hv2.1, fun _ => hv2.2⟩
   · iapply (newEngine_execute_any H pk pkBytes m tbl stagL stagB tx idx flags sigCache
       hashCache amount ii lookup inp spent hspent hagree hpos hinp hsiglen hamount
-      hpol hwb hres hkinds) $$ [$Hpre]
+      hpol hwb hkinds) $$ [$Hpre]
     inext
     iintro %vm %err Hpost
     iapply HΦ

@@ -1,24 +1,31 @@
 import Txscript.Engine.Sig.Go.TapscriptRefines
+import Txscript.Engine.Sig.Go.TapscriptAny
+import Txscript.Engine.Sig.Go.SigHandlerMinimal
+import Txscript.Engine.Sig.Go.HashCacheRep
 import Txscript.Engine.FlagsMinimal
 
 /-!
   # `OP_CHECKSIG(VERIFY)` in tapscripts with MINIMALDATA free
 
   `TapSigCover` (`TapscriptRefines.lean`) asks for `PolicyOff`, which also
-  clears the MINIMALDATA bit. `TapSigCoverMinimal` has the same fields with
-  `PolicyOffMinimal` in place of `PolicyOff`. The tapscript signature
-  handlers never read the MINIMALDATA bit, and `wpOpcodeCheckSigTapscript` and
-  `checkSig_agrees` assume only `PolicyOffMinimal`; the theorems here are
-  the exact refinements of `TapscriptRefines.lean`, with the same proofs,
-  under `TapSigCoverMinimal`.
+  clears the MINIMALDATA bit, the signed input's previous output resolved and
+  a hash cache that is not `nil`. `TapSigCoverMinimal` has the same fields
+  with `PolicyOffMinimal` in place of `PolicyOff` and without the last two.
+  The theorems here compose `wpOpcodeCheckSigTapscript_any` (the cache may be
+  `nil` and the previous outputs need not resolve; the model's sighash is
+  undefined where `TapReady` fails, `tapOpsAny`) with
+  `checkSig_restrictTap` (a success of that model is a success of the model
+  with the full sighash) and `checkSig_agrees`. They are accept-only
+  (`SigHandlerRefinesStrict`): a nil error comes with the rule's state, and
+  a rule failure with a non-nil error.
 
   Checked claims:
   * `TapSigCover.toMinimal`: the original cover implies this one.
   * `refines_opcodeCheckSig_tapscript_minimal`,
-    `refines_opcodeCheckSigVerify_tapscript_minimal`: `SigHandlerRefines` on
-    `0xac` and `0xad` under `TapSigCoverMinimal` and `TapBudgetFits`,
-    given `SigDeps`, `TapSigDeps`, the contracts, a `SigRep` and a
-    `TapSigRep`.
+    `refines_opcodeCheckSigVerify_tapscript_minimal`: `SigHandlerRefinesStrict`
+    on `0xac` and `0xad` under `TapSigCoverMinimal` and `TapBudgetFits`,
+    given `SigDeps`, `TapSigDeps`, the contracts, a `SigRep`, a
+    `HashCacheRep` and a `TapSigRep`.
 -/
 
 set_option linter.unusedSectionVars false
@@ -53,16 +60,12 @@ structure TapSigCoverMinimal (S : SigRep X) (F : EngineFrame I.State X.State) (c
   policy : PolicyOffMinimal F.mode.flags
   /-- The running script is the context's. -/
   script : toU8 (S.view F.extra).scriptBytes = ctx.script
-  /-- The signed input's previous-output entry is resolved to its spent
-  output. -/
-  prevOut : ∀ o, (S.spentOutputs F.extra)[(sint.Z (S.view F.extra).txIdx).toNat]? = some o →
-    (S.prevOutEntries F.extra)[(sint.Z (S.view F.extra).txIdx).toNat]? = some (some o)
 
 variable {I} in
 /-- `TapSigCover` implies `TapSigCoverMinimal`. -/
 theorem TapSigCover.toMinimal {S : SigRep X} {F : EngineFrame I.State X.State}
     {ctx : Context} (h : TapSigCover I S F ctx) : TapSigCoverMinimal I S F ctx :=
-  ⟨h.taproot, h.prog, h.version, h.policy.toMinimal, h.script, h.prevOut⟩
+  ⟨h.taproot, h.prog, h.version, h.policy.toMinimal, h.script⟩
 
 variable [wire.v2.MsgTx.TypeAssumptions] [wire.v2.TxIn.TypeAssumptions]
 variable [wire.v2.TxOut.TypeAssumptions] [wire.v2.OutPoint.TypeAssumptions]
@@ -107,17 +110,19 @@ variable [FuncUnfold txscript.v2.newBaseTapscriptSigVerifier []
   txscript.v2.newBaseTapscriptSigVerifier.impl]
 variable [FuncUnfold txscript.v2.fromBool [] txscript.v2.fromBool.impl]
 
-/-- **`OP_CHECKSIG` in tapscripts, MINIMALDATA free.** `opcodeCheckSig` refines
-the Lean rule on `0xac` for every represented engine running a tapscript with
-no policy bit other than MINIMALDATA set and a budget of at least
-`-2 ^ 31 + 50`, given a signature view and the hash cache of the extras, the
-dependencies and the contracts (module header). -/
+/-- **`OP_CHECKSIG` in tapscripts, MINIMALDATA free.** `opcodeCheckSig` is
+accept-only for the Lean rule on `0xac` for every represented engine running
+a tapscript with no policy bit other than MINIMALDATA set and a budget of at
+least `-2 ^ 31 + 50`, with a hash cache that may be `nil` and previous
+outputs that need not resolve, given a signature view and the hash cache of
+the extras, the dependencies and the contracts (module header). -/
 theorem refines_opcodeCheckSig_tapscript_minimal
     [FuncUnfold txscript.v2.opcodeCheckSig [] txscript.v2.opcodeCheckSig.impl]
     (D : SigDeps GF) (T : TapSigDeps GF D) (C : ScriptCryptoContracts GF)
-    (K : TxscriptSighash.SighashContracts GF) (S : SigRep X) (R : TapSigRep S) :
-    SigHandlerRefines I X (TapSigCoverMinimal I S) (TapBudgetFits I) txscript.v2.opcodeCheckSig
-      (· = W8 0xac) := by
+    (K : TxscriptSighash.SighashContracts GF) (S : SigRep X) (H : HashCacheRep S)
+    (R : TapSigRep S) :
+    SigHandlerRefinesStrict I X (TapSigCoverMinimal I S) (TapBudgetFits I)
+      txscript.v2.opcodeCheckSig (· = W8 0xac) := by
   intro vm opp dataSl F ctx s value name data hcov hbud hv hpre
   subst hv
   have hexecuting := runOpcode_of_not_conditional hpre.reachable (by decide)
@@ -129,9 +134,10 @@ theorem refines_opcodeCheckSig_tapscript_minimal
   icases Heng with ⟨Hm, Hd, Ha, Hc, Hn, Hcs, Hb, Ht, Hx, %Hrel⟩
   icases S.view_own vm F.mode F.extra $$ Hx with ⟨Hx, #Hview⟩
   icases S.view_tx vm F.mode F.extra $$ Hx with ⟨Hx, #Htx, #Hpo⟩
-  icases R.hashCache_own vm F.mode F.extra hcov.taproot $$ Hx with ⟨Hx, #Hhc⟩
+  icases H.view_hashCache vm F.mode F.extra $$ Hx with ⟨Hx, #Hhc⟩
   icases R.hasV1 vm F.mode F.extra hcov.taproot $$ Hx with ⟨Hx, %hv1⟩
-  ihave Hsh := TxscriptSighash.ownTxSigHashes_sigHashesV1 _ _ _ hv1 $$ Hhc
+  icases S.view_agree vm F.mode F.extra $$ Hx with ⟨Hx, %hag⟩
+  ihave Hsh := ownHashCache_sigHashesV1 _ _ _ hv1 $$ Hhc
   icases S.view_link vm F.mode F.extra ctx.checker Hrel.checker $$ Hx with ⟨Hx, %hlink⟩
   obtain ⟨sc, annex, leaf, hsl, hscTx, hspS, hlenS, hidxv, hidxlt, -, htapl⟩ := hlink
   obtain ⟨hann, hleaf⟩ := htapl hcov.taproot
@@ -147,20 +153,41 @@ theorem refines_opcodeCheckSig_tapscript_minimal
   icases ownCodeSep_tap_open vm F.mode s.codeSeparator hcov.taproot $$ Hcs with ⟨Hlcs, Htcs⟩
   ihave #Hg := D.globals
   ihave #Htg := T.globals
-  wp_apply wpOpcodeCheckSigTapscript D T C K (SigOps.ofSpend sc annex leaf) vm opp dataSl F.mode s
+  wp_apply wpOpcodeCheckSigTapscript_any D T C K
+    (tapOpsAny sc annex leaf (S.view F.extra).hashCache (S.prevOutEntries F.extra)
+      (S.tx F.extra).body.inputs.val.length (sint.Z (S.view F.extra).txIdx).toNat)
+    vm opp dataSl F.mode s
     (S.view F.extra) (S.tx F.extra) (S.spentOutputs F.extra) (S.prevOutEntries F.extra)
     leaf hcov.taproot hcov.prog hcov.version hcov.policy hbud
     (by have := hpre.small; omega)
     (by rw [hidxZ]; omega) (by rw [hlenS])
-    hcov.prevOut hleaf (fun _ => rfl) rfl
+    (fun _ o h => hag _ o h) hleaf (fun _ => rfl) rfl
     (by
       intro h pos
-      simp only [SigOps.ofSpend]
-      rw [hidxN, ← hscTx, ← hspS, ← hann])
+      simp only [tapOpsAny, SigOps.restrictTap]
+      split
+      · simp only [SigOps.ofSpend]
+        rw [hidxN, ← hscTx, ← hspS, ← hann]
+      · rfl)
     (fun _ _ _ => rfl) $$ [$Hm $Hd $Hb $Htcs $Hsh] as %err ⟨Hm, Htcs, Hpost⟩
   on_goal 1 => (
     isplitr; iexact Hview; isplitr; iexact Htx; isplitr; iexact Hpo; isplitr; iexact Hg
     iexact Htg)
+  unfold tapOpsAny
+  icases tapModelPost_of_restrict vm F.mode (fun s' h => checkSig_restrictTap
+    (tapRestricts_tapOpsAny _ _ _ _ _ _ _)
+    ⟨F.mode.flags, F.mode.dstackMinimal, false, false, true, toU8 (S.view F.extra).scriptBytes⟩
+    rfl rfl rfl h) err $$ Hpost with (Hpost | ⟨%Hne, %st, %w, Hd, Hb⟩)
+  rotate_left
+  · iapply HΦ
+    iapply handlerPostStrict_of_error
+    isplitr
+    · ipureintro; exact Hne
+    iexists { s with stack := st, validationWeight := w }
+    ihave Hcs := ownCodeSep_tap_close vm F.mode s.codeSeparator hcov.taproot $$ [$Hlcs $Htcs]
+    unfold ownEngine
+    iframe
+    ipureintro; exact Hrel
   have hagree := checkSig_agrees (SigOps.ofSpend sc annex leaf)
     ⟨F.mode.flags, F.mode.dstackMinimal, false, false, true, toU8 (S.view F.extra).scriptBytes⟩
     ctx s false hcov.policy Hrel.flags
@@ -181,7 +208,7 @@ theorem refines_opcodeCheckSig_tapscript_minimal
       cases _root_.BtcLean.Script.Interpreter.checkSig ctx false s with
       | error e' => intro _; exact ⟨e', rfl⟩
       | ok a => intro h; exact h.elim
-    rw [he', handlerPost_error]
+    rw [he', handlerPostStrict_error]
     dsimp only
     icases Hpost with ⟨%Hne, %st, %w, Hd, Hb⟩
     isplitr
@@ -199,7 +226,8 @@ theorem refines_opcodeCheckSig_tapscript_minimal
     have hfr := (checkSig_tap_frame (SigOps.ofSpend sc annex leaf)
       ⟨F.mode.flags, F.mode.dstackMinimal, false, false, true, toU8 (S.view F.extra).scriptBytes⟩
       s s' rfl rfl rfl hres).1
-    rw [hrule, handlerPost_ok]
+    rw [hrule, handlerPostStrict_ok]
+    ileft
     dsimp only
     icases Hpost with ⟨%Heq, Hd, Hb⟩
     isplitr
@@ -211,8 +239,8 @@ theorem refines_opcodeCheckSig_tapscript_minimal
     ipureintro; exact Hrel
 
 /-- **`OP_CHECKSIGVERIFY` in tapscripts, MINIMALDATA free.** `opcodeCheckSigVerify`
-refines the Lean rule on `0xad` under the same cover, precondition and
-hypotheses as `refines_opcodeCheckSig_tapscript_minimal`. -/
+is accept-only for the Lean rule on `0xad` under the same cover, precondition
+and hypotheses as `refines_opcodeCheckSig_tapscript_minimal`. -/
 theorem refines_opcodeCheckSigVerify_tapscript_minimal
     [FuncUnfold txscript.v2.opcodeCheckSig [] txscript.v2.opcodeCheckSig.impl]
     [FuncUnfold txscript.v2.opcodeCheckSigVerify [] txscript.v2.opcodeCheckSigVerify.impl]
@@ -220,8 +248,9 @@ theorem refines_opcodeCheckSigVerify_tapscript_minimal
     [FuncUnfold txscript.v2.asBool [] txscript.v2.asBool.impl]
     [txscript.v2.opcode.TypeAssumptions]
     (D : SigDeps GF) (T : TapSigDeps GF D) (C : ScriptCryptoContracts GF)
-    (K : TxscriptSighash.SighashContracts GF) (S : SigRep X) (R : TapSigRep S) :
-    SigHandlerRefines I X (TapSigCoverMinimal I S) (TapBudgetFits I)
+    (K : TxscriptSighash.SighashContracts GF) (S : SigRep X) (H : HashCacheRep S)
+    (R : TapSigRep S) :
+    SigHandlerRefinesStrict I X (TapSigCoverMinimal I S) (TapBudgetFits I)
       txscript.v2.opcodeCheckSigVerify (· = W8 0xad) := by
   intro vm opp dataSl F ctx s value name data hcov hbud hv hpre
   subst hv
@@ -234,9 +263,10 @@ theorem refines_opcodeCheckSigVerify_tapscript_minimal
   icases Heng with ⟨Hm, Hd, Ha, Hc, Hn, Hcs, Hb, Ht, Hx, %Hrel⟩
   icases S.view_own vm F.mode F.extra $$ Hx with ⟨Hx, #Hview⟩
   icases S.view_tx vm F.mode F.extra $$ Hx with ⟨Hx, #Htx, #Hpo⟩
-  icases R.hashCache_own vm F.mode F.extra hcov.taproot $$ Hx with ⟨Hx, #Hhc⟩
+  icases H.view_hashCache vm F.mode F.extra $$ Hx with ⟨Hx, #Hhc⟩
   icases R.hasV1 vm F.mode F.extra hcov.taproot $$ Hx with ⟨Hx, %hv1⟩
-  ihave Hsh := TxscriptSighash.ownTxSigHashes_sigHashesV1 _ _ _ hv1 $$ Hhc
+  icases S.view_agree vm F.mode F.extra $$ Hx with ⟨Hx, %hag⟩
+  ihave Hsh := ownHashCache_sigHashesV1 _ _ _ hv1 $$ Hhc
   icases S.view_link vm F.mode F.extra ctx.checker Hrel.checker $$ Hx with ⟨Hx, %hlink⟩
   obtain ⟨sc, annex, leaf, hsl, hscTx, hspS, hlenS, hidxv, hidxlt, -, htapl⟩ := hlink
   obtain ⟨hann, hleaf⟩ := htapl hcov.taproot
@@ -253,20 +283,44 @@ theorem refines_opcodeCheckSigVerify_tapscript_minimal
   ihave #Hg := D.globals
   ihave #Htg := T.globals
   wp_auto
-  wp_apply wpOpcodeCheckSigTapscript D T C K (SigOps.ofSpend sc annex leaf) vm opp dataSl F.mode s
+  wp_apply wpOpcodeCheckSigTapscript_any D T C K
+    (tapOpsAny sc annex leaf (S.view F.extra).hashCache (S.prevOutEntries F.extra)
+      (S.tx F.extra).body.inputs.val.length (sint.Z (S.view F.extra).txIdx).toNat)
+    vm opp dataSl F.mode s
     (S.view F.extra) (S.tx F.extra) (S.spentOutputs F.extra) (S.prevOutEntries F.extra)
     leaf hcov.taproot hcov.prog hcov.version hcov.policy hbud
     (by have := hpre.small; omega)
     (by rw [hidxZ]; omega) (by rw [hlenS])
-    hcov.prevOut hleaf (fun _ => rfl) rfl
+    (fun _ o h => hag _ o h) hleaf (fun _ => rfl) rfl
     (by
       intro h pos
-      simp only [SigOps.ofSpend]
-      rw [hidxN, ← hscTx, ← hspS, ← hann])
+      simp only [tapOpsAny, SigOps.restrictTap]
+      split
+      · simp only [SigOps.ofSpend]
+        rw [hidxN, ← hscTx, ← hspS, ← hann]
+      · rfl)
     (fun _ _ _ => rfl) $$ [$Hm $Hd $Hb $Htcs $Hsh] as %err ⟨Hm, Htcs, Hpost⟩
   on_goal 1 => (
     isplitr; iexact Hview; isplitr; iexact Htx; isplitr; iexact Hpo; isplitr; iexact Hg
     iexact Htg)
+  unfold tapOpsAny
+  icases tapModelPost_of_restrict vm F.mode (fun s' h => checkSig_restrictTap
+    (tapRestricts_tapOpsAny _ _ _ _ _ _ _)
+    ⟨F.mode.flags, F.mode.dstackMinimal, false, false, true, toU8 (S.view F.extra).scriptBytes⟩
+    rfl rfl rfl h) err $$ Hpost with (Hpost | ⟨%Hne, %st, %w, Hd, Hb⟩)
+  rotate_left
+  · cases err
+    all_goals first | exact absurd rfl Hne | skip
+    wp_auto
+    iapply HΦ
+    iapply handlerPostStrict_of_error
+    isplitr
+    · ipureintro; exact Hne
+    iexists { s with stack := st, validationWeight := w }
+    ihave Hcs := ownCodeSep_tap_close vm F.mode s.codeSeparator hcov.taproot $$ [$Hlcs $Htcs]
+    unfold ownEngine
+    iframe
+    ipureintro; exact Hrel
   have hagree := checkSig_agrees (SigOps.ofSpend sc annex leaf)
     ⟨F.mode.flags, F.mode.dstackMinimal, false, false, true, toU8 (S.view F.extra).scriptBytes⟩
     ctx s true hcov.policy Hrel.flags
@@ -294,7 +348,7 @@ theorem refines_opcodeCheckSigVerify_tapscript_minimal
     all_goals first | exact absurd rfl Hne | skip
     wp_auto
     iapply HΦ
-    rw [he', handlerPost_error]
+    rw [he', handlerPostStrict_error]
     isplitr
     · ipureintro; exact Hne
     iexists { s with stack := st, validationWeight := w }
@@ -330,7 +384,7 @@ theorem refines_opcodeCheckSigVerify_tapscript_minimal
         cases _root_.BtcLean.Script.Interpreter.checkSig ctx true s with
         | error e' => intro _; exact ⟨e', rfl⟩
         | ok a => intro h; exact h.elim
-      rw [he', handlerPost_error]
+      rw [he', handlerPostStrict_error]
       simp only [List.map_nil]
       icases Hpost2 with ⟨%Hne, Hd⟩
       isplitr
@@ -355,7 +409,7 @@ theorem refines_opcodeCheckSigVerify_tapscript_minimal
           cases _root_.BtcLean.Script.Interpreter.checkSig ctx true s with
           | error e' => intro _; exact ⟨e', rfl⟩
           | ok a => intro h; exact h.elim
-        rw [he', handlerPost_error]
+        rw [he', handlerPostStrict_error]
         isplitr
         · ipureintro; exact Hne
         iexists { s with stack := rest, validationWeight := w' }
@@ -372,7 +426,8 @@ theorem refines_opcodeCheckSigVerify_tapscript_minimal
           cases _root_.BtcLean.Script.Interpreter.checkSig ctx true s with
           | error e' => intro h; exact h.elim
           | ok a => intro h; exact congrArg _ h.symm
-        rw [hrule, handlerPost_ok]
+        rw [hrule, handlerPostStrict_ok]
+        ileft
         isplitr
         · ipureintro; exact Heq2
         unfold ownEngine

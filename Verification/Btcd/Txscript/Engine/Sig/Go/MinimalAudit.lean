@@ -11,13 +11,15 @@ import Txscript.Engine.Sig.Go.MultiSigWitnessV0RefinesMinimal
 import Txscript.Engine.Sig.Go.RefinesCheckSigLegacyMinimal
 import Txscript.Engine.Sig.Go.RefinesCheckSigWitnessV0Minimal
 import Txscript.Engine.Sig.Go.TapscriptRefinesMinimal
+import Txscript.Engine.Sig.Go.TapscriptAny
 import Lean
 
 /-!
   # Axiom audit for the signature handlers with MINIMALDATA free
 
   Checks the transitive axiom dependencies of every theorem in the
-  `…Minimal` modules of this directory against the repository's allowlist:
+  `…Minimal` modules and `TapscriptAny.lean` of this directory against the
+  repository's allowlist:
   `propext`, `Classical.choice`, `Quot.sound`, plus the natively checked
   LRAT certificates `bv_decide` records, as `Audit.lean` here allows. The
   crypto, sighash and dependency contracts are hypotheses of each theorem,
@@ -38,6 +40,9 @@ run_cmd do
       ``Perennial.TxscriptEngine.Sig.WitnessV0SigCover.toMinimal,
       ``Perennial.TxscriptEngine.Sig.wpOpcodeCheckMultiSigLegacy_minimal,
       ``Perennial.TxscriptEngine.Sig.wpOpcodeCheckMultiSigWitnessV0_minimal,
+      ``Perennial.TxscriptEngine.Sig.tapRestricts_tapOpsAny,
+      ``Perennial.TxscriptEngine.Sig.tapModelPost_of_restrict,
+      ``Perennial.TxscriptEngine.Sig.ownHashCache_sigHashesV1,
       ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckMultiSig_legacy_minimal,
       ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckMultiSigVerify_legacy_minimal,
       ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckMultiSig_witnessV0_minimal,

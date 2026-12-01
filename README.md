@@ -192,7 +192,10 @@ What they assume, in short (the full list, hypothesis by hypothesis, is in
   writers) are not assumptions of the statement.
 - **Caller facts.** The index names an input, the previous outputs resolve and
   match the spent outputs, a supplied sighash cache was built for this
-  transaction, the amount is the spent amount.
+  transaction, the amount is the spent amount. The accept-only form
+  (`Exec.Minimal.newEngine_execute_any`: `Execute` returns `nil` only when the
+  rule accepts) does not need the previous outputs to resolve, only to match
+  where they do: an unresolved one makes the fork return an error.
 - **Flags.** The policy-only flag bits are clear; the witness flag comes with
   the P2SH flag.
 - **Size bounds** that consensus-valid data meets.
@@ -207,8 +210,8 @@ returns.
 Tracked in [issue #10](https://github.com/Roasbeef/btclean/issues/10), cheap
 first:
 
-1. Turn the remaining unguarded reads of unresolved previous outputs in the
-   fork into returned errors, and prove the engine never reads one.
+1. Prove that the fork's callers resolve every previous output, which the
+   exact statement assumes (the accept-only statement does not).
 2. Discharge more of the standard-library and package-state assumptions, and
    narrow the size bounds.
 3. Extend the loop theorems to the MINIMALDATA flag, then to every flag word

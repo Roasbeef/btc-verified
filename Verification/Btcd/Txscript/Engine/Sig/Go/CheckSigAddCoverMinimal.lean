@@ -5,9 +5,10 @@ import Txscript.Engine.FlagsMinimal
   # The cover of `OP_CHECKSIGADD` with MINIMALDATA free
 
   `CheckSigAddCover` (`CheckSigAddRefines.lean`) asks for a taproot context,
-  `PolicyOff`, the data stack's minimal flag clear, and the signed input's
-  previous-output entry resolved. `CheckSigAddCoverMinimal` drops the
-  minimal flag and weakens `PolicyOff` to `PolicyOffMinimal`.
+  `PolicyOff`, the data stack's minimal flag clear, the signed input's
+  previous-output entry resolved and a hash cache that is not `nil`.
+  `CheckSigAddCoverMinimal` drops the minimal flag and the last two, and
+  weakens `PolicyOff` to `PolicyOffMinimal`.
 
   Checked claims:
   * `CheckSigAddCover.toMinimal`: the original cover implies this one.
@@ -28,26 +29,21 @@ variable [go.Semantics]
 
 variable (I : TokenizerRep GF) {X : ExtrasRep GF}
 
-/-- The cover of `OP_CHECKSIGADD` with MINIMALDATA free: a taproot context,
-every policy bit but MINIMALDATA clear, and the signed input's
-previous-output entry resolved. -/
+/-- The cover of `OP_CHECKSIGADD` with MINIMALDATA free: a taproot context
+and every policy bit but MINIMALDATA clear. -/
 structure CheckSigAddCoverMinimal (S : SigRep X) (F : EngineFrame I.State X.State)
     (_ctx : Context) : Prop where
   /-- A taproot context. -/
   taproot : F.mode.taprootCtx ≠ null
   /-- No policy bit other than MINIMALDATA is set. -/
   policy : PolicyOffMinimal F.mode.flags
-  /-- The signed input's previous-output entry is resolved to its spent
-  output. -/
-  prevOut : ∀ o, (S.spentOutputs F.extra)[(sint.Z (S.view F.extra).txIdx).toNat]? = some o →
-    (S.prevOutEntries F.extra)[(sint.Z (S.view F.extra).txIdx).toNat]? = some (some o)
 
 variable {I}
 
 /-- `CheckSigAddCover` implies `CheckSigAddCoverMinimal`. -/
 theorem CheckSigAddCover.toMinimal {S : SigRep X} {F : EngineFrame I.State X.State}
     {ctx : Context} (h : CheckSigAddCover I S F ctx) : CheckSigAddCoverMinimal I S F ctx :=
-  ⟨h.taproot, h.policy.toMinimal, h.prevOut⟩
+  ⟨h.taproot, h.policy.toMinimal⟩
 
 end
 

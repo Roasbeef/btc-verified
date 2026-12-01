@@ -21,7 +21,7 @@ triples that show the Go handlers return the models are in [`Go/`](Go/README.md)
 | `CheckSig.lean` | `OP_CHECKSIG(VERIFY)`. |
 | `MultiSig.lean`, `ParsedSigInfo.lean` | `OP_CHECKMULTISIG(VERIFY)`. |
 | `CheckSigAdd.lean` | `OP_CHECKSIGADD`. |
-| `SigRep.lean` | `SigRep`: what the engine extras must expose for the triples. |
+| `SigRep.lean` | `SigRep`: what the engine extras must expose for the triples, including that resolved previous-output entries are the spent outputs (`view_agree`). |
 | `Audit.lean` | Axiom audit. |
 
 Checked claims:
@@ -76,6 +76,7 @@ with the same value, and a rule failure is a model failure.
 | `EncodingMinimal.lean` | The three encoding checks under `PolicyOffMinimal`. |
 | `CheckSigAddMinimal.lean` | `OP_CHECKSIGADD`. |
 | `MultiSigMinimal.lean` | `OP_CHECKMULTISIG(VERIFY)`. |
+| `TapReadyMono.lean` | A tapscript sighash that may be undefined only removes successes. |
 | `MinimalAudit.lean` | Axiom audit. |
 
 Checked claims:
@@ -93,5 +94,16 @@ Checked claims:
 * `multiSigLoop_agrees_policyMinimal`, `checkMultiSig_agrees_minimal`: the key
   walk agrees with `matchSignatures`, and the `OP_CHECKMULTISIG(VERIFY)` model
   agrees accept-only with the rule, under `PolicyOffMinimal`.
+
+* `verify_restrictTap`, `finishCheckSig_restrictTap`,
+  `selectVerifier_tap_nonempty`, `checkSig_restrictTap`,
+  `checkSigVerify_restrictTap`, `checkSigAdd_restrictTap`
+  (`TapReadyMono.lean`): with a tapscript sighash that is undefined or the
+  full one at each hash type and position (`TapRestricts`,
+  `SigOps.restrictTap`), a success of the tapscript `checkSig`,
+  `checkSigVerify` or `checkSigAdd` model is a success with the same state
+  of the model with the full sighash: an undefined sighash makes the
+  verifier report an invalid signature, and an invalid non-empty signature
+  fails in a tapscript.
 
 Not proved here: an accept-only comparison for `OP_CHECKSIG(VERIFY)`.

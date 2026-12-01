@@ -107,7 +107,7 @@ theorem dispatchCover_loop (P : SpendParams) (sc : SpendContext) (hsc : P.sc = s
   obtain ⟨hwv, -, hwpne⟩ := hwm
   by_cases hst : stage = .witness
   · subst hst
-    obtain ⟨hhc, hprev⟩ := hf.rel.ready hnw
+    have hent := hf.rel.ready hnw
     obtain ⟨tail, hrem, -, -⟩ := read_of_next ctx F.tok hscript hnext
     have hci : CodeInv ctx (UInt8.ofBitVec (Setup.lastByteOf F.tok.next.2) :: tail) s := by
       have h := hf.codeInv; rw [hrem] at h; exact h
@@ -131,7 +131,7 @@ theorem dispatchCover_loop (P : SpendParams) (sc : SpendContext) (hsc : P.sc = s
           policy := hpol
           script := hf.viewScript
           v0Inputs := hv0 v p hw (hwv.symm.trans hver0)
-          prevOuts := fun h => absurd h hhc }
+          entries := fun _ => by rw [← hsc]; exact hent }
       have hif : IfModeAgrees F.mode := by
         unfold IfModeAgrees MinimalIfStrict
         simp only [htap, ne_eq, not_true_eq_false, iff_false, not_or, not_and]
@@ -155,25 +155,17 @@ theorem dispatchCover_loop (P : SpendParams) (sc : SpendContext) (hsc : P.sc = s
         | exact Or.inr htap
     · -- tapscript
       have hv1 : F.mode.witnessVersion = W64 1 := hf.rel.tapVersion htap
-      have hidxZ : sint.Z F.extra.sig.txIdx = sc.index := by
-        rw [hrelF.checker.2.2.2.1]; exact sint_ofNat_small _ hidx63
-      have hpo : ∀ o, sc.spentOutputs[(sint.Z F.extra.sig.txIdx).toNat]? = some o →
-          F.extra.prevOutEntries[(sint.Z F.extra.sig.txIdx).toNat]? = some (some o) := by
-        rw [hidxZ, ← hsc]
-        simpa using hprev
       have hcov : Sig.TapSigCoverMinimal (tokenizerRep GF) (Setup.sigRep sc)
           { F with tok := F.tok.next.2 } ctx :=
         { taproot := htap
           prog := hwpne
           version := by rw [hv1]; decide
           policy := hpol
-          script := hf.viewScript
-          prevOut := hpo }
+          script := hf.viewScript }
       have hadd : Sig.CheckSigAddCoverMinimal (tokenizerRep GF) (Setup.sigRep sc)
           { F with tok := F.tok.next.2 } ctx :=
         { taproot := htap
-          policy := hpol
-          prevOut := hpo }
+          policy := hpol }
       have hbud : Sig.TapBudgetFits (tokenizerRep GF) (X := extrasRep GF sc)
           { F with tok := F.tok.next.2 } ctx s1 :=
         tapBudgetFits_of_count hf.inv hc

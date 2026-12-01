@@ -25,15 +25,24 @@ import Txscript.Engine.Loop.TableProvedMinimal
   (`handlerTable_of_proved`, `handlerTableMinimal_of_proved`) and the
   accept-only `Execute` (`Exec.Minimal.wpExecute_any`).
 
+  The statement does not assume that the previous outputs resolve through
+  the fetcher or that a hash cache is passed: since fork commit `713a2a4`
+  the signature paths return `ErrMissingPrevOut` (or report an invalid
+  signature) where an entry or the cache they read is missing, and every
+  such return is a non-`nil` error, which the accept-only statement allows.
+  The loop state records only one previous-output entry per spent output
+  (`entries_of_frame`), the handler table is that of the triples without
+  resolution, and `verifyWitnessProgram` is `wpVerifyWitnessProgram_any`.
+
   Checked claims:
+  * `Exec.Minimal.entries_of_frame`: with a recorded program, `NewEngine`
+    records one previous-output entry per spent output.
   * `Exec.Minimal.newEngine_execute_any`: under `ExecHyps`, the caller facts
     of `wpNewEngine`, `PolicyOffMinimal`, the witness bit only with the P2SH
-    bit, with a
-    recorded program the cache passed or every previous output resolving (and
-    the signed input's resolving), and `SpendKinds`: `NewEngine` either returns a non-`nil`
-    error and `verifyScript` fails the spend, or returns `nil` and an engine
-    on which `vm.Execute()` returns an error value that is `nil` only when
-    `verifyScript` succeeds.
+    bit, and `SpendKinds`, with previous outputs that need not resolve:
+    `NewEngine` either returns a non-`nil` error and `verifyScript` fails the
+    spend, or returns `nil` and an engine on which `vm.Execute()` returns an
+    error value that is `nil` only when `verifyScript` succeeds.
   * `Exec.Minimal.newEngine_execute_any_scriptCheck`: the same against
     `scriptCheck`, for coins matching the inputs.
 -/
@@ -53,6 +62,33 @@ namespace Minimal
 
 open Setup (ExtrasState extrasRep tokenizerRep)
 
+
+/-- **The previous-output entries `NewEngine` records** (module header):
+with a recorded program there is one entry per spent output, resolved or
+not, for spent outputs one per input. -/
+theorem entries_of_frame [GooseExts] {flags : BitVec 32} {sc : SpendContext}
+    {sig : List UInt8} {pkBytes : List w8} {sigCache hashCache : Loc} {idx amount : w64}
+    {lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut}
+    {inp : _root_.BtcLean.TxIn} {F : EngineFrame TokenizerState ExtrasState}
+    (hfr : Setup.NewEngineFrame flags sig pkBytes (!(sc.tx.inputWitness sc.index).isEmpty)
+      sigCache hashCache idx amount lookup sc.tx inp F)
+    (hspent : sc.spentOutputs.length = sc.tx.body.inputs.val.length) :
+    (spendParamsOf flags sc sig (toU8 pkBytes)).wp ≠ none →
+      F.extra.prevOutEntries.length = sc.spentOutputs.length := by
+  intro hwn
+  rw [hfr.prevOuts, hspent]
+  revert hwn
+  change Setup.recordedProgram flags sig (toU8 pkBytes)
+    (!(sc.tx.inputWitness sc.index).isEmpty) ≠ none → _
+  generalize Setup.recordedProgram flags sig (toU8 pkBytes)
+    (!(sc.tx.inputWitness sc.index).isEmpty) = o
+  intro hwn
+  rcases o with _ | ⟨v, p⟩
+  · exact absurd rfl hwn
+  simp only [Setup.expectedEntries]
+  split
+  · exact Setup.onlyLookup_length _ _ _
+  · simp [Setup.inputLookups]
 
 section
 variable [GooseExts]
@@ -319,9 +355,8 @@ variable [FuncUnfold wire.v2.WriteTxOutBuf [] wire.v2.WriteTxOutBuf.impl]
 
 /-- **`NewEngine` then `Execute`, for every spend, MINIMALDATA free** (module
 header). Under the hypotheses `H`, the caller facts of `wpNewEngine`, every
-policy bit but MINIMALDATA clear, with a recorded program the cache passed or
-every previous output resolving (and the signed input's resolving), and
-`SpendKinds`: `NewEngine` either
+policy bit but MINIMALDATA clear, and `SpendKinds`, with previous outputs that
+need not resolve and a hash cache that may be `nil`: `NewEngine` either
 returns a non-`nil` error, and then `verifyScript` fails the spend; or returns
 `nil` and an engine `vm` on which `vm.Execute()` returns an error value that
 is `nil` only when `verifyScript` succeeds. -/
@@ -338,9 +373,6 @@ theorem newEngine_execute_any (H : ExecHyps GF)
     (hamount : amount = (⟨spent, (sint.Z idx).toNat, tx⟩ : SpendContext).amount.toBitVec)
     (hpol : PolicyOffMinimal flags)
     (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
-    (hres : Setup.recordedProgram flags inp.scriptSig.code.val (toU8 pkBytes)
-        (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) ≠ none →
-      (hashCache ≠ null ∨ Setup.AllResolve lookup tx) ∧ (lookup inp.prevout).isSome)
     (hkinds : SpendKinds (spendParamsOf flags ⟨spent, (sint.Z idx).toNat, tx⟩
       inp.scriptSig.code.val (toU8 pkBytes))) :
     {{ (TxscriptSighash.ownMsgTx m tx ∗ pk ↦*□ pkBytes ∗
@@ -387,7 +419,7 @@ theorem newEngine_execute_any (H : ExecHyps GF)
     (extrasRep GF ⟨spent, (sint.Z idx).toNat, tx⟩)
     H.crypto (Setup.lockTimeRep _) H.deps H.tapDeps H.sighash
     (Setup.sigRep _) (Setup.hashCacheRep _) (Setup.tapSigRep _)
-  have hready := ready_of_frame (sc := ⟨spent, (sint.Z idx).toNat, tx⟩) Hfr rfl hagree hinp hres
+  have hready := entries_of_frame (sc := ⟨spent, (sint.Z idx).toNat, tx⟩) Hfr hspent
   have hf := loopFacts_initial_any (sc := ⟨spent, (sint.Z idx).toNat, tx⟩) Hfr hpol hready
   ihave HR := ownReady_of_started_any (sc := ⟨spent, (sint.Z idx).toNat, tx⟩) vm tbl Hfr hf
     $$ [Hst Htbl]
@@ -431,9 +463,6 @@ theorem newEngine_execute_any_scriptCheck (H : ExecHyps GF)
       SpendContext).amount.toBitVec)
     (hpol : PolicyOffMinimal flags)
     (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
-    (hres : Setup.recordedProgram flags inp.scriptSig.code.val
-        coin.output.scriptPubKey.code.val (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) ≠ none →
-      (hashCache ≠ null ∨ Setup.AllResolve lookup tx) ∧ (lookup inp.prevout).isSome)
     (hnn : TxscriptSighash.isNullOutPoint inp.prevout = false)
     (hsize : Setup.goWitnessSize (tx.inputWitness (sint.Z idx).toNat) + 50 < 2 ^ 30) :
     {{ (TxscriptSighash.ownMsgTx m tx ∗ pk ↦*□ ofU8 coin.output.scriptPubKey.code.val ∗
@@ -469,8 +498,7 @@ theorem newEngine_execute_any_scriptCheck (H : ExecHyps GF)
   iintro %Φ Hpre HΦ
   iapply (newEngine_execute_any H pk (ofU8 coin.output.scriptPubKey.code.val) m tbl stagL stagB
     tx idx flags sigCache hashCache amount ii lookup inp _ hspent hagree hpos hinp hsiglen hamount
-    hpol hwb (by rw [hpkU]; exact hres)
-    (by rw [hpkU]; exact hk)) $$ [$Hpre]
+    hpol hwb (by rw [hpkU]; exact hk)) $$ [$Hpre]
   inext
   iintro %vm %err Hpost
   iapply HΦ

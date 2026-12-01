@@ -176,13 +176,15 @@ theorem dispatchCover_loop (P : SpendParams) (sc : SpendContext) (hsc : P.sc = s
           version := by rw [hv1]; decide
           policy := hpol
           script := hf.viewScript
-          prevOut := hpo }
+          prevOut := hpo
+          hashCache := hhc }
       have hadd : Sig.CheckSigAddCover (tokenizerRep GF) (Setup.sigRep sc)
           { F with tok := F.tok.next.2 } ctx :=
         { taproot := htap
           policy := hpol
           minimal := hdmin
-          prevOut := hpo }
+          prevOut := hpo
+          hashCache := hhc }
       have hbud : Sig.TapBudgetFits (tokenizerRep GF) (X := extrasRep GF sc)
           { F with tok := F.tok.next.2 } ctx s1 :=
         tapBudgetFits_of_count hf.inv hc

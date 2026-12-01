@@ -1175,3 +1175,45 @@ with `wpVerifyTaprootKeySpend_any`.
 
 **Open.** The loops: both `newEngine_execute_any` statements still carry
 readiness in `StageRel.ready`.
+
+## 2026-12-01 — The accept-only statement without resolved previous outputs
+
+**What changed.** `Exec.Minimal.newEngine_execute_any` and
+`Exec.Minimal.newEngine_execute_any_scriptCheck` no longer assume that the
+previous outputs resolve through the fetcher or that a hash cache is passed
+(`hres`). Every `ErrMissingPrevOut` the signature paths return is a non-`nil`
+error, which an accept-only statement allows.
+
+**Loop state.** `Exec.Minimal.StageRel.ready` records only one
+previous-output entry per spent output under a recorded program
+(`Exec.Minimal.entries_of_frame` from `NewEngineFrame`), in place of a
+non-`nil` cache and the signed input's resolved entry.
+
+**Handlers.** `WitnessV0SigCoverMinimal` asks for one entry per spent output
+without a cache in place of their resolution; `TapSigCoverMinimal` and
+`CheckSigAddCoverMinimal` drop the signed input's resolution. The witness v0
+and tapscript `OP_CHECKSIG(VERIFY)` fields of `HandlerTableMinimal` are now
+accept-only (`SigHandlerRefinesStrict`), and all their refinements come from
+the `_any` triples. For tapscript, `tapOpsAny` restricts the sighash to
+`TapReady`, and `checkSig_restrictTap`, `checkSigVerify_restrictTap` and
+`checkSigAdd_restrictTap` (`Sig/TapReadyMono.lean`) show that a success of
+the restricted model is a success with the same state of the full one.
+`SigRep` gains `view_agree` (resolved entries are the spent outputs).
+
+**Hash cache under a taproot context.** `Setup.ownTapHashCache` now holds a
+cache that is `nil` or built for the spend; `TapSigRep.hashCache_own` asks
+for a cache that is not `nil`, which the exact covers `TapSigCover` and
+`CheckSigAddCover` now record (`hashCache`) and the exact loop gives from its
+readiness facts.
+
+**Witness call.** `Exec.Minimal.wpWitnessCall` composes
+`wpVerifyWitnessProgram_any`: no resolution, and on the key path only some
+version 1 input; its post is `callPost` or a non-`nil` error, which
+`witness_join` and `refines_step_end_witness` pass on.
+
+**Kept.** The exact `newEngine_execute_any` keeps `hres`; so does
+`newEngine_execute_any_minimal_iff`, for its converse. No other caller fact
+becomes unnecessary for the accept-only statement: the agreement of resolved
+entries, a passed cache built for the spend and the amount fix the sighash,
+and `SpendKinds` and the size bounds are read by the midstates and the Go
+arithmetic. `lake build GoProof` passes (3,120 jobs).

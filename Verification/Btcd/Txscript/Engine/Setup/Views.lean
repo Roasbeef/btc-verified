@@ -124,6 +124,14 @@ noncomputable def sigRep (sc : SpendContext) : SigRep (extrasRep GF sc) where
     iframe H
     ipureintro
     exact sigViewLink_of_checker sc m st c h fun ht => (Hf.2 ht).1
+  view_agree vm m st := by
+    change ownExtras GF sc vm m st ⊢ ownExtras GF sc vm m st ∗ ⌜PrevOutsAgree st.prevOutEntries
+      sc.spentOutputs⌝
+    iintro H
+    icases ownExtras_persistentPart sc vm m st $$ H with ⟨H, -, -, -, -, -, -, %Hf⟩
+    iframe H
+    ipureintro
+    exact Hf.1
 
 /-- **`HashCacheRep` of the concrete extras**: the hash cache is `nil` or the
 one `newTxSigHashes` builds for the spend. -/
@@ -138,18 +146,19 @@ theorem hashCacheRep (sc : SpendContext) : Sig.HashCacheRep (sigRep (GF := GF) s
 variable [bytes.Buffer.TypeAssumptions] [bytes.readOp.TypeAssumptions]
 variable [encoding.binary.littleEndian.TypeAssumptions] [io.Writer.TypeAssumptions]
 
-/-- **`TapSigRep` of the concrete extras**: with a taproot context, the cache
-is the one `newTxSigHashes` builds for the spend, and some input of the spend
-counts as spending a version 1 output. -/
+/-- **`TapSigRep` of the concrete extras**: with a taproot context, a cache
+that is not `nil` is the one `newTxSigHashes` builds for the spend, and some
+input of the spend counts as spending a version 1 output. -/
 theorem tapSigRep (sc : SpendContext) : TapSigRep (sigRep (GF := GF) sc) where
-  hashCache_own vm m st htap := by
+  hashCache_own vm m st htap hnn := by
     change ownExtras GF sc vm m st ⊢ ownExtras GF sc vm m st ∗
       TxscriptSighash.ownTxSigHashes st.sig.hashCache sc.tx sc.spentOutputs
     iintro H
-    icases ownExtras_persistentPart sc vm m st $$ H with ⟨H, -, -, -, -, -, #Htap, -⟩
-    unfold ownTapHashCache
-    simp only [htap, ↓reduceIte]
-    iframe H Htap
+    icases ownExtras_persistentPart sc vm m st $$ H with ⟨H, -, -, -, -, #Hhc, -⟩
+    change st.sig.hashCache ≠ null at hnn
+    unfold Sig.ownHashCache
+    simp only [hnn, ↓reduceIte]
+    iframe H Hhc
   hasV1 vm m st htap := by
     change ownExtras GF sc vm m st ⊢ ownExtras GF sc vm m st ∗
       ⌜TxscriptSighash.hasV1Inputs sc.tx.body sc.spentOutputs = true⌝

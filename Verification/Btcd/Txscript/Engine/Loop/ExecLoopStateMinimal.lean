@@ -7,12 +7,15 @@ import Txscript.Engine.FlagsMinimal
   The loop state of `ExecLoopState.lean` (`StageRel`, `LoopFacts`,
   `LoopState`, `EndPost`) asks for both stacks' minimal-data flags clear and
   for `PolicyOff` of the flag word. The definitions here, in the namespace
-  `Exec.Minimal`, are the same with three fields of `StageRel` changed:
+  `Exec.Minimal`, are the same with four fields of `StageRel` changed:
   `dmin` and `amin` say each stack's minimal-data flag is the flag word's
-  MINIMALDATA bit (`NewEngine` sets both from it), and `policy` is
-  `PolicyOffMinimal`. `LoopFacts`, `LoopState` and `EndPost` are restated over
-  this `StageRel`; `StageFacts`, `SavedRel`, `ownLoopRes` and `ownDone` are
-  those of `Exec`.
+  MINIMALDATA bit (`NewEngine` sets both from it), `policy` is
+  `PolicyOffMinimal`, and `ready` no longer asks for a hash cache or a
+  resolved previous output, only for one previous-output entry per spent
+  output with a recorded program (`NewEngine` fetches one per input, or
+  records only the signed input's in a list of that length). `LoopFacts`,
+  `LoopState` and `EndPost` are restated over this `StageRel`; `StageFacts`,
+  `SavedRel`, `ownLoopRes` and `ownDone` are those of `Exec`.
 
   With MINIMALDATA set, `Step` may return an error where the rule's step
   succeeds (a non-minimal push or number), so the end-of-script result is
@@ -70,11 +73,9 @@ structure StageRel [GooseExts] (P : SpendParams) (stage : Stage)
   wpNone : P.wp = none → F.mode.taprootCtx = null
   /-- The stage's own facts. -/
   facts : StageFacts P F ctx BL stInit wInit stage
-  /-- With a recorded program, the hash cache is not `nil` and the signed
-  input's previous-output entry holds its spent output. -/
-  ready : P.wp ≠ none → F.extra.sig.hashCache ≠ null ∧
-    ∀ o, P.sc.spentOutputs[P.sc.index]? = some o →
-      F.extra.prevOutEntries[P.sc.index]? = some (some o)
+  /-- With a recorded program, there is one previous-output entry per spent
+  output, resolved or not. -/
+  ready : P.wp ≠ none → F.extra.prevOutEntries.length = P.sc.spentOutputs.length
   /-- A witness script runs at the witness script's index. -/
   widx : stage = .witness → F.mode.scriptIdx = (if F.mode.bip16 then W64 3 else W64 2)
   /-- With a recorded program, a script before the witness script is

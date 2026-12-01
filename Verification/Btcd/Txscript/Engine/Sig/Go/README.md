@@ -128,9 +128,9 @@ Checked claims:
 * `wpParseTaprootSigAndPubKey`, `wpNewTaprootSigVerifier`, `wpNewBaseTapscriptSigVerifier`: the constructors return their transcriptions' outcomes for any `SigOps` whose Schnorr parse fields are the contracts'.
 * `wpVerifyTapscript`, `wpVerifyTapscriptKind`: `Verify` of a tapscript verifier is BIP340 verification over the Lean `Sighash.taproot` with the annex and the BIP342 extension (`tapscriptResult`), assuming the cache holds the BIP341 sub-hashes (`sigHashesV1`) and `prevOuts` holds the signed input's spent output; `wpVerifyUnknownKey`.
 * `wpOpcodeCheckSigTapscript`, `wpOpcodeCheckSigAdd`: with a taproot context the handlers return the Go-order models, data stack and budget included (`TapModelPost`), assuming a budget of at least `-2 ^ 31 + 50`.
-* `refines_opcodeCheckSig_tapscript`, `refines_opcodeCheckSigVerify_tapscript`, `refines_opcodeCheckSigAdd`: `SigHandlerRefines` on `0xac`, `0xad`, `0xba` under `TapSigCover` / `CheckSigAddCover` (each including the signed input's previous-output entry resolved to its spent output) and `TapBudgetFits`, given `SigDeps`, `TapSigDeps`, the contracts, a `SigRep` and a `TapSigRep`; `refines_opcodeCheckSigAdd_noTaproot`: `HandlerRefines` on `0xba` with no taproot context.
+* `refines_opcodeCheckSig_tapscript`, `refines_opcodeCheckSigVerify_tapscript`, `refines_opcodeCheckSigAdd`: `SigHandlerRefines` on `0xac`, `0xad`, `0xba` under `TapSigCover` / `CheckSigAddCover` (each including the signed input's previous-output entry resolved to its spent output and a hash cache that is not `nil`) and `TapBudgetFits`, given `SigDeps`, `TapSigDeps`, the contracts, a `SigRep` and a `TapSigRep`; `refines_opcodeCheckSigAdd_noTaproot`: `HandlerRefines` on `0xba` with no taproot context.
 
-`TapSigDeps` (hypotheses): the values of `errInvalidTaprootSigHashType`, `errSigHashSingleNoOutput` and `chainhash.TagTapSighash` (and the tag's bytes) with their read-only points-to facts, and these two errors and `errSigHashInputIndex` non-nil. `TapSigRep` (hypotheses, with a taproot context): the extras hold the cache `newTxSigHashes` builds for the represented transaction and spent outputs (`ownTxSigHashes`), and they record that some input of the represented spend spends a version 1 output (`hasV1Inputs`). `OP_CHECKSIGADD` is proved with MINIMALDATA off.
+`TapSigDeps` (hypotheses): the values of `errInvalidTaprootSigHashType`, `errSigHashSingleNoOutput` and `chainhash.TagTapSighash` (and the tag's bytes) with their read-only points-to facts, and these two errors and `errSigHashInputIndex` non-nil. `TapSigRep` (hypotheses, with a taproot context): when the hash cache is not `nil`, the extras hold the cache `newTxSigHashes` builds for the represented transaction and spent outputs (`ownTxSigHashes`), and they record that some input of the represented spend spends a version 1 output (`hasV1Inputs`). `OP_CHECKSIGADD` is proved with MINIMALDATA off.
 
 `wpVerifyTapscript_any`, `wpVerifyTapscriptKind_any`,
 `wpOpcodeCheckSigTapscript_any`, `wpOpcodeCheckSigAdd_any` (and
@@ -259,10 +259,11 @@ the package-state and cache facts do.
 | Module | Content |
 | --- | --- |
 | `SigHandlerMinimal.lean` | `SigHandlerRefinesStrict`: `SigHandlerRefines` with the accept-only post `HandlerPostStrict`. |
-| `LegacySigCoverMinimal.lean`, `WitnessV0SigCoverMinimal.lean`, `CheckSigAddCoverMinimal.lean` | The covers with `PolicyOffMinimal` in place of `PolicyOff`. |
+| `LegacySigCoverMinimal.lean`, `WitnessV0SigCoverMinimal.lean`, `CheckSigAddCoverMinimal.lean` | The covers with `PolicyOffMinimal` in place of `PolicyOff`, and without the resolution of the previous outputs or a hash cache. |
 | `MultiSigLegacyMinimal.lean`, `MultiSigWitnessV0Minimal.lean`, `CheckSigAddTapscriptMinimal.lean` | The handler triples with MINIMALDATA free. |
 | `MultiSigRefinesMinimal.lean`, `MultiSigWitnessV0RefinesMinimal.lean`, `CheckSigAddRefinesMinimal.lean` | The accept-only refinements. |
-| `RefinesCheckSigLegacyMinimal.lean`, `RefinesCheckSigWitnessV0Minimal.lean`, `TapscriptRefinesMinimal.lean` | `OP_CHECKSIG(VERIFY)` under the covers with `PolicyOffMinimal` (exact); `TapSigCoverMinimal`. |
+| `RefinesCheckSigLegacyMinimal.lean`, `RefinesCheckSigWitnessV0Minimal.lean`, `TapscriptRefinesMinimal.lean` | `OP_CHECKSIG(VERIFY)` under the covers with `PolicyOffMinimal` (legacy exact, witness v0 and tapscript accept-only); `TapSigCoverMinimal`. |
+| `TapscriptAny.lean` | `tapOpsAny`: the sighash restricted to `TapReady`; `tapModelPost_of_restrict`, `ownHashCache_sigHashesV1`. |
 | `MinimalAudit.lean` | Axiom audit. |
 
 Checked claims:
@@ -292,14 +293,25 @@ Checked claims:
 
 * `TapSigCover.toMinimal`: the tapscript cover implies `TapSigCoverMinimal`.
 * `refines_opcodeCheckSig_legacy_minimal`,
-  `refines_opcodeCheckSigVerify_legacy_minimal`,
-  `refines_opcodeCheckSig_witnessV0_minimal`,
+  `refines_opcodeCheckSigVerify_legacy_minimal`: `SigHandlerRefines` (the
+  exact template) on `0xac` and `0xad` under `LegacySigCoverMinimal`, with
+  the preconditions and hypotheses of the `PolicyOff` theorems.
+* `refines_opcodeCheckSig_witnessV0_minimal`,
   `refines_opcodeCheckSigVerify_witnessV0_minimal`,
   `refines_opcodeCheckSig_tapscript_minimal`,
-  `refines_opcodeCheckSigVerify_tapscript_minimal`: `SigHandlerRefines` (the
-  exact template) on `0xac` and `0xad` under `LegacySigCoverMinimal`,
-  `WitnessV0SigCoverMinimal` and `TapSigCoverMinimal`, with the preconditions
-  and hypotheses of the `PolicyOff` theorems. These handlers pop byte arrays
+  `refines_opcodeCheckSigVerify_tapscript_minimal`:
+  `SigHandlerRefinesStrict` on `0xac` and `0xad` under
+  `WitnessV0SigCoverMinimal` and `TapSigCoverMinimal`, which ask neither for
+  the previous outputs to resolve nor for a hash cache, from the `_any`
+  triples (`wpOpcodeCheckSigWitnessV0_any`, `wpOpcodeCheckSigTapscript_any`
+  with `tapOpsAny` and `checkSig_restrictTap`); the multisig and
+  `OP_CHECKSIGADD` refinements above likewise come from
+  `wpOpcodeCheckMultiSigWitnessV0_any` and `wpOpcodeCheckSigAdd_minimal_any`.
+* `tapRestricts_tapOpsAny`, `tapModelPost_of_restrict`,
+  `ownHashCache_sigHashesV1` (`TapscriptAny.lean`): `tapOpsAny` restricts the
+  sighash of `SigOps.ofSpend`; `TapModelPost` of a restricted model is that
+  of the full one or a non-`nil` error; a cache that is `nil` or built for a
+  spend with a version 1 input is `nil` or holds the BIP341 sub-hashes. These handlers pop byte arrays
   and never read the MINIMALDATA bit; `wpOpcodeCheckSigLegacy`,
   `wpOpcodeCheckSigLegacyProved`, `wpOpcodeCheckSigWitnessV0`,
   `wpOpcodeCheckSigTapscript` and the model theorem `checkSig_agrees` now

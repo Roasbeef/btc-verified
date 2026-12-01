@@ -35,8 +35,8 @@ fetched, a cache built when all resolve). Its ownership `ownExtras` holds,
 read-only, the two existing views (`ownSigView`, `ownLockTimeView`), the
 embedded transaction (`ownMsgTx` at `vm.tx`), the previous outputs
 (`ownPrevOuts` of the entries the state records, whatever their
-resolution; an unresolved entry is the `nil` pointer), the hash cache (`nil` or built for the spend, and built for it
-under a taproot context); in full the `scripts` field (the engine assigns it
+resolution; an unresolved entry is the `nil` pointer), the hash cache (`nil` or built for the spend, under a
+taproot context as well); in full the `scripts` field (the engine assigns it
 between scripts) and the fields no handler reads (`opcodeIdx`,
 `savedFirstStack`, `stepCallback`, the taproot context's `mustSucceed`); and
 the pure facts `ExtrasFacts`: every resolved entry is its input's spent

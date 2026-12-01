@@ -9,9 +9,9 @@ import Txscript.Sighash.NewTxSigHashes
   about what it points to. `TapSigRep S` is the extra interface the tapscript
   triples assume of the engine extras, with a taproot context:
 
-  * `hashCache_own`: the extras hold, read-only, the cache that
-    `newTxSigHashes` builds for the represented transaction and spent
-    outputs (`ownTxSigHashes`);
+  * `hashCache_own`: when `vm.hashCache` is not `nil`, the extras hold,
+    read-only, the cache that `newTxSigHashes` builds for the represented
+    transaction and spent outputs (`ownTxSigHashes`);
   * `hasV1`: the extras record, without being consumed, that some input of
     the represented transaction spends a version 1 output (`hasV1Inputs`),
     so that the cache holds the BIP341 spent-output sub-hashes
@@ -43,9 +43,11 @@ variable [txscript.v2.TxSigHashes.TypeAssumptions]
 
 /-- **The hash cache of a tapscript engine** (module header). -/
 structure TapSigRep {X : ExtrasRep GF} (S : SigRep X) : Prop where
-  /-- With a taproot context, the extras hold the cache `newTxSigHashes`
-  builds for the represented transaction and spent outputs. -/
+  /-- With a taproot context and a hash cache that is not `nil`, the extras
+  hold the cache `newTxSigHashes` builds for the represented transaction and
+  spent outputs. -/
   hashCache_own : ∀ (vm : Loc) (m : EngineMode) (st : X.State), m.taprootCtx ≠ null →
+    (S.view st).hashCache ≠ null →
     X.own vm m st ⊢ X.own vm m st ∗
       TxscriptSighash.ownTxSigHashes (S.view st).hashCache (S.tx st) (S.spentOutputs st)
   /-- With a taproot context, the extras record that some input of the

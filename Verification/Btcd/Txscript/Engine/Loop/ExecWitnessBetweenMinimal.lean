@@ -224,9 +224,7 @@ theorem between_witness_run (P : SpendParams) (sc : SpendContext)
     (hst : st.length + 4 ≤ 2 ^ 30) (hwt : -2 ^ 31 + 50 ≤ w) (hshort : script.length < 2 ^ 31)
     (htok : (Token.tokenize script).isSome = true) (hchk : extrasChecker sc ex chk)
     (hkb : k = if P.bip16 then 3 else 2) (htv : t ≠ null → F.mode.witnessVersion = W64 1)
-    (hready : P.wp ≠ none → ex.sig.hashCache ≠ null ∧
-      ∀ o, P.sc.spentOutputs[P.sc.index]? = some o →
-        ex.prevOutEntries[P.sc.index]? = some (some o)) :
+    (hready : P.wp ≠ none → ex.prevOutEntries.length = P.sc.spentOutputs.length) :
     Between P sc { F.mode with scriptIdx := W64 (k : Int), taprootCtx := t } ex s BL items := by
   have hkZ : sint.Z (W64 (k : Int)) = k := sint_W64_small k (by omega)
   have hkz : (sint.Z (W64 (k : Int))).toNat = k := by rw [hkZ]; simp
