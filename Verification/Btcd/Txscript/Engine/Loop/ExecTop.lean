@@ -576,7 +576,7 @@ then `verifyScript` fails the spend; or returns `nil` and an engine `vm` on
 which `vm.Execute()` returns an error value that is `nil` exactly when
 `verifyScript` succeeds. -/
 theorem newEngine_execute (H : ExecHyps GF)
-    (pk : GoSlice) (pkBytes : List w8) (m tbl : Loc)
+    (pk : GoSlice) (pkBytes : List w8) (m : Loc)
     (tx : _root_.BtcLean.Tx) (idx : w64) (flags : w32) (sigCache hashCache : Loc)
     (amount : w64) (ii : GoInterfaceOk)
     (lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut)
@@ -590,7 +590,7 @@ theorem newEngine_execute (H : ExecHyps GF)
     (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
     (hnw : Setup.recordedProgram flags inp.scriptSig.code.val (toU8 pkBytes)
       (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) = none) :
-    {{ (TxscriptSighash.ownMsgTx m tx ∗ pk ↦*□ pkBytes ∗ isOpcodeTable tbl ∗
+    {{ (TxscriptSighash.ownMsgTx m tx ∗ pk ↦*□ pkBytes ∗
         Setup.FetcherSpec ii lookup ∗ Sig.ownHashCache hashCache tx spent : IProp GF) }}
       (Setup.newEngineCall pk m idx flags sigCache hashCache amount (interface.ok ii))
     {{ (vm : Loc) (err : GoInterface), RET (PairV #vm #err);
@@ -606,7 +606,9 @@ theorem newEngine_execute (H : ExecHyps GF)
   have le16 := H.deps.littleEndianUint16Spec
   have le32 := H.deps.littleEndianUint32Spec
   have hEqual := bytesEqualContract_proved (GF := GF)
-  iintro %Φ ⟨#Htx, #Hpk, #Htbl, #Hf, #Hhc⟩ HΦ
+  let tbl := globalAddr txscript.v2.opcodeArray
+  iintro %Φ ⟨#Htx, #Hpk, #Hf, #Hhc⟩ HΦ
+  ihave #Htbl := H.opcodeTable
   ihave #Hle := H.deps.littleEndian_global
   iapply (Setup.wpNewEngine le16 le32 Setup.isScriptHashScriptContract_holds
     Setup.isWitnessProgramScriptContract_holds Setup.extractWitnessProgramInfoContract_holds
@@ -645,7 +647,7 @@ returns a non-`nil` error, and then `scriptCheck` fails input `i`; or returns
 `nil` and an engine on which `vm.Execute()` returns `nil` exactly when
 `scriptCheck` accepts input `i`. -/
 theorem newEngine_execute_scriptCheck (H : ExecHyps GF)
-    (pk : GoSlice) (m tbl : Loc) (coins : List _root_.BtcLean.Coin)
+    (pk : GoSlice) (m : Loc) (coins : List _root_.BtcLean.Coin)
     (tx : _root_.BtcLean.Tx) (idx : w64) (flags : w32) (sigCache hashCache : Loc)
     (amount : w64) (ii : GoInterfaceOk)
     (lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut)
@@ -662,7 +664,7 @@ theorem newEngine_execute_scriptCheck (H : ExecHyps GF)
     (hnw : Setup.recordedProgram flags inp.scriptSig.code.val
       coin.output.scriptPubKey.code.val (!(tx.inputWitness (sint.Z idx).toNat).isEmpty) = none) :
     {{ (TxscriptSighash.ownMsgTx m tx ∗ pk ↦*□ ofU8 coin.output.scriptPubKey.code.val ∗
-        isOpcodeTable tbl ∗ Setup.FetcherSpec ii lookup ∗
+        Setup.FetcherSpec ii lookup ∗
         Sig.ownHashCache hashCache tx (coins.map _root_.BtcLean.Coin.output) : IProp GF) }}
       (Setup.newEngineCall pk m idx flags sigCache hashCache amount (interface.ok ii))
     {{ (vm : Loc) (err : GoInterface), RET (PairV #vm #err);
@@ -680,7 +682,7 @@ theorem newEngine_execute_scriptCheck (H : ExecHyps GF)
   have hpkU : toU8 (ofU8 coin.output.scriptPubKey.code.val) = coin.output.scriptPubKey.code.val :=
     TxscriptCrypto.toU8_ofU8 _
   iintro %Φ Hpre HΦ
-  iapply (newEngine_execute H pk (ofU8 coin.output.scriptPubKey.code.val) m tbl tx idx flags
+  iapply (newEngine_execute H pk (ofU8 coin.output.scriptPubKey.code.val) m tx idx flags
     sigCache hashCache amount ii lookup inp _ hspent hagree hpos hinp hsiglen hamount hpol hwb
     (by rw [hpkU]; exact hnw)) $$ [$Hpre]
   inext

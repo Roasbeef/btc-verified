@@ -1324,3 +1324,38 @@ LOW_S, NULLFAIL, WITNESS_PUBKEYTYPE, DISCOURAGE_UPGRADEABLE_PUBKEYTYPE):
 the signature handler theorems read them clear, so their accept-only forms
 are not yet stated. `StandardVerifyFlags` sets them, so its corollary waits
 on them.
+
+## 2026-12-01 — The opcode table from its translated initialisation
+
+**Snapshot.** `generate_txscript.py` writes `spendPathOpcodeInit` as one
+assignment `opcodeArray[K] = opcode{K, "NAME", LEN}` per keyed element of
+the opcode table's literal, key and element copied verbatim in the
+literal's order (the generator checks the literal has 256 keyed one-line
+elements; its `initexprs` helper gains a `-keyed` mode), then
+`opcodeArrayRef = &opcodeArray`. On the zero-valued variable this leaves
+the array the literal denotes. The regenerated snapshot changes only
+`TxscriptGoose/SpendpathInit.lean`; the fork commit is unchanged
+(`9c971df`).
+
+**Proved.** `Init/OpcodeInit.lean`: the translated body is 256 statements
+of one shape. `wpEntryStmt` proves that shape once, with the key, name and
+length expression as parameters; `spendPathOpcodeInit_impl` checks by `rfl`
+that the body is the statements of `opcodeEntries` and the
+`opcodeArrayRef` store; `wpEntryStmts` composes them by induction on the
+list; `opcodeEntries_table` (`decide +kernel` on the field tuples) shows
+the array left is `opcodeTableVal`, so the transcribed `opcodeLengths` are
+checked against the translated literal. `wpTxscriptOpcodeInit`: from the
+zero-valued variables, `spendPathOpcodeInit()` leaves the table and its
+address. The module builds in about 20 seconds, where stepping the literal
+symbolically ran out of memory. `spendPathInit` now runs it, and
+`SpendPathGlobals` includes `isOpcodeTable` at the address of
+`opcodeArray`.
+
+**Restated.** `ExecHyps.opcodeTable` and `ExecHyps.witnessGlobals` derive
+the opcode table and the whole of `Setup.ownWitnessGlobals` from
+`ExecHyps.globals`. The top-level theorems (`newEngine_execute`,
+`newEngine_execute_any`, their `scriptCheck` forms, the `Exec.Minimal`
+versions and `newEngine_execute_any_minimal_iff`, and `wpValidateInput`,
+`wpValidateInput_noCache`, `wpValidateItems`, `wpValidateTxInputs`) drop
+the parameters `tbl`, `stagL`, `stagB` and take no package state in their
+preconditions.

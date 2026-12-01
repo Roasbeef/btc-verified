@@ -212,7 +212,11 @@ func main() {
 # `tokenizer.go`'s `init`, whose body is checked to be exactly that
 # assignment. The `chainhash` tags are exported, so txscript's
 # `spendPathVarsInit` assigns them, from `chainhash/v2`'s own initialiser
-# expressions. The two 256-entry tables get functions of their own.
+# expressions. The two 256-entry tables get functions of their own. The
+# opcode table's literal `[256]opcode{K: {...}, ...}` lists every one of its
+# 256 keys (checked), so `spendPathOpcodeInit` stores it entry by entry,
+# `opcodeArray[K] = opcode{...}` with each key and element copied verbatim,
+# into the zero-valued variable: the same array, one short statement each.
 INIT_FUNCS = {
     TXSCRIPT: {
         "spendPathVarsInit": {
@@ -253,9 +257,24 @@ import (
 	"os"
 )
 
-// Usage: initexprs FILE NAME... prints {NAME: initialiser source} for the
-// package-level variables NAME of FILE, each declared alone with one value.
+// Usage: initexprs [-keyed] FILE NAME... prints {NAME: initialiser source}
+// for the package-level variables NAME of FILE, each declared alone with one
+// value. With -keyed, each initialiser must be a composite literal whose
+// elements are all keyed, and it prints {NAME: [[key, element]...]}, the
+// source of each key and element in order.
 func main() {
+	keyed := len(os.Args) > 1 && os.Args[1] == "-keyed"
+	if keyed {
+		os.Args = append(os.Args[:1], os.Args[2:]...)
+	}
+	src := func(fs *token.FileSet, n ast.Node) string {
+		var b bytes.Buffer
+		if err := format.Node(&b, fs, n); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return b.String()
+	}
 	fs := token.NewFileSet()
 	f, err := parser.ParseFile(fs, os.Args[1], nil, parser.ParseComments)
 	if err != nil {
@@ -267,6 +286,7 @@ func main() {
 		want[n] = true
 	}
 	out := map[string]string{}
+	elems := map[string][][2]string{}
 	for _, d := range f.Decls {
 		g, ok := d.(*ast.GenDecl)
 		if !ok || g.Tok != token.VAR {
@@ -282,12 +302,25 @@ func main() {
 					fmt.Fprintln(os.Stderr, "not a single-value declaration:", n.Name)
 					os.Exit(1)
 				}
-				var b bytes.Buffer
-				if err := format.Node(&b, fs, v.Values[0]); err != nil {
-					fmt.Fprintln(os.Stderr, err)
+				out[n.Name] = src(fs, v.Values[0])
+				if !keyed {
+					continue
+				}
+				lit, ok := v.Values[0].(*ast.CompositeLit)
+				if !ok {
+					fmt.Fprintln(os.Stderr, "not a composite literal:", n.Name)
 					os.Exit(1)
 				}
-				out[n.Name] = b.String()
+				elems[n.Name] = [][2]string{}
+				for _, e := range lit.Elts {
+					kv, ok := e.(*ast.KeyValueExpr)
+					if !ok {
+						fmt.Fprintln(os.Stderr, "an element without a key:", n.Name)
+						os.Exit(1)
+					}
+					elems[n.Name] = append(elems[n.Name],
+						[2]string{src(fs, kv.Key), src(fs, kv.Value)})
+				}
 			}
 		}
 	}
@@ -297,7 +330,12 @@ func main() {
 			os.Exit(1)
 		}
 	}
-	j, _ := json.Marshal(out)
+	var j []byte
+	if keyed {
+		j, _ = json.Marshal(elems)
+	} else {
+		j, _ = json.Marshal(out)
+	}
 	fmt.Println(string(j))
 }
 '''
@@ -466,6 +504,9 @@ def write_init_functions(module, env, initexprs):
             stmts = []
             for path, names in files.items():
                 values = exprs(module, path, names)
+                if func == "spendPathOpcodeInit":
+                    stmts += opcode_entries(module, env, initexprs, path, names, values)
+                    continue
                 stmts += [f"\t{n} = {values[n]}" for n in names]
             if func == "spendPathOpcodeInit":
                 stmts.append("\topcodeArrayRef = &opcodeArray")
@@ -482,6 +523,18 @@ def write_init_functions(module, env, initexprs):
         (directory / "spendpath_init.go").write_text(
             f"package {name}\n\nimport (\n" + "".join(f"\t{i}\n" for i in imports) + ")\n\n"
             + "\n".join(text))
+
+def opcode_entries(module, env, initexprs, path, names, values):
+    """The opcode table's literal as one assignment per keyed element, in the
+    literal's order (see INIT_FUNCS)."""
+    if names != ["opcodeArray"] or not values["opcodeArray"].startswith("[256]opcode{"):
+        raise SystemExit("the opcode table is not a [256]opcode literal")
+    keyed = json.loads(run([str(initexprs), "-keyed", path, *names], module, env))
+    entries = keyed["opcodeArray"]
+    if len(entries) != 256 or any(not v.startswith("{") or "\n" in k + v for k, v in entries):
+        raise SystemExit("the opcode table literal does not list 256 one-line entries")
+    return [f"\topcodeArray[{k}] = opcode{v}" for k, v in entries]
+
 
 def alloc_module(sources, namespaces):
     """`TxscriptGoose/Alloc.lean`: per package, `spendPathAlloc`, the

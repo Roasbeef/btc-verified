@@ -314,7 +314,7 @@ for the converse): `NewEngine` either returns a non-`nil` error, and then
 succeeds, and, for a `PolicyOff` flag word, is `nil` whenever
 `verifyScript` succeeds. -/
 theorem newEngine_execute_any_minimal_iff (H : ExecHyps GF)
-    (pk : GoSlice) (pkBytes : List w8) (m tbl : Loc) (stagL stagB : GoSlice)
+    (pk : GoSlice) (pkBytes : List w8) (m : Loc)
     (tx : _root_.BtcLean.Tx) (idx : w64) (flags : w32) (sigCache hashCache : Loc)
     (amount : w64) (ii : GoInterfaceOk)
     (lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut)
@@ -334,7 +334,6 @@ theorem newEngine_execute_any_minimal_iff (H : ExecHyps GF)
     (hkinds : SpendKinds (spendParamsOf flags ⟨spent, (sint.Z idx).toNat, tx⟩
       inp.scriptSig.code.val (toU8 pkBytes))) :
     {{ (TxscriptSighash.ownMsgTx m tx ∗ pk ↦*□ pkBytes ∗
-        Setup.ownWitnessGlobals tbl stagL stagB H.taproot H.deps H.tapDeps ∗
         Setup.FetcherSpec ii lookup ∗ Sig.ownHashCache hashCache tx spent : IProp GF) }}
       (Setup.newEngineCall pk m idx flags sigCache hashCache amount (interface.ok ii))
     {{ (vm : Loc) (err : GoInterface), RET (PairV #vm #err);
@@ -353,7 +352,7 @@ theorem newEngine_execute_any_minimal_iff (H : ExecHyps GF)
                   (tx.inputWitness (sint.Z idx).toNat) = .ok () → e = interface.nil)⌝ }} }} := by
   iintro %Φ Hpre HΦ
   by_cases hb : PolicyOff flags
-  · iapply (Exec.newEngine_execute_any H pk pkBytes m tbl stagL stagB tx idx flags sigCache
+  · iapply (Exec.newEngine_execute_any H pk pkBytes m tx idx flags sigCache
       hashCache amount ii lookup inp spent hspent hagree hpos hinp hsiglen hamount
       hb hwb hres hkinds) $$ [$Hpre]
     inext
@@ -371,7 +370,7 @@ theorem newEngine_execute_any_minimal_iff (H : ExecHyps GF)
     iexists e
     ipureintro
     exact ⟨hv1, hv2.1, fun _ => hv2.2⟩
-  · iapply (newEngine_execute_any H pk pkBytes m tbl stagL stagB tx idx flags sigCache
+  · iapply (newEngine_execute_any H pk pkBytes m tx idx flags sigCache
       hashCache amount ii lookup inp spent hspent hagree hpos hinp hsiglen hamount
       hpol hwb hkinds) $$ [$Hpre]
     inext

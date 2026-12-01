@@ -2,6 +2,7 @@ import Txscript.Init.LittleEndian
 import Txscript.Init.SigDeps
 import Txscript.Init.SigDepsResidual
 import Txscript.Init.SpendPath
+import Txscript.Init.OpcodeInit
 import Lean
 
 /-!
@@ -42,7 +43,15 @@ run_cmd do
       ``Perennial.TxscriptInit.SpendPathGlobals.sig,
       ``Perennial.TxscriptInit.SpendPathGlobals.tap,
       ``Perennial.TxscriptInit.SpendPathGlobals.pure,
-      ``Perennial.TxscriptInit.SpendPathGlobals.pure_of] do
+      ``Perennial.TxscriptInit.SpendPathGlobals.pure_of,
+      ``Perennial.TxscriptInit.SpendPathGlobals.opcodeTable,
+      ``Perennial.TxscriptInit.SpendPathGlobals.witness,
+      ``Perennial.TxscriptInit.wpEntryStmt,
+      ``Perennial.TxscriptInit.wpEntryStmts,
+      ``Perennial.TxscriptInit.spendPathOpcodeInit_impl,
+      ``Perennial.TxscriptInit.opcodeEntries_fields,
+      ``Perennial.TxscriptInit.opcodeEntries_table,
+      ``Perennial.TxscriptInit.wpTxscriptOpcodeInit] do
     let axioms ← liftCoreM (collectAxioms name)
     -- The repository's codec laws carry `bv_decide` certificates; they reach
     -- the `SigDeps` corollaries through the `Codec` instances `SigDeps`

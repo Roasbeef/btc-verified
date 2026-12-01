@@ -19,8 +19,10 @@ import Txscript.Taproot.StdBytesCompare
     leaves in them (`TxscriptInit.SpendPathGlobals`, established by
     `wpSpendPathInit`). From it come the signature and Taproot globals, the
     non-nil and shape facts of the `errors.New` errors and the address of
-    wire's `littleEndian`. The opcode table is not part of it; it stays in
-    the precondition `Setup.ownWitnessGlobals` of the top-level theorems.
+    wire's `littleEndian`, the opcode table (`ExecHyps.opcodeTable`) and
+    the whole package state `Setup.ownWitnessGlobals` the witness-program
+    path reads (`ExecHyps.witnessGlobals`), so the top-level theorems take
+    no package state in their preconditions.
   * `removeSignature`, `calcSignatureHash`, `sigCache`: the signature
     contracts with no proof. `ExecHyps.sigDeps` and `ExecHyps.deps` build
     `Sig.SigDepsResidual` and the full `Sig.SigDeps`, with `errors.As` and
@@ -42,8 +44,15 @@ import Txscript.Taproot.StdBytesCompare
   translated bodies, and `LockTimeThreshold` is a translated constant; none
   is a field.
 
-  Checked claims: none; this module fixes a structure and the constructors
-  `ExecHyps.sigDeps`, `deps`, `tapDeps`, `sighash`, `taproot`.
+  Checked claims:
+  * `ExecHyps.opcodeTable`: the globals give `isOpcodeTable` at the address
+    of `opcodeArray`.
+  * `ExecHyps.witnessGlobals`: the globals give `Setup.ownWitnessGlobals`
+    at that address and the tag slices of `state`, for `taproot`, `deps`
+    and `tapDeps`.
+
+  The module also fixes a structure and the constructors `ExecHyps.sigDeps`,
+  `deps`, `tapDeps`, `sighash`, `taproot`.
 -/
 
 set_option linter.unusedSectionVars false
@@ -372,6 +381,32 @@ noncomputable abbrev ExecHyps.taproot (H : ExecHyps GF) :
   TxscriptTaproot.TaprootVerifyContracts.ofSnapshotStd (TxscriptInit.errOf H.state.tweak)
     (TxscriptInit.errOf H.state.infinity)
     ⟨_, _, _, (TxscriptInit.SpendPathGlobals.pure_of H.state H.globals).1, rfl, rfl⟩
+
+/-- **The opcode table from the globals.** `opcodeArrayRef` holds the
+address of `opcodeArray`, which holds the fork's opcode table. -/
+theorem ExecHyps.opcodeTable (H : ExecHyps GF) :
+    ⊢ TxscriptTokenizer.isOpcodeTable (GF := GF) (globalAddr txscript.v2.opcodeArray) :=
+  H.globals.trans (TxscriptInit.SpendPathGlobals.opcodeTable H.state)
+
+/-- **The package state of the witness-program precondition, from the
+globals.** `Setup.ownWitnessGlobals` at the address of `opcodeArray` and the
+tag slices of `H.state`, for `H.taproot`, `H.deps` and `H.tapDeps`: the
+opcode and OP_SUCCESS tables, the TapLeaf and TapBranch tags, the two tweak
+errors and the signature and Taproot sighash globals, every one of them a
+consequence of `ExecHyps.globals`. -/
+theorem ExecHyps.witnessGlobals (H : ExecHyps GF) :
+    ⊢ Setup.ownWitnessGlobals (globalAddr txscript.v2.opcodeArray) H.state.tagLeaf
+        H.state.tagBranch H.taproot H.deps H.tapDeps := by
+  have e1 : H.taproot.tweakError = TxscriptInit.errOf H.state.tweak := rfl
+  have e2 : H.taproot.infinityError = TxscriptInit.errOf H.state.infinity := rfl
+  unfold Setup.ownWitnessGlobals
+  rw [e1, e2]
+  iintro
+  ihave #Hw := TxscriptInit.SpendPathGlobals.witness_of H.state H.globals
+  ihave #Hs := H.deps.globals
+  ihave #Hta := H.tapDeps.globals
+  icases Hw with ⟨#Ht, #Hsu, #HL, #HsL, #HB, #HsB, #Htw, #Hin⟩
+  iframe Ht Hsu HL HsL HB HsB Htw Hin Hs Hta
 
 end
 

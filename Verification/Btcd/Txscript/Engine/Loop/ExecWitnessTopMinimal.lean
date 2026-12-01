@@ -365,7 +365,7 @@ flag word is rejected by a policy check (`Setup.NewEnginePolicyRejects`); or ret
 `nil` and an engine `vm` on which `vm.Execute()` returns an error value that
 is `nil` only when `verifyScript` succeeds. -/
 theorem newEngine_execute_any (H : ExecHyps GF)
-    (pk : GoSlice) (pkBytes : List w8) (m tbl : Loc) (stagL stagB : GoSlice)
+    (pk : GoSlice) (pkBytes : List w8) (m : Loc)
     (tx : _root_.BtcLean.Tx) (idx : w64) (flags : w32) (sigCache hashCache : Loc)
     (amount : w64) (ii : GoInterfaceOk)
     (lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut)
@@ -380,7 +380,6 @@ theorem newEngine_execute_any (H : ExecHyps GF)
     (hkinds : SpendKinds (spendParamsOf flags ⟨spent, (sint.Z idx).toNat, tx⟩
       inp.scriptSig.code.val (toU8 pkBytes))) :
     {{ (TxscriptSighash.ownMsgTx m tx ∗ pk ↦*□ pkBytes ∗
-        Setup.ownWitnessGlobals tbl stagL stagB H.taproot H.deps H.tapDeps ∗
         Setup.FetcherSpec ii lookup ∗ Sig.ownHashCache hashCache tx spent : IProp GF) }}
       (Setup.newEngineCall pk m idx flags sigCache hashCache amount (interface.ok ii))
     {{ (vm : Loc) (err : GoInterface), RET (PairV #vm #err);
@@ -397,11 +396,12 @@ theorem newEngine_execute_any (H : ExecHyps GF)
   have le16 := H.deps.littleEndianUint16Spec
   have le32 := H.deps.littleEndianUint32Spec
   have hEqual := bytesEqualContract_proved (GF := GF)
-  iintro %Φ ⟨#Htx, #Hpk, #Hglob, #Hf, #Hhc⟩ HΦ
-  ihave #Htbl : (isOpcodeTable tbl : IProp GF) $$ []
-  · unfold Setup.ownWitnessGlobals
-    icases Hglob with ⟨#H1, -⟩
-    iexact H1
+  let tbl := globalAddr txscript.v2.opcodeArray
+  let stagL := H.state.tagLeaf
+  let stagB := H.state.tagBranch
+  iintro %Φ ⟨#Htx, #Hpk, #Hf, #Hhc⟩ HΦ
+  ihave #Hglob := H.witnessGlobals
+  ihave #Htbl := H.opcodeTable
   ihave #Hle := H.deps.littleEndian_global
   iapply (Setup.wpNewEngine_policy le16 le32 Setup.isScriptHashScriptContract_holds
     Setup.isWitnessProgramScriptContract_holds Setup.extractWitnessProgramInfoContract_holds
@@ -455,7 +455,7 @@ non-`nil` error, and then `scriptCheck` fails input `i` or
 an engine on which `vm.Execute()` returns `nil` only when `scriptCheck`
 accepts input `i`. -/
 theorem newEngine_execute_any_scriptCheck (H : ExecHyps GF)
-    (pk : GoSlice) (m tbl : Loc) (stagL stagB : GoSlice) (coins : List _root_.BtcLean.Coin)
+    (pk : GoSlice) (m : Loc) (coins : List _root_.BtcLean.Coin)
     (tx : _root_.BtcLean.Tx) (idx : w64) (flags : w32) (sigCache hashCache : Loc)
     (amount : w64) (ii : GoInterfaceOk)
     (lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut)
@@ -472,7 +472,6 @@ theorem newEngine_execute_any_scriptCheck (H : ExecHyps GF)
     (hnn : TxscriptSighash.isNullOutPoint inp.prevout = false)
     (hsize : Setup.goWitnessSize (tx.inputWitness (sint.Z idx).toNat) + 50 < 2 ^ 30) :
     {{ (TxscriptSighash.ownMsgTx m tx ∗ pk ↦*□ ofU8 coin.output.scriptPubKey.code.val ∗
-        Setup.ownWitnessGlobals tbl stagL stagB H.taproot H.deps H.tapDeps ∗
         Setup.FetcherSpec ii lookup ∗
         Sig.ownHashCache hashCache tx (coins.map _root_.BtcLean.Coin.output) : IProp GF) }}
       (Setup.newEngineCall pk m idx flags sigCache hashCache amount (interface.ok ii))
@@ -502,7 +501,7 @@ theorem newEngine_execute_any_scriptCheck (H : ExecHyps GF)
     have h2 : idx.toInt < 2 ^ 63 := by simpa using BitVec.toInt_lt (x := idx)
     omega
   iintro %Φ Hpre HΦ
-  iapply (newEngine_execute_any H pk (ofU8 coin.output.scriptPubKey.code.val) m tbl stagL stagB
+  iapply (newEngine_execute_any H pk (ofU8 coin.output.scriptPubKey.code.val) m
     tx idx flags sigCache hashCache amount ii lookup inp _ hspent hagree hpos hinp hsiglen hamount
     hpol hwb (by rw [hpkU]; exact hk)) $$ [$Hpre]
   inext

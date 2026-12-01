@@ -13,6 +13,7 @@ assumptions of the top-level theorem, and why.
 | `SigDeps.lean` | The two width specifications from a `SigDeps` value. |
 | `SigDepsResidual.lean` | `SigDepsResidual`: the fields of `SigDeps` with no proof; `SigDeps` built from them with `errors.As` and `checkSignature` proved. |
 | `SpendPathState.lean` | `SpendPathState`: the pointers and slices the package initialisation allocates. |
+| `OpcodeInit.lean` | The opcode table's initialisation `spendPathOpcodeInit`: one statement shape proved once, the 256 statements by induction, the resulting array against `opcodeTableVal`. |
 | `SpendPath.lean` | `spendPathInit`, the spend path's package initialisation, and its triple `wpSpendPathInit`; what its postcondition `SpendPathGlobals` gives. |
 | `Audit.lean` | Axiom audit (`lake build Txscript.Init.Audit`). |
 
@@ -67,11 +68,6 @@ Checked claims:
 
 ## What stays assumed, and why
 
-* **The opcode table.** `isOpcodeTable` (the 256-entry `opcodeArray` and
-  `opcodeArrayRef`) stays a hypothesis of the top-level theorem. The
-  generator translates its store (`spendPathOpcodeInit`), but stepping the
-  translated 256-entry literal exceeds the memory the shared build machine
-  allows; see below.
 * **That Go runs the package initialisers.** The package state the
   top-level theorem assumes (`ExecHyps.globals`) is exactly the
   postcondition of the proved `spendPathInit` (below). What is trusted is
@@ -79,11 +75,13 @@ Checked claims:
   is called, and that the relevant part of that initialiser is
   `spendPathInit`: Goose's allocation steps, copied by the generator, and the
   variables' own initialiser expressions, copied verbatim into the
-  translated functions.
+  translated functions (the opcode table's literal one keyed element per
+  statement, below).
 * **`removeSignature` and `calcSignatureHash`.** Their triples are proved
   (`wpRemoveSignatureRO`, `wpCalcSignatureHashRO`), but under a signature
   length bound, a script code that tokenizes with fewer than `2 ^ 31` bytes
-  and the opcode table, which the `SigDeps` fields do not carry; the legacy
+  and the opcode table, which the `SigDeps` fields do not carry (the table
+  itself now follows from `ExecHyps.opcodeTable`); the legacy
   `OP_CHECKSIG` and `OP_CHECKMULTISIG` handlers the loop uses consume the
   unconditional fields. `SigDepsResidual` keeps them.
 * **The signature cache.** `checkSignature` is proved with a `nil` cache
@@ -108,25 +106,49 @@ the parts the spend path needs, without a fork change:
 * `TxscriptGoose/Alloc.lean`: per package, `spendPathAlloc`, the
   allocation steps of the variables below, copied from Goose's
   `initialize'`.
-* `spendPathVarsInit` (txscript, scriptcrypto), `spendPathSuccessInit` and
-  `spendPathOpcodeInit` (txscript): Go functions the generator writes into
-  its translated copy of the module (never into the fork) with the
-  variables' initialiser expressions copied verbatim from the source, and
-  `opcodeArrayRef = &opcodeArray` from `tokenizer.go`'s `init`, which the
-  generator checks is exactly that assignment. Goose translates them like
+* `spendPathVarsInit` (txscript, scriptcrypto) and `spendPathSuccessInit`
+  (txscript): Go functions the generator writes into its translated copy of
+  the module (never into the fork) with the variables' initialiser
+  expressions copied verbatim from the source. Goose translates them like
   any other function.
+* `spendPathOpcodeInit` (txscript): the opcode table's literal
+  `[256]opcode{K: {K, "NAME", LEN}, ...}` lists all 256 keys (the generator
+  checks the count), so the generator writes it as one assignment
+  `opcodeArray[K] = opcode{K, "NAME", LEN}` per keyed element, key and
+  element copied verbatim in the literal's order, into the zero-valued
+  variable, then `opcodeArrayRef = &opcodeArray` from `tokenizer.go`'s
+  `init`, which the generator checks is exactly that assignment. In Go the
+  assignments leave the array the literal denotes.
 
 `spendPathInit` (`SpendPath.lean`) is the allocation of `binary.LittleEndian`
 (Perennial's `encoding/binary` initialiser, that one step), the four
-`spendPathAlloc`s and the three proved store functions. `wpSpendPathInit`:
+`spendPathAlloc`s and the four proved store functions. `wpSpendPathInit`:
 from nothing, it returns with `SpendPathGlobals`, read-only, which gives
-`ownSigGlobals`, `ownTapGlobals`, `isSuccessTable`, the BIP341 tags, the
-group and half orders, the six `errors.New` errors with the two tweak
-errors at different pointers, and the address of wire's `littleEndian`.
+`ownSigGlobals`, `ownTapGlobals`, `isSuccessTable`, `isOpcodeTable` at the
+address of `opcodeArray`, the BIP341 tags, the group and half orders, the
+six `errors.New` errors with the two tweak errors at different pointers,
+and the address of wire's `littleEndian`. `ExecHyps.witnessGlobals`
+(`Engine/Loop/ExecHyps.lean`) derives from it the whole package state the
+top-level theorems used to take in their precondition
+(`Setup.ownWitnessGlobals`).
+
+The opcode table's proof (`OpcodeInit.lean`) does not step the 256
+statements symbolically, which ran out of memory on the literal. The
+translated body is 256 statements of one shape: `entryStmt` is that shape
+with the key, the name and the length expression as parameters, and
+`wpEntryStmt` its triple, proved once with `wp_auto`. `opcodeEntries` lists
+the 256 parameters, and `spendPathOpcodeInit_impl` checks by `rfl` that the
+translated body is exactly those statements followed by the
+`opcodeArrayRef` store. `wpEntryStmts` applies `wpEntryStmt` by induction on
+the list, and `opcodeEntries_table` checks with `decide +kernel` that the
+array left in the zero array is `opcodeTableVal` (value `i` and `length`
+`opcodeLength i` at entry `i`): the `length` metadata transcribed in
+`Tokenizer/Table.lean` is now checked against the translated literal. The
+module builds in about 20 seconds.
 
 | Variable | Go initialiser | Status |
 | --- | --- | --- |
-| `opcodeArray`, `opcodeArrayRef` (`isOpcodeTable`) | 256-entry `[256]opcode` literal; `init()` stores `&opcodeArray` | translated (`spendPathOpcodeInit`), not proved: the proof runs out of memory |
+| `opcodeArray`, `opcodeArrayRef` (`isOpcodeTable`) | 256-entry `[256]opcode` literal; `init()` stores `&opcodeArray` | proved (`wpTxscriptOpcodeInit`) |
 | `successOpcodes` (`isSuccessTable`) | `[256]bool` literal | proved (`wpTxscriptSuccessInit`) |
 | `halfOrder` (txscript), `groupOrder`, `halfOrder` (scriptcrypto) | `[32]byte` literals | proved (`wpTxscriptVarsInit`, `wpScriptcryptoVarsInit`) |
 | six `errors.New` errors | `errors.New(...)` | proved, with `wpErrorsNew` |
@@ -134,8 +156,7 @@ errors at different pointers, and the address of wire's `littleEndian`.
 | `binary.LittleEndian`, `wire.littleEndian` | `struct{}` values | allocated by `spendPathInit` |
 
 No fork change was made: every variable above has a route through the
-generator, and the opcode table's obstacle is the proof's size, not its
-initialiser.
+generator.
 
 Checked claims:
 
@@ -146,10 +167,19 @@ Checked claims:
   `wpTxscriptAlloc`: the generated allocations give zero-valued points-tos.
 * `wpScriptcryptoVarsInit`, `wpTxscriptVarsInit`, `wpTxscriptSuccessInit`:
   the generated store functions leave the stated values.
+* `wpEntryStmt`, `wpEntryStmts`, `spendPathOpcodeInit_impl`,
+  `opcodeEntries_fields`, `opcodeEntries_table`, `wpTxscriptOpcodeInit`
+  (`OpcodeInit.lean`): one statement of the opcode table's initialisation,
+  the statements of a list of entries, the translated body as those
+  statements, the resulting array, and the whole function: from the
+  zero-valued variables it leaves the fork's opcode table in `opcodeArray`
+  and its address in `opcodeArrayRef`.
 * `wpSpendPathInit`: `spendPathInit()` establishes `SpendPathGlobals`.
-* `SpendPathGlobals.sig`, `.tap`, `.pure`, `.pure_of`: the globals give
-  `ownSigGlobals`, `ownTapGlobals`, the different tweak-error pointers and
-  the address of wire's `littleEndian`.
+* `SpendPathGlobals.sig`, `.tap`, `.pure`, `.pure_of`, `.opcodeTable`,
+  `.witness`: the globals give `ownSigGlobals`, `ownTapGlobals`, the
+  different tweak-error pointers, the address of wire's `littleEndian`,
+  the opcode table and the tables, tags and tweak errors of
+  `Setup.ownWitnessGlobals`.
 
 Why it matters: the assumptions the Go-source statement takes about package
 state and the standard library are few and named, and the ones that follow

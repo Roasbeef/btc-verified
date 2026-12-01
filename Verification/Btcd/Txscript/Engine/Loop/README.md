@@ -382,8 +382,9 @@ Checked claims:
 witness bounds.
 
 `newEngine_execute_any` assumes, besides the assumptions of
-`newEngine_execute` without the restriction to no recorded program: the
-globals `verifyWitnessProgram` reads (`Setup.ownWitnessGlobals`), with a
+`newEngine_execute` without the restriction to no recorded program (the
+globals `verifyWitnessProgram` reads, `Setup.ownWitnessGlobals`, follow from
+`ExecHyps.globals` by `ExecHyps.witnessGlobals`): with a
 recorded program a passed hash cache or every previous output resolving
 through the fetcher, and the signed input's resolving, and `SpendKinds` (an
 input index below `2 ^ 63`, some input counting as version 0 for a version 0 program and as version 1

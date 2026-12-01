@@ -17,6 +17,8 @@ open Lean Elab Command in
 run_cmd do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
   for name in [
+      ``Perennial.TxscriptEngine.Exec.ExecHyps.opcodeTable,
+      ``Perennial.TxscriptEngine.Exec.ExecHyps.witnessGlobals,
       ``Perennial.TxscriptEngine.Exec.eval_eq_runScript,
       ``Perennial.TxscriptEngine.Exec.read_noData,
       ``Perennial.TxscriptEngine.Exec.step_pushNumber,

@@ -86,7 +86,8 @@ Assumed, besides the hypotheses above:
 * `ErrorBuilders`: `missingInputError` and `inputScriptError` return some
   `RuleError`. They call `btcutil.Tx.Hash`, which is not translated, and
   `fmt.Sprintf`.
-* `ExecHyps` and `Setup.ownWitnessGlobals`, as for the engine theorem.
+* `ExecHyps`, as for the engine theorem (the package state, opcode table
+  included, follows from `ExecHyps.globals`).
 
 Checked claims:
 

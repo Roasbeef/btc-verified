@@ -264,16 +264,18 @@ a field of the structure `ExecHyps`
   * Package initialisation, as one field `ExecHyps.globals`: the package
     variables the spend path reads hold what the translated `spendPathInit`
     leaves in them (`Init/SpendPath.lean`, `wpSpendPathInit`: the order
-    constants, the OP_SUCCESS table, the BIP341 tags, the six `errors.New`
-    errors, `binary.LittleEndian` and wire's `littleEndian`). From it
-    `ExecHyps` derives the signature and Taproot globals, the non-nil and
-    shape facts of the errors and the address of wire's `littleEndian`.
-    What stays trusted is that the Go runtime runs the package initialisers
-    and that their relevant part is `spendPathInit`, whose stores are the
-    variables' own initialiser expressions, copied by the generator. The
-    opcode table (`isOpcodeTable`, inside the precondition
-    `Setup.ownWitnessGlobals`) is not covered: its store is translated but
-    not proved.
+    constants, the OP_SUCCESS table, the opcode table and `opcodeArrayRef`,
+    the BIP341 tags, the six `errors.New` errors, `binary.LittleEndian` and
+    wire's `littleEndian`). From it `ExecHyps` derives the signature and
+    Taproot globals, the non-nil and shape facts of the errors, the address
+    of wire's `littleEndian`, the opcode table (`ExecHyps.opcodeTable`) and
+    the whole package state of the witness path
+    (`ExecHyps.witnessGlobals`), so the top-level theorems take no package
+    state in their preconditions. What stays trusted is that the Go runtime
+    runs the package initialisers and that their relevant part is
+    `spendPathInit`, whose stores are the variables' own initialiser
+    expressions, copied by the generator (the opcode table's literal one
+    keyed element per statement, `Init/OpcodeInit.lean`).
 * **Caller facts.** The represented transaction and the script bytes; an index
   that is not negative and names input `inp`; one spent output per input; a
   non-nil previous-output fetcher meeting `FetcherSpec` and agreeing with the

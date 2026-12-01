@@ -184,9 +184,9 @@ What they assume, in short (the full list, hypothesis by hypothesis, is in
   specification says.
 - **Some standard-library and package state.** The SHA-256 digest object,
   `binary.Write`, the transaction serialiser and the `wire` free list, the
-  signature cache, two legacy signature helpers stated as contracts, the
-  opcode table, and that Go runs the package initialisers: the rest of the
-  package state is what a translated, proved initialisation leaves. The
+  signature cache, two legacy signature helpers stated as contracts, and
+  that Go runs the package initialisers: the package state, the opcode
+  table included, is what a translated, proved initialisation leaves. The
   facts with a proof from a translated body (`bytes.Buffer`,
   `bytes.Compare`, `errors.As`, the `wire` output, outpoint and CompactSize
   writers) are not assumptions of the statement.

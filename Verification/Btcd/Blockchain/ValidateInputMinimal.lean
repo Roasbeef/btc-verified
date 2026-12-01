@@ -308,7 +308,7 @@ the coins `coins` for the transaction's inputs, and flags satisfying
 `validateInput(it, vp, flags, sigCache)` returns `nil` only when
 `scriptCheck` accepts input `idx` with those coins. -/
 theorem wpValidateInput_minimal [OutPointKeyContract] (H : ExecHyps GF) (B : ErrorBuilders GF)
-    (it m vp tbl : Loc) (stagL stagB : GoSlice)
+    (it m vp : Loc)
     (view : _root_.BtcLean.OutPoint → Option _root_.BtcLean.Coin)
     (coins : List _root_.BtcLean.Coin) (tx : _root_.BtcLean.Tx) (idx : w64) (flags : w32)
     (sigCache sh : Loc)
@@ -321,14 +321,13 @@ theorem wpValidateInput_minimal [OutPointKeyContract] (H : ExecHyps GF) (B : Err
     (hwb : hasFlagBit flags flagWitness = true → hasFlagBit flags flagBip16 = true)
     (hsize : Setup.goWitnessSize (tx.inputWitness (sint.Z idx).toNat) + 50 < 2 ^ 30) :
     {{ (ItemRep it m sh idx ∗ TxscriptSighash.ownMsgTx m tx ∗ ownUtxoView vp view ∗
-        Setup.ownWitnessGlobals tbl stagL stagB H.taproot H.deps H.tapDeps ∗
         Sig.ownHashCache sh tx (coins.map _root_.BtcLean.Coin.output) : IProp GF) }}
       (App (App (App (App (Val #(functions blockchain.validateInput [])) (Val #it))
         (Val #vp)) (Val #flags)) (Val #sigCache))
     {{ (e : GoInterface), RET #e; ⌜e = interface.nil →
         _root_.BtcLean.Script.scriptCheck (flagsOf flags) coins (sint.Z idx).toNat tx =
           true⌝ }} := by
-  iintro %Φ ⟨#Hit, #Htx, #Hv, #Hglob, Hhc⟩ HΦ
+  iintro %Φ ⟨#Hit, #Htx, #Hv, Hhc⟩ HΦ
   unfold ItemRep
   icases Hit with ⟨%v, %t, %mv, %ins, #Hi, #Ht, #Hm, #Hins, %Hrel⟩
   obtain ⟨htm, hidx, hsh, hpos, hel⟩ := Hrel
@@ -363,7 +362,7 @@ theorem wpValidateInput_minimal [OutPointKeyContract] (H : ExecHyps GF) (B : Err
   have hamount : e.amount' = (⟨coins.map _root_.BtcLean.Coin.output, (sint.Z idx).toNat, tx⟩ :
       SpendContext).amount.toBitVec := by
     simp [SpendContext.amount, List.getElem?_map, hc, Ha]
-  wp_apply (Exec.Minimal.newEngine_execute_any_scriptCheck H e.pkScript' m tbl stagL stagB coins tx
+  wp_apply (Exec.Minimal.newEngine_execute_any_scriptCheck H e.pkScript' m coins tx
     idx flags sigCache sh e.amount' ⟨go.GoType.PointerType blockchain.UtxoViewpoint.ty, #vp⟩
     (viewLookup view) inp c (length_of_coins hcoins) hc (fetcherAgrees_of_coins hcoins) hpos hinp
     (hsiglen inp hinp) hamount hpol hwb
@@ -372,8 +371,6 @@ theorem wpValidateInput_minimal [OutPointKeyContract] (H : ExecHyps GF) (B : Err
     · iexact Htx
     isplitr
     · iexact Hs
-    isplitr
-    · iexact Hglob
     isplitr
     · iexact Hf
     iexact Hhc

@@ -338,8 +338,9 @@ directory handle it.
 * **Opcode tables** (register 13). The tokenizer proofs take the opcode and
   success tables as a heap hypothesis (`isOpcodeTable`, `isSuccessTable`),
   not as proved facts about package initialisation. The top-level theorems
-  assume it (`Setup.ownWitnessGlobals`); see [`../Init/`](../Init/README.md)
-  for why.
+  derive both from `ExecHyps.globals`, the postcondition of the proved
+  package initialisation (`ExecHyps.witnessGlobals`); see
+  [`../Init/`](../Init/README.md).
 
 ## MINIMALDATA on: the accept-only handlers
 
