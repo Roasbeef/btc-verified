@@ -16,7 +16,8 @@ Translated:
   at the version txscript's go.mod requires), which `scriptcrypto.Ripemd160` calls;
 * the package initialisation the spend path needs: the functions of
   INIT_FUNCS, which the generator writes into its copy of the module (not
-  the fork) from the variables' own initialiser expressions, and the
+  the fork) and into its copy of `golang.org/x/crypto` (not the module
+  cache) from the variables' own initialiser expressions, and the
   allocation steps of ALLOC_VARS, copied from Goose's `initialize'`.
 
 Goose emits one Lean file per package. The snapshot keeps its declarations
@@ -49,6 +50,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -208,7 +210,10 @@ func main() {
 # The package variables the spend path reads, by package, function and file,
 # whose initialiser expressions the generator copies, verbatim, into
 # functions of the translated copy of the module (in a file it adds there,
-# never to the fork). Goose translates them like any other function, without
+# never to the fork). The four RIPEMD-160 tables of `x/crypto/ripemd160` get
+# the same treatment in a copy of the `golang.org/x/crypto` module, which
+# the translated copy's go.mod replaces the module with (after `go mod
+# verify`), so the module cache is never written. Goose translates them like any other function, without
 # the calls into the initialisers of imported packages that make each
 # package's own `initialize'` untranslatable here. `opcodeArrayRef` is set by
 # `tokenizer.go`'s `init`, whose body is checked to be exactly that
@@ -232,6 +237,8 @@ INIT_FUNCS = {
             "internal/scriptcrypto/scriptcrypto.go": ["groupOrder", "ErrTapTweakOutOfRange",
                                                      "ErrTapTweakInfinity"],
             "internal/scriptcrypto/ecdsalax.go": ["halfOrder"]}},
+    RIPEMD160: {
+        "spendPathVarsInit": {"ripemd160block.go": ["_n", "_r", "n_", "r_"]}},
 }
 CHAINHASH_INIT_VARS = {"hash.go": ["TagTapSighash", "TagTapLeaf", "TagTapBranch"]}
 # The allocations, copied from each package's Goose `initialize'`, of the
@@ -243,7 +250,8 @@ ALLOC_VARS = [("Wire", ["littleEndian"]),
                                 "ErrTapTweakInfinity"]),
               ("Txscript", ["opcodeArray", "opcodeArrayRef", "successOpcodes", "halfOrder",
                             "errECDSAParse", "errSigHashInputIndex",
-                            "errInvalidTaprootSigHashType", "errSigHashSingleNoOutput"])]
+                            "errInvalidTaprootSigHashType", "errSigHashSingleNoOutput"]),
+              ("Ripemd160", ["_n", "_r", "n_", "r_"])]
 TOKENIZER_INIT = "func init() {\n\topcodeArrayRef = &opcodeArray\n}"
 
 INITEXPRS_GO = r'''package main
@@ -447,10 +455,12 @@ def main():
                 raise SystemExit(f"{path} does not declare " + ", ".join(sorted(missing)))
             spend = sorted(set(spend) | set(names))
         crypto = json.loads(run([str(declnames), *SCRIPTCRYPTO_FILES], module, env))
-        write_init_functions(module, env, initexprs)
+        ripemd = ripemd160_decls(module, env, declnames)
+        ripemd_dir = replace_xcrypto(module, env, work)
+        write_init_functions(module, env, initexprs, ripemd_dir)
         spend = sorted(set(spend) | set(INIT_FUNCS[TXSCRIPT]))
         crypto = sorted(set(crypto) | set(INIT_FUNCS[SCRIPTCRYPTO]))
-        ripemd = ripemd160_decls(module, env, declnames)
+        ripemd = sorted(set(ripemd) | set(INIT_FUNCS[RIPEMD160]))
         config = work / "config"
         for package, names in [(TXSCRIPT, spend), (SCRIPTCRYPTO, crypto), (WIRE, WIRE_DECLS),
                                (CHAINHASH, CHAINHASH_DECLS), (HEX, HEX_DECLS),
@@ -489,23 +499,42 @@ def ripemd160_decls(module, env, declnames):
     return json.loads(run([str(declnames), *RIPEMD160_FILES], crypto_dir / "ripemd160", env))
 
 
-def write_init_functions(module, env, initexprs):
+def replace_xcrypto(module, env, work):
+    """Copy the `golang.org/x/crypto` module the translated copy requires
+    into `work` and replace it there, so INIT_FUNCS can add a file to
+    `ripemd160` without writing the module cache. Returns the copy's
+    `ripemd160` directory."""
+    source = Path(run(["go", "list", "-m", "-f", "{{.Dir}}", "golang.org/x/crypto"], module, env))
+    copy = work / "xcrypto"
+    shutil.copytree(source, copy)
+    for path in [copy, *copy.rglob("*")]:
+        path.chmod(path.stat().st_mode | 0o200)
+    with open(module / "go.mod", "a") as f:
+        f.write(f"\nreplace golang.org/x/crypto => {copy}\n")
+    return copy / "ripemd160"
+
+
+def write_init_functions(module, env, initexprs, ripemd_dir):
     """Write the functions of INIT_FUNCS into the translated copies of
-    txscript and scriptcrypto: the initialiser expressions, copied verbatim
-    (see INIT_FUNCS)."""
+    txscript, scriptcrypto and ripemd160: the initialiser expressions,
+    copied verbatim (see INIT_FUNCS)."""
     def exprs(directory, path, names):
         return json.loads(run([str(initexprs), path, *names], directory, env))
     tokenizer = (module / "tokenizer.go").read_text()
     if TOKENIZER_INIT not in tokenizer:
         raise SystemExit("tokenizer.go's init is not the opcodeArrayRef assignment")
     chainhash_dir = Path(run(["go", "list", "-m", "-f", "{{.Dir}}", CHAINHASH], module, env))
+    dirs = {TXSCRIPT: (module, module, "txscript"),
+            SCRIPTCRYPTO: (module, module / "internal/scriptcrypto", "scriptcrypto"),
+            RIPEMD160: (ripemd_dir, ripemd_dir, "ripemd160")}
     for package, funcs in INIT_FUNCS.items():
-        imports = ['"errors"']
+        source, directory, name = dirs[package]
+        imports = [] if package == RIPEMD160 else ['"errors"']
         text = []
         for func, files in funcs.items():
             stmts = []
             for path, names in files.items():
-                values = exprs(module, path, names)
+                values = exprs(source, path, names)
                 if func == "spendPathOpcodeInit":
                     stmts += opcode_entries(module, env, initexprs, path, names, values)
                     continue
@@ -520,11 +549,10 @@ def write_init_functions(module, env, initexprs):
             text.append(f"// {func} stores the initial values of package variables the spend\n"
                         "// path reads (generated by generate_txscript.py).\n"
                         f"func {func}() {{\n" + "\n".join(stmts) + "\n}\n")
-        directory = module if package == TXSCRIPT else module / "internal/scriptcrypto"
-        name = "txscript" if package == TXSCRIPT else "scriptcrypto"
+        header = (f"import (\n" + "".join(f"\t{i}\n" for i in imports) + ")\n\n"
+                  if imports else "")
         (directory / "spendpath_init.go").write_text(
-            f"package {name}\n\nimport (\n" + "".join(f"\t{i}\n" for i in imports) + ")\n\n"
-            + "\n".join(text))
+            f"package {name}\n\n" + header + "\n".join(text))
 
 def opcode_entries(module, env, initexprs, path, names, values):
     """The opcode table's literal as one assignment per keyed element, in the
@@ -807,7 +835,8 @@ ALLOC_HEADER = """import TxscriptGoose.Types
   imports, then stores the variables' initial values. The snapshot drops the
   `initialize'` functions (`Dropped.txt`). `spendPathAlloc` keeps, for each
   package, the allocation steps of the variables the spend path reads,
-  verbatim; the `spendPath…Init` functions (txscript, scriptcrypto) hold their stores.
+  verbatim; the `spendPath…Init` functions (txscript, scriptcrypto, ripemd160) hold
+  their stores.
 -/
 
 set_option autoImplicit false

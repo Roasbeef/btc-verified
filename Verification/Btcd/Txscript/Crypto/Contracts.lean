@@ -463,5 +463,59 @@ structure ScriptCryptoContracts [GooseExts] [GooseSemantics] [GooseInterp] [GoGl
   /-- `scriptcrypto.taprootOutputKeyFromTweak` is the tweak with a given hash. -/
   taprootOutputKeyFromTweak : TaprootOutputKeyFromTweakContract GF
 
+/-- **The trusted set without the RIPEMD-160 tables.** The fields of
+`ScriptCryptoContracts` but `ripemd160Tables`: the tables' initialisation is
+proved from the translated package initialiser
+(`TxscriptInit.wpSpendPathInit`) and comes with the other package variables
+(`TxscriptInit.SpendPathGlobals.ripemd`), so `ExecHyps` takes this structure
+and builds the full one (`ScriptCryptoResidual.contracts`). -/
+structure ScriptCryptoResidual [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+    {hlc : HasLC} (GF : BundledGFunctors) [HeapGS hlc GF] [go.Semantics] : Prop where
+  /-- `crypto/sha256.Sum256` is SHA-256. -/
+  sum256 : Sum256Contract GF
+  /-- The run is not in FIPS 140-only mode. -/
+  fips140OnlyOff : Fips140OnlyOffContract GF
+  /-- Goose's translation of `crypto/sha1` is the code that runs. -/
+  sha1Code : crypto.sha1.Assumptions
+  /-- `chainhash.TaggedHash` is the BIP340 tagged hash. -/
+  chainhashTaggedHash : ChainhashTaggedHashContract GF
+  /-- Goose's translations of `x/crypto/ripemd160` and of `scriptcrypto.Ripemd160` are the
+  code that runs. -/
+  ripemd160Code : TxscriptHash.RipeGo.Ripemd160Code
+  /-- `scriptcrypto.ECDSAPubKeyParses` is `parseSec1` success. -/
+  ecdsaPubKeyParses : ECDSAPubKeyParsesContract GF
+  /-- `scriptcrypto.ECDSAVerifyRS` is key parse and textbook ECDSA on range-checked `(r, s)`. -/
+  ecdsaVerifyRS : ECDSAVerifyRSContract GF
+  /-- `scriptcrypto.SchnorrPubKeyParse` is `parseXOnly` success. -/
+  schnorrPubKeyParse : SchnorrPubKeyParseContract GF
+  /-- `scriptcrypto.SchnorrSignatureParse` is `schnorrSigParses`. -/
+  schnorrSignatureParse : SchnorrSignatureParseContract GF
+  /-- `scriptcrypto.SchnorrVerify` is BIP340 verification of a 32-byte hash. -/
+  schnorrVerify : SchnorrVerifyContract GF
+  /-- `scriptcrypto.TaprootOutputKey` is the BIP341 tweak, failing at infinity. -/
+  taprootOutputKey : TaprootOutputKeyContract GF
+  /-- `scriptcrypto.taprootOutputKeyFromTweak` is the tweak with a given hash. -/
+  taprootOutputKeyFromTweak : TaprootOutputKeyFromTweakContract GF
+
+/-- The full `ScriptCryptoContracts` from the residual and the RIPEMD-160
+tables. -/
+theorem ScriptCryptoResidual.contracts [GooseExts] [GooseSemantics] [GooseInterp]
+    [GoGlobalContext] {hlc : HasLC} {GF : BundledGFunctors} [HeapGS hlc GF] [go.Semantics]
+    (R : ScriptCryptoResidual GF) (hT : ⊢ TxscriptHash.RipeGo.ripemdTables (GF := GF)) :
+    ScriptCryptoContracts GF where
+  sum256 := R.sum256
+  fips140OnlyOff := R.fips140OnlyOff
+  sha1Code := R.sha1Code
+  chainhashTaggedHash := R.chainhashTaggedHash
+  ripemd160Tables := hT
+  ripemd160Code := R.ripemd160Code
+  ecdsaPubKeyParses := R.ecdsaPubKeyParses
+  ecdsaVerifyRS := R.ecdsaVerifyRS
+  schnorrPubKeyParse := R.schnorrPubKeyParse
+  schnorrSignatureParse := R.schnorrSignatureParse
+  schnorrVerify := R.schnorrVerify
+  taprootOutputKey := R.taprootOutputKey
+  taprootOutputKeyFromTweak := R.taprootOutputKeyFromTweak
+
 end TxscriptCrypto
 end Perennial

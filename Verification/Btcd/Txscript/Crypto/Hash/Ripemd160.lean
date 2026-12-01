@@ -24,10 +24,10 @@ import Txscript.Crypto.Hash.Ripemd160Digest
   `New` returns, resolved to `*digest`'s methods.
 
   Remaining assumptions, fields of `ScriptCryptoContracts`: the package
-  tables hold their initialisers' values (`ripemd160Tables`, package
-  initialisation, which the snapshot does not translate because the
-  package's `init` registers the hash with `crypto`), and the code
-  assumptions (`ripemd160Code`).
+  tables hold their initialisers' values (`ripemd160Tables`, proved for
+  the top-level theorems from the generated package initialisation,
+  `TxscriptInit.SpendPathGlobals.ripemd`, through `ExecHyps.crypto`), and
+  the code assumptions (`ripemd160Code`).
 
   Which implementation. `x/crypto/ripemd160` has one, portable Go
   implementation on every architecture (no assembly), so the theorem covers

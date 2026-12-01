@@ -46,8 +46,14 @@ code assumptions `crypto.sha1.Assumptions` (structure fields
 `fips140OnlyOff`, `sha1Code`). `Ripemd160` is proved given the package
 initialisation of `x/crypto/ripemd160`'s four tables `_n`, `_r`, `n_`, `r_`
 (`ripemd160Tables`: read-only points-to facts with the values of their
-initialisers, as `ExecHyps.globals` states the spend path's own package
-variables) and the code assumptions (`ripemd160Code`).
+initialisers) and the code assumptions (`ripemd160Code`). The tables'
+initialisation is itself proved from the Go source: the generator copies
+their initialiser expressions into ripemd160's `spendPathVarsInit`, part of
+`TxscriptInit.spendPathInit`, and `wpSpendPathInit` leaves them in
+`SpendPathGlobals` ([package initialisation](../Init/README.md)).
+`ExecHyps` therefore takes `ScriptCryptoResidual`, the structure without
+`ripemd160Tables`, and builds `ScriptCryptoContracts` with the tables from
+`ExecHyps.globals` (`ExecHyps.crypto`).
 
 Perennial's proof of `crypto/sha256` is not built in the shared package
 directory, so its contract restates it rather than imports it.

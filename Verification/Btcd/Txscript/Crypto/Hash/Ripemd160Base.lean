@@ -18,8 +18,9 @@ import Txscript.Crypto.Hash.Sha1Base
   * `ripemdTables`: the four package variables `_n`, `_r`, `n_`, `r_` hold the
     values of their initialisers (`Ripe.goN` …), read-only. The package's
     Goose `initialize'` is dropped from the snapshot (its `init` registers the
-    hash with `crypto`, which has no model), so this is an assumption about
-    package initialisation, stated as a persistent points-to.
+    hash with `crypto`, which has no model); the generator copies the four
+    initialisers into ripemd160's `spendPathVarsInit`, and
+    `TxscriptInit.wpSpendPathInit` proves this fact from it.
 
   The state words reuse `crypto.sha1.stArr`: both hashes keep five `uint32`
   words in a `[5]uint32` array.

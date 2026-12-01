@@ -31,7 +31,10 @@ import Txscript.Taproot.StdBytesCompare
     `checkSignature`, `removeSignature` and `calcSignatureHash` proved (the
     last from the opcode table and the `LittleEndian` variable of
     `globals`); `ExecHyps.tapDeps` builds `Sig.TapSigDeps`.
-  * `crypto`: the cryptographic contracts (`ScriptCryptoContracts`).
+  * `cryptoStd`: the cryptographic contracts (`ScriptCryptoResidual`), all
+    of `ScriptCryptoContracts` but the RIPEMD-160 tables, which are package
+    state and come from `globals`; `ExecHyps.crypto` builds the full
+    structure.
   * `sighashStd`: the residual of the sighash contracts
     (`TxscriptSighash.SighashResidual`): the SHA-256 digest object,
     `chainhash.DoubleHashRaw` and the free list. `ExecHyps.sighash` builds
@@ -53,6 +56,8 @@ import Txscript.Taproot.StdBytesCompare
     of `opcodeArray`.
   * `ExecHyps.littleEndian`: the globals give the read-only points-to of
     `binary.LittleEndian`.
+  * `ExecHyps.crypto`: the full `ScriptCryptoContracts`, with the
+    RIPEMD-160 tables from the globals.
   * `ExecHyps.witnessGlobals`: the globals give `Setup.ownWitnessGlobals`
     at that address and the tag slices of `state`, for `taproot`, `deps`
     and `tapDeps`.
@@ -321,8 +326,9 @@ structure ExecHyps where
   globals : ⊢ TxscriptInit.SpendPathGlobals GF state
   /-- The signature cache's method returns what `verifySigCheck` returns. -/
   sigCache : Sig.SigCacheMethodContract (GF := GF)
-  /-- The cryptographic primitives' contracts. -/
-  crypto : TxscriptCrypto.ScriptCryptoContracts GF
+  /-- The cryptographic primitives' contracts, but the RIPEMD-160 tables,
+  which come from `globals` (`ExecHyps.crypto`). -/
+  cryptoStd : TxscriptCrypto.ScriptCryptoResidual GF
   /-- The sighash contracts with no proof. -/
   sighashStd : TxscriptSighash.SighashResidual GF
   /-- The key path's signature-parse checks. -/
@@ -332,6 +338,11 @@ structure ExecHyps where
     (_root_.BtcLean.Secp256k1.parseXOnly pk).isSome
   /-- The signature parse check is the rule's. -/
   schnorrSig : ops.schnorrSignatureParses = _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses
+
+/-- The cryptographic contracts, with the RIPEMD-160 tables from the
+globals (`TxscriptInit.SpendPathGlobals.ripemd`). -/
+theorem ExecHyps.crypto (H : ExecHyps GF) : TxscriptCrypto.ScriptCryptoContracts GF :=
+  H.cryptoStd.contracts (H.globals.trans (TxscriptInit.SpendPathGlobals.ripemd H.state))
 
 /-- The residual signature dependencies, with the package values and
 variables from `ExecHyps.globals`. -/

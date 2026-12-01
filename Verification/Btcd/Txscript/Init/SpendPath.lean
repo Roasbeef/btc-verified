@@ -3,6 +3,7 @@ import Txscript.Init.SigDepsResidual
 import Txscript.Init.SpendPathState
 import Txscript.Init.OpcodeInit
 import Perennial.Proof.errors.Base
+import Txscript.Crypto.Hash.Ripemd160Base
 
 /-!
   # The spend path's package initialisation
@@ -14,15 +15,16 @@ import Perennial.Proof.errors.Base
   parts the spend path needs: per package, `spendPathAlloc`, the allocation
   steps of the variables it reads, copied from Goose's `initialize'`
   (`TxscriptGoose/Alloc.lean`); and `spendPathVarsInit` (txscript,
-  scriptcrypto) and `spendPathSuccessInit` (txscript), Go functions the
-  generator writes into its translated copy of the module with the
-  variables' initialiser expressions copied verbatim; and
+  scriptcrypto, ripemd160) and `spendPathSuccessInit` (txscript), Go
+  functions the generator writes into its translated copies of the module
+  and of `golang.org/x/crypto` with the variables' initialiser expressions
+  copied verbatim; and
   `spendPathOpcodeInit`, the opcode table's literal stored entry by entry
   with `opcodeArrayRef = &opcodeArray` (`OpcodeInit.lean`).
 
   `spendPathInit` runs the allocation of `binary.LittleEndian` (that one
-  step of Perennial's `encoding/binary` initialiser), the four
-  `spendPathAlloc`s and the four store functions. `wpSpendPathInit` proves
+  step of Perennial's `encoding/binary` initialiser), the five
+  `spendPathAlloc`s and the five store functions. `wpSpendPathInit` proves
   that it establishes `SpendPathGlobals`, the read-only values of the
   variables, which `ExecHyps.globals` assumes. What remains trusted is that
   the Go runtime runs the package initialisers before the spend path is
@@ -36,15 +38,20 @@ import Perennial.Proof.errors.Base
     the generated store functions leave the group and half orders, the six
     `errors.New` errors, the three tags and the OP_SUCCESS table
     (`wpTxscriptOpcodeInit`, in `OpcodeInit.lean`, the opcode table).
+  * `wpRipemdVarsInit`: ripemd160's generated store function leaves the
+    four RIPEMD-160 tables `_n`, `_r`, `n_`, `r_` holding their
+    initialisers' values.
   * `wpWireAlloc`, `wpChainhashAlloc`, `wpScriptcryptoAlloc`,
-    `wpTxscriptAlloc`: the generated allocations give zero-valued variables.
+    `wpTxscriptAlloc`, `wpRipemdAlloc`: the generated allocations give
+    zero-valued variables.
   * `tag_bytes`: the tag strings are the Lean tags.
   * `wpSpendPathInit`: `spendPathInit()` establishes `SpendPathGlobals`.
   * `SpendPathGlobals.sig`, `.tap`, `.pure`, `.pure_of`, `.opcodeTable`,
-    `.witness`: the globals give `ownSigGlobals` and `ownTapGlobals`, the
-    two tweak errors at different pointers, wire's `littleEndian` at a
-    non-null address, the opcode table at the address of `opcodeArray`, and
-    the tables, tags and tweak errors `verifyWitnessProgram` reads.
+    `.witness`, `.ripemd`: the globals give `ownSigGlobals` and
+    `ownTapGlobals`, the two tweak errors at different pointers, wire's
+    `littleEndian` at a non-null address, the opcode table at the address of
+    `opcodeArray`, the tables, tags and tweak errors `verifyWitnessProgram`
+    reads, and the RIPEMD-160 tables (`TxscriptHash.RipeGo.ripemdTables`).
 -/
 
 set_option linter.unusedSectionVars false
@@ -73,10 +80,12 @@ noncomputable def spendPathInit [GooseExts] [GoLocalContext] [GoGlobalContext] [
     (Seq (App (Val chainhash.v2.spendPathAlloc) (Val #()))
     (Seq (App (Val scriptcrypto.spendPathAlloc) (Val #()))
     (Seq (App (Val txscript.v2.spendPathAlloc) (Val #()))
+    (Seq (App (Val golang_org.x.crypto.ripemd160.spendPathAlloc) (Val #()))
     (Seq (App (Val #(functions scriptcrypto.spendPathVarsInit [])) (Val #()))
     (Seq (App (Val #(functions txscript.v2.spendPathVarsInit [])) (Val #()))
     (Seq (App (Val #(functions txscript.v2.spendPathSuccessInit [])) (Val #()))
-      (App (Val #(functions txscript.v2.spendPathOpcodeInit [])) (Val #()))))))))))
+    (Seq (App (Val #(functions golang_org.x.crypto.ripemd160.spendPathVarsInit [])) (Val #()))
+      (App (Val #(functions txscript.v2.spendPathOpcodeInit [])) (Val #()))))))))))))
 
 /-- An `errors.New` value at the pointer `p`. -/
 noncomputable abbrev errOf [GooseExts] [GoGlobalContext] (p : Loc) : GoInterface :=
@@ -308,6 +317,62 @@ theorem wpTxscriptAlloc [txscript.v2.opcode.TypeAssumptions] :
   iapply HΦ
   iframe
 
+/-- ripemd160's `spendPathAlloc` allocates its four tables. -/
+theorem wpRipemdAlloc :
+    {{ (True : IProp GF) }} (App (Val golang_org.x.crypto.ripemd160.spendPathAlloc) (Val #()))
+    {{ RET #(); globalAddr golang_org.x.crypto.ripemd160._n ↦ (zero_val (GoArray w64 80)) ∗
+        globalAddr golang_org.x.crypto.ripemd160._r ↦ (zero_val (GoArray w64 80)) ∗
+        globalAddr golang_org.x.crypto.ripemd160.n_ ↦ (zero_val (GoArray w64 80)) ∗
+        globalAddr golang_org.x.crypto.ripemd160.r_ ↦ (zero_val (GoArray w64 80)) }} := by
+  wp_start
+  wp_apply (wp_GlobalAlloc (V := GoArray w64 80) _ _) as H1
+  wp_apply (wp_GlobalAlloc (V := GoArray w64 80) _ _) as H2
+  wp_apply (wp_GlobalAlloc (V := GoArray w64 80) _ _) as H3
+  wp_apply (wp_GlobalAlloc (V := GoArray w64 80) _ _) as H4
+  iapply HΦ
+  iframe
+
+variable [FuncUnfold golang_org.x.crypto.ripemd160.spendPathVarsInit []
+  golang_org.x.crypto.ripemd160.spendPathVarsInit.impl]
+
+/-- ripemd160's `spendPathVarsInit()` stores the four tables' initialiser
+values (`TxscriptHash.Ripe.goN`, `goR`, `goNp`, `goRp`) in `_n`, `_r`, `n_`
+and `r_`. -/
+theorem wpRipemdVarsInit :
+    {{ (globalAddr golang_org.x.crypto.ripemd160._n ↦ (zero_val (GoArray w64 80)) ∗
+        globalAddr golang_org.x.crypto.ripemd160._r ↦ (zero_val (GoArray w64 80)) ∗
+        globalAddr golang_org.x.crypto.ripemd160.n_ ↦ (zero_val (GoArray w64 80)) ∗
+        globalAddr golang_org.x.crypto.ripemd160.r_ ↦ (zero_val (GoArray w64 80)) :
+        IProp GF) }}
+      (App (Val #(functions golang_org.x.crypto.ripemd160.spendPathVarsInit [])) (Val #()))
+    {{ RET #();
+        globalAddr golang_org.x.crypto.ripemd160._n ↦
+          (array.mk 80 (TxscriptHash.Ripe.goN.map fun n : Nat => W64 (n : Int)) :
+            GoArray w64 80) ∗
+        globalAddr golang_org.x.crypto.ripemd160._r ↦
+          (array.mk 80 (TxscriptHash.Ripe.goR.map fun n : Nat => W64 (n : Int)) :
+            GoArray w64 80) ∗
+        globalAddr golang_org.x.crypto.ripemd160.n_ ↦
+          (array.mk 80 (TxscriptHash.Ripe.goNp.map fun n : Nat => W64 (n : Int)) :
+            GoArray w64 80) ∗
+        globalAddr golang_org.x.crypto.ripemd160.r_ ↦
+          (array.mk 80 (TxscriptHash.Ripe.goRp.map fun n : Nat => W64 (n : Int)) :
+            GoArray w64 80) }} := by
+  wp_start as ⟨H1, H2, H3, H4⟩
+  wp_auto
+  iapply HΦ
+  isplitl [H1]
+  · iExactEq H1
+    rfl
+  isplitl [H2]
+  · iExactEq H2
+    rfl
+  isplitl [H3]
+  · iExactEq H3
+    rfl
+  iExactEq H4
+  rfl
+
 variable [txscript.v2.opcode.TypeAssumptions]
 
 variable (GF) in
@@ -315,8 +380,8 @@ variable (GF) in
 them**, read-only: `binary.LittleEndian`, wire's `littleEndian`, the
 OP_SUCCESS table, the opcode table at the address of `opcodeArray`, the
 three BIP341 tags, the group order and the half order
-(both packages), and the six `errors.New` errors, the two tweak errors at
-different pointers. -/
+(both packages), the six `errors.New` errors, the two tweak errors at
+different pointers, and the four RIPEMD-160 tables of `x/crypto/ripemd160`. -/
 noncomputable def SpendPathGlobals (S : SpendPathState) : IProp GF :=
   iprop(globalAddr encoding.binary.LittleEndian ↦□ (zero_val encoding.binary.littleEndian) ∗
     globalAddr wire.v2.littleEndian ↦□ (zero_val encoding.binary.littleEndian) ∗
@@ -337,6 +402,7 @@ noncomputable def SpendPathGlobals (S : SpendPathState) : IProp GF :=
     globalAddr txscript.v2.errSigHashSingleNoOutput ↦□ errOf S.single ∗
     globalAddr scriptcrypto.ErrTapTweakOutOfRange ↦□ errOf S.tweak ∗
     globalAddr scriptcrypto.ErrTapTweakInfinity ↦□ errOf S.infinity ∗
+    TxscriptHash.RipeGo.ripemdTables ∗
     ⌜S.tweak ≠ S.infinity⌝)
 
 /-- The globals are persistent. -/
@@ -366,6 +432,7 @@ theorem wpSpendPathInit [encoding.binary.littleEndian.TypeAssumptions]
   wp_apply wpChainhashAlloc as ⟨HS, HL, HB⟩
   wp_apply wpScriptcryptoAlloc as ⟨Hg, Hh, Ht, Hi⟩
   wp_apply wpTxscriptAlloc as ⟨Ha, Hr, Hsu, Hho, H1, H2, H3, H4⟩
+  wp_apply wpRipemdAlloc as ⟨Rn, Rr, Rn', Rr'⟩
   wp_apply wpScriptcryptoVarsInit $$ [Hg Hh Ht Hi] as %p₅ %p₆ ⟨Hg, Hh, Ht, Hi, #Hm5, #Hm6⟩
   · iframe
   wp_apply wpTxscriptVarsInit $$ [Hho H1 H2 H3 H4 HS HL HB]
@@ -373,6 +440,8 @@ theorem wpSpendPathInit [encoding.binary.littleEndian.TypeAssumptions]
   · iframe
   wp_apply wpTxscriptSuccessInit $$ [Hsu] as Hsu
   · iexact Hsu
+  wp_apply wpRipemdVarsInit $$ [Rn Rr Rn' Rr'] as ⟨Rn, Rr, Rn', Rr'⟩
+  · iframe
   wp_apply wpTxscriptOpcodeInit $$ [Ha Hr] as ⟨Hr, Ha⟩
   · iframe
   ihave %hne := errorString_ne p₅ p₆ tweakMsg infinityMsg (by decide) $$ Hm5 Hm6
@@ -393,6 +462,10 @@ theorem wpSpendPathInit [encoding.binary.littleEndian.TypeAssumptions]
   ipersist Hsu
   ipersist Hr
   ipersist Ha
+  ipersist Rn
+  ipersist Rr
+  ipersist Rn'
+  ipersist Rr'
   imod ownSlice_persist $$ HsS with #HsS
   imod ownSlice_persist $$ HsL with #HsL
   imod ownSlice_persist $$ HsB with #HsB
@@ -443,6 +516,9 @@ theorem wpSpendPathInit [encoding.binary.littleEndian.TypeAssumptions]
   · iexact Ht
   isplitr
   · iexact Hi
+  isplitr
+  · unfold TxscriptHash.RipeGo.ripemdTables
+    iframe Rn Rr Rn' Rr'
   ipureintro; exact hne
 
 end
@@ -470,7 +546,7 @@ theorem SpendPathGlobals.sig (S : SpendPathState) :
       TxscriptEngine.Sig.ownSigGlobals GF (TxscriptEngine.Sig.ecdsaErrOf S.ecdsa)
         (zero_val encoding.binary.littleEndian) (errOf S.inputIndex) := by
   unfold SpendPathGlobals TxscriptEngine.Sig.ownSigGlobals TxscriptEngine.Sig.ownParseGlobals
-  iintro #⟨Hble, -, -, -, -, -, -, -, -, -, Hg, Hh, Hho, H1, H2, -, -, -, -, -⟩
+  iintro #⟨Hble, -, -, -, -, -, -, -, -, -, Hg, Hh, Hho, H1, H2, -, -, -, -, -, -⟩
   isplitr
   · isplitr
     · iexact H1
@@ -490,7 +566,7 @@ theorem SpendPathGlobals.tap (S : SpendPathState) :
       TxscriptEngine.Sig.ownTapGlobals GF (errOf S.taprootType) (errOf S.single)
         S.tagSighash := by
   unfold SpendPathGlobals TxscriptEngine.Sig.ownTapGlobals
-  iintro #⟨-, -, -, -, HS, HsS, -, -, -, -, -, -, -, -, -, H3, H4, -, -, -⟩
+  iintro #⟨-, -, -, -, HS, HsS, -, -, -, -, -, -, -, -, -, H3, H4, -, -, -, -⟩
   isplitr
   · iexact H3
   isplitr
@@ -504,7 +580,7 @@ theorem SpendPathGlobals.tap (S : SpendPathState) :
 theorem SpendPathGlobals.pure (S : SpendPathState) :
     SpendPathGlobals GF S ⊢ ⌜S.tweak ≠ S.infinity ∧ globalAddr wire.v2.littleEndian ≠ null⌝ := by
   unfold SpendPathGlobals
-  iintro #⟨-, Hwle, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %hne⟩
+  iintro #⟨-, Hwle, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %hne⟩
   ihave %hnn := typedPointsto_not_null _ _ _ $$ Hwle
   ipureintro; exact ⟨hne, hnn⟩
 
@@ -515,6 +591,13 @@ theorem SpendPathGlobals.opcodeTable (S : SpendPathState) :
   unfold SpendPathGlobals
   iintro #⟨-, -, -, Ht, -⟩
   iexact Ht
+
+/-- The globals give the four RIPEMD-160 tables. -/
+theorem SpendPathGlobals.ripemd (S : SpendPathState) :
+    SpendPathGlobals GF S ⊢ TxscriptHash.RipeGo.ripemdTables := by
+  unfold SpendPathGlobals
+  iintro #⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, Hr, -⟩
+  iexact Hr
 
 /-- The globals give the tables, the TapLeaf and TapBranch tags and the two
 tweak errors, the package variables `verifyWitnessProgram` reads besides the
@@ -530,7 +613,7 @@ theorem SpendPathGlobals.witness (S : SpendPathState) :
         globalAddr scriptcrypto.ErrTapTweakOutOfRange ↦□ errOf S.tweak ∗
         globalAddr scriptcrypto.ErrTapTweakInfinity ↦□ errOf S.infinity := by
   unfold SpendPathGlobals
-  iintro #⟨-, -, Hsu, Ht, -, -, HL, HsL, HB, HsB, -, -, -, -, -, -, -, Htw, Hin, -⟩
+  iintro #⟨-, -, Hsu, Ht, -, -, HL, HsL, HB, HsB, -, -, -, -, -, -, -, Htw, Hin, -, -⟩
   iframe Ht Hsu HL HsL HB HsB Htw Hin
 
 /-- `SpendPathGlobals.witness` from the globals as a closed fact. -/

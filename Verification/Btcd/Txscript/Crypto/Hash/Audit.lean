@@ -32,6 +32,7 @@ run_cmd do
       ``Perennial.TxscriptHash.wpUnreachable,
       ``Perennial.TxscriptCrypto.ripemd160Contract_of,
       ``Perennial.TxscriptCrypto.ScriptCryptoContracts.ripemd160,
+      ``Perennial.TxscriptCrypto.ScriptCryptoResidual.contracts,
       ``Perennial.TxscriptHash.Ripe.ripemd160_bv,
       ``Perennial.TxscriptHash.Ripe.compress_bv,
       ``Perennial.TxscriptHash.Ripe.goTables_eq,

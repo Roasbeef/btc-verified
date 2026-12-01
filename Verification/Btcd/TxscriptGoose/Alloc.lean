@@ -10,7 +10,8 @@ import TxscriptGoose.Types
   imports, then stores the variables' initial values. The snapshot drops the
   `initialize'` functions (`Dropped.txt`). `spendPathAlloc` keeps, for each
   package, the allocation steps of the variables the spend path reads,
-  verbatim; the `spendPath…Init` functions (txscript, scriptcrypto) hold their stores.
+  verbatim; the `spendPath…Init` functions (txscript, scriptcrypto, ripemd160) hold
+  their stores.
 -/
 
 set_option autoImplicit false
@@ -74,6 +75,20 @@ noncomputable def spendPathAlloc [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))))
 
 end github_com.btcsuite.btcd.txscript.v2
+
+namespace golang_org.x.crypto.ripemd160
+
+/-- The allocation of the package variables _n, _r, n_, r_, as
+Goose's `initialize'` performs it. -/
+noncomputable def spendPathAlloc [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Seq (App (Val (go.GlobalAlloc _n (go.GoType.ArrayType 80 go.uint))) (Val #()))
+  (Seq (App (Val (go.GlobalAlloc _r (go.GoType.ArrayType 80 go.uint))) (Val #()))
+  (Seq (App (Val (go.GlobalAlloc n_ (go.GoType.ArrayType 80 go.uint))) (Val #()))
+  (Seq (App (Val (go.GlobalAlloc r_ (go.GoType.ArrayType 80 go.uint))) (Val #()))
+  (Val #()))))))
+
+end golang_org.x.crypto.ripemd160
 
 end
 end Perennial

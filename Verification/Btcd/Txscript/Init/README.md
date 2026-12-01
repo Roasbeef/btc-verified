@@ -99,9 +99,10 @@ the parts the spend path needs, without a fork change:
 * `TxscriptGoose/Alloc.lean`: per package, `spendPathAlloc`, the
   allocation steps of the variables below, copied from Goose's
   `initialize'`.
-* `spendPathVarsInit` (txscript, scriptcrypto) and `spendPathSuccessInit`
-  (txscript): Go functions the generator writes into its translated copy of
-  the module (never into the fork) with the variables' initialiser
+* `spendPathVarsInit` (txscript, scriptcrypto, ripemd160) and
+  `spendPathSuccessInit` (txscript): Go functions the generator writes into
+  its translated copies of the module and of `golang.org/x/crypto` (never
+  into the fork or the module cache) with the variables' initialiser
   expressions copied verbatim from the source. Goose translates them like
   any other function.
 * `spendPathOpcodeInit` (txscript): the opcode table's literal
@@ -114,13 +115,13 @@ the parts the spend path needs, without a fork change:
   assignments leave the array the literal denotes.
 
 `spendPathInit` (`SpendPath.lean`) is the allocation of `binary.LittleEndian`
-(Perennial's `encoding/binary` initialiser, that one step), the four
-`spendPathAlloc`s and the four proved store functions. `wpSpendPathInit`:
+(Perennial's `encoding/binary` initialiser, that one step), the five
+`spendPathAlloc`s and the five proved store functions. `wpSpendPathInit`:
 from nothing, it returns with `SpendPathGlobals`, read-only, which gives
 `ownSigGlobals`, `ownTapGlobals`, `isSuccessTable`, `isOpcodeTable` at the
 address of `opcodeArray`, the BIP341 tags, the group and half orders, the
 six `errors.New` errors with the two tweak errors at different pointers,
-and the address of wire's `littleEndian`. `ExecHyps.witnessGlobals`
+the address of wire's `littleEndian` and the four RIPEMD-160 tables. `ExecHyps.witnessGlobals`
 (`Engine/Loop/ExecHyps.lean`) derives from it the whole package state the
 top-level theorems used to take in their precondition
 (`Setup.ownWitnessGlobals`).
@@ -147,9 +148,17 @@ module builds in about 20 seconds.
 | six `errors.New` errors | `errors.New(...)` | proved, with `wpErrorsNew` |
 | `chainhash.TagTapLeaf`, `TagTapBranch`, `TagTapSighash` | `[]byte("...")` | proved (`wpTxscriptVarsInit`) |
 | `binary.LittleEndian`, `wire.littleEndian` | `struct{}` values | allocated by `spendPathInit` |
+| `_n`, `_r`, `n_`, `r_` of `x/crypto/ripemd160` (`ripemdTables`) | `[80]uint` literals | proved (`wpRipemdVarsInit`) |
 
 No fork change was made: every variable above has a route through the
-generator.
+generator. The RIPEMD-160 tables live in `golang.org/x/crypto`, not in the
+fork: the generator copies that module (at the version `txscript/go.mod`
+requires) into its work directory, points the translated copy's `go.mod`
+at the copy with a `replace` directive after `go mod verify`, and writes
+ripemd160's `spendPathVarsInit` there, so the module cache is never
+written. `ripemdTables` was a field of `ScriptCryptoContracts`; it now
+follows from `ExecHyps.globals` (`SpendPathGlobals.ripemd`), and
+`ExecHyps` takes `ScriptCryptoResidual`, the structure without it.
 
 Checked claims:
 
@@ -157,7 +166,10 @@ Checked claims:
   `*errorString` holding its message; two with different messages are
   different pointers.
 * `wpWireAlloc`, `wpChainhashAlloc`, `wpScriptcryptoAlloc`,
-  `wpTxscriptAlloc`: the generated allocations give zero-valued points-tos.
+  `wpTxscriptAlloc`, `wpRipemdAlloc`: the generated allocations give
+  zero-valued points-tos.
+* `wpRipemdVarsInit`: ripemd160's generated store function leaves the four
+  RIPEMD-160 tables holding their initialisers' values.
 * `wpScriptcryptoVarsInit`, `wpTxscriptVarsInit`, `wpTxscriptSuccessInit`:
   the generated store functions leave the stated values.
 * `wpEntryStmt`, `wpEntryStmts`, `spendPathOpcodeInit_impl`,
@@ -169,10 +181,10 @@ Checked claims:
   and its address in `opcodeArrayRef`.
 * `wpSpendPathInit`: `spendPathInit()` establishes `SpendPathGlobals`.
 * `SpendPathGlobals.sig`, `.tap`, `.pure`, `.pure_of`, `.opcodeTable`,
-  `.witness`: the globals give `ownSigGlobals`, `ownTapGlobals`, the
+  `.witness`, `.ripemd`: the globals give `ownSigGlobals`, `ownTapGlobals`, the
   different tweak-error pointers, the address of wire's `littleEndian`,
   the opcode table and the tables, tags and tweak errors of
-  `Setup.ownWitnessGlobals`.
+  `Setup.ownWitnessGlobals`, and the RIPEMD-160 tables (`ripemdTables`).
 
 Why it matters: the assumptions the Go-source statement takes about package
 state and the standard library are few and named, and the ones that follow

@@ -248,14 +248,16 @@ The theorems assume the following. Each item is a hypothesis of the theorem or
 a field of the structure `ExecHyps`
 ([`ExecHyps.lean`](Txscript/Engine/Loop/ExecHyps.lean)); none is an axiom.
 
-* **Cryptographic contracts.** `ScriptCryptoContracts`: the seven boundary
+* **Cryptographic contracts.** `ScriptCryptoResidual` (field
+  `ExecHyps.cryptoStd`): the seven boundary
   functions named above, and `crypto/sha256.Sum256` and
   `chainhash.TaggedHash`, each assumed to return what its Lean specification
   says; `crypto/internal/fips140only.Enforced` returning `false` (the run is
-  not in FIPS 140-only mode); the four RIPEMD-160 tables of
-  `x/crypto/ripemd160` holding their initialisers' values (package
-  initialisation); and the code assumptions of Goose's `crypto/sha1` and
-  `x/crypto/ripemd160` translations. From these, `crypto/sha1.Sum` and
+  not in FIPS 140-only mode); and the code assumptions of Goose's
+  `crypto/sha1` and `x/crypto/ripemd160` translations. The four RIPEMD-160
+  tables of `x/crypto/ripemd160` holding their initialisers' values are
+  package state, proved with the rest of it (`wpSpendPathInit`, below), and
+  `ExecHyps.crypto` builds the full `ScriptCryptoContracts` from both. From these, `crypto/sha1.Sum` and
   `scriptcrypto.Ripemd160` are proved to compute `Sha1.sha1` and
   `Ripemd160.ripemd160` (`Txscript/Crypto/Hash/`), so the only hash still
   assumed is SHA-256 (with double SHA-256 and the tagged hash built on it). The Taproot key path's two parse checks (`schnorrPubKey`,
@@ -287,8 +289,9 @@ a field of the structure `ExecHyps`
     variables the spend path reads hold what the translated `spendPathInit`
     leaves in them (`Init/SpendPath.lean`, `wpSpendPathInit`: the order
     constants, the OP_SUCCESS table, the opcode table and `opcodeArrayRef`,
-    the BIP341 tags, the six `errors.New` errors, `binary.LittleEndian` and
-    wire's `littleEndian`). From it `ExecHyps` derives the signature and
+    the BIP341 tags, the six `errors.New` errors, `binary.LittleEndian`,
+    wire's `littleEndian` and the four RIPEMD-160 tables of
+    `x/crypto/ripemd160`). From it `ExecHyps` derives the signature and
     Taproot globals, the non-nil and shape facts of the errors, the address
     of wire's `littleEndian`, the opcode table (`ExecHyps.opcodeTable`) and
     the whole package state of the witness path

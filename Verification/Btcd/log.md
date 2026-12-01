@@ -1545,3 +1545,23 @@ witness bit only with the P2SH bit, `validateTxInputs` returns `nil` only
 when `scriptCheck (flagsOf flags)` accepts every input of `itemIndices tx`.
 `wpValidateTxInputs_standard` (`ValidateInputStandard.lean`): under
 `StandardVerifyFlags`, with all seven consensus flags on.
+
+## 2026-12-01 — the RIPEMD-160 tables from the package initialiser
+
+**Snapshot.** `generate_txscript.py` adds ripemd160 to `INIT_FUNCS`: it
+copies the `golang.org/x/crypto` module (v0.57.0) into its work directory,
+replaces the module with the copy in the translated `go.mod` after `go mod
+verify`, and writes `spendPathVarsInit` there with the initialiser
+expressions of `_n`, `_r`, `n_` and `r_` copied verbatim from
+`ripemd160block.go`; `ALLOC_VARS` gains the four allocations. The
+regenerated snapshot changes `TxscriptGoose/Ripemd160.lean` (the new
+function) and `TxscriptGoose/Alloc.lean` (ripemd160's `spendPathAlloc`).
+The fork commit is unchanged (`53dda0b`).
+
+**Proved.** `Init/SpendPath.lean`: `wpRipemdAlloc` and `wpRipemdVarsInit`;
+`spendPathInit` runs both, and `SpendPathGlobals` holds
+`TxscriptHash.RipeGo.ripemdTables` (`SpendPathGlobals.ripemd`).
+`ScriptCryptoResidual` (`Crypto/Contracts.lean`) is `ScriptCryptoContracts`
+without `ripemd160Tables`; `ExecHyps` takes it as `cryptoStd`, and
+`ExecHyps.crypto` builds the full structure with the tables from
+`globals`. The top-level statements no longer assume the tables.
