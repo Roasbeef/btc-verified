@@ -15,14 +15,17 @@ value. Finding numbers below are those of the
 
 ## Trusted contracts
 
-The seven functions whose bodies the snapshot drops (they call btcec or dcrd
-secp256k1). `Ripemd160`, the eighth until `x/crypto/ripemd160` was added to
-the translation, is proved ([Hash leaves](#hash-leaves)).
+The seven functions whose bodies the txscript snapshot drops (they call btcec
+or dcrd secp256k1). `Ripemd160`, the eighth until `x/crypto/ripemd160` was
+added to the translation, is proved ([Hash leaves](#hash-leaves)).
+`ECDSAVerifyRS` is no longer assumed: it is proved from the secp256k1/v4 and
+btcec code below it, given contracts for the field, scalar and group
+operations ([secp256k1 leaves](#secp256k1-leaves)).
 
 | Go function | Assumed | Lean definition |
 | --- | --- | --- |
 | `ECDSAPubKeyParses(pk)` | true exactly when the SEC1 key parses (compressed, uncompressed or hybrid) | `(parseSec1 pk).isSome` |
-| `ECDSAVerifyRS(pk, hash, r, s)` | for a 32-byte hash and `r`, `s` in `[1, n - 1]`: the key parses and textbook ECDSA accepts `(r, s)`, `s` as given | `ecdsaVerifyRS` (`parseSec1`, `Ecdsa.verify`) |
+| `ECDSAVerifyRS(pk, hash, r, s)` | proved (`ScriptCryptoContracts.ecdsaVerifyRS`, from the field `secpEcdsa`): for a 32-byte hash and `r`, `s` in `[1, n - 1]`, the key parses and textbook ECDSA accepts `(r, s)`, `s` as given | `ecdsaVerifyRS` (`parseSec1`, `Ecdsa.verify`) |
 | `SchnorrPubKeyParse(pk)` | returns nil exactly when the x-only key lifts; else some non-nil error | `(parseXOnly pk).isSome` |
 | `SchnorrSignatureParse(sig)` | returns nil exactly when 64 bytes, `r < p`, `s < n`; else some non-nil error | `schnorrSigParses` |
 | `SchnorrVerify(pk, sig, hash)` | true exactly when `len(hash) = 32` and BIP340 verification accepts | `Schnorr.verify pk hash sig` |
@@ -141,6 +144,23 @@ and, for the tagged hash, a translation of `crypto/sha256.New` and the
 `hash.Hash` methods with a proof of `precomputedTags`' initialisation. On
 amd64 and arm64 the standard library links assembly SHA-256 blocks, which
 would again be the binary rung's concern.
+
+## secp256k1 leaves
+
+[`Secp/`](Secp/README.md) translates the secp256k1/v4 and btcec/v2 code
+under the seven leaves (`generate_secp.py`, a separate snapshot under
+`Secp/Goose/`) and works down from the contracts. For `ECDSAVerifyRS`,
+`ecdsaVerifyRSContract_of` ([Secp/EcdsaVerifyRS.lean](Secp/EcdsaVerifyRS.lean))
+proves `ECDSAVerifyRSContract` from `SecpEcdsaHyps`
+([Secp/Hyps.lean](Secp/Hyps.lean)): the translated code of
+`scriptcrypto.ECDSAVerifyRS`, btcec's wrappers and dcrd's
+`Signature.Verify`, contracts for the field, scalar and group operations
+stated over `fieldPrime`, `groupOrder` and `Secp256k1.Point`
+([Secp/Arith.lean](Secp/Arith.lean)), `secp256k1.ParsePubKey` as `parseSec1`,
+the package variable `orderAsFieldVal`, and `CurveFacts` (`Point.add` keeps
+points on the curve). The verification algorithm itself (the scalar
+inversion, `u₁G + u₂Q`, the infinity test on Jacobian coordinates, and the
+`r·Z²` and `(r + n)·Z²` comparisons that stand for `x mod n = r`) is proved.
 
 ## Proved triples
 

@@ -2,6 +2,18 @@
 
 [Current handoff](../../docs/next.md) · [Decisions](decisions.md)
 
+## 2026-12-01: the ECDSA leaf proved from secp256k1/v4
+
+`ECDSAVerifyRS` is no longer an assumption of `ScriptCryptoContracts`.
+[secp256k1 leaves](Txscript/Crypto/Secp/README.md)
+
+| Check | Observation |
+| --- | --- |
+| Snapshot | `generate_secp.py` translates secp256k1/v4 v4.4.1 (`field.go`, `modnscalar.go`, `curve.go`, the table loader, `pubkey.go`, `error.go`), the ECDSA verifier of `secp256k1/v4/ecdsa`, the btcec/v2 v2.5.0 wrappers and Schnorr code, and the seven `scriptcrypto` bodies into `Txscript/Crypto/Secp/Goose/`. Goose's model check rejects `FieldVal.Set`, `ModNScalar.Set` (a struct copy between memory places) and the initialisers of `jacobianG` and `ecdsa.orderAsFieldVal`; these are left untranslated, as are bodies that need `math/big` (`ModNScalar.InverseValNonConst`) or `encoding/hex`. Type assumption fields naming untranslated types are left out of the classes. |
+| Protocol | `wpVerify` proves dcrd's `Signature.Verify` returns `Ecdsa.verify` from contracts for the field, scalar and group operations (`Secp/Arith.lean`), `CurveFacts` and `orderAsFieldVal`; `wpECDSAVerifyRS` proves the `scriptcrypto` body from it and a contract for `secp256k1.ParsePubKey`. The `r·Z²`/`(r + n)·Z²` comparison is proved to decide `x mod n = r` (`ecdsa_xCheck`). |
+| Structure | `ScriptCryptoContracts` loses `ecdsaVerifyRS` and gains `secpEcdsa : SecpEcdsaHyps`; `C.ecdsaVerifyRS` is a theorem. `toU8`/`ofU8` moved to `Txscript/Crypto/Bytes.lean`. |
+| Axioms | `Txscript/Crypto/Secp/Audit.lean`: the standard three only. |
+
 ## 2026-12-01 — SHA-1 and RIPEMD-160 proved from Go source
 
 Two of the hash contracts of `ScriptCryptoContracts` are now theorems.

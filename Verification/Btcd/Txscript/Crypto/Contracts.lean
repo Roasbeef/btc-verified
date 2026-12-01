@@ -2,6 +2,8 @@ import TxscriptGoose
 import Perennial.Golang.Theory
 import Txscript.Crypto.Spec
 import Txscript.Crypto.Hash.Ripemd160Base
+import Txscript.Crypto.Bytes
+import Txscript.Crypto.Secp.Hyps
 
 /-!
   # The trusted contracts of the spend path's cryptography
@@ -66,8 +68,13 @@ import Txscript.Crypto.Hash.Ripemd160Base
 
   No proof obligations live here beyond the conversion lemmas.
 
-  Checked claims:
-  * `toU8_ofU8`, `ofU8_toU8`: the two byte conversions are inverse.
+  `ECDSAVerifyRSContract` is no longer a field: `Secp/EcdsaVerifyRS.lean`
+  proves it (`ScriptCryptoContracts.ecdsaVerifyRS`) from the field
+  `secpEcdsa`, which assumes the secp256k1/v4 and btcec code below it, as
+  Goose translates it, and contracts for its field, scalar and group
+  operations (`Secp/README.md`).
+
+  The byte conversions `toU8` and `ofU8` are in `Bytes.lean`.
 -/
 
 namespace Perennial
@@ -77,27 +84,6 @@ open github_com.btcsuite.btcd github_com.btcsuite.btcd.txscript.v2.internal
 namespace TxscriptCrypto
 
 open _root_.BtcLean _root_.BtcLean.Secp256k1 _root_.BtcLean.Btcd.ScriptCrypto
-
-/-- Go bytes as the Lean rule's bytes. -/
-abbrev toU8 (bytes : List w8) : List UInt8 := bytes.map UInt8.ofBitVec
-
-/-- Lean-rule bytes as Go bytes. -/
-abbrev ofU8 (bytes : List UInt8) : List w8 := bytes.map UInt8.toBitVec
-
-/-- Converting Lean bytes to Go bytes and back returns them. -/
-@[simp] theorem toU8_ofU8 (bytes : List UInt8) : toU8 (ofU8 bytes) = bytes := by
-  simp [toU8, ofU8, List.map_map, Function.comp_def]
-
-/-- Converting Go bytes to Lean bytes and back returns them. -/
-@[simp] theorem ofU8_toU8 (bytes : List w8) : ofU8 (toU8 bytes) = bytes := by
-  simp [toU8, ofU8, List.map_map, Function.comp_def]
-
-/-- The conversion of a concatenation is the concatenation of the conversions. -/
-theorem toU8_append (a b : List w8) : toU8 (a ++ b) = toU8 a ++ toU8 b := List.map_append
-
-/-- The conversion keeps the length. -/
-@[simp] theorem length_toU8 (bytes : List w8) : (toU8 bytes).length = bytes.length := by
-  simp [toU8]
 
 /-- 32 zero Go bytes: the `[32]byte` zero value the fork returns on failure. -/
 abbrev zeroKey : GoArray w8 32 := array.mk 32 (List.replicate 32 (0 : w8))
@@ -424,11 +410,13 @@ end contracts
 /-- **The trusted set.** Every assumption the spend path makes about
 cryptography, in one structure: the two hash functions outside `scriptcrypto`
 that the present bodies call and are not proved (SHA-256 and the tagged hash),
-the seven `scriptcrypto` functions whose bodies are absent, and what the proofs
+six of the seven `scriptcrypto` functions whose bodies the txscript snapshot
+drops, what `ECDSAVerifyRS` is proved from (`secpEcdsa`), and what the proofs
 of `crypto/sha1.Sum` and `scriptcrypto.Ripemd160` (`Hash/`) need: the FIPS
 140-only mode off, the RIPEMD-160 tables initialised, and the code assumptions
 of the two translations. A theorem that depends on cryptography takes
-`C : ScriptCryptoContracts GF`; `C.sha1Sum` and `C.ripemd160` are theorems. -/
+`C : ScriptCryptoContracts GF`; `C.sha1Sum`, `C.ripemd160` and
+`C.ecdsaVerifyRS` are theorems. -/
 structure ScriptCryptoContracts [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
     {hlc : HasLC} (GF : BundledGFunctors) [HeapGS hlc GF] [go.Semantics] : Prop where
   /-- `crypto/sha256.Sum256` is SHA-256. -/
@@ -450,8 +438,12 @@ structure ScriptCryptoContracts [GooseExts] [GooseSemantics] [GooseInterp] [GoGl
   ripemd160Code : TxscriptHash.RipeGo.Ripemd160Code
   /-- `scriptcrypto.ECDSAPubKeyParses` is `parseSec1` success. -/
   ecdsaPubKeyParses : ECDSAPubKeyParsesContract GF
-  /-- `scriptcrypto.ECDSAVerifyRS` is key parse and textbook ECDSA on range-checked `(r, s)`. -/
-  ecdsaVerifyRS : ECDSAVerifyRSContract GF
+  /-- What `scriptcrypto.ECDSAVerifyRS` (key parse and textbook ECDSA on range-checked
+  `(r, s)`, `ECDSAVerifyRSContract`) is proved from (`Secp/EcdsaVerifyRS.lean`,
+  `ScriptCryptoContracts.ecdsaVerifyRS`): the translated secp256k1/v4 and btcec code,
+  the field, scalar and group contracts, the key parser, package state, and
+  `CurveFacts`. -/
+  secpEcdsa : TxscriptSecp.SecpEcdsaHyps GF
   /-- `scriptcrypto.SchnorrPubKeyParse` is `parseXOnly` success. -/
   schnorrPubKeyParse : SchnorrPubKeyParseContract GF
   /-- `scriptcrypto.SchnorrSignatureParse` is `schnorrSigParses`. -/
@@ -484,8 +476,8 @@ structure ScriptCryptoResidual [GooseExts] [GooseSemantics] [GooseInterp] [GoGlo
   ripemd160Code : TxscriptHash.RipeGo.Ripemd160Code
   /-- `scriptcrypto.ECDSAPubKeyParses` is `parseSec1` success. -/
   ecdsaPubKeyParses : ECDSAPubKeyParsesContract GF
-  /-- `scriptcrypto.ECDSAVerifyRS` is key parse and textbook ECDSA on range-checked `(r, s)`. -/
-  ecdsaVerifyRS : ECDSAVerifyRSContract GF
+  /-- What `scriptcrypto.ECDSAVerifyRS` is proved from (as `ScriptCryptoContracts.secpEcdsa`). -/
+  secpEcdsa : TxscriptSecp.SecpEcdsaHyps GF
   /-- `scriptcrypto.SchnorrPubKeyParse` is `parseXOnly` success. -/
   schnorrPubKeyParse : SchnorrPubKeyParseContract GF
   /-- `scriptcrypto.SchnorrSignatureParse` is `schnorrSigParses`. -/
@@ -510,7 +502,7 @@ theorem ScriptCryptoResidual.contracts [GooseExts] [GooseSemantics] [GooseInterp
   ripemd160Tables := hT
   ripemd160Code := R.ripemd160Code
   ecdsaPubKeyParses := R.ecdsaPubKeyParses
-  ecdsaVerifyRS := R.ecdsaVerifyRS
+  secpEcdsa := R.secpEcdsa
   schnorrPubKeyParse := R.schnorrPubKeyParse
   schnorrSignatureParse := R.schnorrSignatureParse
   schnorrVerify := R.schnorrVerify

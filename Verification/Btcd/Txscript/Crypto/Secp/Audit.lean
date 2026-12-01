@@ -1,0 +1,42 @@
+import Txscript.Crypto.Secp.EcdsaVerifyRS
+import Txscript.Crypto.Secp.Limbs
+import Lean
+
+/-!
+  # Axiom audit for the secp256k1 proofs
+
+  Checks the transitive axiom dependencies of the secp256k1 protocol proofs
+  and their pure lemmas against the repository's allowlist: `propext`,
+  `Classical.choice`, `Quot.sound`. The field, scalar and group contracts,
+  the key parser contract, package state, the code assumptions and
+  `CurveFacts` are hypotheses in each theorem's type (`SecpEcdsaHyps`), never
+  axioms.
+-/
+
+open Lean Elab Command in
+run_cmd do
+  let allowed := [``propext, ``Classical.choice, ``Quot.sound]
+  for name in [``Perennial.TxscriptSecp.ecdsaVerifyRSContract_of,
+      ``Perennial.TxscriptCrypto.ScriptCryptoContracts.ecdsaVerifyRS,
+      ``Perennial.TxscriptSecp.wpECDSAVerifyRS,
+      ``Perennial.TxscriptSecp.wpVerify,
+      ``Perennial.TxscriptSecp.wpModNScalarToField,
+      ``Perennial.TxscriptSecp.wpAsJacobian,
+      ``Perennial.TxscriptSecp.wpNewSignature,
+      ``Perennial.TxscriptSecp.wpBtcecNewSignature,
+      ``Perennial.TxscriptSecp.wpBtcecParsePubKey,
+      ``Perennial.TxscriptSecp.verify_eq_ofR,
+      ``Perennial.TxscriptSecp.ofR_eq_false_of_test,
+      ``Perennial.TxscriptSecp.affine_of_not_test,
+      ``Perennial.TxscriptSecp.ofR_eq_check,
+      ``Perennial.TxscriptSecp.jacRep_affine_isZero,
+      ``Perennial.TxscriptSecp.limbsNat_eq_zero_iff,
+      ``Perennial.TxscriptSecp.limbsNat_lt,
+      ``Perennial.TxscriptSecp.limbsNat_inj,
+      ``Perennial.TxscriptSecp.fvNat_eq_iff_limbs,
+      ``BtcLean.Btcd.Secp.smul_onCurve,
+      ``BtcLean.Btcd.Secp.ecdsa_xCheck] do
+    let axioms ← liftCoreM (collectAxioms name)
+    let extra := axioms.filter fun ax => !allowed.contains ax
+    unless extra.isEmpty do
+      throwError "{name} uses unexpected axioms {extra}"

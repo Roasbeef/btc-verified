@@ -1,4 +1,5 @@
 import Txscript.Crypto.LaxDer
+import Txscript.Crypto.Secp.EcdsaVerifyRS
 
 /-!
   # `ECDSASignatureParses` and `ECDSAVerify`
