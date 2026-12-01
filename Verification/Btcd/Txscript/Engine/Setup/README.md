@@ -4,7 +4,7 @@ The opcode-handler theorems of `Engine/` are stated over abstract
 interfaces: a tokenizer `TokenizerRep`, engine extras `ExtrasRep`, and the
 views `LockTimeRep`, `SigRep`, `HashCacheRep` and `TapSigRep` over them. This
 directory gives each one a concrete instance over the fork's real `Engine`
-struct (snapshot of fork commit `9c971df`), proves the previous-output
+struct (snapshot of fork commit `53dda0b`), proves the previous-output
 helpers `NewEngine` calls, the whole `NewEngine` triple (`wpNewEngine`) and
 `verifyWitnessProgram` (`wpVerifyWitnessProgram`). The first sections cover the
 representation and the first three `NewEngine` rejections; the later ones the

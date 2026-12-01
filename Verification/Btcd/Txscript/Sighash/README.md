@@ -23,7 +23,7 @@ are those of the [findings register](../../findings.md).
 | `ContractsProved.lean` | `SighashContracts.ofSnapshot`: the structure with its three `standard.go` template tests proved from the translated bodies. |
 | `StdBuffer.lean`, `StdBufferGrow.lean`, `StdAudit.lean` | The `bytes.Buffer` contracts proved from the standard library's bodies; axiom audit. |
 | `StdWire.lean` | The `wire/v2` workers `WriteVarIntBuf`, `WriteVarBytesBuf`, `writeOutPointBuf`, `WriteTxOutBuf`, proved from their translated bodies. |
-| `StdBinaryWrite.lean` | `binary.Write` of a `uint32`, `int32` or `int64`, proved from the standard library's bodies (the fast path); the `SigHashType` case as `BinaryWriteSigHashContract`. |
+| `StdBinaryWrite.lean` | `binary.Write` of a `uint32`, `int32` or `int64`, proved from the standard library's bodies (the fast path): the whole `BinaryWriteContract`. |
 | `StdSerialize.lean` | `MsgTx.SerializeNoWitness` (with `BtcEncode`, `btcEncode`, `writeTxInBuf`) proved from the translated bodies against the `TxBody` codec, given the free list. |
 | `Residual.lean` | `SighashResidual`: the fields of `SighashContracts` with no proof, and the full structure built from them. |
 | `Audit.lean` | Axiom audit. |
@@ -166,8 +166,9 @@ Checked claims:
   passes, from Perennial's translation of `encoding/binary`: `intDataSize`
   gives the width, `encodeFast` stores the little-endian bytes through
   `PutUint32`/`PutUint64` (`wpPutUint32Val`, `wpPutUint64Val`), and one
-  `w.Write` writes them. `binaryWriteContract_of`: `BinaryWriteContract`
-  from its `SigHashType` case alone.
+  `w.Write` writes them. `binaryWriteContract_proved`: `BinaryWriteContract`
+  holds (the legacy hash type is passed as a `uint32` since fork commit
+  `53dda0b`).
 * `wpWriteTxInBuf`, `wpBtcEncodeBase`, `serializeNoWitnessContract_of`
   (`StdSerialize.lean`): `writeTxInBuf` appends an input's encoding,
   `btcEncode` with `BaseEncoding` the body's (the version, the input and
@@ -178,16 +179,14 @@ Checked claims:
   `Return` contracts and wire's `littleEndian`.
 * `SighashResidual.contracts` (`Residual.lean`): the full structure from
   the fields with no proof (the digest predicate, the SHA-256 digest object,
-  `binary.Write` of a `SigHashType`, `DoubleHashRaw`, the free list) and
+  `DoubleHashRaw`, the free list) and
   the address of `wire.littleEndian`, through `SighashContracts.ofStd`, the
-  three worker proofs, `binaryWriteContract_of` and
+  three worker proofs, `binaryWriteContract_proved` and
   `serializeNoWitnessContract_of`; `SighashResidual.contracts_digest`: its
   digest predicate is the residual's.
 
 Not proved here: the digest object (`crypto/sha256.New` and the `hash.Hash`
-methods), `encoding/binary.Write` of the named `SigHashType` (Go encodes a
-named type through `reflect`, which Perennial does not model),
-`chainhash.DoubleHashRaw`, and the free list's
+methods), `chainhash.DoubleHashRaw`, and the free list's
 `Borrow` and `Return` (a channel); they are the fields of
 `SighashResidual`, with the address of `wire.littleEndian` (package
 initialisation). The top-level theorem

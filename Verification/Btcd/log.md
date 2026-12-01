@@ -1398,3 +1398,25 @@ contracts and wire's `littleEndian`. `SighashResidual` drops the
 `serializeNoWitness` field. Remaining fields: the digest predicate,
 `sha256New`, `digestSumNil`, `binaryWriteSigHash`, `doubleHashRaw`,
 `borrow`, `ret`.
+
+## 2026-12-01 — The legacy hash type through `binary.Write`'s fast path
+
+**Fork.** One commit on `cf9cc61`, `53dda0b` (`txscript: write the legacy
+hash type to the sighash as a uint32`): `calcSignatureHash` passes
+`uint32(hashType)` to `binary.Write`, the same four bytes through the
+fixed-size path. `go build ./...`, `go vet` (txscript, blockchain) and the
+121 txscript test functions, one per process, pass; the verdict corpus is
+unchanged. The commit is local to the clone that made it.
+
+**Snapshot.** Both generators pin `53dda0b`: `generate_blockchain.py` takes
+its `FORK` from `generate_txscript.py` instead of checking a descendant
+that differs only in `blockchain/` and `go.mod`. The regenerated snapshots
+change only the recorded commit and, in `TxscriptGoose/Sighash.lean`, the
+conversion of the hash type (`Convert go.uint32 go.any`).
+
+**Proved.** `BinaryWriteData` loses its `SigHashType` case and
+`binaryWriteContract_proved` proves `BinaryWriteContract` outright;
+`SighashResidual` drops `binaryWriteSigHash`. Its fields: the digest
+predicate, `sha256New`, `digestSumNil`, `doubleHashRaw`, `borrow`, `ret`.
+`wpValidateInput_minimal` (`Blockchain/ValidateInputMinimal.lean`) also
+takes no package state in its precondition.

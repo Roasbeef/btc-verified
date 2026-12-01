@@ -44,11 +44,12 @@ import Txscript.Sighash.Repr
     (a field of `SighashContracts`) meaning "the digest `ii` has absorbed
     `bs`"; `Write` appends to it and `Sum(nil)` returns a fresh slice holding
     `Sha256.sha256 bs`.
-  * `encoding/binary.Write(w, binary.LittleEndian, x)` for the four
-    fixed-size types the code passes (`uint32`, `int32`, `int64` and the
-    named `SigHashType`, which Go encodes through reflection): writes `x`'s
-    little-endian bytes (`BinaryWriteContract`). Its Perennial translation
-    goes through `reflect`, which is not modelled.
+  * `encoding/binary.Write(w, binary.LittleEndian, x)` for the three
+    fixed-size types the code passes (`uint32`, `int32`, `int64`; the legacy
+    hash type is converted to `uint32` at its call site since fork commit
+    `53dda0b`): writes `x`'s little-endian bytes (`BinaryWriteContract`).
+    `StdBinaryWrite.lean` proves it from Perennial's translation
+    (`binaryWriteContract_proved`).
   * `chainhash.DoubleHashRaw(serialize)`: its body is in the snapshot, but it
     calls `sha256.New()` and the `hash.Hash` methods (twice, with a `Sum`
     into a reused buffer), so it is assumed whole (`DoubleHashRawContract`),
@@ -113,10 +114,6 @@ inductive BinaryWriteData [GooseExts] [GoGlobalContext] : GoInterface → List w
   /-- An `int64`: the eight bytes of its bit pattern, low first. -/
   | int64 (x : w64) :
       BinaryWriteData (interface.mkOk go.int64 #x) (ofU8 (Codec.encode (UInt64.ofBitVec x)))
-  /-- A `SigHashType` (`uint32` underneath): its four bytes, low first. -/
-  | sigHashType (x : w32) :
-      BinaryWriteData (interface.mkOk txscript.v2.SigHashType.ty #x)
-        (ofU8 (Codec.encode (UInt32.ofBitVec x)))
 
 /-- Whether a script is a version-0 pay-to-witness-pubkey-hash program:
 `OP_0 OP_DATA_20` and 20 bytes. -/
@@ -220,9 +217,7 @@ to the writer and returns `nil`. The byte order argument is the
 
 Cross-check. Go (`encoding/binary`): for `uint32`, `int32` and `int64`
 `intDataSize` gives 4, 4, 8 and `encodeFast` writes the value with
-`order.PutUint32`/`PutUint64`; a named type (`SigHashType`) goes through
-`reflect.Indirect`, `dataSize` (4) and `encoder.value`, which writes the
-same four bytes; then one `w.Write` of the buffer. -/
+`order.PutUint32`/`PutUint64`; then one `w.Write` of the buffer. -/
 def BinaryWriteContract : Prop :=
   ∀ (ii : GoInterfaceOk) (S : List w8 → IProp GF) (bs : List w8)
     (le : encoding.binary.littleEndian) (data : GoInterface) (enc : List w8),

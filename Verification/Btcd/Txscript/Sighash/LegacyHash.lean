@@ -1011,7 +1011,7 @@ theorem wpCalcSignatureHashMain
       wp_apply (K.serializeNoWitness ii S [] txCopy_ptr bodyC DFrac.discard) $$ [HS] as ⟨HS, -⟩
       · iframe Hw HS HB
       try wp_auto
-      wp_apply (K.binaryWrite ii S _ le _ _ (BinaryWriteData.sigHashType hashType)) $$ [HS] as HS
+      wp_apply (K.binaryWrite ii S _ le _ _ (BinaryWriteData.uint32 hashType)) $$ [HS] as HS
       · iframe Hw HS
       try wp_auto
       iexists [] ++ ofU8 (Codec.encode bodyC) ++ ofU8 (Codec.encode (UInt32.ofBitVec hashType)),

@@ -47,7 +47,7 @@ run_cmd do
       ``Perennial.TxscriptSighash.wpEncodeFast_int32,
       ``Perennial.TxscriptSighash.wpEncodeFast_int64,
       ``Perennial.TxscriptSighash.wpBinaryWrite_of,
-      ``Perennial.TxscriptSighash.binaryWriteContract_of,
+      ``Perennial.TxscriptSighash.binaryWriteContract_proved,
       ``Perennial.TxscriptSighash.list_set_self,
       ``Perennial.TxscriptSighash.encode_txBody,
       ``Perennial.TxscriptSighash.uint64_ofBitVec_len,

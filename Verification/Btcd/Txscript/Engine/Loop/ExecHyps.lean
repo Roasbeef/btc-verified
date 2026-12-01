@@ -30,10 +30,9 @@ import Txscript.Taproot.StdBytesCompare
   * `crypto`: the cryptographic contracts (`ScriptCryptoContracts`).
   * `sighashStd`: the residual of the sighash contracts
     (`TxscriptSighash.SighashResidual`): the SHA-256 digest object,
-    `binary.Write` of a `SigHashType`, `chainhash.DoubleHashRaw` and the
-    free list. `ExecHyps.sighash` builds the full `SighashContracts`, with
-    the `bytes.Buffer` methods, the three `standard.go` template tests, the
-    `wire/v2` workers, `binary.Write` of a `uint32`, `int32` or `int64` and
+    `chainhash.DoubleHashRaw` and the free list. `ExecHyps.sighash` builds
+    the full `SighashContracts`, with the `bytes.Buffer` methods, the three
+    `standard.go` template tests, the `wire/v2` workers, `binary.Write` and
     `SerializeNoWitness` proved.
   * `ops`, `schnorrPubKey`, `schnorrSig`: the key path's signature-parse
     checks and their agreement with the rule.

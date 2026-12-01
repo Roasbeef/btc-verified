@@ -11,13 +11,12 @@ import Txscript.Sighash.StdSerialize
   library's bodies (`StdBuffer.lean`), the three `standard.go`
   script-template tests from the snapshot's bodies (`ContractsProved.lean`),
   and the three `wire/v2` workers from theirs (`StdWire.lean`), given that
-  wire's package variable `littleEndian` is allocated; `binary.Write` is
-  proved for `uint32`, `int32` and `int64` (`StdBinaryWrite.lean`), and
-  `MsgTx.SerializeNoWitness` from its translated body, given the free list
-  (`StdSerialize.lean`). `SighashResidual` holds only the rest: the digest
-  predicate, the SHA-256 digest object's `New` and `Sum(nil)`,
-  `binary.Write` of a `SigHashType` (`BinaryWriteSigHashContract`),
-  `chainhash.DoubleHashRaw`, and the free list's `Borrow` and `Return`.
+  wire's package variable `littleEndian` is allocated; `binary.Write`
+  (`StdBinaryWrite.lean`), and `MsgTx.SerializeNoWitness` from its
+  translated body, given the free list (`StdSerialize.lean`).
+  `SighashResidual` holds only the rest: the digest predicate, the SHA-256
+  digest object's `New` and `Sum(nil)`, `chainhash.DoubleHashRaw`, and the
+  free list's `Borrow` and `Return`.
   `SighashResidual.contracts` builds the whole structure from them and the
   address of `wire.littleEndian`, so a theorem that takes a `SighashResidual`
   assumes nothing about the proved fields and cases.
@@ -25,7 +24,7 @@ import Txscript.Sighash.StdSerialize
   Checked claims:
   * `SighashResidual.contracts`: the full `SighashContracts` from the
     residual fields and the proofs of the nine others, with `binary.Write`
-    from its `SigHashType` case (`binaryWriteContract_of`) and
+    (`binaryWriteContract_proved`) and
     `SerializeNoWitness` from the free list (`serializeNoWitnessContract_of`).
   * `SighashResidual.contracts_digest`: the built structure's digest
     predicate is the residual's.
@@ -38,8 +37,8 @@ open github_com.btcsuite.btcd
 namespace TxscriptSighash
 
 /-- The fields of `SighashContracts` with no proof in the repository: the
-digest predicate, the contracts of group 2 (`binary.Write` only for a
-`SigHashType`) and the free list of group 3 (`Contracts.lean`). -/
+digest predicate, the contracts of group 2 but `binary.Write`, and the free
+list of group 3 (`Contracts.lean`). -/
 structure SighashResidual [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
     {hlc : HasLC} (GF : BundledGFunctors) [HeapGS hlc GF] [go.Semantics]
     [bytes.Buffer.TypeAssumptions] [bytes.readOp.TypeAssumptions]
@@ -52,9 +51,6 @@ structure SighashResidual [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalCo
   sha256New : Sha256NewContract GF digest
   /-- `hash.Hash.Sum(nil)` of a SHA-256 digest. -/
   digestSumNil : DigestSumNilContract GF digest
-  /-- `encoding/binary.Write` of a `SigHashType` (the other three types the
-  code passes are proved, `binaryWriteContract_of`). -/
-  binaryWriteSigHash : BinaryWriteSigHashContract GF
   /-- `chainhash.DoubleHashRaw`. -/
   doubleHashRaw : DoubleHashRawContract GF
   /-- `wire.binaryFreeList.Borrow`. -/
@@ -93,13 +89,13 @@ variable [FuncUnfold txscript.v2.extractWitnessV1KeyBytes []
 
 /-- The full sighash contracts from the residual fields, with the
 `bytes.Buffer` methods and the `standard.go` tests proved
-(`SighashContracts.ofStd`), `binary.Write` from its `SigHashType` case
-(`binaryWriteContract_of`), and `SerializeNoWitness` from the translated
+(`SighashContracts.ofStd`), `binary.Write` (`binaryWriteContract_proved`),
+and `SerializeNoWitness` from the translated
 bodies and the free list (`serializeNoWitnessContract_of`). -/
 def SighashResidual.contracts (R : SighashResidual GF)
     (hwle : globalAddr wire.v2.littleEndian ≠ null) : SighashContracts GF :=
   SighashContracts.ofStd R.digest R.sha256New R.digestSumNil
-    (binaryWriteContract_of R.binaryWriteSigHash) R.doubleHashRaw
+    binaryWriteContract_proved R.doubleHashRaw
     R.borrow R.ret
     (writeTxOutBufContract_of _ (littleEndian_at _ (zero_val _) hwle))
     (writeOutPointBufContract_of _ (littleEndian_at _ (zero_val _) hwle))

@@ -5,17 +5,17 @@ import Txscript.Sighash.StdWire
 
   The sighash code calls `binary.Write(w, binary.LittleEndian, x)` with `x`
   of type `uint32` (the code-separator position, the lock time, a sequence,
-  the input index), `int32` (the version), `int64` (an output value, in
-  `calcHashInputAmounts`) and the named `SigHashType` (the legacy hash type).
-  For the first three, Go's `Write` takes its fast path: `intDataSize`
+  the input index, and, since fork commit `53dda0b`, the legacy hash type
+  converted from `SigHashType`), `int32` (the version) and `int64` (an
+  output value, in `calcHashInputAmounts`). For these Go's `Write` takes its
+  fast path: `intDataSize`
   returns the width, `encodeFast` stores the value with
   `order.PutUint32`/`PutUint64` into a fresh slice, and one `w.Write` writes
   it. Perennial translates `encoding/binary`
   (`Perennial.Code.encoding.binary`); this module proves those cases from the
-  translated bodies, a lemma per type for each of the two type switches. A
-  named type has no case in `intDataSize`, so a `SigHashType` goes through
-  `reflect`, which Perennial does not model: that case stays a contract,
-  `BinaryWriteSigHashContract`.
+  translated bodies, a lemma per type for each of the two type switches. (A
+  named type has no case in `intDataSize` and would go through `reflect`,
+  which Perennial does not model; the fork's call sites pass none.)
 
   Checked claims:
   * `wpPutUint32Val`, `wpPutUint64Val`: the `littleEndian` value methods
@@ -28,8 +28,7 @@ import Txscript.Sighash.StdWire
     little-endian bytes in the slice.
   * `wpBinaryWrite_of`: given `intDataSize` returning a positive width and
     `encodeFast` storing `enc`, `Write` writes `enc` and returns `nil`.
-  * `binaryWriteContract_of`: `BinaryWriteContract` follows from its
-    `SigHashType` case.
+  * `binaryWriteContract_proved`: `BinaryWriteContract` holds.
 -/
 
 set_option linter.unusedSectionVars false
@@ -336,26 +335,6 @@ end
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
-variable {hlc : HasLC} (GF : BundledGFunctors) [hG : HeapGS hlc GF]
-variable [go.Semantics]
-
-/-- `encoding/binary.Write(w, binary.LittleEndian, x)` for a `SigHashType`
-`x`: writes its four little-endian bytes and returns `nil`. The one case of
-`BinaryWriteContract` with no proof: `intDataSize` has no case for a named
-type, so Go encodes it through `reflect`, which Perennial does not model. -/
-def BinaryWriteSigHashContract : Prop :=
-  ∀ (ii : GoInterfaceOk) (S : List w8 → IProp GF) (bs : List w8)
-    (le : encoding.binary.littleEndian) (x : w32),
-    {{ writeSpec GF ii S ∗ S bs }}
-      (App (App (App (Val #(functions encoding.binary.Write [])) (Val #(interface.ok ii)))
-        (Val #(interface.mkOk encoding.binary.littleEndian.ty #le)))
-        (Val #(interface.mkOk txscript.v2.SigHashType.ty #x)))
-    {{ RET #interface.nil; S (bs ++ ofU8 (Codec.encode (UInt32.ofBitVec x))) }}
-
-end
-
-section
-variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [go.Semantics]
 variable [bytes.Buffer.TypeAssumptions] [bytes.readOp.TypeAssumptions]
@@ -365,12 +344,10 @@ variable [FuncUnfold encoding.binary.Write [] encoding.binary.Write.impl]
 variable [FuncUnfold encoding.binary.intDataSize [] encoding.binary.intDataSize.impl]
 variable [FuncUnfold encoding.binary.encodeFast [] encoding.binary.encodeFast.impl]
 
-/-- **`binary.Write` from the standard library's bodies.** The `uint32`,
-`int32` and `int64` cases of `BinaryWriteContract` hold (the fast path,
-`intDataSize` and `encodeFast`), so the whole contract follows from its
-`SigHashType` case. -/
-theorem binaryWriteContract_of (h : BinaryWriteSigHashContract GF) :
-    BinaryWriteContract GF := by
+/-- **`binary.Write` from the standard library's bodies.** The contract
+holds: its three cases, `uint32`, `int32` and `int64`, take the fast path
+(`intDataSize` and `encodeFast`). -/
+theorem binaryWriteContract_proved : BinaryWriteContract GF := by
   intro ii S bs le data enc hd
   cases hd with
   | uint32 x =>
@@ -382,7 +359,6 @@ theorem binaryWriteContract_of (h : BinaryWriteSigHashContract GF) :
   | int64 x =>
     exact wpBinaryWrite_of ii S bs le _ (W64 8) _ (by decide) (wpIntDataSize_int64 x)
       (fun b => wpEncodeFast_int64 le x b _ (by simp [sint.nat]))
-  | sigHashType x => exact h ii S bs le x
 
 end
 
