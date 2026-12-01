@@ -32,6 +32,8 @@ import Txscript.Engine.Sig.Error
   Checked claims:
   * `sliceLen_eq_iff`, `ofBitVec_eq_iff`.
   * `isScriptErrorValue_ne_nil`: a script `Error` value is not nil.
+  * `SigErrRel.of_ne`: a model error other than `.ecdsaParse` is a non-nil
+    Go error, a script `Error` when the model's error is a script error.
   * `ScriptErrRel.sigErrRel`: a script-error outcome whose errors are script
     errors other than `.ecdsaParse` is also a `SigErrRel` outcome.
 -/
@@ -182,6 +184,13 @@ def SigErrRel {α : Type} (ecdsaErr : GoInterface) : Except SigError α → GoIn
   | .ok _, err => err = interface.nil
   | .error .ecdsaParse, err => err = ecdsaErr
   | .error e, err => err ≠ interface.nil ∧ (e.isScriptError = true → IsScriptErrorValue err)
+
+/-- A model failure other than `.ecdsaParse` relates to a non-nil Go error
+that is a script `Error` whenever the model's error is a script error. -/
+theorem SigErrRel.of_ne {α : Type} {E err : GoInterface} {e : SigError}
+    (h : SigErrRel (α := α) E (.error e) err) (hne : e ≠ .ecdsaParse) :
+    err ≠ interface.nil ∧ (e.isScriptError = true → IsScriptErrorValue err) := by
+  cases e <;> first | exact absurd rfl hne | exact h
 
 /-- A check whose model errors are never `.ecdsaParse` and whose Go errors are
 script errors relates to its outcome as `SigErrRel` does. -/

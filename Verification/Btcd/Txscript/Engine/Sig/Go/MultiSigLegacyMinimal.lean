@@ -888,13 +888,28 @@ theorem wpOpcodeCheckMultiSigLegacy_minimal
       wp_apply wpCheckPubKeyEncoding vm m.flags m.witnessProgram m.witnessVersion psl (ofU8 pk)
         DFrac.discard $$ [$Hf $Hwp $Hwv] as %err0 ⟨Hf, Hwp, Hwv, -, %Herr0⟩
       on_goal 1 => iexact Hpk
-      rw [hv0e, TxscriptCrypto.toU8_ofU8, checkPubKeyEncoding_of_policyOffMinimal hpol] at Herr0
+      rw [hv0e, TxscriptCrypto.toU8_ofU8] at Herr0
+      rcases h0 : checkPubKeyEncoding m.flags false pk with e0 | u0
+      · -- A key encoding error (STRICTENC or WITNESS_PUBKEYTYPE).
+        rw [h0] at Herr0
+        obtain ⟨c, d, rfl⟩ := Herr0
+        simp only [interface.mkOk]
+        wp_auto
+        wp_for_post
+        simp only [List.length_nil, ↓reduceIte, legacyEnv, h0] at hM
+        rw [← hM] at hR
+        iapply HΦ
+        ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
+        iframe
+        iapply (multiSigPost_error _ (nops + W64 k) ⟨_, hR.symm⟩ (scriptErrorValue_ne_nil _ _)
+          (by rw [hops]; omega))
+        iframe
+      rw [h0] at Herr0
       change err0 = interface.nil at Herr0
       subst Herr0
       wp_auto
       wp_for_post
-      simp only [List.length_nil, ↓reduceIte, legacyEnv,
-        checkPubKeyEncoding_of_policyOffMinimal hpol] at hM
+      simp only [List.length_nil, ↓reduceIte, legacyEnv, h0] at hM
       iframe
       ispecialize Hclose $$ %(ParsedSigInfo.mk [] ps pd) [Hpt]
       · iexists isl; iframe; iexact Hsig
@@ -950,15 +965,29 @@ theorem wpOpcodeCheckMultiSigLegacy_minimal
       wp_auto
       wp_apply wpCheckHashTypeEncoding vm m.flags (W32 (uint.Z glast)) $$ [$Hf]
         as %err1 ⟨Hf, %Herr1⟩
-      rw [ofBitVec_W32_uint, checkHashTypeEncoding_of_policyOffMinimal hpol] at Herr1
+      rw [ofBitVec_W32_uint] at Herr1
+      rcases h1 : checkHashTypeEncoding m.flags (UInt8.ofBitVec glast).toUInt32 with e1 | u1
+      · -- A hash-type encoding error (STRICTENC).
+        rw [h1] at Herr1
+        obtain ⟨c, d, rfl⟩ := Herr1
+        simp only [interface.mkOk]
+        wp_auto
+        wp_for_post
+        simp only [Bool.not_false, ↓reduceIte, legacyEnv, h1, bind, Except.bind] at hM
+        rw [← hM] at hR
+        iapply HΦ
+        ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
+        iframe
+        iapply (multiSigPost_error _ (nops + W64 k) ⟨_, hR.symm⟩ (scriptErrorValue_ne_nil _ _)
+          (by rw [hops]; omega))
+        iframe
+      rw [h1] at Herr1
       change err1 = interface.nil at Herr1
       subst Herr1
       wp_auto
       wp_apply wpCheckSignatureEncoding vm m.flags _ ginit $$ [$Hf] as %err2 ⟨Hf, %Herr2⟩
       on_goal 1 => (isplitr; iexact Hinit; iexact Hho)
-      simp only [Bool.not_false, ↓reduceIte, legacyEnv, checkHashTypeEncoding_of_policyOffMinimal
-          hpol,
-        bind, Except.bind] at hM
+      simp only [Bool.not_false, ↓reduceIte, legacyEnv, h1, bind, Except.bind] at hM
       rcases h2 : checkSignatureEncoding m.flags (toU8 ginit) with e2 | u2
       · -- A DER error.
         rw [h2] at Herr2 hM
@@ -1029,15 +1058,32 @@ theorem wpOpcodeCheckMultiSigLegacy_minimal
     intro hM
     iintro Hf Hpt
     -- A parsed signature: the key's encoding, its parse, the sighash and ECDSA.
-    simp only [checkPubKeyEncoding_of_policyOffMinimal hpol, hP] at hM
+    simp only [hP] at hM
     have hv0 : decide (m.witnessProgram ≠ slice.nil ∧ m.witnessVersion = W64 0) = false := by
       simp [hprog]
     wp_apply wpCheckPubKeyEncoding vm m.flags m.witnessProgram m.witnessVersion psl (ofU8 pk)
       DFrac.discard $$ [$Hf $Hwp $Hwv] as %err3 ⟨Hf, Hwp, Hwv, -, %Herr3⟩
     on_goal 1 => iexact Hpk
-    rw [hv0, TxscriptCrypto.toU8_ofU8, checkPubKeyEncoding_of_policyOffMinimal hpol] at Herr3
+    rw [hv0, TxscriptCrypto.toU8_ofU8] at Herr3
+    rcases h3 : checkPubKeyEncoding m.flags false pk with e3 | u3
+    · -- A key encoding error (STRICTENC or WITNESS_PUBKEYTYPE).
+      rw [h3] at Herr3
+      obtain ⟨c, d, rfl⟩ := Herr3
+      simp only [interface.mkOk]
+      wp_auto
+      wp_for_post
+      simp only [h3] at hM
+      rw [← hM] at hR
+      iapply HΦ
+      ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
+      iframe
+      iapply (multiSigPost_error _ (nops + W64 k) ⟨_, hR.symm⟩ (scriptErrorValue_ne_nil _ _)
+        (by rw [hops]; omega))
+      iframe
+    rw [h3] at Herr3
     change err3 = interface.nil at Herr3
     subst Herr3
+    simp only [h3] at hM
     wp_auto
     wp_apply C.ecdsaPubKeyParses psl (ofU8 pk) DFrac.discard
     on_goal 1 => iexact Hpk

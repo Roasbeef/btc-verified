@@ -42,7 +42,7 @@ run_cmd do
       ``Perennial.TxscriptEngine.Sig.wpBaseVerifySig,
       ``Perennial.TxscriptEngine.Sig.wpBaseVerify,
       ``Perennial.TxscriptEngine.Sig.wpVerifyBase,
-      ``Perennial.TxscriptEngine.Sig.parseBase_error_of_policyOff,
+      ``Perennial.TxscriptEngine.Sig.SigErrRel.of_ne,
       ``Perennial.TxscriptEngine.Sig.wpOpcodeCheckSigLegacy,
       ``Perennial.TxscriptEngine.Sig.selectVerifier_legacy,
       ``Perennial.TxscriptEngine.Sig.finishValid_ok,

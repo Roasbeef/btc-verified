@@ -1,3 +1,4 @@
+import Txscript.Engine.Sig.PolicyClear
 import Txscript.Engine.Sig.Go.CheckSigLegacy
 import Txscript.Engine.Sig.Go.VerifySegwitV0
 import TxscriptScriptNum
@@ -232,7 +233,25 @@ theorem wpOpcodeCheckSigWitnessV0_any
     wp_apply wpCheckPubKeyEncoding vm m.flags m.witnessProgram m.witnessVersion so (ofU8 pk)
       DFrac.discard $$ [$Hf $Hwp $Hwv] as %err ⟨Hf, Hwp, Hwv, -, %Herr⟩
     on_goal 1 => iexact Hpk
-    rw [env_v0, TxscriptCrypto.toU8_ofU8, checkPubKeyEncoding_of_policyOffMinimal hpol] at Herr
+    rw [env_v0, TxscriptCrypto.toU8_ofU8] at Herr
+    have hpeE : checkPubKeyEncoding env.flags env.witnessV0Active pk =
+        checkPubKeyEncoding m.flags true pk := rfl
+    rcases hpe : checkPubKeyEncoding m.flags true pk with e0 | u0
+    · -- A key encoding error (STRICTENC or WITNESS_PUBKEYTYPE).
+      rw [hpe] at Herr
+      obtain ⟨c, d, rfl⟩ := Herr
+      simp only [interface.mkOk]
+      wp_auto
+      iapply HΦ
+      ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
+      iframe
+      ileft
+      simp only [eT, eW, Bool.not_false, Bool.true_and, List.length_nil, Nat.lt_one_iff,
+        decide_true, ↓reduceIte, hpeE, hpe, ModelPost, bind, Except.bind]
+      isplitr
+      · ipureintro; exact scriptErrorValue_ne_nil _ _
+      · iexists _; iexact Hd
+    rw [hpe] at Herr
     change err = interface.nil at Herr
     subst Herr
     wp_auto
@@ -242,7 +261,7 @@ theorem wpOpcodeCheckSigWitnessV0_any
     iframe
     ileft
     simp only [eT, eW, eF, Bool.not_false, Bool.true_and, List.length_nil, Nat.lt_one_iff,
-      decide_true, ↓reduceIte, checkPubKeyEncoding_of_policyOffMinimal hpol, ModelPost, pushBool,
+      decide_true, ↓reduceIte, hpeE, hpe, ModelPost, pushBool, bind, Except.bind,
       pushByteArray]
     isplitr
     · ipureintro; trivial
@@ -284,10 +303,10 @@ theorem wpOpcodeCheckSigWitnessV0_any
     simp only [List.concat_eq_append] at hil
     rcases hr : parseBaseSigAndPubkey ops env pk (b0 :: sigt) with e | h
     · icases Hpost with %Hrel
-      rcases parseBase_error_of_policyOff (env := env) hpol (hil ▸ hr) with rfl | rfl
-      · -- A DER error: a script error, which `errors.As` recognizes.
-        obtain ⟨-, hsv⟩ := Hrel
-        obtain ⟨c, d, rfl⟩ := hsv rfl
+      rcases parseBaseSigAndPubkey_error_cases hr with ⟨hse, hne⟩ | rfl
+      · -- A script error, which `errors.As` recognizes.
+        obtain ⟨-, hsv⟩ := SigErrRel.of_ne Hrel hne
+        obtain ⟨c, d, rfl⟩ := hsv hse
         simp only [interface.mkOk]
         wp_auto
         rw [show (GoInterface.ok ⟨txscript.v2.Error.ty, #(txscript.v2.Error.mk c d)⟩) =
@@ -297,7 +316,7 @@ theorem wpOpcodeCheckSigWitnessV0_any
         ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
         iframe
         ileft
-        simp only [SigError.isScriptError, ↓reduceIte, ModelPost]
+        simp only [hse, ↓reduceIte, ModelPost]
         isplitr
         · ipureintro; exact scriptErrorValue_ne_nil _ _
         · iexists _; iExactEq Hd; rfl

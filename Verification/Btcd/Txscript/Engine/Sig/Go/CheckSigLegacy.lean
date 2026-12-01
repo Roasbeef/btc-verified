@@ -1,3 +1,4 @@
+import Txscript.Engine.Sig.PolicyClear
 import Txscript.Engine.Sig.Go.VerifyBase
 import Txscript.Engine.Sig.CheckSig
 import Txscript.Engine.Sig.SigRep
@@ -149,20 +150,6 @@ theorem ownSigView_scripts (vm : Loc) (m : EngineMode) (v : SigView) :
   isplitr
   · iexact Hs
   · ipureintro; exact Hg
-
-omit [GooseSemantics] [GooseInterp] [GoGlobalContext] [go.Semantics] in
-/-- Under `PolicyOffMinimal`, `parseBaseSigAndPubkey` on a non-empty signature fails
-only with a DER error or a parse failure. -/
-theorem parseBase_error_of_policyOff {ops : SigOps} {env : SigEnv}
-    (hpol : PolicyOffMinimal env.flags)
-    {pk init : List UInt8} {last : UInt8} {e : SigError}
-    (h : parseBaseSigAndPubkey ops env pk (init ++ [last]) = .error e) :
-    e = .sigDer ∨ e = .ecdsaParse := by
-  unfold parseBaseSigAndPubkey at h
-  simp only [List.getLast?_concat, checkHashTypeEncoding_of_policyOffMinimal hpol,
-    checkSignatureEncoding_of_policyOffMinimal hpol (init ++ [last]).dropLast last,
-    checkPubKeyEncoding_of_policyOffMinimal hpol, bind, Except.bind] at h
-  split_ifs at h <;> first | (cases h; done) | (injection h with h; subst h; simp)
 
 /-- The Go outcome of a handler against a Go-order model result: on success
 the nil error and the new data stack, on failure a non-nil error and some
@@ -335,7 +322,24 @@ theorem wpOpcodeCheckSigLegacy
     wp_apply wpCheckPubKeyEncoding vm m.flags m.witnessProgram m.witnessVersion so (ofU8 pk)
       DFrac.discard $$ [$Hf $Hwp $Hwv] as %err ⟨Hf, Hwp, Hwv, -, %Herr⟩
     on_goal 1 => iexact Hpk
-    rw [env_v0, TxscriptCrypto.toU8_ofU8, checkPubKeyEncoding_of_policyOffMinimal hpol] at Herr
+    rw [env_v0, TxscriptCrypto.toU8_ofU8] at Herr
+    have hpeE : checkPubKeyEncoding env.flags env.witnessV0Active pk =
+        checkPubKeyEncoding m.flags false pk := rfl
+    rcases hpe : checkPubKeyEncoding m.flags false pk with e0 | u0
+    · -- A key encoding error (STRICTENC or WITNESS_PUBKEYTYPE).
+      rw [hpe] at Herr
+      obtain ⟨c, d, rfl⟩ := Herr
+      simp only [interface.mkOk]
+      wp_auto
+      iapply HΦ
+      ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
+      iframe
+      simp only [eT, eW, Bool.not_false, Bool.true_and, List.length_nil, Nat.lt_one_iff,
+        decide_true, ↓reduceIte, hpeE, hpe, ModelPost, bind, Except.bind]
+      isplitr
+      · ipureintro; exact scriptErrorValue_ne_nil _ _
+      · iexists _; iexact Hd
+    rw [hpe] at Herr
     change err = interface.nil at Herr
     subst Herr
     wp_auto
@@ -344,7 +348,7 @@ theorem wpOpcodeCheckSigLegacy
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
     simp only [eT, eW, eF, Bool.not_false, Bool.true_and, List.length_nil, Nat.lt_one_iff,
-      decide_true, ↓reduceIte, checkPubKeyEncoding_of_policyOffMinimal hpol, ModelPost, pushBool,
+      decide_true, ↓reduceIte, hpeE, hpe, ModelPost, pushBool, bind, Except.bind,
       pushByteArray]
     isplitr
     · ipureintro; trivial
@@ -381,10 +385,10 @@ theorem wpOpcodeCheckSigLegacy
     simp only [List.concat_eq_append] at hil
     rcases hr : parseBaseSigAndPubkey ops env pk (b0 :: sigt) with e | h
     · icases Hpost with %Hrel
-      rcases parseBase_error_of_policyOff (env := env) hpol (hil ▸ hr) with rfl | rfl
-      · -- A DER error: a script error, which `errors.As` recognizes.
-        obtain ⟨-, hsv⟩ := Hrel
-        obtain ⟨c, d, rfl⟩ := hsv rfl
+      rcases parseBaseSigAndPubkey_error_cases hr with ⟨hse, hne⟩ | rfl
+      · -- A script error, which `errors.As` recognizes.
+        obtain ⟨-, hsv⟩ := SigErrRel.of_ne Hrel hne
+        obtain ⟨c, d, rfl⟩ := hsv hse
         simp only [interface.mkOk]
         wp_auto
         rw [show (GoInterface.ok ⟨txscript.v2.Error.ty, #(txscript.v2.Error.mk c d)⟩) =
@@ -393,7 +397,7 @@ theorem wpOpcodeCheckSigLegacy
         iapply HΦ
         ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
         iframe
-        simp only [SigError.isScriptError, ↓reduceIte, ModelPost]
+        simp only [hse, ↓reduceIte, ModelPost]
         isplitr
         · ipureintro; exact scriptErrorValue_ne_nil _ _
         · iexists _; iExactEq Hd; rfl

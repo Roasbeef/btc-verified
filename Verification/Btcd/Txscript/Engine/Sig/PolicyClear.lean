@@ -40,6 +40,8 @@ import Txscript.Engine.FlagsMinimal
     `removeSignatures_clear`: the same for the pieces of the models; a
     parse failure that is not a script error is the same failure with the
     bits cleared.
+  * `parseBaseSigAndPubkey_error_cases`: a parse failure is a script error
+    or `.ecdsaParse`.
   * `checkSig_clear`, `checkSigVerify_clear`, `checkSigAdd_clear`,
     `checkMultiSig_clear`, `checkMultiSigVerify_clear`: a success of a model
     under `env` is a success with the same state under `env.clear`.
@@ -156,6 +158,40 @@ theorem checkPubKeyEncoding_isScriptError {w : BitVec 32} {b : Bool} {pk : List 
     {e : SigError} (h : checkPubKeyEncoding w b pk = .error e) : e.isScriptError = true := by
   unfold checkPubKeyEncoding at h
   split_ifs at h <;> cases h <;> rfl
+
+/-- A failure of `parseBaseSigAndPubkey` is a script error other than
+`.ecdsaParse`, or `.ecdsaParse`. -/
+theorem parseBaseSigAndPubkey_error_cases {ops : SigOps} {env : SigEnv}
+    {pubKey fullSig : List UInt8} {e : SigError}
+    (h : parseBaseSigAndPubkey ops env pubKey fullSig = .error e) :
+    (e.isScriptError = true ∧ e ≠ .ecdsaParse) ∨ e = .ecdsaParse := by
+  cases hse : e.isScriptError
+  · right
+    unfold parseBaseSigAndPubkey at h
+    revert h
+    cases fullSig.getLast? with
+    | none => intro h; cases h; cases hse
+    | some last =>
+      simp only [bind, Except.bind]
+      cases h1 : checkHashTypeEncoding env.flags last.toUInt32 with
+      | error e' =>
+        intro h; cases h
+        rw [checkHashTypeEncoding_isScriptError h1] at hse; cases hse
+      | ok u =>
+        cases hs : checkSignatureEncoding env.flags fullSig.dropLast with
+        | error e' =>
+          intro h; cases h
+          rw [checkSignatureEncoding_isScriptError hs] at hse; cases hse
+        | ok u' =>
+          cases hp : checkPubKeyEncoding env.flags env.witnessV0Active pubKey with
+          | error e' =>
+            intro h; cases h
+            rw [checkPubKeyEncoding_isScriptError hp] at hse; cases hse
+          | ok u'' =>
+            simp only
+            split_ifs <;> intro h <;> cases h <;> first | rfl | cases hse
+  · left
+    exact ⟨rfl, by rintro rfl; cases hse⟩
 
 /-- A success of `parseBaseSigAndPubkey` is a success with the signature
 policy bits cleared. -/
