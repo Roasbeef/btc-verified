@@ -369,3 +369,80 @@ push and reports a parsing error. [BIP342](https://bips.dev/342/)
 The btcd helper returns a single Boolean. The caller still has to distinguish
 ordinary execution, a parse failure, and the upgrade rules for other leaf
 versions. [Lean rule](OpSuccess.lean) · [Machine proofs and cross-checks](../../Verification/Btcd/ScriptVM/README.md#the-tapscript-success-scan)
+
+## Signature-operation counting
+
+Bitcoin limits how many signature checks a block can demand without running
+any script: it counts signature opcodes in the scripts and caps the block's
+total cost at 80,000 (`MAX_BLOCK_SIGOPS_COST`). `sigOpCount` is Core's
+`GetSigOpCount` scan: `OP_CHECKSIG` and `OP_CHECKSIGVERIFY` count 1;
+`OP_CHECKMULTISIG(VERIFY)` counts the preceding `OP_1..OP_16` when the count
+is accurate and 20 otherwise; the scan stops, keeping its count, at the first
+truncated push. It reads tokens with the interpreter's `Token.read`, so
+counting and execution agree on where every opcode is. On top of it,
+`payToScriptHashSigOpCount` counts a P2SH redeem script (the last push of a
+push-only scriptSig), `countWitnessSigOps` counts witness spends (P2WPKH 1,
+P2WSH the witness script's accurate count, the nested forms through P2SH,
+every other version 0), and `Tx.sigOpCost` is `GetTransactionSigOpCost`:
+legacy count times 4, plus, for a non-coinbase transaction, the P2SH count
+times 4 under P2SH and the witness count under WITNESS.
+
+Checked claims:
+
+- `sigOpCount_eq`: the count is the count of the opcodes of exactly the
+  tokens `Token.readAll` yields before the first failed read;
+  `sigOpCountFrom_of_read_none`: a failed read ends the scan.
+- `sigOpCount_le_sigOpcodes`, `sigOpCount_le_length`: at most 20 per
+  signature opcode read, so at most `20 * n` for a script of `n` bytes;
+  `sigOpCount_accurate_le`: accurate is at most inaccurate;
+  `sigOpCount_inaccurate_eq`: inaccurate is checksigs plus 20 per multisig.
+- `sigOpCount_payToPubKeyHash`: P2PKH counts 1;
+  `sigOpCount_multiSig_accurate` and `sigOpCount_multiSig_inaccurate`: bare
+  k-of-n multisig counts `n` accurately and 20 inaccurately.
+- `isPushOnly_eq_isSome` and the `payToScriptHashSigOpCount_of_*` theorems:
+  the redeem-script count is the accurate count of the scriptSig's last push,
+  0 for a scriptSig that is not push-only.
+- `countWitnessSigOps_payToWitnessKeyHash`,
+  `countWitnessSigOps_payToWitnessScriptHash`, `countWitnessSigOps_nested`,
+  `countWitnessSigOps_of_version_ne_zero`, `countWitnessSigOps_taproot`,
+  `countWitnessSigOps_of_witness_false`: the witness count of each spend
+  type, 0 for taproot and future versions, 0 with WITNESS off;
+  `sigOpCount_payToWitnessKeyHashScript`: P2WPKH's 1 is the accurate count
+  of the script it runs.
+- `sigOpCost_eq_inputs`, `sigOpCost_of_coinbase`, `sigOpCost_of_flags`,
+  `legacy_le_sigOpCost`: the cost decomposes over inputs; a coinbase, and
+  every transaction with P2SH and WITNESS off, costs 4 times its legacy
+  count, and no transaction costs less;
+  `inputSigOpCost_payToWitnessKeyHash`,
+  `inputSigOpCost_payToWitnessScriptHash`, `inputSigOpCost_taproot`: a
+  P2WPKH input adds 1, a P2WSH input its witness script's count, a taproot
+  input 0.
+- `blockSigOpCost_of_flags`, `legacySigOpCountRule_holds_of_blockSigOpCostRule`:
+  Core's measures in the block rules of
+  [`Consensus/BlockSigOps.lean`](../Consensus/BlockSigOps.lean); a block
+  within the connect-time cost limit is within the context-free legacy limit.
+
+Every check of Core's `sigopcount_tests.cpp` is a build-time vector, with the
+same scripts and transaction shapes, as are block 170, the SegWit activation
+coinbase and the first SegWit spend with the outputs they spend. A separate
+Python transcription of Core's C++ gives the same value on every vector; on
+the 1,866 transactions of block 481824, with their spent outputs, it agrees
+with the `sigops` mempool.space reports for each one, and `lake test` checks
+the block's legacy count (3,409) in Lean.
+
+Two mechanisms bound signature checks, and they measure different things.
+This count is static, per block, and taken before execution: it reads
+opcodes, including unexecuted ones, and a taproot input contributes nothing
+to it (`inputSigOpCost_taproot`). Tapscript instead has a dynamic, per-input
+budget in the interpreter (BIP342): the validation weight starts at the
+witness's serialized size plus 50 (`verifyTaproot`) and each executed
+signature check with a non-empty signature spends 50, failing with
+`TAPSCRIPT_VALIDATION_WEIGHT` below zero (`Interpreter/Signature.lean`). A
+taproot spend is therefore bounded by its own witness size, not by the
+block's sigop cost.
+
+Why it matters: `bad-blk-sigops` is a consensus rejection independent of
+every script verdict, so a block model without it accepts blocks Core
+rejects. With the count stated against Core's tokenizer and its block rule
+stated as a `Rule`, the block fold can carry it as one more conjunct.
+[Count](SigOps/Count.lean) · [P2SH](SigOps/PayToScriptHash.lean) · [Witness](SigOps/Witness.lean) · [Transaction cost](SigOps/Transaction.lean) · [Templates](SigOps/Templates.lean) · [Block rules](SigOps/Block.lean) · [Vectors](../../Tests/SigOps.lean) · [Bitcoin Core v28.0 `GetSigOpCount`](https://github.com/bitcoin/bitcoin/blob/v28.0/src/script/script.cpp#L159-L205) · [`GetTransactionSigOpCost`](https://github.com/bitcoin/bitcoin/blob/v28.0/src/consensus/tx_verify.cpp#L111-L162)

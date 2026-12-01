@@ -69,7 +69,8 @@ statement, while standard algebraic laws compose the rules and their proofs.
 ## Existing transaction requirements
 
 `Limits.lean` holds the numeric constants (`maxMoney`, `coinbaseMaturity`,
-`maxStrippedTransactionSize`, `maxBlockWeight`, `witnessScaleFactor`, `lockTimeThreshold`,
+`maxStrippedTransactionSize`, `maxBlockWeight`, `witnessScaleFactor`, `maxBlockSigOpsCost`,
+`lockTimeThreshold`,
 `sequenceFinal`, `minCoinbaseScriptSigSize`, `maxCoinbaseScriptSigSize`), each citing
 its Core counterpart. `LockTime.lean` interprets
 the raw transaction lock-time field as disabled, an absolute block height, or
@@ -246,3 +247,34 @@ iterates. The delta invariant — a block grows the total by at most the
 subsidy — and from it the 21-million supply bound are inductions over
 exactly these theorems, and the ruleset mapping (#38) attaches exactly these
 rules to heights.
+
+## Block signature-operation limit
+
+`BlockSigOps.lean` states Core's two `bad-blk-sigops` checks as block-wide
+`Rule`s: `legacySigOpCountRule`, the context-free `CheckBlock` bound (summed
+legacy count times `witnessScaleFactor` at most `maxBlockSigOpsCost`,
+[Bitcoin Core v28.0, `validation.cpp` lines
+4049–4056](https://github.com/bitcoin/bitcoin/blob/v28.0/src/validation.cpp#L4049-L4056)),
+and `blockSigOpCostRule`, the `ConnectBlock` bound on the summed
+transaction costs ([lines
+2649–2657](https://github.com/bitcoin/bitcoin/blob/v28.0/src/validation.cpp#L2649-L2657)).
+As with `ScriptCheck`, the per-transaction measure is a parameter
+(`SigOpCost`); the [script layer](../Script/README.md#signature-operation-counting)
+supplies Core's. Each transaction's spent coins are an input, since inside a
+block they include outputs created earlier in the same block. The block fold
+(#37) is the integration point: it determines those coins and conjoins this
+rule with the per-transaction premises. No existing rule changes.
+
+Checked claims:
+
+- `runningSigOpCostWithinLimit_iff` and `blockSigOpCostRule_check_eq_running`:
+  Core checks the running sum after every transaction; the rule's checker is
+  that running check, and it passes exactly when the final sum is within
+  the limit.
+- `blockSigOpCostRule_check_eq_false` and
+  `legacySigOpCountRule_check_eq_false`: a block whose summed cost, or
+  summed legacy count times 4, exceeds 80,000 is rejected.
+
+Why it matters: the limit is a block-validity condition no transaction
+premise implies; stating it as a `Rule` lets the block fold carry it with
+the same order and conjunction laws as every other requirement.

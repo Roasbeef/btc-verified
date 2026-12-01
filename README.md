@@ -262,13 +262,15 @@ statement of what stands.
   separator positions and when a Tapscript success opcode ends validation, plus
   an independent spend rule, with signature hashes, interpreter and spend
   modes, under every consensus and policy flag, that agrees with Bitcoin
-  Core's script, transaction and Taproot test vectors.
+  Core's script, transaction and Taproot test vectors, and Core's static
+  count of signature operations with its bounds and standard-template values.
 - [`Chainstate/`](BtcLean/Chainstate/README.md): The set of spendable
   coins and the single action every transaction performs on it, with the
   accounting identity the supply-limit theorem will be built on.
 - [`Consensus/`](BtcLean/Consensus/README.md): The reusable transaction
-  requirements, composable height-activated checks, and guarded transition
-  step that block-extension validity composes, with proofs connecting executable
+  requirements, composable height-activated checks, the block
+  signature-operation limit, and guarded transition step that
+  block-extension validity composes, with proofs connecting executable
   decisions to the facts the ledger accounting needs.
 - [`Impl/`](BtcLean/Impl/README.md): Bitcoin Core’s merkle-root algorithm
   and btcd’s Linux/riscv64 instructions for transaction finality, Script
