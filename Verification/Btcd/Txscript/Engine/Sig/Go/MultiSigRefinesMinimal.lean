@@ -1,3 +1,4 @@
+import Txscript.Engine.Sig.PolicyClear
 import Txscript.Engine.Sig.Go.MultiSigRefines
 import Txscript.Engine.Sig.Go.MultiSigLegacyMinimal
 import Txscript.Engine.Sig.Go.LegacySigCoverMinimal
@@ -130,8 +131,8 @@ theorem refines_opcodeCheckMultiSig_legacy_minimal
   have hmode : (legacyEnv F.mode (S.view F.extra)).ModeAgrees ctx.sigVersion := by
     rw [Hrel.sigVersion, sigVersion_legacy hcov.taproot hcov.noWitness]; exact ⟨rfl, rfl, rfl⟩
   ispecialize Hx $$ Hscr
-  have hagree := checkMultiSig_agrees_minimal (SigOps.ofSpend sc annex leaf)
-    (legacyEnv F.mode (S.view F.extra)) ctx s false hcov.policy Hrel.flags hmode
+  have hagree := checkMultiSig_agrees_any (SigOps.ofSpend sc annex leaf)
+    (legacyEnv F.mode (S.view F.extra)) ctx s false Hrel.flags hmode
     hcov.script (by rw [Hrel.sigVersion]; exact hsl)
   simp only [Bool.false_eq_true, ↓reduceIte] at hagree
   iapply HΦ
@@ -227,8 +228,8 @@ theorem refines_opcodeCheckMultiSigVerify_legacy_minimal
   have hmode : (legacyEnv F.mode (S.view F.extra)).ModeAgrees ctx.sigVersion := by
     rw [Hrel.sigVersion, sigVersion_legacy hcov.taproot hcov.noWitness]; exact ⟨rfl, rfl, rfl⟩
   ispecialize Hx $$ Hscr
-  have hagree := checkMultiSig_agrees_minimal (SigOps.ofSpend sc annex leaf)
-    (legacyEnv F.mode (S.view F.extra)) ctx s true hcov.policy Hrel.flags hmode
+  have hagree := checkMultiSig_agrees_any (SigOps.ofSpend sc annex leaf)
+    (legacyEnv F.mode (S.view F.extra)) ctx s true Hrel.flags hmode
     hcov.script (by rw [Hrel.sigVersion]; exact hsl)
   simp only [↓reduceIte, checkMultiSigVerify, bind, Except.bind] at hagree
   unfold MultiSigPost

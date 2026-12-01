@@ -8,16 +8,15 @@ import Txscript.Engine.Loop.TableMinimal
   The loop-state lemmas of `ExecMid.lean` over the loop state of
   `ExecLoopStateMinimal.lean`, in the namespace `Exec.Minimal`, with the
   same proofs: `StageRel.retok`, `scriptIdx_nonneg`, `pos_next_loop`,
-  `posSmall_loop`, `loopFacts_step`. `execCover_loop` is replaced by
-  `constScriptCode_loop` (CONST_SCRIPTCODE is off), and `dispatchCover_legacy`
-  now gives `DispatchCoverMinimal`, from `PolicyOffMinimal` alone.
+  `posSmall_loop`, `loopFacts_step`. `execCover_loop` has no counterpart:
+  `executeOpcode` is accept-only for any value of CONST_SCRIPTCODE
+  (`refines_executeOpcode_minimal`). `dispatchCover_legacy` now gives
+  `DispatchCoverMinimal`, from `PolicyOffMinimal` alone.
 
   Checked claims:
   * `Exec.Minimal.StageRel.retok`, `Exec.Minimal.scriptIdx_nonneg`,
     `Exec.Minimal.pos_next_loop`, `Exec.Minimal.posSmall_loop`,
     `Exec.Minimal.loopFacts_step`: the statements of `ExecMid.lean`.
-  * `Exec.Minimal.constScriptCode_loop`: in the loop state the
-    CONST_SCRIPTCODE bit is clear.
   * `Exec.Minimal.dispatchCover_legacy`: for a spend without a witness
     program, after counting the next token's opcode, `DispatchCoverMinimal`
     holds of the advanced frame.
@@ -90,15 +89,6 @@ theorem scriptIdx_nonneg {P : SpendParams} {stage : Stage}
     omega
   | witness => exact h.2.1
 
-
-/-- In the loop state, the CONST_SCRIPTCODE bit of the mode's flag word is
-clear. -/
-theorem constScriptCode_loop {P : SpendParams} {stage : Stage}
-    {F : EngineFrame TokenizerState ExtrasState} {ctx : Context} {s : ExecState}
-    {BL stInit : List (List UInt8)} {wInit : Int}
-    (hf : LoopFacts P stage F ctx s BL stInit wInit) :
-    hasFlagBit F.mode.flags flagConstScriptCode = false := by
-  rw [hf.rel.word]; exact hf.rel.policy.constScriptCode
 
 /-- In the loop state, after a `next` that reads a token the tokenizer's
 position is the rule's opcode position. -/

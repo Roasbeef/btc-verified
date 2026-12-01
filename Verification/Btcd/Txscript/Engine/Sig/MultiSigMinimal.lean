@@ -9,11 +9,11 @@ import Txscript.Engine.LiftMinimal
   `MultiSig.lean` proves the Go-order model `checkMultiSig` equal in verdict
   and state to the rule under `PolicyOff` and `env.dstackMinimal = false`.
   Here MINIMALDATA is free: the flag word may have its MINIMALDATA bit set
-  (`PolicyOffMinimal`, every other policy bit clear), and the data stack's
+  (`SigPolicyOff`, the signature policy bits clear), and the data stack's
   minimal flag may be either value.
 
   The key walk reads no MINIMALDATA bit, so `multiSigLoop_agrees` holds
-  under `PolicyOffMinimal` with the same proof
+  under `SigPolicyOff` with the same proof
   (`multiSigLoop_agrees_policyMinimal`). The two counts are read with
   `popInt env.dstackMinimal`, which is `ScriptNum.read env.dstackMinimal 4`;
   the rule reads them with `ScriptNum.read false 4`. A successful read under
@@ -26,10 +26,10 @@ import Txscript.Engine.LiftMinimal
 
   Checked claims:
   * `multiSigLoop_agrees_policyMinimal`: the Go key walk agrees with
-    `matchSignatures` under `PolicyOffMinimal`.
+    `matchSignatures` under `SigPolicyOff`.
   * `checkMultiSig_agrees_minimal`: `opcodeCheckMultiSig(Verify)`'s model
     agrees accept-only with the rule's `checkMultiSig ctx verify` under
-    `PolicyOffMinimal`, for either value of the data stack's minimal flag.
+    `SigPolicyOff`, for either value of the data stack's minimal flag.
 -/
 
 namespace Perennial
@@ -46,7 +46,7 @@ signatures as keys, every info satisfying the cache invariant, both fail or
 both return the same verdict. -/
 theorem multiSigLoop_agrees_policyMinimal (ops : SigOps) (env : SigEnv) (ctx : Context)
     (code : List UInt8)
-    (hpol : PolicyOffMinimal env.flags) (hflags : ctx.flags = flagsOf env.flags)
+    (hpol : SigPolicyOff env.flags) (hflags : ctx.flags = flagsOf env.flags)
     (hvt : ctx.sigVersion ≠ .tapscript)
     (hv0 : env.witnessV0Active = decide (ctx.sigVersion = .witnessV0))
     (hlink : SigLink ops ctx.checker ctx.sigVersion) :
@@ -58,8 +58,8 @@ theorem multiSigLoop_agrees_policyMinimal (ops : SigOps) (env : SigEnv) (ctx : C
       if hasFlagBit env.flags flagDERSignatures && !x.isEmpty &&
         !_root_.BtcLean.Script.isValidSignatureEncoding x then .error .sigDer else .ok () := by
     intro x; rw [hflags]; rfl
-  have hpk := checkPubKeyEncoding_of_policyOffMinimal hpol
-  have hht := checkHashTypeEncoding_of_policyOffMinimal hpol
+  have hpk := checkPubKeyEncoding_of_sigPolicyOff hpol
+  have hht := checkHashTypeEncoding_of_sigPolicyOff hpol
   intro keys
   induction keys with
   | nil =>
@@ -123,7 +123,7 @@ theorem multiSigLoop_agrees_policyMinimal (ops : SigOps) (env : SigEnv) (ctx : C
         rw [List.concat_eq_append] at hsig
         have hdrop : info.signature.dropLast = init := by rw [hsig, List.dropLast_concat]
         have hne : info.signature.isEmpty = false := by simpa using hs
-        have hencG := checkSignatureEncoding_of_policyOffMinimal hpol init last
+        have hencG := checkSignatureEncoding_of_sigPolicyOff hpol init last
         rw [← hsig, ← hdrop] at hencG
         have hout := hlink.ecdsa info.signature k code ctx.sigVersion hs hvt
         simp only [h0, ↓reduceIte, hder, hne, Bool.not_false, Bool.and_true, hout]
@@ -195,7 +195,7 @@ success with the same state, and a failure of the rule is a failure of the
 model, under the frame links, the mode correspondence and the checker
 link. -/
 theorem checkMultiSig_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecState)
-    (verify : Bool) (hpol : PolicyOffMinimal env.flags) (hflags : ctx.flags = flagsOf env.flags)
+    (verify : Bool) (hpol : SigPolicyOff env.flags) (hflags : ctx.flags = flagsOf env.flags)
     (hmode : env.ModeAgrees ctx.sigVersion)
     (hscript : env.script = ctx.script) (hlink : SigLink ops ctx.checker ctx.sigVersion) :
     AgreesStrict (if verify then checkMultiSigVerify ops env s else checkMultiSig ops env s)

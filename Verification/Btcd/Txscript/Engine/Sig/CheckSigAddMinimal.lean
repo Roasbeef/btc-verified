@@ -8,7 +8,7 @@ import Txscript.Engine.LiftMinimal
 
   `CheckSigAdd.lean` proves the Go-order model `checkSigAdd` equal in verdict
   and state to the rule under `PolicyOff` and `env.dstackMinimal = false`.
-  Here the flag word may have its MINIMALDATA bit set (`PolicyOffMinimal`)
+  Here the flag word may have its MINIMALDATA bit set (`SigPolicyOff`)
   and the data stack's minimal flag may be either value. The accumulator is
   read with `popInt env.dstackMinimal`, the rule reads it with
   `ScriptNum.read false 4`; a successful read under either flag is a
@@ -19,7 +19,7 @@ import Txscript.Engine.LiftMinimal
 
   Checked claims:
   * `checkSigAdd_agrees_minimal`: the model agrees accept-only with the
-    rule's `checkSigAdd` under `PolicyOffMinimal`, for either value of the
+    rule's `checkSigAdd` under `SigPolicyOff`, for either value of the
     data stack's minimal flag.
 -/
 
@@ -36,7 +36,7 @@ stack's minimal flag, `opcodeCheckSigAdd` agrees accept-only with the rule's
 state, and a failure of the rule is a failure of the model, under the mode
 correspondence and the checker link. -/
 theorem checkSigAdd_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecState)
-    (hpol : PolicyOffMinimal env.flags)
+    (hpol : SigPolicyOff env.flags)
     (hmode : env.ModeAgrees ctx.sigVersion) (hlink : SigLink ops ctx.checker ctx.sigVersion) :
     AgreesStrict (checkSigAdd ops env s)
         (_root_.BtcLean.Script.Interpreter.checkSigAdd ctx s) := by

@@ -94,7 +94,6 @@ theorem refines_step_strict (R : StepRep I X) {pre : StepPre I X}
     (vm : Loc) (F : EngineFrame I.State X.State) (ctx : Context) (s : ExecState)
     (hvalid : R.ValidPC F.mode F.extra) (hnext : (R.next F.tok).1 = true)
     (D : DispatchRefinesStrict I X pre (R.lastByte (R.next F.tok).2))
-    (hcs : hasFlagBit F.mode.flags flagConstScriptCode = false)
     (hep : ExecPre I X { F with tok := (R.next F.tok).2 } s (R.lastByte (R.next F.tok).2)
       (R.lastData (R.next F.tok).2))
     (hpre : ∀ s1, countOpcode ctx (UInt8.ofBitVec (R.lastByte (R.next F.tok).2)) s = .ok s1 →
@@ -130,7 +129,7 @@ theorem refines_step_strict (R : StepRep I X) {pre : StepPre I X}
     iframe
     ipureintro; exact hrel'
   wp_apply (refines_executeOpcode_minimal _ D vm opp dsl { F with tok := (R.next F.tok).2 }
-      ctx s name _ hcs hep hpre) $$ [Heng]
+      ctx s name _ hep hpre) $$ [Heng]
     as %err Hpost
   · isplitl [Heng]
     · iexact Heng
@@ -229,7 +228,7 @@ theorem refines_step_inv_strict (R : StepRep I X) {pre : StepPre I X}
     (vm : Loc) (F : EngineFrame I.State X.State) (ctx : Context) (s : ExecState)
     (hvalid : R.ValidPC F.mode F.extra) (hnext : (R.next F.tok).1 = true)
     (D : DispatchRefinesStrict I X pre (R.lastByte (R.next F.tok).2))
-    (hcs : hasFlagBit F.mode.flags flagConstScriptCode = false) (hinv : StepInv ctx s)
+    (hinv : StepInv ctx s)
     (hpos : I.opcodePos (R.next F.tok).2 = (s.opcodePosition : Int))
     (hoff : I.offset (R.next F.tok).2 < 2 ^ 31) (hposSmall : s.opcodePosition < 2 ^ 31)
     (hnd : CountedNoData (R.lastByte (R.next F.tok).2) (toU8 (R.lastData (R.next F.tok).2)))
@@ -242,7 +241,7 @@ theorem refines_step_inv_strict (R : StepRep I X) {pre : StepPre I X}
         StepPostStrict I X vm { F with tok := (R.next F.tok).2 } ctx
           (step ctx ⟨UInt8.ofBitVec (R.lastByte (R.next F.tok).2),
             toU8 (R.lastData (R.next F.tok).2)⟩ (I.offset (R.next F.tok).2) s) done err }} :=
-  refines_step_strict R vm F ctx s hvalid hnext D hcs
+  refines_step_strict R vm F ctx s hvalid hnext D
     ⟨hpos, hinv.small, hoff, hposSmall, hinv.opCount_lt, hnd⟩ hpre
     (fun _ hd => hinv.dispatch_small hd) hdone
 
@@ -266,7 +265,7 @@ theorem refines_step_concrete_strict (le16 : LittleEndianUint16Spec (GF := GF))
     (hnext : F.tok.next.1 = true) (hscript : F.tok.script.length < 2 ^ 31)
     (D : DispatchRefinesStrict (Setup.tokenizerRep GF) (Setup.extrasRep GF sc) pre
       (Setup.lastByteOf F.tok.next.2))
-    (hcs : hasFlagBit F.mode.flags flagConstScriptCode = false) (hinv : StepInv ctx s)
+    (hinv : StepInv ctx s)
     (hpos : F.tok.next.2.position = (s.opcodePosition : Int))
     (hposSmall : s.opcodePosition < 2 ^ 31)
     (hpre : ∀ s1, countOpcode ctx (UInt8.ofBitVec (Setup.lastByteOf F.tok.next.2)) s = .ok s1 →
@@ -280,7 +279,7 @@ theorem refines_step_concrete_strict (le16 : LittleEndianUint16Spec (GF := GF))
           { F with tok := F.tok.next.2 }
           ctx (step ctx ⟨UInt8.ofBitVec (Setup.lastByteOf F.tok.next.2),
             toU8 F.tok.next.2.lastData⟩ F.tok.next.2.offset s) done err }} :=
-  refines_step_inv_strict (Setup.stepRep le16 le32 sc) vm F ctx s trivial hnext D hcs hinv
+  refines_step_inv_strict (Setup.stepRep le16 le32 sc) vm F ctx s trivial hnext D hinv
     hpos
     (lt_of_le_of_lt (offset_next_le F.tok hnext) hscript) hposSmall
     (countedNoData_next F.tok hnext) hpre hdone

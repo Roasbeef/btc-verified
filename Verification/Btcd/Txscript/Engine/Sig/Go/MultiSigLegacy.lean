@@ -100,20 +100,6 @@ local notation "engineField" => structFieldRef txscript.v2.Engine
 
 attribute [-instance] go.SliceSemantics.composite_literal_slice
 
-open Lean Elab Tactic Meta in
-/-- `merge_two_goals`: close the second goal with the first when their types
-agree, so that two branches reaching the same program point share one proof. -/
-elab "merge_two_goals" : tactic => do
-  match ← getGoals with
-  | g1 :: g2 :: rest =>
-    let t1 ← g1.getType
-    g2.withContext do
-      let t2 ← g2.getType
-      unless ← isDefEq t1 t2 do
-        throwError m!"merge_two_goals: the goals differ:{indentExpr t1}\n----{indentExpr t2}"
-    g2.assign (mkMVar g1)
-    setGoals (g1 :: rest)
-  | _ => throwError "merge_two_goals: two goals expected"
 
 /-- Incrementing a small non-negative `int` word is exact. -/
 theorem sint_succ (a : w64) (h : -1 ≤ sint.Z a ∧ sint.Z a < 2 ^ 61) :

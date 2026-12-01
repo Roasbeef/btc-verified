@@ -7,7 +7,7 @@ import Txscript.Engine.Loop.TableMinimal
   Composes `refines_executeOpcode_minimal` with
   `refines_dispatchOpcode_tableMinimal`: from `HandlerTable` and
   `HandlerTableMinimal`, `executeOpcode` is accept-only for the Lean
-  `dispatch` of every token, under CONST_SCRIPTCODE off, the state
+  `dispatch` of every token, under the state
   preconditions `ExecPre`, and `DispatchCoverMinimal` of the opcode's byte on
   the state after counting. Neither the policy cover nor the handler covers
   ask for the data stack's minimal flag or the MINIMALDATA bit
@@ -48,7 +48,7 @@ variable [FuncUnfold txscript.v2.checkMinimalDataPush [] txscript.v2.checkMinima
 variable {I : TokenizerRep GF} {X : ExtrasRep GF} {S : SigRep X}
 
 /-- **`executeOpcode` is accept-only for `dispatch`, MINIMALDATA free.** From
-the two tables, with CONST_SCRIPTCODE off, `ExecPre`, and
+the two tables, `ExecPre`, and
 `DispatchCoverMinimal` of the byte on the state after counting:
 `vm.executeOpcode(op, data)` returns nil only when the Lean `dispatch` of the
 token `(v, data)` succeeds, the engine then representing its result, and
@@ -57,7 +57,7 @@ theorem refines_executeOpcode_tableMinimal (T : HandlerTable I X S)
     (M : HandlerTableMinimal I X S) (v : w8)
     (vm opp : Loc) (dataSl : GoSlice) (F : EngineFrame I.State X.State) (ctx : Context)
     (s : ExecState) (name : GoString) (data : List w8)
-    (hcs : hasFlagBit F.mode.flags flagConstScriptCode = false) (hep : ExecPre I X F s v data)
+    (hep : ExecPre I X F s v data)
     (hpre : ∀ s1, countOpcode ctx (UInt8.ofBitVec v) s = .ok s1 →
       DispatchCoverMinimal I X S v.toNat F ctx s1 data) :
     {{ (ownEngine I X vm F ctx s ∗ ownOpcode opp v name ∗ dataSl ↦*□ data : IProp GF) }}
@@ -67,7 +67,7 @@ theorem refines_executeOpcode_tableMinimal (T : HandlerTable I X S)
         HandlerPostStrict I X vm F ctx
           (dispatch ctx ⟨UInt8.ofBitVec v, toU8 data⟩ (I.offset F.tok) s) err }} :=
   refines_executeOpcode_minimal v (refines_dispatchOpcode_tableMinimal T M v) vm opp dataSl F ctx s
-    name data hcs hep hpre
+    name data hep hpre
 
 end
 

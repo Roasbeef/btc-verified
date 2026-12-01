@@ -1,3 +1,5 @@
+import Txscript.Engine.Sig.PolicyClear
+import Txscript.Engine.Sig.Go.SigHandlerMinimal
 import Txscript.Engine.Sig.Go.LegacySigCoverMinimal
 
 /-!
@@ -6,15 +8,17 @@ import Txscript.Engine.Sig.Go.LegacySigCoverMinimal
   `refines_opcodeCheckSig_legacy` and `refines_opcodeCheckSigVerify_legacy`
   (`RefinesCheckSig.lean`) assume `LegacySigCover`, whose `PolicyOff` also
   clears the MINIMALDATA bit. The two handlers never read that bit: they pop
-  byte arrays, not numbers, and the Go triple `wpOpcodeCheckSigLegacy` and the
-  model theorem `checkSig_agrees` assume only `PolicyOffMinimal`. The
-  theorems here are the same refinements, with the same proofs, under
-  `LegacySigCoverMinimal`: the exact template `SigHandlerRefines` (nil error
-  exactly when the rule succeeds), with the MINIMALDATA bit either value.
+  byte arrays, not numbers. The theorems here are the same refinements under
+  `LegacySigCoverMinimal`, in the accept-only template
+  `SigHandlerRefinesStrict`: the Go triple `wpOpcodeCheckSigLegacy` assumes
+  only `PolicyOffMinimal`, which leaves CONST_SCRIPTCODE free, and returns the
+  Go-order model's outcome; `checkSig_agrees_any` (`../PolicyClear.lean`)
+  compares that model accept-only with the rule for any flag word. A model
+  failure is a non-nil error, which the accept-only post allows.
 
   Checked claims:
   * `refines_opcodeCheckSig_legacy_minimal`,
-    `refines_opcodeCheckSigVerify_legacy_minimal`: `SigHandlerRefines` on
+    `refines_opcodeCheckSigVerify_legacy_minimal`: `SigHandlerRefinesStrict` on
     `0xac` and `0xad` under `LegacySigCoverMinimal` and `LegacySigPre`,
     given `SigDeps`, `ScriptCryptoContracts` and a `SigRep`.
 -/
@@ -70,14 +74,14 @@ variable [FuncUnfold txscript.v2.parseBaseSigVerifier [] txscript.v2.parseBaseSi
 variable [FuncUnfold txscript.v2.newBaseSigVerifier [] txscript.v2.newBaseSigVerifier.impl]
 variable [FuncUnfold txscript.v2.fromBool [] txscript.v2.fromBool.impl]
 
-/-- **`OP_CHECKSIG` in legacy scripts, MINIMALDATA free.** `opcodeCheckSig`
-refines the Lean rule on `0xac` for every represented engine running a legacy
-script with no policy bit other than MINIMALDATA set, given a signature view
+/-- **`OP_CHECKSIG` in legacy scripts, MINIMALDATA free.** `opcodeCheckSig` is
+accept-only for the Lean rule on `0xac` for every represented engine running a
+legacy script under `PolicyOffMinimal`, given a signature view
 of the extras, the dependencies and the crypto contracts (module header). -/
 theorem refines_opcodeCheckSig_legacy_minimal
     [FuncUnfold txscript.v2.opcodeCheckSig [] txscript.v2.opcodeCheckSig.impl]
     (D : SigDeps GF) (C : ScriptCryptoContracts GF) (S : SigRep X) :
-    SigHandlerRefines I X (LegacySigCoverMinimal I S) (LegacySigPre I S)
+    SigHandlerRefinesStrict I X (LegacySigCoverMinimal I S) (LegacySigPre I S)
       txscript.v2.opcodeCheckSig (· = W8 0xac) := by
   intro vm opp dataSl F ctx s value name data hcov ⟨hcs, hfits⟩ hv hpre
   subst hv
@@ -113,9 +117,9 @@ theorem refines_opcodeCheckSig_legacy_minimal
     as %err ⟨Hm, Hlcs, Hscr, Hpost⟩
   on_goal 1 => (isplitr; iexact Hview; isplitr; iexact Htx; iexact Hg)
   ispecialize Hx $$ Hscr
-  have hagree := checkSig_agrees (SigOps.ofSpend sc annex leaf)
+  have hagree := checkSig_agrees_any (SigOps.ofSpend sc annex leaf)
     ⟨F.mode.flags, F.mode.dstackMinimal, true, false, false, toU8 (S.view F.extra).scriptBytes⟩
-    ctx s false hcov.policy Hrel.flags
+    ctx s false Hrel.flags
     (by rw [Hrel.sigVersion, sigVersion_legacy hcov.taproot hcov.noWitness]
         exact ⟨rfl, rfl, rfl⟩)
     hcov.script (by rw [Hrel.sigVersion]; exact hsl)
@@ -129,13 +133,7 @@ theorem refines_opcodeCheckSig_legacy_minimal
   intro hagree
   rcases res with e | s'
   · -- The model fails: so does the rule.
-    obtain ⟨e', he'⟩ : ∃ e', _root_.BtcLean.Script.Interpreter.checkSig ctx false s =
-        .error e' := by
-      revert hagree
-      cases _root_.BtcLean.Script.Interpreter.checkSig ctx false s with
-      | error e' => intro _; exact ⟨e', rfl⟩
-      | ok a => intro h; exact h.elim
-    rw [he', handlerPost_error]
+    iapply handlerPostStrict_of_error
     dsimp only
     icases Hpost with ⟨%Hne, %st, Hd⟩
     isplitr
@@ -155,7 +153,8 @@ theorem refines_opcodeCheckSig_legacy_minimal
     have hfr := checkSig_legacy_frame (SigOps.ofSpend sc annex leaf)
       ⟨F.mode.flags, F.mode.dstackMinimal, true, false, false, toU8 (S.view F.extra).scriptBytes⟩
       s s' rfl hres
-    rw [hrule, handlerPost_ok]
+    rw [hrule, handlerPostStrict_ok]
+    ileft
     dsimp only
     icases Hpost with ⟨%Heq, Hd⟩
     isplitr
@@ -168,7 +167,7 @@ theorem refines_opcodeCheckSig_legacy_minimal
     · ipureintro; exact Hrel
 
 /-- **`OP_CHECKSIGVERIFY` in legacy scripts, MINIMALDATA free.**
-`opcodeCheckSigVerify` refines the Lean rule on `0xad` under the same cover and
+`opcodeCheckSigVerify` is accept-only for the Lean rule on `0xad` under the same cover and
 precondition as `refines_opcodeCheckSig_legacy_minimal`. -/
 theorem refines_opcodeCheckSigVerify_legacy_minimal
     [FuncUnfold txscript.v2.opcodeCheckSig [] txscript.v2.opcodeCheckSig.impl]
@@ -177,7 +176,7 @@ theorem refines_opcodeCheckSigVerify_legacy_minimal
     [FuncUnfold txscript.v2.asBool [] txscript.v2.asBool.impl]
     [txscript.v2.opcode.TypeAssumptions]
     (D : SigDeps GF) (C : ScriptCryptoContracts GF) (S : SigRep X) :
-    SigHandlerRefines I X (LegacySigCoverMinimal I S) (LegacySigPre I S)
+    SigHandlerRefinesStrict I X (LegacySigCoverMinimal I S) (LegacySigPre I S)
       txscript.v2.opcodeCheckSigVerify (· = W8 0xad) := by
   intro vm opp dataSl F ctx s value name data hcov ⟨hcs, hfits⟩ hv hpre
   subst hv
@@ -214,9 +213,9 @@ theorem refines_opcodeCheckSigVerify_legacy_minimal
     as %err ⟨Hm, Hlcs, Hscr, Hpost⟩
   on_goal 1 => (isplitr; iexact Hview; isplitr; iexact Htx; iexact Hg)
   ispecialize Hx $$ Hscr
-  have hagree := checkSig_agrees (SigOps.ofSpend sc annex leaf)
+  have hagree := checkSig_agrees_any (SigOps.ofSpend sc annex leaf)
     ⟨F.mode.flags, F.mode.dstackMinimal, true, false, false, toU8 (S.view F.extra).scriptBytes⟩
-    ctx s true hcov.policy Hrel.flags
+    ctx s true Hrel.flags
     (by rw [Hrel.sigVersion, sigVersion_legacy hcov.taproot hcov.noWitness]
         exact ⟨rfl, rfl, rfl⟩)
     hcov.script (by rw [Hrel.sigVersion]; exact hsl)
@@ -229,19 +228,13 @@ theorem refines_opcodeCheckSigVerify_legacy_minimal
   intro hagree
   rcases res with e | s'
   · -- `OP_CHECKSIG` fails: so does the rule.
-    obtain ⟨e', he'⟩ : ∃ e', _root_.BtcLean.Script.Interpreter.checkSig ctx true s =
-        .error e' := by
-      revert hagree
-      cases _root_.BtcLean.Script.Interpreter.checkSig ctx true s with
-      | error e' => intro _; exact ⟨e', rfl⟩
-      | ok a => intro h; exact h.elim
     dsimp only
     icases Hpost with ⟨%Hne, %st, Hd⟩
     cases err
     all_goals first | exact absurd rfl Hne | skip
     wp_auto
     iapply HΦ
-    rw [he', handlerPost_error]
+    iapply handlerPostStrict_of_error
     isplitr
     · ipureintro; exact Hne
     iexists { s with stack := st }
@@ -276,13 +269,7 @@ theorem refines_opcodeCheckSigVerify_legacy_minimal
     subst ha hc ho hp hcs' hw
     rcases st' with _ | ⟨x, rest⟩
     · -- An empty stack after `OP_CHECKSIG` (unreachable): both fail.
-      obtain ⟨e', he'⟩ : ∃ e', _root_.BtcLean.Script.Interpreter.checkSig ctx true s =
-          .error e' := by
-        revert hagree
-        cases _root_.BtcLean.Script.Interpreter.checkSig ctx true s with
-        | error e' => intro _; exact ⟨e', rfl⟩
-        | ok a => intro h; exact h.elim
-      rw [he', handlerPost_error]
+      iapply handlerPostStrict_of_error
       simp only [List.map_nil]
       icases Hpost2 with ⟨%Hne, Hd⟩
       isplitr
@@ -302,15 +289,7 @@ theorem refines_opcodeCheckSigVerify_legacy_minimal
       · -- A false verdict: `ErrCheckSigVerify`.
         simp only [Bool.false_eq_true, ↓reduceIte]
         icases Herr2 with %Hne
-        obtain ⟨e', he'⟩ : ∃ e', _root_.BtcLean.Script.Interpreter.checkSig ctx true s =
-            .error e' := by
-          revert hagree
-          simp only [abstractVerify, popBool, popByteArray, bind, Except.bind, hb, Bool.not_false,
-            ↓reduceIte]
-          cases _root_.BtcLean.Script.Interpreter.checkSig ctx true s with
-          | error e' => intro _; exact ⟨e', rfl⟩
-          | ok a => intro h; exact h.elim
-        rw [he', handlerPost_error]
+        iapply handlerPostStrict_of_error
         isplitr
         · ipureintro; exact Hne
         iexists { s with stack := rest }
@@ -329,7 +308,8 @@ theorem refines_opcodeCheckSigVerify_legacy_minimal
           cases _root_.BtcLean.Script.Interpreter.checkSig ctx true s with
           | error e' => intro h; exact h.elim
           | ok a => intro h; exact congrArg _ h.symm
-        rw [hrule, handlerPost_ok]
+        rw [hrule, handlerPostStrict_ok]
+        ileft
         isplitr
         · ipureintro; exact Heq2
         unfold ownEngine ownCodeSep

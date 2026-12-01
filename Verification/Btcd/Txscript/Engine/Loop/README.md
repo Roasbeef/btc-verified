@@ -441,7 +441,7 @@ records.
 | `ExecLoopStateMinimal.lean` | `StageRel`, `LoopFacts`, `LoopState`, `EndPost`, `EndPostStrict` with the minimal-data fields free. |
 | `ExecBetweenMinimal.lean`, `ExecEndRuleMinimal.lean` | `NextOK`, `Between`, `ownBetween`; `between_sig`, `between_last`, `between_pk_bip16`. |
 | `ExecStepEndMinimal.lean` | `refines_step_end`. |
-| `ExecMidMinimal.lean` | The loop-state lemmas, `constScriptCode_loop`, `dispatchCover_legacy` (to `DispatchCoverMinimal`). |
+| `ExecMidMinimal.lean` | The loop-state lemmas, `dispatchCover_legacy` (to `DispatchCoverMinimal`). |
 | `ExecWitnessBetweenMinimal.lean`, `ExecWitnessCallMinimal.lean`, `ExecWitnessJoinMinimal.lean` | The witness transitions; `wpWitnessCall` under `PolicyOffMinimal`; `witness_join`. |
 | `ExecWitnessStepMinimal.lean`, `ExecWitnessMidMinimal.lean` | `refines_step_end_witness`; `dispatchCover_loop` (to `DispatchCoverMinimal`). |
 | `ExecLoopMinimal.lean`, `ExecWitnessLoopMinimal.lean` | `ownReady`; `refines_step_mid_any`, `refines_step_loop_any`, `wpExecuteLoop_any`, `wpExecute_any`. |
@@ -532,7 +532,7 @@ policy bit.
 | MINIMALDATA | `executeOpcode` (pushes), `MakeScriptNum(…, true, …)` (stack numbers, lock times, multisig counts, `OP_CHECKSIGADD`) | Accept-only, every spend: `Exec.Minimal.newEngine_execute_any`, `…_minimal_iff` | The converse needs a Lean model of the bit. |
 | CLEANSTACK | `CheckErrorCondition(true)`; `NewEngine` rejects it without P2SH and WITNESS | Accept-only, every spend: `Setup.wpNewEngine_policy` (`CleanStackRejects`), the `Exec.Minimal` loop states the verdict as the final check's decision for `cleanMode` of the mode (`checkErrorB_cleanMode`); free in `PolicyOffMinimal` | — |
 | SIGPUSHONLY | `NewEngine` (`ErrNotPushOnly` for a scriptSig that is not push-only) | Accept-only, every spend: `Setup.wpNewEngine_policy` (an error means the rule fails or `SigPushOnlyRejects`), `Exec.Minimal.newEngine_execute_any` (free in `PolicyOffMinimal`) | — (only `NewEngine` reads it). |
-| CONST_SCRIPTCODE | `executeOpcode` (`OP_CODESEPARATOR` outside segwit), `OP_CHECKSIG`/`OP_CHECKMULTISIG` (signature found in the script code; `OP_CHECKSIG` tests it before any other signature check, empty signatures included, since fork commit `9c971df`) | Assumed clear (`ExecCover`, and the `hcs` hypotheses of the `…_strict` step theorems) | An accept-only `executeOpcode` branch and the two handlers' extra error; the loop's policy field. |
+| CONST_SCRIPTCODE | `executeOpcode` (`OP_CODESEPARATOR` outside segwit), `OP_CHECKSIG`/`OP_CHECKMULTISIG` (signature found in the script code; `OP_CHECKSIG` tests it before any other signature check, empty signatures included, since fork commit `9c971df`) | Accept-only, every spend: `refines_executeOpcode_minimal` returns `ErrCodeSeparator` with the bit set (no `hcs` hypothesis in the `…_strict` step theorems), `wpOpcodeCheckSigLegacy` and `wpOpcodeCheckMultiSigLegacy_minimal` follow the removal test, and the legacy handlers compare with the rule through `Sig.checkSig_agrees_any` / `checkMultiSig_agrees_any` (`Sig/PolicyClear.lean`); free in `PolicyOffMinimal` | — |
 | DISCOURAGE_UPGRADABLE_NOPS | `OP_NOP1`, `OP_NOP4`…`OP_NOP10`; `OP_CHECKLOCKTIMEVERIFY`/`OP_CHECKSEQUENCEVERIFY` with their flags off | Accept-only, every spend: `refines_opcodeNop_strict`, the lock-time `…_strict` theorems with no cover, `HandlerTableMinimal.nop`; free in `PolicyOffMinimal` (`Exec.Minimal.newEngine_execute_any`) | — |
 | STRICTENC, LOW_S, WITNESS_PUBKEYTYPE | `checkHashTypeEncoding`, `checkSignatureEncoding`, `checkPubKeyEncoding` (`Sig/Encoding.lean` transcribes them) | Assumed clear (`PolicyOffMinimal`) | Accept-only versions of `checkSig_agrees` and the multisig model theorem, then the handler, table and loop. |
 | NULLFAIL | `OP_CHECKSIG(VERIFY)`, `OP_CHECKMULTISIG(VERIFY)` on a failed check with a non-empty signature | Assumed clear | As for STRICTENC: the two model theorems, accept-only. |
@@ -589,8 +589,8 @@ assumes clear, so no statement covers that word yet.
 | Status | Flags |
 | --- | --- |
 | Exact against `verifyScriptWith` | words with every policy bit clear (`newEngine_execute_any_with`) |
-| Accept-only (against `verifyScript`) | MINIMALDATA, SIGPUSHONLY, DISCOURAGE_UPGRADABLE_NOPS, CLEANSTACK, MINIMALIF, DISCOURAGE_UPGRADEABLE_WITNESS_PROGRAM, DISCOURAGE_UPGRADEABLE_TAPROOT_VERSION, DISCOURAGE_OP_SUCCESS |
-| Assumed clear (`PolicyOffMinimal`) | CONST_SCRIPTCODE, STRICTENC, LOW_S, NULLFAIL, WITNESS_PUBKEYTYPE, DISCOURAGE_UPGRADEABLE_PUBKEYTYPE |
+| Accept-only (against `verifyScript`) | MINIMALDATA, SIGPUSHONLY, DISCOURAGE_UPGRADABLE_NOPS, CLEANSTACK, MINIMALIF, DISCOURAGE_UPGRADEABLE_WITNESS_PROGRAM, DISCOURAGE_UPGRADEABLE_TAPROOT_VERSION, DISCOURAGE_OP_SUCCESS, CONST_SCRIPTCODE |
+| Assumed clear (`PolicyOffMinimal`) | STRICTENC, LOW_S, NULLFAIL, WITNESS_PUBKEYTYPE, DISCOURAGE_UPGRADEABLE_PUBKEYTYPE |
 
 Each remaining bit was checked against the fork's source to only add
 failures: every read of it returns a script error (or, for CLEANSTACK, a

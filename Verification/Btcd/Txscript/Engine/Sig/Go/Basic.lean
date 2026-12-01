@@ -25,6 +25,10 @@ import Txscript.Engine.Sig.Error
   `sliceLen_eq_iff`: a slice's length word is `n` exactly when its list has
   `n` items; `ofBitVec_eq_iff`: a Go byte read as a Lean byte.
 
+  The tactic `merge_two_goals` closes the second of two goals with the first
+  when their types agree, so that two branches of a handler proof that reach
+  the same program point share one proof.
+
   Checked claims:
   * `sliceLen_eq_iff`, `ofBitVec_eq_iff`.
   * `isScriptErrorValue_ne_nil`: a script `Error` value is not nil.
@@ -193,6 +197,21 @@ theorem ScriptErrRel.sigErrRel {α : Type} {r : Except SigError α} {err : GoInt
       | exact ⟨isScriptErrorValue_ne_nil h, fun _ => h⟩
 
 end
+
+open Lean Elab Tactic Meta in
+/-- `merge_two_goals`: close the second goal with the first when their types
+agree, so that two branches reaching the same program point share one proof. -/
+elab "merge_two_goals" : tactic => do
+  match ← getGoals with
+  | g1 :: g2 :: rest =>
+    let t1 ← g1.getType
+    g2.withContext do
+      let t2 ← g2.getType
+      unless ← isDefEq t1 t2 do
+        throwError m!"merge_two_goals: the goals differ:{indentExpr t1}\n----{indentExpr t2}"
+    g2.assign (mkMVar g1)
+    setGoals (g1 :: rest)
+  | _ => throwError "merge_two_goals: two goals expected"
 
 end Sig
 end TxscriptEngine

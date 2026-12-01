@@ -211,7 +211,7 @@ theorem refines_opcodeCheckSig_witnessV0
   have hagree := checkSig_agrees (SigOps.ofSpend sc annex leaf)
     ⟨F.mode.flags, F.mode.dstackMinimal, false, true, false,
       toU8 (S.view F.extra).scriptBytes⟩
-    ctx s false hcov.policy.toMinimal Hrel.flags
+    ctx s false hcov.policy.toSigPolicyOff Hrel.flags
     (by rw [Hrel.sigVersion, sigVersion_witnessV0 hcov.taproot hcov.program hcov.version
           hcov.scriptIdxWitness]
         exact ⟨rfl, rfl, rfl⟩)
@@ -324,7 +324,7 @@ theorem refines_opcodeCheckSigVerify_witnessV0
   have hagree := checkSig_agrees (SigOps.ofSpend sc annex leaf)
     ⟨F.mode.flags, F.mode.dstackMinimal, false, true, false,
       toU8 (S.view F.extra).scriptBytes⟩
-    ctx s true hcov.policy.toMinimal Hrel.flags
+    ctx s true hcov.policy.toSigPolicyOff Hrel.flags
     (by rw [Hrel.sigVersion, sigVersion_witnessV0 hcov.taproot hcov.program hcov.version
           hcov.scriptIdxWitness]
         exact ⟨rfl, rfl, rfl⟩)

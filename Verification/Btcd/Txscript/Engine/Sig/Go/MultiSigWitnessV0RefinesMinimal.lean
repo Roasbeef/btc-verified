@@ -1,3 +1,4 @@
+import Txscript.Engine.Sig.PolicyClear
 import Txscript.Engine.Sig.Go.MultiSigWitnessV0Refines
 import Txscript.Engine.Sig.Go.MultiSigWitnessV0Minimal
 import Txscript.Engine.Sig.Go.WitnessV0SigCoverMinimal
@@ -172,8 +173,8 @@ theorem refines_opcodeCheckMultiSig_witnessV0_minimal
     isplitr
     · ipureintro; exact Hlcsv
     · ipureintro; exact Hrel
-  have hagree := checkMultiSig_agrees_minimal (SigOps.ofSpend sc annex leaf)
-    (witnessV0Env F.mode (S.view F.extra)) ctx s false hcov.policy Hrel.flags hmode
+  have hagree := checkMultiSig_agrees_any (SigOps.ofSpend sc annex leaf)
+    (witnessV0Env F.mode (S.view F.extra)) ctx s false Hrel.flags hmode
     hcov.script (by rw [Hrel.sigVersion]; exact hsl)
   simp only [Bool.false_eq_true, ↓reduceIte] at hagree
   iapply HΦ
@@ -295,8 +296,8 @@ theorem refines_opcodeCheckMultiSigVerify_witnessV0_minimal
     isplitr
     · ipureintro; exact Hlcsv
     · ipureintro; exact Hrel
-  have hagree := checkMultiSig_agrees_minimal (SigOps.ofSpend sc annex leaf)
-    (witnessV0Env F.mode (S.view F.extra)) ctx s true hcov.policy Hrel.flags hmode
+  have hagree := checkMultiSig_agrees_any (SigOps.ofSpend sc annex leaf)
+    (witnessV0Env F.mode (S.view F.extra)) ctx s true Hrel.flags hmode
     hcov.script (by rw [Hrel.sigVersion]; exact hsl)
   simp only [↓reduceIte, checkMultiSigVerify, bind, Except.bind] at hagree
   unfold MultiSigPost

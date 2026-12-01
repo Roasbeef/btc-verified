@@ -39,7 +39,6 @@ run_cmd do
       ``Perennial.TxscriptEngine.Exec.Minimal.refines_step_end,
       ``Perennial.TxscriptEngine.Exec.Minimal.StageRel.retok,
       ``Perennial.TxscriptEngine.Exec.Minimal.scriptIdx_nonneg,
-      ``Perennial.TxscriptEngine.Exec.Minimal.constScriptCode_loop,
       ``Perennial.TxscriptEngine.Exec.Minimal.pos_next_loop,
       ``Perennial.TxscriptEngine.Exec.Minimal.posSmall_loop,
       ``Perennial.TxscriptEngine.Exec.Minimal.loopFacts_step,

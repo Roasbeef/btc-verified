@@ -1,3 +1,4 @@
+import Txscript.Engine.Sig.PolicyClear
 import Txscript.Engine.Sig.Go.CheckSigAddTapscriptMinimal
 import Txscript.Engine.Sig.Go.CheckSigAddCoverMinimal
 import Txscript.Engine.Sig.Go.SigHandlerMinimal
@@ -172,9 +173,9 @@ theorem refines_opcodeCheckSigAdd_minimal
     unfold ownEngine
     iframe
     ipureintro; exact Hrel
-  have hagree := checkSigAdd_agrees_minimal (SigOps.ofSpend sc annex leaf)
+  have hagree := checkSigAdd_agrees_any (SigOps.ofSpend sc annex leaf)
     ⟨F.mode.flags, F.mode.dstackMinimal, false, false, true, toU8 (S.view F.extra).scriptBytes⟩
-    ctx s hcov.policy
+    ctx s
     (by rw [Hrel.sigVersion, sigVersion_tapscript hcov.taproot]; exact ⟨rfl, rfl, rfl⟩)
     (by rw [Hrel.sigVersion]; exact hsl)
   iapply HΦ

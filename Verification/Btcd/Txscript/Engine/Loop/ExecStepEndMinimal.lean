@@ -87,7 +87,6 @@ theorem refines_step_end (le16 : LittleEndianUint16Spec (GF := GF))
     (hnext : F.tok.next.1 = true)
     (D : DispatchRefinesStrict (tokenizerRep GF) (extrasRep GF sc) pre
       (Setup.lastByteOf F.tok.next.2))
-    (hcs : hasFlagBit F.mode.flags flagConstScriptCode = false)
     (hpre : ∀ s1, countOpcode ctx (UInt8.ofBitVec (Setup.lastByteOf F.tok.next.2)) s = .ok s1 →
       pre { F with tok := F.tok.next.2 } ctx s1 F.tok.next.2.lastData)
     (hdone : (F.tok.next.2.failed ||
@@ -155,7 +154,7 @@ theorem refines_step_end (le16 : LittleEndianUint16Spec (GF := GF))
     ⟨hpos, hinv.small, lt_of_le_of_lt (offset_next_le F.tok hnext) hscript, hposSmall,
       hinv.opCount_lt, countedNoData_next F.tok hnext⟩
   wp_apply (refines_executeOpcode_minimal _ D vm opp dsl { F with tok := F.tok.next.2 } ctx s
-      name _ hcs hep hpre) $$ [Heng]
+      name _ hep hpre) $$ [Heng]
     as %err Hpost
   · isplitl [Heng]
     · iexact Heng

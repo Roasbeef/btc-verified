@@ -283,7 +283,7 @@ theorem refines_opcodeCheckSig_legacy
   ispecialize Hx $$ Hscr
   have hagree := checkSig_agrees (SigOps.ofSpend sc annex leaf)
     ⟨F.mode.flags, F.mode.dstackMinimal, true, false, false, toU8 (S.view F.extra).scriptBytes⟩
-    ctx s false hcov.policy.toMinimal Hrel.flags
+    ctx s false hcov.policy.toSigPolicyOff Hrel.flags
     (by rw [Hrel.sigVersion, sigVersion_legacy hcov.taproot hcov.noWitness]
         exact ⟨rfl, rfl, rfl⟩)
     hcov.script (by rw [Hrel.sigVersion]; exact hsl)
@@ -385,7 +385,7 @@ theorem refines_opcodeCheckSigVerify_legacy
   ispecialize Hx $$ Hscr
   have hagree := checkSig_agrees (SigOps.ofSpend sc annex leaf)
     ⟨F.mode.flags, F.mode.dstackMinimal, true, false, false, toU8 (S.view F.extra).scriptBytes⟩
-    ctx s true hcov.policy.toMinimal Hrel.flags
+    ctx s true hcov.policy.toSigPolicyOff Hrel.flags
     (by rw [Hrel.sigVersion, sigVersion_legacy hcov.taproot hcov.noWitness]
         exact ⟨rfl, rfl, rfl⟩)
     hcov.script (by rw [Hrel.sigVersion]; exact hsl)

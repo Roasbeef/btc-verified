@@ -13,6 +13,12 @@ import Txscript.Engine.Sig.EncodingMinimal
   is its statement with that hypothesis, by the same proof with the
   `…_of_policyOffMinimal` encoding lemmas (`EncodingMinimal.lean`).
 
+  CONST_SCRIPTCODE is free: the signature-removal loop carries, besides the
+  script code removed so far, that the model's `removeSignatures` over all
+  signatures equals its run over the signatures not yet removed from that
+  code. With the bit set and a signature found, the loop returns
+  `ErrNonConstScriptCode` and the model fails at the same signature.
+
   Snapshot bodies unfolded: those of `MultiSigLegacy.lean`.
 
   Checked claims:
@@ -542,11 +548,15 @@ theorem wpOpcodeCheckMultiSigLegacy_minimal
   rw [show decide (m.witnessProgram ≠ slice.nil ∧ m.witnessVersion = W64 0) = false by
     simp [hprog]]
   wp_auto
-  -- The removal loop over the signatures.
-  have hconst : SigEnv.hasFlag (legacyEnv m v) flagConstScriptCode = false :=
-    hpol _ (by decide)
-  simp only [legacyEnv] at hconst
-  simp only [removeSignatures_eq_foldl hconst] at hR
+  -- The removal loop over the signatures: with CONST_SCRIPTCODE set, a
+  -- signature found in the script code fails.
+  have hsubEq : SigEnv.subScript (legacyEnv m v)
+      ⟨rest, alt, conds, opc + k.toNat, opos, csep, wt⟩ =
+      toU8 (v.scriptBytes.drop (sint.Z lcs).toNat) := by
+    simp only [SigEnv.subScript, legacyEnv, TxscriptCrypto.toU8, List.map_drop]
+    congr 1; rw [hlcs]; simp [SigEnv.lastCodeSep]
+  simp only [legacyEnv] at hsubEq
+  rw [hsubEq] at hR
   ihave ⟨%Hssl, Hss⟩ := ownSlice_len_keep ssl _ ptrs $$ Hss
   ihave ⟨%Hil, Hinfos⟩ := ownInfos_length ptrs _ $$ Hinfos
   simp only [List.length_map, List.length_take, hml, min_eq_left] at Hil
@@ -558,13 +568,22 @@ theorem wpOpcodeCheckMultiSigLegacy_minimal
           (_root_.BtcLean.Script.pushEncoding sig))
         (toU8 (v.scriptBytes.drop (sint.Z lcs).toNat))) ∗
       "sigInfo" ∷ sigInfo_ptr ↦ q ∗
-      "%Hj" ∷ ⌜sint.Z iw = j ∧ j ≤ ms.toNat⌝) $$ [i script sigInfo]
+      "%Hj" ∷ ⌜sint.Z iw = j ∧ j ≤ ms.toNat⌝ ∗
+      "%Hrm" ∷ ⌜removeSignatures (⟨m.flags, m.dstackMinimal, true, false, false, toU8 v.scriptBytes⟩ : SigEnv) (toU8 (v.scriptBytes.drop (sint.Z lcs).toNat))
+        (tail2.take ms.toNat) = removeSignatures (⟨m.flags, m.dstackMinimal, true, false, false, toU8 v.scriptBytes⟩ : SigEnv)
+        (((tail2.take ms.toNat).take j).foldl
+          (fun code sig => _root_.BtcLean.Script.findAndDelete code
+            (_root_.BtcLean.Script.pushEncoding sig))
+          (toU8 (v.scriptBytes.drop (sint.Z lcs).toNat))) ((tail2.take ms.toNat).drop j)⌝)
+    $$ [i script sigInfo]
   · iexists W64 0, 0, sub, _
-    simp only [List.take_zero, List.foldl_nil, TxscriptCrypto.ofU8_toU8]
+    simp only [List.take_zero, List.foldl_nil, TxscriptCrypto.ofU8_toU8, List.drop_zero]
     iframe
     isplitr
     · iexact Hsub
+    isplitr
     · ipureintro; omega
+    · ipureintro; first | rfl | trivial
   wp_for IH
   wp_if_destruct
   · have hjm : j < ms.toNat := by rw [Hj.1, hsl] at Hif; omega
@@ -590,36 +609,63 @@ theorem wpOpcodeCheckMultiSigLegacy_minimal
     on_goal 1 => (isplitr; iexact Hcur; iexact Hsig)
     simp only [txscript.v2.ScriptVerifyConstScriptCode]
     wp_apply wpHasFlag vm m.flags (W32 1048576) $$ [$Hf] as Hf
-    rw [show hasFlagBit m.flags (W32 1048576) = false from hconst]
-    wp_auto
-    wp_for_post
-    iframe
-    ispecialize Hclose $$ %(ParsedSigInfo.fresh sg) [Hpt]
-    · iexists isl; simp only [ParsedSigInfo.fresh]; iframe; iexact Hsig
-    rw [list_set_of_getElem? hinfo]
-    iframe
-    have htake : (tail2.take ms.toNat).take (j + 1) = (tail2.take ms.toNat).take j ++ [sg] := by
-      rw [List.take_add_one, hsg]; rfl
-    iexists iw + W64 1, j + 1, r
-    rw [htake, List.foldl_append]
-    simp only [List.foldl_cons, List.foldl_nil, TxscriptCrypto.toU8_ofU8] at Hr ⊢
-    iframe
-    isplitr
-    · iexact Hr
-    · ipureintro
-      have : sint.Z (iw + W64 1) = sint.Z iw + 1 := sint_succ iw ⟨by omega, by omega⟩
-      omega
+    have hdrop : (tail2.take ms.toNat).drop j = sg :: (tail2.take ms.toNat).drop (j + 1) := by
+      rw [List.drop_eq_getElem_cons (by simp; omega)]
+      congr 1
+      simpa using (List.getElem?_eq_some_iff.mp hsg).2
+    rw [hdrop] at Hrm
+    simp only [TxscriptCrypto.toU8_ofU8] at Hmt
+    simp only [removeSignatures] at Hrm
+    have hcF : SigEnv.hasFlag
+        (⟨m.flags, m.dstackMinimal, true, false, false, toU8 v.scriptBytes⟩ : SigEnv)
+        flagConstScriptCode = hasFlagBit m.flags (W32 1048576) := rfl
+    rw [hcF, ← Hmt] at Hrm
+    cases hcb : hasFlagBit m.flags (W32 1048576) <;> cases mt
+    on_goal 4 => (
+      -- The signature is found in the script code: `ErrNonConstScriptCode`.
+      simp only [hcb, Bool.and_self, ↓reduceIte] at Hrm
+      rw [Hrm] at hR
+      wp_auto
+      simp only [txscript.v2.ErrNonConstScriptCode]
+      wp_apply wpScriptError
+      wp_for_post
+      iapply HΦ
+      ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
+      iframe
+      iapply (multiSigPost_error _ (nops + W64 k) ⟨_, hR.symm⟩ (scriptErrorValue_ne_nil _ _)
+        (by rw [hops]; omega))
+      iframe)
+    all_goals simp only [hcb, Bool.and_false, Bool.false_and, Bool.false_eq_true, ↓reduceIte] at Hrm
+    all_goals wp_auto
+    all_goals wp_for_post
+    all_goals iframe
+    all_goals (
+      ispecialize Hclose $$ %(ParsedSigInfo.fresh sg) [Hpt]
+      · iexists isl; simp only [ParsedSigInfo.fresh]; iframe; iexact Hsig
+      rw [list_set_of_getElem? hinfo]
+      iframe
+      have htake : (tail2.take ms.toNat).take (j + 1) = (tail2.take ms.toNat).take j ++ [sg] := by
+        rw [List.take_add_one, hsg]; rfl
+      iexists iw + W64 1, j + 1, r
+      rw [htake, List.foldl_append]
+      simp only [List.foldl_cons, List.foldl_nil, TxscriptCrypto.toU8_ofU8] at Hr ⊢
+      iframe
+      isplitr
+      · iexact Hr
+      isplitr
+      · ipureintro
+        have : sint.Z (iw + W64 1) = sint.Z iw + 1 := sint_succ iw ⟨by omega, by omega⟩
+        omega
+      · ipureintro
+        rw [Hrm]
+        simp only [Sig.removeSignature])
   -- The removal loop ends after every signature.
   have hjm : j = ms.toNat := by rw [Hj.1, hsl] at Hif; omega
   subst hjm
   rw [List.take_take, min_self]
-  have hsubEq : SigEnv.subScript (legacyEnv m v)
-      ⟨rest, alt, conds, opc + k.toNat, opos, csep, wt⟩ =
-      toU8 (v.scriptBytes.drop (sint.Z lcs).toNat) := by
-    simp only [SigEnv.subScript, legacyEnv, TxscriptCrypto.toU8, List.map_drop]
-    congr 1; rw [hlcs]; simp [SigEnv.lastCodeSep]
-  simp only [legacyEnv] at hsubEq
-  rw [hsubEq] at hR
+  rw [List.take_take, min_self, List.drop_eq_nil_of_le (List.length_take_le _ _)] at Hrm
+  rw [Hrm] at hR
+  simp only [removeSignatures] at hR
   set code := (tail2.take ms.toNat).foldl
     (fun code sig => _root_.BtcLean.Script.findAndDelete code
       (_root_.BtcLean.Script.pushEncoding sig))

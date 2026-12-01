@@ -21,7 +21,10 @@ run_cmd do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
   for name in [``Perennial.TxscriptEngine.PolicyOff.toMinimal,
       ``Perennial.TxscriptEngine.PolicyOffMinimal.toPolicyOff,
-      ``Perennial.TxscriptEngine.PolicyOffMinimal.constScriptCode,
+      ``Perennial.TxscriptEngine.PolicyOff.toSigPolicyOff,
+      ``Perennial.TxscriptEngine.sigPolicyOff_sigClear,
+      ``Perennial.TxscriptEngine.hasFlagBit_sigClear,
+      ``Perennial.TxscriptEngine.flagsOf_sigClear,
       ``Perennial.TxscriptEngine.refines_opcodeNop_strict,
       ``Perennial.TxscriptEngine.IfModeAgrees.weak,
       ``Perennial.TxscriptEngine.refines_opcodeIf_strict,

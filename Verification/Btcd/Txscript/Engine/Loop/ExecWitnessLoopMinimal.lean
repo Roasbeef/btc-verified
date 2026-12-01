@@ -139,7 +139,7 @@ theorem refines_step_mid_any (le16 : LittleEndianUint16Spec (GF := GF))
     ipureintro; exact Hrel
   have hscript : ctx.script = toU8 F.tok.script := Hrel.script
   iapply (refines_step_concrete_strict le16 le32 P.sc vm F ctx s hnext hf.short
-      (refines_dispatchOpcode_tableMinimal T M _) (constScriptCode_loop hf) hf.inv
+      (refines_dispatchOpcode_tableMinimal T M _) hf.inv
       (pos_next_loop hf hnext)
       (posSmall_loop hf hnext)
       (fun s1 hc => dispatchCover_loop P P.sc rfl hk.index hk.v0 F ctx s stage BL stInit wInit
@@ -219,7 +219,7 @@ theorem refines_step_loop_any (le16 : LittleEndianUint16Spec (GF := GF))
     iexact HΦ
   · by_cases hnw : P.wp = none
     · iapply (refines_step_end le16 le32 hgs P P.sc hnw vm tbl F ctx s stage BL stInit wInit hf
-        hnext (refines_dispatchOpcode_tableMinimal T M _) (constScriptCode_loop hf)
+        hnext (refines_dispatchOpcode_tableMinimal T M _)
         (fun s1 hc => dispatchCover_legacy P P.sc F ctx s stage BL stInit wInit hf hnw Hrel
           hnext (scriptIdx_nonneg hf) s1 hc) hd) $$ [$He $Hres]
       iexact HΦ
@@ -236,7 +236,7 @@ theorem refines_step_loop_any (le16 : LittleEndianUint16Spec (GF := GF))
         simpa [TxscriptCrypto.ofU8] using h32
       iapply (refines_step_end_witness le16 le32 hgs C K Tv SD TSD W P P.sc hw rfl hf.rel.policy
         hk.size hk.index vm tbl stagL stagB F ctx s stage BL stInit wInit hf hkey
-        hf.rel.widx hnext (refines_dispatchOpcode_tableMinimal T M _) (constScriptCode_loop hf)
+        hf.rel.widx hnext (refines_dispatchOpcode_tableMinimal T M _)
         (fun s1 hc => dispatchCover_loop P P.sc rfl hk.index hk.v0 F ctx s stage BL stInit wInit
           hf Hrel hnext (scriptIdx_nonneg hf) s1 hc) hd) $$ [$He $Hres]
       · iexact Hglob

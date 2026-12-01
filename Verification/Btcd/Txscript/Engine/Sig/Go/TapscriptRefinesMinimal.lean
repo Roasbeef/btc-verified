@@ -1,3 +1,4 @@
+import Txscript.Engine.Sig.PolicyClear
 import Txscript.Engine.Sig.Go.TapscriptRefines
 import Txscript.Engine.Sig.Go.TapscriptAny
 import Txscript.Engine.Sig.Go.SigHandlerMinimal
@@ -188,9 +189,9 @@ theorem refines_opcodeCheckSig_tapscript_minimal
     unfold ownEngine
     iframe
     ipureintro; exact Hrel
-  have hagree := checkSig_agrees (SigOps.ofSpend sc annex leaf)
+  have hagree := checkSig_agrees_any (SigOps.ofSpend sc annex leaf)
     ⟨F.mode.flags, F.mode.dstackMinimal, false, false, true, toU8 (S.view F.extra).scriptBytes⟩
-    ctx s false hcov.policy Hrel.flags
+    ctx s false Hrel.flags
     (by rw [Hrel.sigVersion, sigVersion_tapscript hcov.taproot]; exact ⟨rfl, rfl, rfl⟩)
     hcov.script (by rw [Hrel.sigVersion]; exact hsl)
   simp only [Bool.false_eq_true, ↓reduceIte] at hagree
@@ -202,13 +203,7 @@ theorem refines_opcodeCheckSig_tapscript_minimal
     s = res
   intro hagree
   rcases res with e | s'
-  · obtain ⟨e', he'⟩ : ∃ e', _root_.BtcLean.Script.Interpreter.checkSig ctx false s =
-        .error e' := by
-      revert hagree
-      cases _root_.BtcLean.Script.Interpreter.checkSig ctx false s with
-      | error e' => intro _; exact ⟨e', rfl⟩
-      | ok a => intro h; exact h.elim
-    rw [he', handlerPostStrict_error]
+  · iapply handlerPostStrict_of_error
     dsimp only
     icases Hpost with ⟨%Hne, %st, %w, Hd, Hb⟩
     isplitr
@@ -321,9 +316,9 @@ theorem refines_opcodeCheckSigVerify_tapscript_minimal
     unfold ownEngine
     iframe
     ipureintro; exact Hrel
-  have hagree := checkSig_agrees (SigOps.ofSpend sc annex leaf)
+  have hagree := checkSig_agrees_any (SigOps.ofSpend sc annex leaf)
     ⟨F.mode.flags, F.mode.dstackMinimal, false, false, true, toU8 (S.view F.extra).scriptBytes⟩
-    ctx s true hcov.policy Hrel.flags
+    ctx s true Hrel.flags
     (by rw [Hrel.sigVersion, sigVersion_tapscript hcov.taproot]; exact ⟨rfl, rfl, rfl⟩)
     hcov.script (by rw [Hrel.sigVersion]; exact hsl)
   simp only [↓reduceIte, checkSigVerify, bind, Except.bind] at hagree
@@ -336,19 +331,13 @@ theorem refines_opcodeCheckSigVerify_tapscript_minimal
   ihave Hcs := ownCodeSep_tap_close vm F.mode s.codeSeparator hcov.taproot $$ [$Hlcs $Htcs]
   rcases res with e | s'
   · -- `OP_CHECKSIG` fails: so does the rule.
-    obtain ⟨e', he'⟩ : ∃ e', _root_.BtcLean.Script.Interpreter.checkSig ctx true s =
-        .error e' := by
-      revert hagree
-      cases _root_.BtcLean.Script.Interpreter.checkSig ctx true s with
-      | error e' => intro _; exact ⟨e', rfl⟩
-      | ok a => intro h; exact h.elim
     dsimp only
     icases Hpost with ⟨%Hne, %st, %w, Hd, Hb⟩
     cases err
     all_goals first | exact absurd rfl Hne | skip
     wp_auto
     iapply HΦ
-    rw [he', handlerPostStrict_error]
+    iapply handlerPostStrict_of_error
     isplitr
     · ipureintro; exact Hne
     iexists { s with stack := st, validationWeight := w }
@@ -378,13 +367,7 @@ theorem refines_opcodeCheckSigVerify_tapscript_minimal
     obtain ⟨-, ha, hc, ho, hp, hcs', -⟩ := hfr1
     subst ha hc ho hp hcs'
     rcases st' with _ | ⟨x, rest⟩
-    · obtain ⟨e', he'⟩ : ∃ e', _root_.BtcLean.Script.Interpreter.checkSig ctx true s =
-          .error e' := by
-        revert hagree
-        cases _root_.BtcLean.Script.Interpreter.checkSig ctx true s with
-        | error e' => intro _; exact ⟨e', rfl⟩
-        | ok a => intro h; exact h.elim
-      rw [he', handlerPostStrict_error]
+    · iapply handlerPostStrict_of_error
       simp only [List.map_nil]
       icases Hpost2 with ⟨%Hne, Hd⟩
       isplitr
@@ -401,15 +384,7 @@ theorem refines_opcodeCheckSigVerify_tapscript_minimal
       cases hb : _root_.BtcLean.Script.castToBool x
       · simp only [Bool.false_eq_true, ↓reduceIte]
         icases Herr2 with %Hne
-        obtain ⟨e', he'⟩ : ∃ e', _root_.BtcLean.Script.Interpreter.checkSig ctx true s =
-            .error e' := by
-          revert hagree
-          simp only [abstractVerify, popBool, popByteArray, bind, Except.bind, hb, Bool.not_false,
-            ↓reduceIte]
-          cases _root_.BtcLean.Script.Interpreter.checkSig ctx true s with
-          | error e' => intro _; exact ⟨e', rfl⟩
-          | ok a => intro h; exact h.elim
-        rw [he', handlerPostStrict_error]
+        iapply handlerPostStrict_of_error
         isplitr
         · ipureintro; exact Hne
         iexists { s with stack := rest, validationWeight := w' }

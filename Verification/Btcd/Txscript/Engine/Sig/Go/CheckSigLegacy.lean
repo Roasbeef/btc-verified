@@ -15,10 +15,13 @@ import Txscript.Engine.Loop.CodeReach
   ECDSA fields are the Lean functions the Go calls compute (the contracts'
   parses, `Ecdsa.verifyEncoded false`, the legacy sighash of the represented
   transaction at the engine's input index); `env` is read from the mode fields
-  and the running script. The cover is `PolicyOffMinimal` of the flag word.
+  and the running script. The cover is `PolicyOffMinimal` of the flag word,
+  which leaves CONST_SCRIPTCODE free: with the bit set the handler removes the
+  signature from `vm.subScript()` (`removeSignature`, `SigDeps`) and returns
+  `ErrNonConstScriptCode` on a match, as the model does.
 
   The proof follows the Go (fork commit `9c971df`): two `PopByteArray`, the
-  CONST_SCRIPTCODE test (policy bit, clear), the empty-signature branch
+  CONST_SCRIPTCODE test (policy bit, either value), the empty-signature branch
   (`checkPubKeyEncoding`, `PushBool(false)`), `newBaseSigVerifier` with its
   `errors.As` split (a parse failure leaves the verdict false), `Verify`, and
   the NULLFAIL test (policy bit, clear).
@@ -33,6 +36,7 @@ import Txscript.Engine.Loop.CodeReach
 
   Checked claims:
   * `removalFits_of_tokenize`.
+  * `ownSigView_scripts`: the signature view holds the running scripts.
   * `wpOpcodeCheckSigLegacy`.
 -/
 
@@ -130,6 +134,19 @@ theorem ownMode_sigFields (vm : Loc) (m : EngineMode) :
   iintro Hf Hwp Hwv Htap Hsi
   iframe
   iexact Hwpb
+
+/-- The signature view holds the running scripts read-only, the running
+script at the engine's script index. -/
+theorem ownSigView_scripts (vm : Loc) (m : EngineMode) (v : SigView) :
+    ownSigView (GF := GF) vm m v ⊢ v.scripts ↦*□ v.scriptList ∗ v.script ↦*□ v.scriptBytes ∗
+      ⌜v.scriptList[(sint.Z m.scriptIdx).toNat]? = some v.script⌝ := by
+  unfold ownSigView
+  iintro ⟨-, -, -, -, -, #Hl, #Hs, %Hg, -⟩
+  isplitr
+  · iexact Hl
+  isplitr
+  · iexact Hs
+  · ipureintro; exact Hg
 
 omit [GooseSemantics] [GooseInterp] [GoGlobalContext] [go.Semantics] in
 /-- Under `PolicyOffMinimal`, `parseBaseSigAndPubkey` on a non-empty signature fails
@@ -237,20 +254,75 @@ theorem wpOpcodeCheckSigLegacy
   icases Hpost with ⟨%Herr, #Hsig, Hd⟩
   subst Herr
   wp_auto
-  -- CONST_SCRIPTCODE, read with no witness program: the bit is clear.
+  -- CONST_SCRIPTCODE, read with no witness program: with the bit set, the
+  -- signature is removed from the script code and a match fails.
   rw [show decide (m.witnessProgram = slice.nil) = true by simp [hprog]]
   wp_auto
   simp only [txscript.v2.ScriptVerifyConstScriptCode]
   wp_apply wpHasFlag vm m.flags (W32 1048576) $$ [$Hf] as Hf
-  rw [show hasFlagBit m.flags (W32 1048576) = false from hpol _ (by decide)]
-  wp_auto
+  have hsubE : env.subScript ⟨rest, alt, conds, opc, opos, csep, wt⟩ =
+      toU8 (v.scriptBytes.drop (sint.Z lcs).toNat) := by
+    simp only [SigEnv.subScript, henv, TxscriptCrypto.toU8, List.map_drop]
+    congr 1; rw [hlcs]; simp [SigEnv.lastCodeSep]
+  have hcF : env.hasFlag flagConstScriptCode = hasFlagBit m.flags (W32 1048576) := rfl
+  cases hcb : hasFlagBit m.flags (W32 1048576)
+  on_goal 2 => (
+    wp_auto
+    have hsgl : (ofU8 sig).length + 5 < 2 ^ 63 := by
+      rcases sig with _ | ⟨b, t⟩
+      · simp [TxscriptCrypto.ofU8]
+      · have := (hrm pk (b :: t) rest rfl (by simp)).1
+        simpa [TxscriptCrypto.ofU8] using this
+    ihave ⟨#HsL2, #Hsc2, %Hget2⟩ := ownSigView_scripts vm m v $$ Hview
+    have hlcs' : 0 ≤ sint.Z lcs ∧ sint.Z lcs ≤ (v.scriptBytes.length : Int) := by omega
+    wp_apply wpSubScript vm v.scripts v.scriptList m.scriptIdx v.script v.scriptBytes lcs hsi
+      Hget2 hlcs' $$ [Hscripts Hsi Hlcs] as %sub ⟨#Hsub, Hscripts, Hsi, Hlcs⟩
+    on_goal 1 => (iframe; isplitr; iexact HsL2; iexact Hsc2)
+    wp_apply D.removeSignature sub so2 _ (ofU8 sig) hsgl $$ [] as %r %mt ⟨-, %Hmt⟩
+    on_goal 1 => (isplitr; iexact Hsub; iexact Hsig)
+    rw [TxscriptCrypto.toU8_ofU8, ← hsubE] at Hmt
+    cases mt
+    on_goal 2 => (
+      -- The signature is found in the script code: `ErrNonConstScriptCode`.
+      wp_auto
+      wp_apply wpScriptError
+      iapply HΦ
+      ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
+      iframe
+      have hc : (env.witnessProgramNil && env.hasFlag flagConstScriptCode &&
+          (removeSignature (env.subScript ⟨rest, alt, conds, opc, opos, csep, wt⟩) sig).2) =
+          true := by
+        rw [eP, hcF, hcb, ← Hmt]; rfl
+      simp only [popByteArray, bind, Except.bind, hc, ↓reduceIte, ModelPost]
+      isplitr
+      · ipureintro; exact scriptErrorValue_ne_nil _ _
+      · iexists _; iexact Hd)
+    wp_auto
+    have hnc : (env.witnessProgramNil && env.hasFlag flagConstScriptCode &&
+        (removeSignature (env.subScript ⟨rest, alt, conds, opc, opos, csep, wt⟩) sig).2) =
+        false := by
+      rw [← Hmt]; simp
+    iclear Hsub HsL2 Hsc2
+    irevert Hlcs; irevert Hsi; irevert Hscripts
+    revert hnc
+    clear Hmt hcb hlcs' Hget2 hsgl)
+  on_goal 1 => (
+    wp_auto
+    have hnc : (env.witnessProgramNil && env.hasFlag flagConstScriptCode &&
+        (removeSignature (env.subScript ⟨rest, alt, conds, opc, opos, csep, wt⟩) sig).2) =
+        false := by
+      rw [hcF, hcb]; simp
+    irevert Hlcs; irevert Hsi; irevert Hscripts
+    revert hnc
+    clear hcb)
+  merge_two_goals
+  intro hnc
+  iintro Hscripts Hsi Hlcs
   rw [htap]
   ihave %HlenSig := ownSlice_len $$ Hsig
   have env_v0 : decide (m.witnessProgram ≠ slice.nil ∧ m.witnessVersion = W64 0) = false := by
     simp [hprog]
-  have hcE : env.hasFlag flagConstScriptCode = false := hpol _ (by decide)
-  simp only [popByteArray, bind, Except.bind, hcE, eP, Bool.and_false, Bool.false_and,
-    Bool.false_eq_true, ↓reduceIte]
+  simp only [popByteArray, bind, Except.bind, hnc, Bool.false_eq_true, ↓reduceIte]
   rcases sig with _ | ⟨b0, sigt⟩
   · -- An empty signature: the key's encoding check, then `false`.
     have hz : sint.Z so2.len < sint.Z (W64 1) := by

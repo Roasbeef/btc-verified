@@ -3,7 +3,7 @@ import Txscript.Engine.Loop.RefinesMinimal
 import Txscript.Engine.Loop.PushCheckMinimal
 
 /-!
-  # `executeOpcode` with MINIMALDATA free
+  # `executeOpcode` with MINIMALDATA and CONST_SCRIPTCODE free
 
   `refines_executeOpcode` (`Execute.lean`) assumes `ExecCover`: MINIMALDATA
   and CONST_SCRIPTCODE off. Under MINIMALDATA, btcd's `executeOpcode` checks
@@ -13,8 +13,8 @@ import Txscript.Engine.Loop.PushCheckMinimal
   it returns nil exactly when Core's minimal-push test `minimalPush` holds.
   The rule models MINIMALDATA as off and has no such check, so the
   statement with the flag free is accept-only (`HandlerPostStrict`,
-  `HandlerMinimal.lean`): `refines_executeOpcode_minimal` assumes only
-  CONST_SCRIPTCODE off, takes an accept-only dispatch refinement
+  `HandlerMinimal.lean`): `refines_executeOpcode_minimal` takes an
+  accept-only dispatch refinement
   (`DispatchRefinesStrict`, `RefinesMinimal.lean`; an exact one gives it by
   `DispatchRefines.strict`), and concludes that `executeOpcode` returns nil
   only with the rule's `dispatch` result and an error whenever the rule's
@@ -24,6 +24,12 @@ import Txscript.Engine.Loop.PushCheckMinimal
   flag read from the engine; where the flag is set the branch test, the push
   range test and the push check run before the dispatch, and a failing check
   closes the branch with its non-nil error.
+
+  CONST_SCRIPTCODE is free as well: with the bit set, `executeOpcode`
+  returns `ErrCodeSeparator` for an `OP_CODESEPARATOR` with no taproot
+  context and no witness program, executed or not, before the branch test.
+  That is a non-nil error, which the accept-only post allows whatever the
+  rule's verdict; with the bit clear the proof is the previous one.
 
   Snapshot bodies unfolded: those of `Execute.lean`, and
   `checkMinimalDataPush` through `wpCheckMinimalDataPush`.
@@ -96,8 +102,8 @@ theorem ownStack_minimal_field (sp : Loc) (m : Bool) (items : List (List w8)) :
 set_option maxHeartbeats 1600000 in
 -- Each of the three dispatch paths runs the push check in its own branches.
 /-- **`executeOpcode`, MINIMALDATA free.** Given that `dispatchOpcode` is
-accept-only at the byte `v` under `pre`, with CONST_SCRIPTCODE off, `ExecPre`,
-and `pre` of the state after counting: `vm.executeOpcode(op, data)` on an
+accept-only at the byte `v` under `pre`, `ExecPre`, and `pre` of the state
+after counting, for any flag word: `vm.executeOpcode(op, data)` on an
 engine representing `(ctx, s)` returns nil only when the Lean `dispatch` of
 the token `(v, data)` succeeds, the engine then representing the new state,
 and returns a non-nil error whenever the Lean `dispatch` fails. The data
@@ -107,7 +113,7 @@ theorem refines_executeOpcode_minimal
     {pre : StepPre I X} (v : w8) (D : DispatchRefinesStrict I X pre v)
     (vm opp : Loc) (dataSl : GoSlice) (F : EngineFrame I.State X.State) (ctx : Context)
     (s : ExecState) (name : GoString) (data : List w8)
-    (hcs : hasFlagBit F.mode.flags flagConstScriptCode = false) (hep : ExecPre I X F s v data)
+    (hep : ExecPre I X F s v data)
     (hpre : ∀ s1, countOpcode ctx (UInt8.ofBitVec v) s = .ok s1 → pre F ctx s1 data) :
     {{ (ownEngine I X vm F ctx s ∗ ownOpcode opp v name ∗ dataSl ↦*□ data : IProp GF) }}
       (App (App (Val (vm @!! go.GoType.PointerType txscript.v2.Engine.ty @!! go!"executeOpcode"))
@@ -160,7 +166,6 @@ theorem refines_executeOpcode_minimal
     close_engine
   wp_auto
   have hcondEq := isConditional_eq_goConditional v hill
-  have hcf : hasFlagBit F.mode.flags (W32 1048576) = false := hcs
   have hD := fun s1 hcnt hp => D vm opp dataSl F ctx s1 name data (hpre s1 hcnt) hp
   rw [dispatch_of_enabled ctx v _ _ s hdis]
   simp only [txscript.v2.OP_16, txscript.v2.MaxOpsPerScript, txscript.v2.MaxScriptElementSize]
@@ -208,7 +213,20 @@ theorem refines_executeOpcode_minimal
         all_goals try wp_auto
         all_goals try wp_if_destruct
         all_goals try wp_if_destruct
-        all_goals try (wp_apply wpHasFlag vm F.mode.flags (W32 1048576) $$ [$Hf] as Hf; rw [hcf])
+        all_goals try (
+          (wp_apply wpHasFlag vm F.mode.flags (W32 1048576) $$ [$Hf] as Hf)
+          cases hcfb : hasFlagBit F.mode.flags (W32 1048576)
+          on_goal 2 => (
+            -- CONST_SCRIPTCODE set: `ErrCodeSeparator`
+            wp_auto
+            simp only [txscript.v2.ErrCodeSeparator]
+            wp_apply wpScriptError
+            iapply HΦ
+            iapply handlerPostStrict_of_error
+            isplitr
+            · ipureintro; exact scriptErrorValue_ne_nil _ _
+            iexists { s with opCount := s.opCount + 1 }
+            close_engine))
         all_goals try wp_auto
         all_goals
           wp_apply wpIsBranchExecuting vm s.conditions $$ [$Hc] as Hc
@@ -306,7 +324,20 @@ theorem refines_executeOpcode_minimal
         all_goals try wp_auto
         all_goals try wp_if_destruct
         all_goals try wp_if_destruct
-        all_goals try (wp_apply wpHasFlag vm F.mode.flags (W32 1048576) $$ [$Hf] as Hf; rw [hcf])
+        all_goals try (
+          (wp_apply wpHasFlag vm F.mode.flags (W32 1048576) $$ [$Hf] as Hf)
+          cases hcfb : hasFlagBit F.mode.flags (W32 1048576)
+          on_goal 2 => (
+            -- CONST_SCRIPTCODE set: `ErrCodeSeparator`
+            wp_auto
+            simp only [txscript.v2.ErrCodeSeparator]
+            wp_apply wpScriptError
+            iapply HΦ
+            iapply handlerPostStrict_of_error
+            isplitr
+            · ipureintro; exact scriptErrorValue_ne_nil _ _
+            iexists s
+            close_engine))
         all_goals try wp_auto
         all_goals
           wp_apply wpIsBranchExecuting vm s.conditions $$ [$Hc] as Hc
@@ -403,7 +434,20 @@ theorem refines_executeOpcode_minimal
       all_goals try wp_auto
       all_goals try wp_if_destruct
       all_goals try wp_if_destruct
-      all_goals try (wp_apply wpHasFlag vm F.mode.flags (W32 1048576) $$ [$Hf] as Hf; rw [hcf])
+      all_goals try (
+        (wp_apply wpHasFlag vm F.mode.flags (W32 1048576) $$ [$Hf] as Hf)
+        cases hcfb : hasFlagBit F.mode.flags (W32 1048576)
+        on_goal 2 => (
+          -- CONST_SCRIPTCODE set: `ErrCodeSeparator`
+          wp_auto
+          simp only [txscript.v2.ErrCodeSeparator]
+          wp_apply wpScriptError
+          iapply HΦ
+          iapply handlerPostStrict_of_error
+          isplitr
+          · ipureintro; exact scriptErrorValue_ne_nil _ _
+          iexists s
+          close_engine))
       all_goals try wp_auto
       all_goals
         wp_apply wpIsBranchExecuting vm s.conditions $$ [$Hc] as Hc
