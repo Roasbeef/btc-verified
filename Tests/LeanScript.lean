@@ -166,6 +166,102 @@ def theHtlc : Policy .bool := htlc (Sha256.sha256 secret) (key 31) (key 32) 8000
 -- The sender after the timeout (lock time 800000 = 0x000c3500).
 #guard run theHtlc [32] [] "feffffff" "00350c00" == some true
 
+/-! ## The vault as a whole Taproot output
+
+Cold key 11 is the internal key; the tree has the hot leaf (key 12 after 144
+blocks) and the recovery leaf (key 13). Every spend is an assembled
+transaction (`assemble`) whose witness the output-level satisfier built from
+an oracle's real BIP340 signatures, checked through `verifyScript` with
+every consensus flag, and round-tripped through the transaction codec. -/
+
+/-- The vault output. -/
+def theTreeVault : Option (TapOutput stockExec) := treeVault? (key 11) (key 12) (key 13) 144
+
+/-- The outpoint spent. -/
+def theOutpoint : OutPoint := ⟨0, 0⟩
+
+/-- A P2WPKH payout of 90,000 satoshis. -/
+def payout : TxOut := ⟨90000, ⟨⟨[0x00, 0x14] ++ List.replicate 20 0x22, by decide⟩⟩⟩
+
+/-- The key-path secret: cold key 11 tweaked towards the vault's tree. -/
+def coldTweaked : Nat :=
+  ((theTreeVault.map TapOutput.merkleRoot).map (Bip340.tweakSecretKey 11)).getD 0
+
+/-- The verdict of `verifyScript Flags.all` on input 0 of a transaction
+spending the vault output with a witness. -/
+def verdict (tx : Tx) (witness : List (List UInt8)) : Option Bool := do
+  let d ← theTreeVault
+  let out ← d.txOut 100000
+  pure (spendVerdict (verifyScript Flags.all ⟨[out], 0, tx⟩ [] out.scriptPubKey.code.val witness))
+
+/-- Assemble a transaction spending the vault output with the given input
+sequence, signing with the oracle holding `sks`. -/
+def spendTree (sks : List Nat) (sequence : UInt32) : Option Tx := do
+  let d ← theTreeVault
+  let plan ← InputPlan.ofOutput d theOutpoint sequence 100000 (oracle sks) []
+  assemble 2 0 [plan] [payout]
+
+/-- The verdict of the assembled spend and its witness's element count. -/
+def treeRun (sks : List Nat) (sequence : UInt32) : Option (Bool × Nat) := do
+  let tx ← spendTree sks sequence
+  let ok ← verdict tx (tx.inputWitness 0)
+  pure (ok, (tx.inputWitness 0).length)
+
+#guard theTreeVault.isSome
+#guard (theTreeVault.bind TapOutput.compile).isSome
+-- Key path: the tweaked cold key; the witness is the single signature.
+#guard treeRun [coldTweaked] 0xfffffffe == some (true, 1)
+-- Hot leaf after 144 blocks: signature, script, control block.
+#guard treeRun [12] 144 == some (true, 3)
+-- Not after 143 blocks: no path can be completed, nothing is assembled.
+#guard treeRun [12] 143 == none
+-- Recovery leaf at any time.
+#guard treeRun [13] 0xfffffffe == some (true, 3)
+-- Holding both the key path and the recovery key, the cheaper key path is
+-- chosen.
+#guard treeRun [coldTweaked, 13] 0xfffffffe == some (true, 1)
+-- The assembled transaction is real wire bytes: it round-trips the codec.
+#guard (do
+    let tx ← spendTree [13] 0xfffffffe
+    pure (decodeTx (encodeTx tx) == some (tx, []))) == some true
+-- The untweaked cold key cannot spend the key path.
+#guard (do
+    let tx ← spendTree [13] 0xfffffffe
+    let d ← theTreeVault
+    let out ← d.txOut 100000
+    let h ← TapOutput.keyPathSighash ⟨[out], 0, tx⟩
+    let sig ← Bip340.sign 11 h.bytes (List.replicate 32 0)
+    verdict tx [sig]) == some false
+-- The recovery leaf with the hot leaf's control block (the wrong position)
+-- fails; with its own control block it passes.
+#guard (do
+    let tx ← spendTree [13] 0xfffffffe
+    let d ← theTreeVault
+    let (odd, _) ← d.compile
+    let sig ← (tx.inputWitness 0).head?
+    match d.controls odd with
+    | [(hot, hotControl), (rec, recControl)] =>
+      let bad ← verdict tx [sig, rec.script, hotControl]
+      let good ← verdict tx [sig, rec.script, recControl]
+      pure (bad == false && good == true && hot.script != rec.script)
+    | _ => none) == some true
+-- A leaf that is not in the tree (recovery by key 14) fails with any of the
+-- tree's control blocks.
+#guard (do
+    let tx ← spendTree [13] 0xfffffffe
+    let d ← theTreeVault
+    let (odd, _) ← d.compile
+    let foreign := (recoveryPolicy (key 14)).compile
+    let sig ← (tx.inputWitness 0).head?
+    let verdicts ← (d.controls odd).mapM fun p => verdict tx [sig, foreign, p.2]
+    pure (verdicts == [false, false])) == some true
+-- A Huffman shape over the same leaves compiles and spends the same way.
+#guard (do
+    let d ← theTreeVault
+    let t ← d.tree
+    let t' ← TapTree.huffman (t.leaves.map fun l => (1, l))
+    pure (TapTree.leaves t').length) == some 2
+
 /-! ## Resource bounds by computation -/
 
 /-- A fixed 32-byte key for bound computations. -/

@@ -718,5 +718,18 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms LeanScript.TapOutput.verifyScript_iff
 #assert_axioms LeanScript.TapOutput.holds_of_verifyScript
 #assert_axioms LeanScript.TapOutput.scriptPath_of_verifyScript
+#assert_axioms LeanScript.TapOutput.merkleRoot_unspendable
+#assert_axioms LeanScript.TapOutput.satisfy_sound
+#assert_axioms LeanScript.TapOutput.verifyScript_of_satisfy
+#assert_axioms LeanScript.TapOutput.satisfy_complete
+#assert_axioms LeanScript.TapOutput.satisfy_cheapest
+#assert_axioms LeanScript.TapOutput.txOut_scriptPubKey
+#assert_axioms LeanScript.InputPlan.sound_ofOutput
+#assert_axioms LeanScript.body_assemble
+#assert_axioms LeanScript.inputWitness_assemble
+#assert_axioms LeanScript.scriptCheck_assemble
+#assert_axioms LeanScript.TapTree.leaves_huffman
+#assert_axioms LeanScript.TapTree.huffman_isSome
+#assert_axioms LeanScript.Examples.treeVault_spend
 
 end Tests.AxiomAudit

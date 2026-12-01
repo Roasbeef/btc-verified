@@ -28,6 +28,11 @@ import LeanScript.LeafSpec
 import LeanScript.CondLeaf
 import LeanScript.TapOutput
 import LeanScript.OutputSpend
+import LeanScript.OutputSatisfy
+import LeanScript.Huffman
+import LeanScript.InputPlan
+import LeanScript.Assemble
 import LeanScript.Examples.Vault
 import LeanScript.Examples.Multisig
 import LeanScript.Examples.Htlc
+import LeanScript.Examples.TreeVault

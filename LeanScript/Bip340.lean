@@ -1,4 +1,5 @@
 import BtcLean.Crypto.Secp256k1
+import BtcLean.Script.Taproot.Hash
 
 /-!
   # A BIP340 signer for building test spends
@@ -9,7 +10,11 @@ import BtcLean.Crypto.Secp256k1
   tagged-hash definitions, so worked examples can carry real signatures that
   the real `Schnorr.verify` checks at build time.
 
-  Nothing here is proved: the signer is test and tooling code. The spend
+  `tweakSecretKey` is BIP341's `taproot_tweak_seckey`, the secret key of a
+  Taproot output's key path, so key-path spends can be signed too.
+
+  Nothing here is proved: the signer and the tweak are test and tooling
+  code. The spend
   layer's guarantees never depend on it; they assume only that whatever
   signature is supplied verifies.
 -/
@@ -47,5 +52,13 @@ def sign (sk : Nat) (msg aux : List UInt8) : Option (List UInt8) :=
   let rBytes := serializeXOnly R
   let e := Schnorr.challenge rBytes P msg
   some (rBytes ++ bytesOfNat 32 ((k + e * d) % groupOrder))
+
+/-- BIP341 `taproot_tweak_seckey`: the secret key of the output key that
+the internal key `sk⋅G` tweaks to towards a merkle root (empty for none). -/
+def tweakSecretKey (sk : Nat) (merkleRoot : List UInt8) : Nat :=
+  let P := publicPoint sk
+  let d := evenScalar sk P
+  let t := natOfBytes (BtcLean.Script.Taproot.tapTweak (serializeXOnly P) merkleRoot)
+  (d + t) % groupOrder
 
 end LeanScript.Bip340

@@ -109,6 +109,15 @@ def raw (version : UInt8) (script : List UInt8) (hv : validLeafVersion version =
 abbrev policy (c : Policy .bool) (hwf : c.wellFormed = true) : LeafSpec stockExec :=
   cond Prim.spec c hwf
 
+/-- A condition as a tapscript leaf, when it is well formed (checked by
+computation). -/
+def cond? (c : Cond P .bool) : Option (LeafSpec stockExec) :=
+  if hwf : c.wellFormed L .tapscript = true then some (cond L c hwf) else none
+
+/-- A policy as a tapscript leaf, when it is well formed (checked by
+computation). -/
+abbrev policy? (c : Policy .bool) : Option (LeafSpec stockExec) := cond? Prim.spec c
+
 end LeafSpec
 
 end LeanScript
