@@ -313,23 +313,44 @@ theorem wpOpcodeCheckSigWitnessV0_any
         dsimp only
         wp_auto
         wp_apply hEA scriptErr_ptr _ $$ [$scriptErr] as -
-        have hnf : hasFlagBit m.flags (W32 512) = false := hpol _ (by decide)
         simp only [txscript.v2.ScriptVerifyNullFail]
         wp_apply wpHasFlag vm m.flags (W32 512) $$ [$Hf] as Hf
-        rw [hnf]
-        wp_auto
-        wp_apply wpPushBool (dstackRef vm) m.dstackMinimal (rest.map ofU8) false $$ [$Hd] as Hd
-        iapply HΦ
-        ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
-        iframe
-        ileft
-        have hnf' : env.hasFlag flagNullFail = false := hpol _ (by decide)
-        simp only [SigError.isScriptError, Bool.false_eq_true, ↓reduceIte, ModelPost, pushBool,
-          pushByteArray, finishCheckSig, finishValid, eT, hnf', Bool.not_false,
-          Bool.false_and, Bool.and_false]
-        isplitr
-        · ipureintro; trivial
-        · iExactEq Hd; rw [boolBytes_eq_ofU8]; rfl
+        cases hnfb : hasFlagBit m.flags (W32 512)
+        · wp_auto
+          wp_apply wpPushBool (dstackRef vm) m.dstackMinimal (rest.map ofU8) false $$ [$Hd] as Hd
+          iapply HΦ
+          ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
+          iframe
+          ileft
+          have hnf' : env.hasFlag flagNullFail = false := hnfb
+          simp only [SigError.isScriptError, Bool.false_eq_true, ↓reduceIte, ModelPost, pushBool,
+            pushByteArray, finishCheckSig, finishValid, eT, hnf', Bool.not_false,
+            Bool.false_and, Bool.and_false]
+          isplitr
+          · ipureintro; trivial
+          · iExactEq Hd; rw [boolBytes_eq_ofU8]; rfl
+        · -- NULLFAIL set and a non-empty signature: `ErrNullFail`.
+          wp_auto
+          have hpos : sint.Z (W64 0) < sint.Z so2.len := by
+            have h0 : sint.Z (W64 0) = 0 := rfl
+            have h1 : sint.Z (W64 1) = 1 := rfl
+            omega
+          rw [show decide (true = decide (sint.Z (W64 0) < sint.Z so2.len)) = true by
+            rw [decide_eq_true hpos]; rfl]
+          wp_auto
+          simp only [txscript.v2.ErrNullFail]
+          wp_apply wpScriptError
+          iapply HΦ
+          ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
+          iframe
+          ileft
+          have hnf' : env.hasFlag flagNullFail = true := hnfb
+          simp only [SigError.isScriptError, Bool.false_eq_true, ↓reduceIte, ModelPost,
+            finishCheckSig, finishValid, eT, hnf', Bool.not_false, Bool.false_and,
+            Bool.true_and, List.length_cons, gt_iff_lt, Nat.zero_lt_succ, _root_.decide_true]
+          isplitr
+          · ipureintro; exact scriptErrorValue_ne_nil _ _
+          · iexists _; iexact Hd
     · -- A parsed verifier: verify, then the policy tests, then push the verdict.
       icases Hpost with ⟨%Herr, %Hk, #Hrep⟩
       subst Herr
@@ -404,7 +425,6 @@ theorem wpOpcodeCheckSigWitnessV0_any
         isplitr; iexact Hrep; isplitr; iexact Hpk; isplitr; iexact Htx; isplitr; iexact HtxIdx
         isplitr; iexact Hamt; isplitr; iexact Hsc; isplitr; iexact Hhc; isplitr; iexact Hpo
         isplitr; iexact Hprev; isplitr; iexact Hcache; iexact Hg)
-      have hnf : hasFlagBit m.flags (W32 512) = false := hpol _ (by decide)
       have e1 : (sint.Z lcs).toNat =
           SigEnv.lastCodeSep ⟨rest, alt, conds, opc, opos, csep, wt⟩ := by
         rw [hlcs]; simp [SigEnv.lastCodeSep]
@@ -432,25 +452,60 @@ theorem wpOpcodeCheckSigWitnessV0_any
         rw [hV, ← hval]
         simp only [TxscriptCrypto.toU8_ofU8, TxscriptCrypto.toU8, List.map_dropLast]
       cases val
-      all_goals (try wp_auto)
-      all_goals try (
+      · -- An invalid signature: the NULLFAIL test, then `false`.
+        try wp_auto
         simp only [txscript.v2.ScriptVerifyNullFail]
         wp_apply wpHasFlag vm m.flags (W32 512) $$ [$Hf] as Hf
-        rw [hnf]
-        wp_auto)
-      all_goals wp_apply wpPushBool (dstackRef vm) m.dstackMinimal (rest.map ofU8) _ $$ [$Hd] as Hd
-      all_goals (
+        cases hnfb : hasFlagBit m.flags (W32 512)
+        · wp_auto
+          wp_apply wpPushBool (dstackRef vm) m.dstackMinimal (rest.map ofU8) _ $$ [$Hd] as Hd
+          iapply HΦ
+          ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
+          iframe
+          ileft
+          have hnf' : env.hasFlag flagNullFail = false := hnfb
+          simp only [finishCheckSig, finishValid, SigVerifier.verify, hvalid, hvalid2, hnf', eT,
+            Bool.false_and, Bool.and_false, Bool.false_eq_true, ↓reduceIte, bind, Except.bind,
+            ModelPost, pushBool, pushByteArray]
+          isplitr
+          · ipureintro; trivial
+          · iExactEq Hd; rw [boolBytes_eq_ofU8]; rfl
+        · -- NULLFAIL set and a non-empty signature: `ErrNullFail`.
+          wp_auto
+          have hpos : sint.Z (W64 0) < sint.Z so2.len := by
+            have h0 : sint.Z (W64 0) = 0 := rfl
+            have h1 : sint.Z (W64 1) = 1 := rfl
+            omega
+          rw [show decide (true = decide (sint.Z (W64 0) < sint.Z so2.len)) = true by
+            rw [decide_eq_true hpos]; rfl]
+          wp_auto
+          simp only [txscript.v2.ErrNullFail]
+          wp_apply wpScriptError
+          iapply HΦ
+          ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
+          iframe
+          ileft
+          have hnf' : env.hasFlag flagNullFail = true := hnfb
+          simp only [finishCheckSig, finishValid, SigVerifier.verify, hvalid, hvalid2, hnf', eT,
+            Bool.not_false, Bool.false_and, Bool.true_and, Bool.false_eq_true, ↓reduceIte, bind,
+            Except.bind, ModelPost, List.length_cons, gt_iff_lt, Nat.zero_lt_succ,
+            _root_.decide_true]
+          isplitr
+          · ipureintro; exact scriptErrorValue_ne_nil _ _
+          · iexists _; iexact Hd
+      · -- A valid signature: `true`.
+        try wp_auto
+        wp_apply wpPushBool (dstackRef vm) m.dstackMinimal (rest.map ofU8) _ $$ [$Hd] as Hd
         iapply HΦ
         ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
         iframe
         ileft
-        have hnf' : env.hasFlag flagNullFail = false := hpol _ (by decide)
-        simp only [finishCheckSig, finishValid, SigVerifier.verify, hvalid, hvalid2, hnf', eT,
-          Bool.false_and, Bool.and_false, Bool.false_eq_true, ↓reduceIte, bind, Except.bind,
+        simp only [finishCheckSig, finishValid, SigVerifier.verify, hvalid, hvalid2, eT,
+          Bool.not_true, Bool.false_and, Bool.false_eq_true, ↓reduceIte, bind, Except.bind,
           ModelPost, pushBool, pushByteArray]
         isplitr
         · ipureintro; trivial
-        · iExactEq Hd; rw [boolBytes_eq_ofU8]; rfl)
+        · iExactEq Hd; rw [boolBytes_eq_ofU8]; rfl
 
 /-- **`opcodeCheckSig` in a witness v0 script** (module header): with fully
 resolved previous outputs when the hash cache is `nil`, the Go-order model's

@@ -417,7 +417,6 @@ theorem wpOpcodeCheckSigTapscript_any
   simp only [TxscriptCrypto.toU8_ofU8]
   have hcs : UInt32.ofBitVec (tapCodeSepPos csep) =
       SigEnv.codeSepPos ⟨rest, alt, conds, opc, opos, csep, wt - 50⟩ := rfl
-  have hnf' : hasFlagBit m.flags flagNullFail = false := hpol _ (by decide)
   unfold TapOutcome
   rcases hr : newBaseTapscriptSigVerifier ops (p0 :: pkt) (b0 :: sigt) with e | vv
   · icases Hout with ⟨Hf, Htap, %Hne⟩
@@ -458,7 +457,7 @@ theorem wpOpcodeCheckSigTapscript_any
     generalize hval : (tapscriptResult ops
       (SigEnv.codeSepPos ⟨rest, alt, conds, opc, opos, csep, wt - 50⟩) (p0 :: pkt) sig' h) = res
     obtain ⟨val⟩ := res
-    simp only [SigEnv.hasFlag, hnf', Bool.false_and, Bool.false_eq_true, ↓reduceIte,
+    simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte,
       Bool.and_true, List.length_cons, bne_iff_ne, ne_eq, Nat.add_one_ne_zero, not_false_eq_true,
       decide_true, Bool.and_false]
     cases val

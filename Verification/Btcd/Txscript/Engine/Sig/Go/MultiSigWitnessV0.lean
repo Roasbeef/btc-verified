@@ -650,25 +650,27 @@ theorem wpOpcodeCheckMultiSigWitnessV0_any
       "%Hinv" ∷ ⌜sint.Z pw = (t : Int) - 1 ∧ sint.Z npw = k + 1 - t ∧ sint.Z sw = si ∧
         sint.Z nsw = ns ∧ t ≤ k.toNat ∧ si + ns = ms.toNat ∧ infos.length = ms.toNat ∧
         multiSigLoop ops (witnessV0Env m v) code ((tail.take k.toNat).drop t) infos si ns
-          (k.toNat + 1 - t) = M0⌝)
+          (k.toNat + 1 - t) = M0 ∧
+        infos.map ParsedSigInfo.signature = tail2.take ms.toNat⌝)
     $$ [pubKeyIdx numPubKeys signatureIdx numSignatures Hinfos]
   · iexists 0, 0, ms.toNat, W64 (-1), W64 k + W64 1, W64 0, W64 ms,
       (tail2.take ms.toNat).map ParsedSigInfo.fresh
     iframe
     ipureintro
     refine ⟨rfl, by rw [hk1]; simp, rfl, by rw [hmZ]; omega, by omega, by omega,
-      by simp; omega, ?_⟩
-    rw [hM0]; simp only [List.drop_zero, Nat.sub_zero]; rfl
+      by simp; omega, ?_, ?_⟩
+    · rw [hM0]; simp only [List.drop_zero, Nat.sub_zero]; rfl
+    · simp [List.map_map, Function.comp_def, ParsedSigInfo.fresh]
   ihave ⟨%Hksl, Hks⟩ := ownSlice_len_keep ksl _ slots $$ Hks
   ihave %Hkl := ownKeys_length slots _ $$ Hkeys
   simp only [List.length_take, hkl, min_eq_left] at Hkl
   have hkslZ : sint.Z ksl.len = (k.toNat : Int) := by rw [sliceLen_Z Hksl, Hkl]
-  have hnf : hasFlagBit m.flags (W32 512) = false := hpol _ (by decide)
-  have hnf' : SigEnv.hasFlag (witnessV0Env m v) flagNullFail = false := hpol _ (by decide)
-  simp only [witnessV0Env] at hnf'
-  simp only [hnf', Bool.and_false, Bool.false_and, Bool.false_eq_true, ↓reduceIte] at hR
+  have hnfE : SigEnv.hasFlag (witnessV0Env m v) flagNullFail = hasFlagBit m.flags (W32 512) :=
+    rfl
+  simp only [witnessV0Env] at hnfE
+  simp only [hnfE] at hR
   wp_for IH
-  obtain ⟨hpw, hnpw, hsw, hnsw, ht, hsins, hil, hM⟩ := Hinv
+  obtain ⟨hpw, hnpw, hsw, hnsw, ht, hsins, hil, hM, hsigs⟩ := Hinv
   wp_if_destruct
   · -- Signatures remain.
     have hns : 0 < ns := by rw [l0, hnsw] at Hif; omega
@@ -682,22 +684,117 @@ theorem wpOpcodeCheckMultiSigWitnessV0_any
       wp_for_post
       simp only [txscript.v2.ScriptVerifyNullFail]
       wp_apply wpHasFlag vm m.flags (W32 512) $$ [$Hf] as Hf
-      rw [hnf]
-      wp_auto
-      wp_apply wpPushBool (dstackRef vm) m.dstackMinimal (rest.map ofU8) false $$ [$Hd] as Hd
-      iapply HΦ
-      ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
-      iframe
-      ileft
       rw [← hM] at hR
-      subst hR
-      unfold MultiSigPost
-      isplitr
-      · ipureintro; trivial
-      isplitl [Hd]
-      · iExactEq Hd; simp only [pushBool, pushByteArray, boolBytes_eq_ofU8]; rfl
-      · unfold ownNumOps; iexists nops + W64 k; iframe; ipureintro; simp only [pushBool,
-          pushByteArray]; rw [hops]; omega
+      cases hnfb : hasFlagBit m.flags (W32 512)
+      · wp_auto
+        wp_apply wpPushBool (dstackRef vm) m.dstackMinimal (rest.map ofU8) false $$ [$Hd] as Hd
+        iapply HΦ
+        ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
+        iframe
+        ileft
+        simp only [hnfb, Bool.and_false, Bool.false_and, Bool.false_eq_true, ↓reduceIte] at hR
+        subst hR
+        unfold MultiSigPost
+        isplitr
+        · ipureintro; trivial
+        isplitl [Hd]
+        · iExactEq Hd; simp only [pushBool, pushByteArray, boolBytes_eq_ofU8]; rfl
+        · unfold ownNumOps; iexists nops + W64 k; iframe; ipureintro; simp only [pushBool,
+            pushByteArray]; rw [hops]; omega
+      -- NULLFAIL set: the scan over the signatures for a non-empty one.
+      simp only [hnfb, Bool.not_false, Bool.true_and] at hR
+      wp_auto
+      ihave IH2 : iprop(∃ (iw : w64) (j : Nat) (q : Loc),
+          "i" ∷ i_ptr ↦ iw ∗ "sig" ∷ sig_ptr ↦ q ∗ "Hinfos" ∷ ownInfos ptrs infos ∗
+          "%Hj" ∷ ⌜sint.Z iw = j ∧ j ≤ ms.toNat ∧
+            ∀ x ∈ infos.take j, x.signature = []⌝) $$ [i sig Hinfos]
+      · iexists W64 0, 0, _
+        iframe
+        ipureintro
+        exact ⟨rfl, by omega, by simp⟩
+      wp_for IH2
+      wp_if_destruct
+      · -- Signatures remain to scan.
+        have hjm : j < ms.toNat := by rw [Hj.1, hsl] at Hif; omega
+        obtain ⟨info, hinfo⟩ : ∃ info, infos[j]? = some info :=
+          Option.isSome_iff_exists.mp (by simp; omega)
+        ihave ⟨%p, %Hp, Hinfo, Hclose⟩ := ownInfos_acc ptrs infos j info hinfo $$ Hinfos
+        obtain ⟨sg, ps, pd⟩ := info
+        unfold ownInfo
+        icases Hinfo with ⟨%isl, Hpt, #Hsig⟩
+        have hb : 0 ≤ sint.Z iw ∧ sint.Z iw < sint.Z ssl.len := by omega
+        simp only [hb, _root_.and_self, ↓reduceIte]
+        wp_apply wp_load_slice_index ssl (sint.Z iw) ptrs (DFrac.own 1) p (by omega) $$ [Hss]
+        on_goal 1 => (isplitl [Hss]; iexact Hss; ipureintro; rw [Hj.1]; simpa using Hp)
+        iintro Hss
+        wp_auto
+        ihave %Hisl := ownSlice_len $$ Hsig
+        have hislZ := sliceLen_Z Hisl
+        simp only [TxscriptCrypto.ofU8, List.length_map] at hislZ
+        have hsgj : (tail2.take ms.toNat)[j]? = some sg := by
+          rw [← hsigs, List.getElem?_map, hinfo]; rfl
+        wp_if_destruct
+        · -- A non-empty signature: `ErrNullFail`.
+          have hne : sg ≠ [] := by
+            intro h; subst h; simp at hislZ; rw [hislZ] at Hif; simp at Hif
+          have hany : ((tail2.take ms.toNat).any fun sig => decide (sig.length > 0)) = true := by
+            rw [List.any_eq_true]
+            exact ⟨sg, List.mem_of_getElem? hsgj, by simpa [List.length_pos_iff] using hne⟩
+          simp only [hany, ↓reduceIte] at hR
+          try wp_auto
+          simp only [txscript.v2.ErrNullFail]
+          wp_apply wpScriptError
+          wp_for_post
+          iapply HΦ
+          ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
+          iframe
+          ileft
+          iapply (multiSigPost_error _ (nops + W64 k) ⟨_, hR.symm⟩ (scriptErrorValue_ne_nil _ _)
+            (by rw [hops]; omega))
+          iframe
+        · -- An empty signature: the next one.
+          have he : sg = [] := by
+            rcases sg with _ | ⟨b, t'⟩
+            · rfl
+            · simp at hislZ; exfalso; apply Hif; rw [hislZ]; simp
+          wp_for_post
+          iframe
+          ispecialize Hclose $$ %(ParsedSigInfo.mk sg ps pd) [Hpt]
+          · iexists isl; iframe; iexact Hsig
+          rw [list_set_of_getElem? hinfo]
+          iexists iw + W64 1, j + 1, p
+          iframe
+          ipureintro
+          refine ⟨?_, by omega, ?_⟩
+          · have : sint.Z (iw + W64 1) = sint.Z iw + 1 := sint_succ iw ⟨by omega, by omega⟩
+            omega
+          · intro x hx
+            rw [List.take_add_one, hinfo] at hx
+            rcases List.mem_append.mp hx with hx | hx
+            · exact Hj.2.2 x hx
+            · simp at hx; subst hx; exact he
+      · -- Every signature is empty: push `false`.
+        have hjm : j = ms.toNat := by rw [Hj.1, hsl] at Hif; omega
+        have hany : ((tail2.take ms.toNat).any fun sig => decide (sig.length > 0)) = false := by
+          rw [← hsigs, List.any_map, List.any_eq_false]
+          intro x hx
+          have := Hj.2.2 x (by rw [hjm, ← hil, List.take_length]; exact hx)
+          simp [Function.comp_def, this]
+        simp only [hany, Bool.false_eq_true, ↓reduceIte] at hR
+        try wp_auto
+        wp_apply wpPushBool (dstackRef vm) m.dstackMinimal (rest.map ofU8) false $$ [$Hd] as Hd
+        iapply HΦ
+        ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
+        iframe
+        ileft
+        subst hR
+        unfold MultiSigPost
+        isplitr
+        · ipureintro; trivial
+        isplitl [Hd]
+        · iExactEq Hd; simp only [pushBool, pushByteArray, boolBytes_eq_ofU8]; rfl
+        · unfold ownNumOps; iexists nops + W64 k; iframe; ipureintro; simp only [pushBool,
+            pushByteArray]; rw [hops]; omega
     have hle : ¬ ns > k.toNat - t := by rw [hnpw1, hnsw] at Hif; omega
     have htk : t < k.toNat := by omega
     obtain ⟨info, hinfo⟩ : ∃ info, infos[si]? = some info :=
@@ -759,7 +856,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0_any
       iframe
       ipureintro
       exact ⟨by rw [hpw1]; push_cast; ring, by rw [hnpw1]; push_cast; ring, hsw, hnsw,
-        by omega, hsins, hil, hM⟩
+        by omega, hsins, hil, hM, hsigs⟩
     -- A non-empty signature: split off the hash-type byte.
     obtain ⟨ginit, glast, hg⟩ :=
       (List.eq_nil_or_concat (ofU8 sg)).resolve_left (by simpa using hemp)
@@ -795,6 +892,9 @@ theorem wpOpcodeCheckMultiSigWitnessV0_any
     wp_auto
     unfold ownSigGlobals ownParseGlobals
     icases Hg with ⟨⟨#Hecd, #Hho, #Hgo⟩, #Hsho, #Hle, #Hei⟩
+    have hsigsX : ∀ x : ParsedSigInfo, x.signature = toU8 ginit ++ [UInt8.ofBitVec glast] →
+        (infos.set si x).map ParsedSigInfo.signature = tail2.take ms.toNat :=
+      fun x hx => by rw [map_signature_set hinfo hx]; exact hsigs
     clear hinfo
     revert hM
     cases pd
@@ -850,7 +950,8 @@ theorem wpOpcodeCheckMultiSigWitnessV0_any
         iframe
         ipureintro
         exact ⟨by rw [hpw1]; push_cast; ring, by rw [hnpw1]; push_cast; ring, hsw, hnsw,
-          by omega, hsins, by simp [hil], hM⟩
+          by omega, hsins, by simp [hil], hM,
+          hsigsX _ rfl⟩
       rw [hp] at hM
       simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hM
       wp_auto
@@ -872,7 +973,8 @@ theorem wpOpcodeCheckMultiSigWitnessV0_any
         iframe
         ipureintro
         exact ⟨by rw [hpw1]; push_cast; ring, by rw [hnpw1]; push_cast; ring, hsw, hnsw,
-          by omega, hsins, by simp [hil], hM⟩
+          by omega, hsins, by simp [hil], hM,
+          hsigsX _ rfl⟩
       simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, witnessV0Env] at hM
       wp_auto
       irevert Hf Hpt
@@ -909,7 +1011,8 @@ theorem wpOpcodeCheckMultiSigWitnessV0_any
       iframe
       ipureintro
       exact ⟨by rw [hpw1]; push_cast; ring, by rw [hnpw1]; push_cast; ring, hsw, hnsw,
-        by omega, hsins, by simp [hil], hM⟩
+        by omega, hsins, by simp [hil], hM,
+        hsigsX _ rfl⟩
     rw [hk] at hM
     simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hM
     wp_auto
@@ -1033,7 +1136,8 @@ theorem wpOpcodeCheckMultiSigWitnessV0_any
       iframe
       ipureintro
       exact ⟨by rw [hpw1]; push_cast; ring, by rw [hnpw1]; push_cast; ring, hsw, hnsw,
-        by omega, hsins, by simp [hil], hM⟩
+        by omega, hsins, by simp [hil], hM,
+        hsigsX _ rfl⟩
     · -- A match: the next key and the next signature.
       rw [hvv] at hM
       simp only [↓reduceIte] at hM
@@ -1049,7 +1153,8 @@ theorem wpOpcodeCheckMultiSigWitnessV0_any
       exact ⟨by rw [hpw1]; push_cast; ring, by rw [hnpw1]; push_cast; ring,
         by rw [sint_succ sw ⟨by omega, by omega⟩, hsw]; push_cast; ring,
         by rw [sint_sub_one _ (by omega), hnsw]; omega,
-        by omega, by omega, by simp [hil], hM⟩
+        by omega, by omega, by simp [hil], hM,
+        hsigsX _ rfl⟩
   -- No signature left: `true`.
   have hns : ns = 0 := by rw [l0, hnsw] at Hif; omega
   subst hns
@@ -1061,6 +1166,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0_any
   iframe
   ileft
   rw [← hM] at hR
+  simp only [Bool.not_true, Bool.false_and, Bool.false_eq_true, ↓reduceIte] at hR
   subst hR
   unfold MultiSigPost
   isplitr

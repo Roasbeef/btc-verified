@@ -16,8 +16,9 @@ import Txscript.Engine.Flags
   witness-program DISCOURAGE bits (`Setup.wpVerifyWitnessProgram_any`) and
   CONST_SCRIPTCODE (`executeOpcode`'s `OP_CODESEPARATOR` test and the legacy
   `OP_CHECKSIG`/`OP_CHECKMULTISIG` removal tests return an error with it set,
-  `refines_executeOpcode_minimal` and the accept-only signature handlers). It
-  is implied by `PolicyOff`, and with those nine bits clear it implies
+  `refines_executeOpcode_minimal` and the accept-only signature handlers) and
+  NULLFAIL (the signature handlers return `ErrNullFail` with it set). It is
+  implied by `PolicyOff`, and with those ten bits clear it implies
   `PolicyOff`.
 
   ## The signature policy bits
@@ -35,7 +36,7 @@ import Txscript.Engine.Flags
   * `PolicyOff.toMinimal`: `PolicyOff` implies `PolicyOffMinimal`.
   * `PolicyOffMinimal.toPolicyOff`: `PolicyOffMinimal` and clear
     MINIMALDATA, SIGPUSHONLY, DISCOURAGE_UPGRADABLE_NOPS, CLEANSTACK,
-    MINIMALIF, witness-program DISCOURAGE and freed signature bits give
+    MINIMALIF, witness-program DISCOURAGE, CONST_SCRIPTCODE and NULLFAIL bits give
     `PolicyOff`.
   * `PolicyOff.toSigPolicyOff`: `PolicyOff` implies `SigPolicyOff`.
   * `sigPolicyOff_sigClear`: `sigClear w` has the six bits clear.
@@ -49,11 +50,10 @@ namespace TxscriptEngine
 /-- The btcd policy bits the accept-only loop still assumes clear: all but
 `ScriptVerifyMinimalData`, `ScriptVerifySigPushOnly`,
 `ScriptDiscourageUpgradableNops`, `ScriptVerifyCleanStack`,
-`ScriptVerifyMinimalIf`, the three witness-program DISCOURAGE bits and
-`ScriptVerifyConstScriptCode`. -/
+`ScriptVerifyMinimalIf`, the three witness-program DISCOURAGE bits,
+`ScriptVerifyConstScriptCode` and `ScriptVerifyNullFail`. -/
 def policyFlagsMinimal : List (BitVec 32) :=
-  [flagLowS, flagNullFail, flagStrictEncoding, flagWitnessPubKeyType,
-    flagDiscourageUpgradeablePubkeyType]
+  [flagLowS, flagStrictEncoding, flagWitnessPubKeyType, flagDiscourageUpgradeablePubkeyType]
 
 /-- Every policy bit of `policyFlagsMinimal` is clear. -/
 def PolicyOffMinimal (w : BitVec 32) : Prop := ∀ f ∈ policyFlagsMinimal, hasFlagBit w f = false
@@ -63,7 +63,7 @@ clear. -/
 theorem PolicyOff.toMinimal {w : BitVec 32} (h : PolicyOff w) : PolicyOffMinimal w := by
   intro f hf
   simp only [policyFlagsMinimal, List.mem_cons, List.not_mem_nil, or_false] at hf
-  rcases hf with rfl | rfl | rfl | rfl | rfl
+  rcases hf with rfl | rfl | rfl | rfl
   all_goals exact h _ (by decide)
 
 /-- With `PolicyOffMinimal` and the MINIMALDATA, SIGPUSHONLY,
@@ -76,7 +76,8 @@ theorem PolicyOffMinimal.toPolicyOff {w : BitVec 32} (h : PolicyOffMinimal w)
     (hw : hasFlagBit w flagDiscourageUpgradeableWitnessProgram = false)
     (ho : hasFlagBit w flagDiscourageOpSuccess = false)
     (hv : hasFlagBit w flagDiscourageUpgradeableTaprootVersion = false)
-    (hk : hasFlagBit w flagConstScriptCode = false) : PolicyOff w := by
+    (hk : hasFlagBit w flagConstScriptCode = false)
+    (hnf : hasFlagBit w flagNullFail = false) : PolicyOff w := by
   intro f hf
   simp only [policyFlags, List.mem_cons, List.not_mem_nil, or_false] at hf
   rcases hf with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
@@ -91,6 +92,7 @@ theorem PolicyOffMinimal.toPolicyOff {w : BitVec 32} (h : PolicyOffMinimal w)
     | exact ho
     | exact hv
     | exact hk
+    | exact hnf
     | exact h _ (by decide)
 
 /-- The six policy bits the signature opcodes read (module header). -/

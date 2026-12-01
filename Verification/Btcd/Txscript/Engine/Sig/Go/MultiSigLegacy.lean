@@ -116,6 +116,14 @@ theorem list_set_of_getElem? {α : Type} {l : List α} {j : Nat} {x : α} (h : l
   · subst_vars; simp only [h]; split <;> simp_all
   · rfl
 
+/-- Setting an entry of the signature infos to one with the same signature
+keeps the list of signatures. -/
+theorem map_signature_set {infos : List ParsedSigInfo} {j : Nat} {info x : ParsedSigInfo}
+    (h : infos[j]? = some info) (hx : x.signature = info.signature) :
+    (infos.set j x).map ParsedSigInfo.signature = infos.map ParsedSigInfo.signature := by
+  rw [List.map_set, hx]
+  exact list_set_of_getElem? (by simp [List.getElem?_map, h])
+
 /-- The `SigEnv` of a legacy script: no witness program, no v0 program, no
 taproot context. -/
 def legacyEnv (m : EngineMode) (v : SigView) : SigEnv :=
