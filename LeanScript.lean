@@ -9,3 +9,5 @@ import LeanScript.Primitive
 import LeanScript.Cond
 import LeanScript.CondMeaning
 import LeanScript.CondRun
+import LeanScript.Std.Prim
+import LeanScript.Std.PrimMeaning

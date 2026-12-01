@@ -13,8 +13,7 @@ import LeanScript.Cond
     the offer of those items (soundness of the positional meaning against
     the stack-free one).
   * `Cond.eval_size`: the items a condition evaluates on fit the 520-byte
-    element limit when every accepted signature does and selectors are
-    minimal.
+    element limit in tapscript when every accepted signature does.
   * `Cond.satisfy_sound`: the satisfier's items make the condition true.
   * `Cond.satisfy_complete`: the satisfier succeeds whenever the condition
     holds for the material's offer.
@@ -101,13 +100,13 @@ theorem eval_holds (env : Env) {o : Out} (c : Cond P o) {w : List (List UInt8)}
   | cast a ih => exact ih h.1
   | verify a ih => exact ih h.1
 
-/-- The items a condition evaluates on fit the 520-byte element limit, when
-every accepted signature does and selectors must be minimal. -/
-theorem eval_size (env : Env) (henv : env.SignatureSize) (hmin : env.minimalIf = true)
+/-- In tapscript, the items a condition evaluates on fit the 520-byte element
+limit when every accepted signature does. -/
+theorem eval_size (env : Env) (hb : env.backend = .tapscript) (henv : env.SignatureSize)
     {o : Out} (c : Cond P o) {w : List (List UInt8)} {v : Bool} (h : Eval L env c w v) :
     ∀ x ∈ w, x.length ≤ 520 := by
   induction c generalizing w v with
-  | prim p => exact L.eval_size p henv h
+  | prim p => exact L.eval_size p hb henv h
   | andThen a c iha ihc =>
     obtain ⟨wa, wc, rfl, ha, hc⟩ := h
     intro x hx
@@ -117,9 +116,11 @@ theorem eval_size (env : Env) (henv : env.SignatureSize) (hmin : env.minimalIf =
   | orIf a c iha ihc =>
     obtain ⟨sel, rest, rfl, ⟨hs, ha⟩ | ⟨hs, hc⟩⟩ := h <;> intro x hx <;>
       rcases List.mem_cons.mp hx with rfl | hx
-    · unfold Env.selects at hs; split at hs <;> (try split at hs) <;> simp_all
+    · unfold Env.selects Env.minimalIf at hs; rw [hb] at hs
+      split at hs <;> (try split at hs) <;> simp_all
     · exact iha ha x hx
-    · unfold Env.selects at hs; split at hs <;> (try split at hs) <;> simp_all
+    · unfold Env.selects Env.minimalIf at hs; rw [hb] at hs
+      split at hs <;> (try split at hs) <;> simp_all
     · exact ihc hc x hx
   | cast a ih => exact ih h.1
   | verify a ih => exact ih h.1

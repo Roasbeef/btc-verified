@@ -54,10 +54,10 @@ structure Primitive (P : Out → Type) where
   /-- A `.verify` primitive only ever yields true. -/
   eval_verify : ∀ {env : Env} {w : List (List UInt8)} {v : Bool} (p : P .verify),
     eval env p w v → v = true
-  /-- Items a primitive evaluates on fit the 520-byte element limit when
-  every accepted signature does. -/
+  /-- Items a primitive evaluates on in tapscript fit the 520-byte element
+  limit when every accepted signature does. -/
   eval_size : ∀ {o : Out} {env : Env} {w : List (List UInt8)} {v : Bool} (p : P o),
-    env.SignatureSize → eval env p w v → ∀ x ∈ w, x.length ≤ 520
+    env.backend = .tapscript → env.SignatureSize → eval env p w v → ∀ x ∈ w, x.length ≤ 520
   /-- A primitive yielding true on items holds for the offer of those items. -/
   eval_holds : ∀ {o : Out} {env : Env} {w : List (List UInt8)} (p : P o),
     eval env p w true → holds (Offer.ofWitness env w) p
