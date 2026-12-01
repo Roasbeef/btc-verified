@@ -16,3 +16,4 @@ import LeanScript.Std.PkRun
 import LeanScript.Std.LockRun
 import LeanScript.Std.HashRun
 import LeanScript.Std.ThreshRun
+import LeanScript.Std.Spec
