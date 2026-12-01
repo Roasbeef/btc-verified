@@ -68,6 +68,9 @@ import BtcLean.Crypto.Secp256k1.Schnorr
     check.
   * `checkSequence_version_lt`: a transaction version below 2 fails every
     sequence check.
+  * `checkSchnorrSignature_eq_of_body_eq`, `signatureChecker_eq_of_body_eq`:
+    every answer of the checker depends on the spending transaction only
+    through its witness-free body.
 -/
 
 namespace BtcLean.Script
@@ -277,6 +280,36 @@ def signatureChecker (ctx : SpendContext) (annex : Option (List UInt8))
       | .error _ => false
   checkLockTime := ctx.checkLockTime
   checkSequence := ctx.checkSequence
+
+/-- Two spends of the same input of transactions with the same witness-free
+body, with the same spent outputs, accept the same Schnorr signatures:
+witnesses are never signed. -/
+theorem checkSchnorrSignature_eq_of_body_eq {spentOutputs : List TxOut} {index : Nat}
+    {tx₁ tx₂ : Tx} (h : tx₁.body = tx₂.body) :
+    (⟨spentOutputs, index, tx₁⟩ : SpendContext).checkSchnorrSignature =
+      (⟨spentOutputs, index, tx₂⟩ : SpendContext).checkSchnorrSignature := by
+  funext annex ext sig pubkey
+  simp only [checkSchnorrSignature, verifySchnorrWith, Sighash.Taproot.taproot_eq_of_body_eq h]
+
+/-- Two spends of the same input of transactions with the same witness-free
+body, with the same spent outputs, have the same signature checker. -/
+theorem signatureChecker_eq_of_body_eq {spentOutputs : List TxOut} {index : Nat}
+    {tx₁ tx₂ : Tx} (h : tx₁.body = tx₂.body) :
+    (⟨spentOutputs, index, tx₁⟩ : SpendContext).signatureChecker =
+      (⟨spentOutputs, index, tx₂⟩ : SpendContext).signatureChecker := by
+  funext annex leaf
+  have hs := checkSchnorrSignature_eq_of_body_eq (spentOutputs := spentOutputs) (index := index) h
+  have he : (⟨spentOutputs, index, tx₁⟩ : SpendContext).checkEcdsa =
+      (⟨spentOutputs, index, tx₂⟩ : SpendContext).checkEcdsa := by
+    funext sig pubkey scriptCode sigVersion
+    simp only [checkEcdsa, ecdsaSighash, Sighash.legacy, Sighash.witnessV0, amount, h]
+  have hl : (⟨spentOutputs, index, tx₁⟩ : SpendContext).checkLockTime =
+      (⟨spentOutputs, index, tx₂⟩ : SpendContext).checkLockTime := by
+    funext n; simp only [checkLockTime, input, h]
+  have hq : (⟨spentOutputs, index, tx₁⟩ : SpendContext).checkSequence =
+      (⟨spentOutputs, index, tx₂⟩ : SpendContext).checkSequence := by
+    funext n; simp only [checkSequence, input, h]
+  simp only [signatureChecker, he, hl, hq, hs]
 
 end SpendContext
 

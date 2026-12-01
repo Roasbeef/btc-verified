@@ -67,6 +67,9 @@ import BtcLean.Transaction.Tx
   * `sigMsg_default_all`, `preimage_default_eq_set`: `SIGHASH_DEFAULT` and
     `SIGHASH_ALL` messages are both defined or both undefined, and differ
     only in the `hash_type` byte.
+  * `taproot_eq_of_body_eq`: the signature hash depends on the transaction
+    only through its witness-free body, so it is the same before and after
+    witnesses are attached.
 -/
 
 namespace BtcLean.Script.Sighash
@@ -410,6 +413,16 @@ theorem preimage_default_eq_set (tx : Tx) (index : Nat) (spentOutputs : List TxO
   obtain ⟨fields, h₀, h₁⟩ := sigMsg_default_all tx index spentOutputs annex
     (if ext.isSome then 1 else 0)
   rcases fields with _ | fields <;> simp [preimage, h₀, h₁]
+
+/-- Two transactions with the same witness-free body have the same Taproot
+signature hash for every input, hash type, annex and extension: witnesses
+are never signed. -/
+theorem taproot_eq_of_body_eq {tx₁ tx₂ : Tx} (h : tx₁.body = tx₂.body)
+    (spentOutputs : List TxOut) (index : Nat) (hashType : UInt8) (annex : Option (List UInt8))
+    (ext : Option ScriptPathExtension) :
+    Sighash.taproot spentOutputs tx₁ index hashType annex ext =
+      Sighash.taproot spentOutputs tx₂ index hashType annex ext := by
+  simp only [Sighash.taproot, preimage, sigMsg, h]
 
 end Taproot
 

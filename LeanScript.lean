@@ -22,6 +22,12 @@ import LeanScript.Leaf
 import LeanScript.Bip340
 import LeanScript.Policy
 import LeanScript.Sign
+import LeanScript.TaprootRule
+import LeanScript.TapTree
+import LeanScript.LeafSpec
+import LeanScript.CondLeaf
+import LeanScript.TapOutput
+import LeanScript.OutputSpend
 import LeanScript.Examples.Vault
 import LeanScript.Examples.Multisig
 import LeanScript.Examples.Htlc

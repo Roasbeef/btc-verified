@@ -32,6 +32,11 @@ import BtcLean.Script.Spend.VerifyScript
     every witness that passes the commitment check
     (`Taproot.ControlBlock.parse_leafVersion`: the leaf version is the first
     control byte with its parity bit cleared).
+  * `verifyScript_eq_verifyTaproot`: under WITNESS and TAPROOT, spending a
+    scriptPubKey `OP_1 <32-byte key>` whose key is true as a stack element
+    with an empty scriptSig is `verifyTaproot` on the witness and key.
+  * `verifyScript_eq_of_body_eq`: the verdict depends on the spending
+    transaction only through its witness-free body.
 -/
 
 namespace BtcLean.Script
@@ -253,5 +258,47 @@ theorem verifyWitnessProgram_opSuccess {flags : Flags} (htaproot : flags.taproot
     (Taproot.ControlBlock.parse_leafVersion hcb).trans hleaf
   simp [verifyWitnessProgram, hlen, htaproot, verifyTaproot, hstrip, hcb, hcommit, hv,
     executeWitnessScript, hscan]
+
+/-- Under WITNESS and TAPROOT, spending the scriptPubKey `OP_1 <q>` of a
+32-byte output key `q` that is true as a stack element, with an empty
+scriptSig, is exactly `verifyTaproot` on the witness and `q`. -/
+theorem verifyScript_eq_verifyTaproot {flags : Flags} (hwitness : flags.witness = true)
+    (htaproot : flags.taproot = true) (ctx : SpendContext) {q : List UInt8} (hlen : q.length = 32)
+    (htrue : castToBool q = true) (witness : List (List UInt8)) :
+    verifyScript flags ctx [] (0x51 :: 0x20 :: q) witness = verifyTaproot flags ctx witness q := by
+  have h20 : (0x20 : UInt8) = UInt8.ofNat q.length := by rw [hlen]; rfl
+  have hprogram : witnessProgram? (0x51 :: 0x20 :: q) = some (1, q) := by
+    simp [witnessProgram?, hlen]
+  have hp2sh : isPayToScriptHash (0x51 :: 0x20 :: q) = false := by
+    simp [isPayToScriptHash]
+  have hlegacy : verifyLegacyStacks flags (ctx.signatureChecker none none) []
+      (0x51 :: 0x20 :: q) = .ok [] := by
+    rw [h20]
+    simp [verifyLegacyStacks, eval_nil,
+      eval_witnessProgramScript (op := 0x51) (program := q) _ _ (by decide) (by decide)
+        (by omega), htrue]
+  have hwp :
+      verifyWitnessProgram flags ctx witness 1 q false = verifyTaproot flags ctx witness q := by
+    simp [verifyWitnessProgram, hlen, htaproot]
+  unfold verifyScript
+  rw [hlegacy]
+  simp only [hwitness, hprogram, hp2sh, hwp]
+  cases hv : verifyTaproot flags ctx witness q <;>
+    simp [bind, Except.bind, Except.map]
+
+/-- Two spends of the same input of transactions with the same witness-free
+body, with the same spent outputs, get the same `VerifyScript` verdict for
+every scriptSig, scriptPubKey and witness: witnesses are never signed, and
+everything else the rule reads is in the body. -/
+theorem verifyScript_eq_of_body_eq {spentOutputs : List TxOut} {index : Nat} {tx₁ tx₂ : Tx}
+    (h : tx₁.body = tx₂.body) (flags : Flags) (scriptSig scriptPubKey : List UInt8)
+    (witness : List (List UInt8)) :
+    verifyScript flags ⟨spentOutputs, index, tx₁⟩ scriptSig scriptPubKey witness =
+      verifyScript flags ⟨spentOutputs, index, tx₂⟩ scriptSig scriptPubKey witness := by
+  have hc := SpendContext.signatureChecker_eq_of_body_eq (spentOutputs := spentOutputs)
+    (index := index) h
+  have hs := SpendContext.checkSchnorrSignature_eq_of_body_eq (spentOutputs := spentOutputs)
+    (index := index) h
+  simp only [verifyScript, verifyPayToScriptHash, verifyWitnessProgram, verifyTaproot, hc, hs]
 
 end BtcLean.Script

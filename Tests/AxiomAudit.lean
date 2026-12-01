@@ -335,6 +335,7 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcLean.Script.Sighash.Taproot.taproot_eq_none_of_isValidHashType_eq_false
 #assert_axioms BtcLean.Script.Sighash.Taproot.taproot_anyoneCanPay_eq
 #assert_axioms BtcLean.Script.Sighash.Taproot.taproot_none_eq
+#assert_axioms BtcLean.Script.Sighash.Taproot.taproot_eq_of_body_eq
 #assert_axioms BtcLean.Script.Interpreter.eval_nil
 #assert_axioms BtcLean.Script.Interpreter.eval_of_length_gt
 #assert_axioms BtcLean.Script.Interpreter.eval_stackCount_le
@@ -347,6 +348,8 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcLean.Script.Interpreter.run_zero_if_endIf
 #assert_axioms BtcLean.Script.SpendContext.checkEcdsa_nil
 #assert_axioms BtcLean.Script.SpendContext.checkSchnorrSignature_eq_ok_iff
+#assert_axioms BtcLean.Script.SpendContext.checkSchnorrSignature_eq_of_body_eq
+#assert_axioms BtcLean.Script.SpendContext.signatureChecker_eq_of_body_eq
 #assert_axioms BtcLean.Script.SpendContext.checkLockTime_final
 #assert_axioms BtcLean.Script.SpendContext.checkSequence_version_lt
 #assert_axioms BtcLean.Script.scriptCheck_of_length_ne
@@ -360,6 +363,8 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcLean.Script.verifyScript_upgradable
 #assert_axioms BtcLean.Script.verifyWitnessProgram_keyPath_eq_ok_iff
 #assert_axioms BtcLean.Script.verifyWitnessProgram_opSuccess
+#assert_axioms BtcLean.Script.verifyScript_eq_verifyTaproot
+#assert_axioms BtcLean.Script.verifyScript_eq_of_body_eq
 #assert_axioms BtcLean.Script.findAndDelete_eq_sighash_findAndDelete
 #assert_axioms BtcLean.Script.isValidSignatureEncoding_eq_der
 #assert_axioms BtcLean.Script.VerifyFlag.bit_injective
@@ -691,5 +696,27 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms LeanScript.Examples.checkSequence_blocks
 #assert_axioms LeanScript.Examples.twoOfThree_spend
 #assert_axioms LeanScript.Examples.htlc_spend
+
+/-! ## LeanScript: Taproot outputs (layer b) -/
+
+#assert_axioms LeanScript.verifyTaproot_eq_verifyTaprootWith
+#assert_axioms LeanScript.verifyTaprootWith_eq_ok_iff
+#assert_axioms LeanScript.TapTree.merkleRootOfPath_of_mem_paths
+#assert_axioms LeanScript.TapTree.exists_mem_paths_or_collision
+#assert_axioms LeanScript.TapTree.exists_mem_paths_of_root_eq
+#assert_axioms LeanScript.LeafSpec.cond
+#assert_axioms LeanScript.LeafSpec.raw
+#assert_axioms LeanScript.TapOutput.parse_controlBlock
+#assert_axioms LeanScript.TapOutput.eq_controlBlock_of_parse
+#assert_axioms LeanScript.TapOutput.controlBlock_head_ne_annexTag
+#assert_axioms LeanScript.TapOutput.verifyScriptPath_of_mem_controls
+#assert_axioms LeanScript.TapOutput.mem_controls_or_collision
+#assert_axioms LeanScript.TapOutput.mem_controls_of_verifyScriptPath
+#assert_axioms LeanScript.TapOutput.accepted_cases
+#assert_axioms LeanScript.TapOutput.accepted_of_scriptPath
+#assert_axioms LeanScript.TapOutput.verifyTaprootWith_iff
+#assert_axioms LeanScript.TapOutput.verifyScript_iff
+#assert_axioms LeanScript.TapOutput.holds_of_verifyScript
+#assert_axioms LeanScript.TapOutput.scriptPath_of_verifyScript
 
 end Tests.AxiomAudit
