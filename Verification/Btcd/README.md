@@ -264,8 +264,13 @@ a field of the structure `ExecHyps`
   proved ([secp256k1 leaves](Txscript/Crypto/Secp/README.md)); and
   `crypto/sha256.Sum256` and
   `chainhash.TaggedHash`, each assumed to return what its Lean specification
-  says; `crypto/internal/fips140only.Enforced` returning `false` (the run is
-  not in FIPS 140-only mode); and the code assumptions of Goose's
+  says; one fact about the process environment, `GodebugFips140NotOnly`
+  (the run's `fips140` GODEBUG setting is not `only`), from which, with the
+  package state of `crypto/fips140` that its initialiser leaves
+  (`Fips140EnabledInit`, `wpFips140EnabledInit`),
+  `crypto/internal/fips140only.Enforced` is proved to return `false`
+  ([Fips140.lean](Txscript/Crypto/Hash/Fips140.lean)); and the code
+  assumptions of Goose's
   `crypto/sha1` and `x/crypto/ripemd160` translations. The four RIPEMD-160
   tables of `x/crypto/ripemd160` holding their initialisers' values are
   package state, proved with the rest of it (`wpSpendPathInit`, below), and

@@ -41,8 +41,10 @@ structure ScriptCryptoSha256 [GooseExts] [GooseSemantics] [GooseInterp] [GoGloba
   sha256K : ⊢ S256Go.sha256K (GF := GF)
   /-- Goose's translation of the generic SHA-256 is the code that runs. -/
   sha256Code : Sha256Code
-  /-- The run is not in FIPS 140-only mode. -/
-  fips140OnlyOff : TxscriptCrypto.Fips140OnlyOffContract GF
+  /-- The process environment: the run's `fips140` GODEBUG setting is not `only`. -/
+  godebugFips140NotOnly : TxscriptHash.GodebugFips140NotOnly
+  /-- `crypto/fips140`'s package variable `enabled` holds what its initialiser leaves. -/
+  fips140Enabled : ⊢ TxscriptHash.Fips140EnabledInit (GF := GF)
   /-- Goose's translation of `crypto/sha1` is the code that runs. -/
   sha1Code : crypto.sha1.Assumptions
   /-- `chainhash.TaggedHash` is the BIP340 tagged hash. -/
@@ -71,7 +73,8 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] {hlc : Has
 theorem ScriptCryptoSha256.residual (R : ScriptCryptoSha256 GF) :
     TxscriptCrypto.ScriptCryptoResidual GF where
   sum256 := sum256Contract_of R.sha256Code R.sha256Generic R.recordApproved R.sha256K
-  fips140OnlyOff := R.fips140OnlyOff
+  godebugFips140NotOnly := R.godebugFips140NotOnly
+  fips140Enabled := R.fips140Enabled
   sha1Code := R.sha1Code
   chainhashTaggedHash := R.chainhashTaggedHash
   ripemd160Code := R.ripemd160Code

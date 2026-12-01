@@ -1694,3 +1694,23 @@ place of `SpendKinds`. The caller facts `hpos`, `hinp` and `hamount` are
 unchanged (the `Blockchain` theorems derive them from the work item and the
 view). The translated code does not establish `TxFits`: the p2p message
 reader that enforces the limit is not translated.
+
+## 2026-12-01: `fips140only.Enforced` from the `fips140` setting
+
+**Proved.** `Crypto/Hash/Fips140.lean`, from Perennial's translations of
+`crypto/internal/fips140only` and `crypto/fips140` (bodies reached through
+`crypto.sha1.Assumptions`) and its trusted model of `enabled`'s initialiser:
+`wpFips140EnabledInit` (the initialiser leaves `enabled` holding a Boolean
+that is `true` only if the setting is `only`), `wpFips140Enforced`,
+`wpFips140OnlyEnforced`, and `wpFips140OnlyEnforced_false` (with the
+setting not `only`, `Enforced()` returns `false`).
+`fips140OnlyOffContract_of` (`Crypto/Contracts.lean`) proves
+`Fips140OnlyOffContract` from them.
+
+**Hypotheses.** `ScriptCryptoResidual` replaces `fips140OnlyOff` by
+`godebugFips140NotOnly : GodebugFips140NotOnly`, the one fact about the
+process environment (`crypto.fips140.godebugFips140 ≠ "only"`; Perennial's
+`GodebugFips140Off` implies it, `godebugFips140NotOnly_of_off`), and
+`fips140Enabled : ⊢ Fips140EnabledInit`, the package state the initialiser
+leaves; so does `ScriptCryptoSha256` (`Crypto/Hash/Sha256Contracts.lean`).
+The top-level statements change only through `ExecHyps.cryptoStd`.

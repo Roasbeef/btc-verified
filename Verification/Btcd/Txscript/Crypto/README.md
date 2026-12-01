@@ -41,12 +41,33 @@ Functions outside `scriptcrypto` that the present bodies call:
 | --- | --- | --- | --- |
 | `crypto/sha256.Sum256` | returns SHA-256 | `Sha256.sha256` | Perennial's trusted primitive is the opaque `sha256Hash`; the contract identifies it with FIPS 180-4. Proved from Go's generic SHA-256 under named hypotheses, which replace it ([SHA-256](#sha-256)) |
 | `chainhash.TaggedHash` | returns a fresh pointer to the BIP340 tagged hash of the tag and the concatenated messages | `taggedHashBytes` | calls `sha256.New` and `hash.Hash`, which Perennial does not translate, and the `precomputedTags` cache |
-| `crypto/internal/fips140only.Enforced` | returns `false` | (none) | the run is not in `GODEBUG=fips140=only` mode; reads `crypto/fips140`'s package variable `enabled`, set from the environment |
+`crypto/internal/fips140only.Enforced` is no longer assumed to return
+`false`. [Fips140.lean](Hash/Fips140.lean) proves it from Perennial's
+translations of `crypto/internal/fips140only` and `crypto/fips140`
+(`wpFips140OnlyEnforced_false`, `fips140OnlyOffContract_of`), given two
+facts, fields of `ScriptCryptoResidual`:
+
+* `godebugFips140NotOnly : GodebugFips140NotOnly`, the one fact about the
+  process environment: the run's `fips140` GODEBUG setting,
+  `crypto.fips140.godebugFips140` (Perennial's opaque value for the text of
+  the last `fips140=` entry of the `GODEBUG` variable, else the binary's
+  default GODEBUG, without a `#`-pattern), is not `only`. Perennial's own
+  premise `GodebugFips140Off` (unset or `off`) implies it
+  (`godebugFips140NotOnly_of_off`).
+* `fips140Enabled : ⊢ Fips140EnabledInit`, package state: `crypto/fips140`'s
+  variable `enabled` holds, read-only, a Boolean that is `true` only if the
+  setting is `only`. `wpFips140EnabledInit` proves that the variable's
+  initialiser (`var enabled = godebug.New("fips140").Value() == "only"`, in
+  Perennial's trusted model) leaves it so; `enabled` is unexported and has no
+  other write in Go 1.26.11, and `internal/godebugs` lists the setting as
+  immutable. What stays trusted is that the runtime runs that initialiser
+  before the spend path, as for the other package variables.
 
 `crypto/sha1.Sum` is no longer assumed: it is proved from Go source
-([Hash leaves](#hash-leaves)), given `Enforced` returning `false` and the
-code assumptions `crypto.sha1.Assumptions` (structure fields
-`fips140OnlyOff`, `sha1Code`). `Ripemd160` is proved given the package
+([Hash leaves](#hash-leaves)), given `Enforced` returning `false` (from the
+two facts above) and the code assumptions `crypto.sha1.Assumptions`
+(structure field `sha1Code`, which contains the `FuncUnfold` assumptions of
+both `Enforced` bodies). `Ripemd160` is proved given the package
 initialisation of `x/crypto/ripemd160`'s four tables `_n`, `_r`, `n_`, `r_`
 (`ripemd160Tables`: read-only points-to facts with the values of their
 initialisers) and the code assumptions (`ripemd160Code`). The tables'
@@ -86,7 +107,9 @@ definitions of [`BtcLean/Crypto/`](../../../../BtcLean/Crypto/README.md).
   [Sha1Digest.lean](Hash/Sha1Digest.lean), [Sha1Base.lean](Hash/Sha1Base.lean),
   [Sha1Pure.lean](Hash/Sha1Pure.lean)), with Perennial's `isPkgInit`
   preconditions dropped and the `GodebugFips140Off` premise replaced by the
-  specification of `Enforced` returning `false`. The four standard-library
+  specification of `Enforced` returning `false`, which
+  [Fips140.lean](Hash/Fips140.lean) proves from `GodebugFips140NotOnly` and
+  `Fips140EnabledInit`. The four standard-library
   leaves it calls (`math/bits.RotateLeft32`, `internal/byteorder.BEPutUint32`
   and `BEPutUint64`, `crypto/internal/boring.Unreachable`) are re-proved in
   [GoStd.lean](Hash/GoStd.lean).
