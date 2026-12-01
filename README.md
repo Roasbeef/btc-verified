@@ -306,7 +306,10 @@ statement of what stands.
   the key path or a leaf of the tree, a transaction assembler whose signed
   inputs provably pass the script check, and worked examples (a vault,
   two-of-three, an HTLC, a vault as a two-leaf Taproot output) whose spend
-  properties are theorems.
+  properties are theorems; and a first layer of on-chain state machines
+  over the separate model of proposed opcodes (`OP_CHECKCONTRACTVERIFY` and
+  others), with generic refinement, completeness and lineage theorems and a
+  counter proved end to end.
 
 ## Roadmap
 

@@ -10,8 +10,10 @@ should. Properties of a concrete script are then ordinary theorems.
 
 It is built in three layers: (a) single-script conditions, (b) whole
 Taproot outputs as trees of leaves, with their satisfier and a transaction
-assembler, (c) on-chain state machines. Layers (a) and (b) are here; layer
-(c) builds on the output interface described in "Layer (b)" below.
+assembler, (c) on-chain state machines over the extended rule set of
+`BtcLean/Script/Ext` (a model of proposed opcodes, not consensus). Layers
+(a) and (b) are complete; layer (c) is described in "Layer (c)" below,
+with what it does not yet cover.
 
 ## Using it
 
@@ -348,16 +350,142 @@ The combinators' proofs use only `step_if_exec`/`_inv`, `step_if_skip`,
 `step_tapscript_skip` and `step_nextByte`; an extended interpreter must
 re-prove that list.
 
-`OP_CHECKCONTRACTVERIFY` (BIP443), which layertree's state machines use, is
-not modelled. Adding it needs: (1) an interpreter that executes it — today
-`BtcLean`'s tapscript rule treats every `OP_SUCCESSx` byte, `0xbb` among
-them, as immediate success in the pre-scan (`OpSuccessScan`), so a
-CCV-aware interpreter is a deliberate extension of the consensus rule, not
-a change to it; (2) `Offer` and `Env` fields for the spending
-transaction's outputs and the input's own output (amounts, scriptPubKeys,
-internal key and taptree), filled from the `SpendContext`; (3) a primitive
-record whose run lemmas are proved against that interpreter, and the
-`Run.lean` facts re-proved for it.
+`OP_CHECKCONTRACTVERIFY` (BIP 443) and the other proposed opcodes are
+modelled by the separate rule set of `BtcLean/Script/Ext`; layer (c) below
+builds on it.
+
+## Layer (c): on-chain state machines
+
+**The opcodes involved are proposals, not consensus.** Under Bitcoin's
+tapscript rule (and `BtcLean`'s) every leaf below is accepted whatever its
+witness, because its proposed opcodes are `OP_SUCCESSx` bytes. Every
+theorem here is about the extended rule set (`xTxCheck`, under an opcode
+table such as `ExtOpcodes.layertree`) and says so in its statement.
+
+### The pieces
+
+* **The tree layer under the extended rule** (`TaprootRun.lean`,
+  `XLeafSpec.lean`, `XOutput.lean`). `verifyTaprootRun lift run` is BIP341's
+  rule with a leaf run that sees the parsed control block and returns a
+  result; the stock `verifyTaprootWith exec` and the extended
+  `xVerifyTaproot ops` are both instances, by `rfl`
+  (`verifyTaprootWith_eq_verifyTaprootRun`,
+  `xVerifyTaproot_eq_verifyTaprootRun`). An `XLeafSpec ops` is a tapscript
+  leaf of the extended rule whose acceptance predicate relates the spend,
+  the input's internal key and Merkle root, the stack items and the log of
+  `OP_CHECKCONTRACTVERIFY` checks (`sound`, `complete`). An `XOutput ops`
+  commits exactly as the stock output with the same bytes (`toStock`, via
+  `TapTree.map`), so layer (b)'s commitment theorems apply unchanged.
+* **Machines** (`Machine/Machine.lean`). A `Machine` is states, labels,
+  per-label argument types, guards over the spend's `Offer` (signatures,
+  lock times), next states (`none` = terminal: output 0 is then
+  unconstrained), required outputs by index, a value and a commitment (the
+  CCV data). A coin `Encodes` a state under a Merkle root `m` when its
+  scriptPubKey is `ccvSpk (commit s) m` and its value the state's;
+  `Realises` says a transaction's outputs carry a transition; `Step`,
+  `Reachable`, `reachable_inv`.
+* **Compilations** (`Machine/Compiled.lean`). A `Compiled ops M` gives a
+  program leaf per label, a script tree over labels (its root is the same in
+  every state), an instance-specific `Collision` predicate, a witness
+  builder with its `Authorised` condition and the transition's log, and two
+  obligations per leaf: `refines` (an accepted leaf run on a coin encoding
+  `s` is a guarded transition realised by the outputs, or the named
+  collision) and `complete` (a realised, authorised transition has stack
+  items the leaf accepts). `SpendStep` and `Chain` describe lineages.
+* **Program-leaf proofs** (`XRun.lean`, `XSteps.lean`, `Abs/`). Token runs
+  of the extended interpreter, reading a leaf's acceptance off a token run
+  (`xExecuteWitnessScript_eq_ok_iff`), and per-opcode step equations usable
+  in both directions (`xstep_shuffle`, `xstep_pickOrRoll`,
+  `xstep_ccv_nums_eq_ok`, `xstep_txOutput`, …). `Abs/` adds an abstract
+  interpreter over small records, proved exact for every opcode a
+  layertree-style leaf uses (`astep_spec`, `arun_spec`,
+  `xExecuteWitnessScript_eq_ok_iff_arun`); its rewriting evaluation is fast,
+  but the kernel proofs it builds grow quickly with the number of
+  data-dependent steps, so it is not yet used for whole leaves.
+
+### What is proved
+
+Checked claims (registered in `Tests/AxiomAudit.lean`):
+
+- **The output-level theorem for extended outputs**
+  (`XOutput.accepted_cases`, `xScriptCheck_cases`): a spend accepted with a
+  log is a key-path spend with the empty log, a script-path spend of a leaf
+  of the tree accepted with that log under the output's internal key and
+  Merkle root, or a commitment collision of the Taproot tree. Converse:
+  `accepted_of_scriptPath`. `xVerifyScript_p2tr`: an accepted spend of
+  `OP_1 <q>` has an empty scriptSig and a key that is true as a number.
+- **Refinement** (`Compiled.refinement`): if input `i` spends a coin that
+  `Encodes` state `s`, the transaction passes `xTxCheck flags ops`, WITNESS
+  and TAPROOT are active, every leaf's `Pre` holds, the coins are the
+  inputs' (`coins.length` = input count), and the witness is not a key-path
+  spend (`NoKeyPathSpend`), then the witness reveals some label's leaf with
+  stack items for which some argument makes the guard true for their offer
+  and the outputs realise the transition — or `SpendCollision`: the
+  instance's named collision for that leaf and those items, or a commitment
+  collision of the state's output.
+- **Completeness** (`Compiled.completeness`): for every label in the tree,
+  state encoded by the spent coin and argument, if the outputs realise the
+  transition and `Authorised` holds, the builder's stack items with the
+  leaf script and its control block are accepted by `xVerifyScript` on the
+  coin with the transition's log (given an output key that is true as a
+  number).
+- **Lineage** (`Compiled.lineage`, `lineage_inv`): along any `Chain` of
+  accepted spends from a coin encoding `s₀`, the last coin encodes a state
+  reachable from `s₀`, or some step of the chain made a terminal transition
+  from a reachable state or exhibits a `SpendCollision` for a reachable
+  state its spent coin encodes; so an invariant of the abstract machine
+  holds of every protocol coin, with those two escapes.
+- **The counter, end to end** (`Machine/Examples/`): a key-authorised
+  counter whose coin commits to `n + 1`. `counter_sound` and
+  `counter_complete` prove its leaf (input check, default-mode output check
+  of the next commitment, `OP_TX` amount equality) against the extended
+  interpreter; `counter` discharges the obligations, with the collision of
+  `d ↦ ccvSpk d m` at the witness's data and the state's commitment;
+  `counter_lineage`: every coin of an accepted chain has a count at least
+  the start's and the start's amount, unless a step exhibits that collision.
+  `Tests/LeanScriptMachine.lean` assembles two successive spends with real
+  BIP340 signatures and checks them with `xTxCheck`.
+- **layertree, CCV0 tier, dense, depth 2, taptree `{EXIT_1}`**
+  (`Machine/Layertree/`): the script generator transcribes layertree's Go
+  builders and equals `script.CCV0ExitScript(depth, 1, false)` byte for
+  byte at depths 2 and 4 (`exit1Script_depth2`, `exit1Script_depth4`; the
+  latter is `spec/golden.json`'s vector); the abstract model has
+  layertree's leaves, Merkle-sum nodes and `EXIT_1` (owner, or evictor
+  after `evict_after`; exact payout to `P2TR(exit_key)` at output 1;
+  terminal when the tree empties) with `exit_conservation`. Tests check the
+  model's empty subtrees against the script constants and the dumped
+  depth-4 spends' verdicts with the generator's bytes.
+
+### Hypotheses, by class
+
+- **Hash / collision**: never assumed; every theorem keeps a named
+  collision disjunct pinned to the spend's own inputs (`CommitmentCollision`
+  of the Taproot tree; the instance's `Collision`, e.g. of the CCV data
+  tweak, which `Ext.Collision.ccvSpk_eq_extract` splits into SHA-256,
+  `TapTweak` and key-map collisions).
+- **Discrete logarithm of NUMS**: `NoKeyPathSpend`, stated per spend. A
+  statement over all witnesses would be false (valid signatures exist for
+  every point) and would make theorems vacuous.
+- **Opcode semantics**: the extended rule set at an opcode table.
+- **Signers**: completeness takes an oracle that returns verifying 64-byte
+  signatures (`Authorised`). Refinement's guard says who signed the leaf's
+  signature hash, under whatever hash type the signature carries; scripts do
+  not enforce a hash type that commits to all outputs, so binding a payout
+  to a signature is a signer policy, not a theorem.
+- **Bookkeeping**: the coins are the transaction's inputs'; WITNESS and
+  TAPROOT are active; the output key reads as a true number.
+
+### Not yet (layer c)
+
+- The byte-level refinement and completeness of layertree's `EXIT_1` (the
+  `Compiled` obligations for `Layertree.exitMachine`): the Hoare lemmas of
+  its macros (`LEAF_ACC`, `LEVEL`, `ccv0Pay`, `ccv0CheckOld`,
+  `ccv0FinalMode`, the authorisation block), their composition, the
+  `LEVEL` induction to general depth, and `JOIN_0`. The step equations and
+  the abstract interpreter are in place; what blocks a whole-leaf proof is
+  proof-term size (see `Abs/AStep.lean`).
+- Several protocol inputs or outputs per transaction (`DETACH`'s child
+  output needs `outs` to carry states, not only `TxOut`s).
 
 ## Not yet
 
