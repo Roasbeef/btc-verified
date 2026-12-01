@@ -28,8 +28,8 @@ import Txscript.Engine.Setup.WitnessProgramContractsProved
     first script.
   * `tame_first`: with a recorded program the first script is `Tame`.
   * `loopFacts_initial_any`, `loopFacts_initial`: the loop facts of the
-    engine `NewEngine` returns (for any spend, given `StageRel.falseProg`
-    and the readiness of its hash cache and entries).
+    engine `NewEngine` returns (for any spend, given the readiness of its
+    hash cache and entries).
   * `ownReady_of_started_any`, `ownReady_of_started`: what `NewEngine`
     returns gives `ownReady`.
   * `verdict_iff_any`, `verdict_iff`: the engine-order verdict is true exactly when
@@ -97,12 +97,10 @@ theorem tame_first {flags : _root_.BtcLean.Script.Flags} {sig pk : List UInt8}
     exact tame_of_pushOnly (hc.pushOnly (bip16_of_checks hc hs))
 
 /-- **The loop facts of the engine `NewEngine` returns, for any spend.** For
-a frame with `NewEngineFrame`'s facts and every policy bit clear, when a
-recorded program reading as false is, at version 0, rejected by the rule's
-`verifyWitnessProgram`, and is not of version 1 with 32 bytes outside P2SH
-under the TAPROOT flag, and, with a recorded program, the hash cache is not
-`nil` and the signed input's entry holds its spent output, the loop facts of
-the first stage hold in the rule's initial state. -/
+a frame with `NewEngineFrame`'s facts and every policy bit clear, when, with
+a recorded program, the hash cache is not `nil` and the signed input's entry
+holds its spent output, the loop facts of the first stage hold in the rule's
+initial state. -/
 theorem loopFacts_initial_any [GooseExts] {flags : BitVec 32} {sc : SpendContext}
     {sig : List UInt8} {pkBytes : List w8} {sigCache hashCache : Loc} {idx amount : w64}
     {lookup : _root_.BtcLean.OutPoint → Option _root_.BtcLean.TxOut}
@@ -110,13 +108,6 @@ theorem loopFacts_initial_any [GooseExts] {flags : BitVec 32} {sc : SpendContext
     (hfr : Setup.NewEngineFrame flags sig pkBytes (!(sc.tx.inputWitness sc.index).isEmpty)
       sigCache hashCache idx amount lookup sc.tx inp F)
     (hpol : PolicyOff flags)
-    (hprog : ∀ v p, (spendParamsOf flags sc sig (toU8 pkBytes)).wp = some (v, p) →
-      _root_.BtcLean.Script.castToBool p = false →
-      (v = 0 → okB (_root_.BtcLean.Script.verifyWitnessProgram (flagsOf flags) sc
-        (sc.tx.inputWitness sc.index) 0 p
-        (spendParamsOf flags sc sig (toU8 pkBytes)).bip16) = false) ∧
-      ¬ (v = 1 ∧ p.length = 32 ∧ (spendParamsOf flags sc sig (toU8 pkBytes)).bip16 = false ∧
-        hasFlagBit flags flagTaproot = true))
     (hready : (spendParamsOf flags sc sig (toU8 pkBytes)).wp ≠ none →
       F.extra.sig.hashCache ≠ null ∧ ∀ o, sc.spentOutputs[sc.index]? = some o →
         F.extra.prevOutEntries[sc.index]? = some (some o)) :
@@ -164,7 +155,7 @@ theorem loopFacts_initial_any [GooseExts] {flags : BitVec 32} {sc : SpendContext
       [sig, toU8 pkBytes] [] 0 :=
     ⟨hfr.flags, hfr.bip16, hfr.version, hfr.dstackMinimal.trans hpol.minimalData,
       hfr.astackMinimal.trans hpol.minimalData, hfr.witness,
-      hchecks, hprog, rfl,
+      hchecks, rfl,
       (hpol flagCleanStack (by decide)), hpol, (fun _ => hfr.taprootCtx), hfacts,
       hready, (fun h => by unfold firstStage at h; split at h <;> cases h),
       (fun hwn _ => tame_first hchecks hwn), (fun h => absurd hfr.taprootCtx h)⟩
@@ -212,8 +203,7 @@ theorem loopFacts_initial [GooseExts] {flags : BitVec 32} {sc : SpendContext}
     LoopFacts (spendParamsOf flags sc sig (toU8 pkBytes)) (firstStage sig) F
       (Setup.newEngineContext flags sc sig (toU8 pkBytes)) (ExecState.initial [] 0)
       [sig, toU8 pkBytes] [] 0 :=
-  loopFacts_initial_any hfr hpol (fun v p h _ => by rw [hnw] at h; cases h)
-    (fun h => absurd hnw h)
+  loopFacts_initial_any hfr hpol (fun h => absurd hnw h)
 
 section
 variable [GooseExts]

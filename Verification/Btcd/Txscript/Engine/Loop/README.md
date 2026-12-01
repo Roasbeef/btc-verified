@@ -302,19 +302,20 @@ Checked claims:
   the engine-order verdict is false, `(true, nil)` with the verdict being
   `CheckErrorCondition(true)`'s decision, or `(false, nil)` with the loop state
   of the next stage. This covers the move from the scriptPubKey or redeem
-  script into the witness script through `verifyWitnessProgram`, and the end
-  of the witness script.
+  script into the witness script through `CheckErrorCondition(false)` (the
+  true-top check of BIP 141, which pops the program and leaves the version
+  push) and `verifyWitnessProgram` on that stack, and the end of the witness
+  script.
 * `wpWitnessCall`, `witness_join`: `verifyWitnessProgram` between two engine
   representations, by outcome.
 * `between_witness_run`, `between_witness_end`, `between_sig_w`,
   `between_pk_bip16_w`, `verdict_of_outcome`, `verdict_call`: the pure
   transitions against `goVerify`.
-* `done_accept_top`: with the TAPROOT flag off, `verifyWitnessProgram`
-  returns for an unwrapped 32-byte version 1 program and the final check
-  reads the program, as the rule's true-top check does.
-* `run_payToWitnessKeyHashScript_error`, `okB_verifyWitnessProgram_v0`: a
-  version 0 program reading as false is rejected by the rule when the
-  SHA-256 and HASH160 of the witness's last element read as true.
+* `outcome_ne_rejectStack`, `done_accept`, `done_keepBottom`: on the version
+  push left by the true-top check, `verifyWitnessProgram` does not fail on
+  the stack, and the final check after an `accept` or `keepBottom` passes.
+* `wpCheckErrorCondition` (`ExecCheckError.lean`) also gives, without a
+  taproot context and with a nil error, the stack without its top.
 
 It assumes, besides the assumptions of `refines_step_end`, the callee
 contracts of `verifyWitnessProgram`, `PolicyOff`, a witness with Go size
@@ -381,16 +382,10 @@ witness bounds.
 
 `newEngine_execute_any` assumes, besides the assumptions of
 `newEngine_execute` without the restriction to no recorded program: the
-globals `verifyWitnessProgram` reads (`Setup.ownWitnessGlobals`), a recorded
-program of version 1 with 32 bytes outside P2SH under the TAPROOT flag whose
-bytes read as true (`hprog`), for a recorded version 0 program reading as
-false the SHA-256 and HASH160 of the witness's last element reading as true
-(`hcommit`; the rule then rejects the program, `okB_verifyWitnessProgram_v0`,
-and so does the engine's hash or `OP_EQUALVERIFY` check), with a recorded
-program a passed hash
-cache or every previous output resolving through the fetcher, and the
-signed input's resolving, and `SpendKinds` (an input index below `2 ^ 63`,
-some input counting as version 0 for a version 0 program and as version 1
+globals `verifyWitnessProgram` reads (`Setup.ownWitnessGlobals`), with a
+recorded program a passed hash cache or every previous output resolving
+through the fetcher, and the signed input's resolving, and `SpendKinds` (an
+input index below `2 ^ 63`, some input counting as version 0 for a version 0 program and as version 1
 for an unwrapped 32-byte version 1 program, a witness Go size below
 `2 ^ 30 - 50`). `ExecHyps` carries the cryptographic,
 sighash, signature and Taproot contracts; the assumptions are listed in
@@ -458,9 +453,8 @@ Checked claims (names in `Exec.Minimal` unless stated):
 * `wpExecuteLoop_any`, `wpExecute_any`: `execute` and `Execute` return `nil`
   only when the spend's engine-order verdict is true.
 * `newEngine_execute_any`: under `ExecHyps`, the caller facts,
-  `PolicyOffMinimal`, the witness bit only with the P2SH bit, the narrowed
-  recorded-program hypotheses (`hprog`, `hcommit`), the cache and resolution
-  facts and `SpendKinds`,
+  `PolicyOffMinimal`, the witness bit only with the P2SH bit, the cache and
+  resolution facts and `SpendKinds`,
   `NewEngine` returns an error only when `verifyScript` fails the spend, and
   otherwise `Execute` returns `nil` only when `verifyScript` accepts;
   `newEngine_execute_any_scriptCheck`: the same against `scriptCheck`.

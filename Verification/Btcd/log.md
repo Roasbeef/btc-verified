@@ -934,3 +934,40 @@ under their existing precondition.
 returns from inside the key walk, so its loop invariant needs a return
 case), and the loops: both `newEngine_execute_any` statements still carry
 readiness in `StageRel.ready`, so they assume resolution for safety too.
+
+## 2026-12-01 — The top stack element before the witness program, at `24e83b1`
+
+**Fork commit.** `24e83b1` makes `Step`, after the script that leaves a
+witness program (the scriptPubKey of a native program, the redeem script of
+a nested one), call `CheckErrorCondition(false)` before
+`verifyWitnessProgram`, as it already does after the scriptPubKey of a P2SH
+spend: the order of BIP 141, Core's `VerifyScript` and the rule. The check
+pops the program; every outcome of `verifyWitnessProgram` then replaces the
+stack, marks a taproot context to succeed, or reads only the version push.
+`TestWitnessProgramTopChecked` runs native and nested version 0 programs,
+version 1 programs with and without the TAPROOT flag and a version 2
+program, each reading as false and as true. The verdict corpus
+(`TestVerdictCorpus`) and the reference tests are unchanged. Go:
+`go build ./...`, `go vet ./...` and each of the 122 test and example
+functions `go test -list` names pass, run one at a time; `go test .` as one
+process was stopped for lack of memory on the shared machine, as before.
+
+**Snapshot.** Regenerated at `24e83b1`; only `Engine.Step` and the source
+positions after it change.
+
+**Proved.** `wpCheckErrorCondition` also gives, without a taproot context
+and with a nil error, the stack without its top. `refines_step_end_witness`
+steps through the check in both the native and the nested branch: a false
+or empty top is an error with a false verdict (the rule's true-top check);
+otherwise `verifyWitnessProgram` runs on the version push. `witness_join`
+takes the call on that stack: `outcome_ne_rejectStack` (a version push
+never gives `rejectStack`), `done_accept` and `done_keepBottom` on the one
+element. The same in the `Exec.Minimal` copies.
+
+**Removed.** The hypotheses `hprog` and `hcommit` of `newEngine_execute_any`,
+`newEngine_execute_any_scriptCheck`, their `Exec.Minimal` versions and
+`newEngine_execute_any_minimal_iff`; `StageRel.falseProg` (both copies) and
+the `hprog` argument of `loopFacts_initial_any`; `okB_verifyWitnessProgram_v0`,
+`run_payToWitnessKeyHashScript_error`, `outcome_rejectStack_of_false` and
+`done_accept_top`. Finding 30 is resolved (decision D17). `lake build
+GoProof` passes (3,118 jobs).

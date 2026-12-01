@@ -234,3 +234,20 @@ to the fork's spend path means regenerating the snapshot in its own change,
 then rebasing proofs on it. Revisit if a proof needs both packages, which
 would call for one merged snapshot.
 [Snapshot layout](README.md#one-kernel-for-the-rule-and-the-go-proof)
+
+## D17 · Check the top stack element before the witness program in the fork
+
+**Adopted December 1, 2026.** BIP 141, Bitcoin Core's `VerifyScript` and the
+Lean rule check, after the script that leaves a witness program, that the
+stack is non-empty and its top element true, and only then verify the
+program. The fork's `Step` now makes the same check with
+`CheckErrorCondition(false)`, the check it already makes after the
+scriptPubKey of a P2SH spend (fork commit `24e83b1`), in place of the
+top-level theorem assuming the condition of the recorded program.
+Consequence: `newEngine_execute_any`, its `scriptCheck` corollary and the
+`Exec.Minimal` statements lose the hypotheses `hprog` and `hcommit`, and the
+commit joins those that must be upstreamed or proved equivalent before a
+result about the fork is a result about the release, as in
+[D14](#d14--align-the-fork-with-the-bips-where-the-library-differs). Revisit
+if upstream adopts the same order.
+[Finding 30](findings.md#30--the-top-stack-element-is-checked-before-the-witness-program-per-bip-141)

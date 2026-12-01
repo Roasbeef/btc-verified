@@ -505,6 +505,62 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
           wp_auto
           rw [decide_eq_false hwpne]
           wp_auto
+          ihave Hx : ownExtras GF sc vm F.mode F.extra $$ [Hx]
+          · iExactEq Hx; rfl
+          icases ownExtras_scripts sc vm F.mode F.extra $$ Hx with ⟨Hscripts, -, Hxw⟩
+          let m2 : EngineMode := { F.mode with scriptIdx := W64 2 }
+          ihave Hm2 : ownMode (GF := GF) vm m2 $$ [Hfl Hv Hbp Hsi Hwv Hwp Htp]
+          · unfold ownMode
+            iframe Hfl Hv Hwv Htp
+            isplitl [Hbp]
+            · iExactEq Hbp; simp [m2, hbb]
+            isplitl [Hsi]
+            · iExactEq Hsi; rfl
+            isplitl [Hwp]
+            · iExactEq Hwp; rfl
+            iExactEq Hwpb; rfl
+          ihave Hmust : ownMust (GF := GF) m2 F.extra.mustSucceed $$ []
+          · unfold ownMust; simp only [m2, htap, ↓reduceIte]; itrivial
+          ihave Hds2 : ownDStack (GF := GF) vm m2 s1.stack $$ [Hds]
+          · iExactEq Hds; rfl
+          wp_apply wpCheckErrorCondition vm m2 F.extra.sig.scripts F.extra.mustSucceed false
+            s1.stack (by omega) $$ [$Hm2 $Hscripts $Hmust $Hds2] as %cerr
+            ⟨Hm2, Hscripts, Hmust, ⟨%st', Hds2, %Hst'⟩, %Hcerr⟩
+          have hcb : checkErrorB m2 F.extra.sig.scripts.len F.extra.mustSucceed false s1.stack =
+              topTrue s1.stack := by
+            rw [hlen2]
+            simp only [checkErrorB, m2, htap, ne_eq, not_true_eq_false, _root_.false_and,
+              ↓reduceIte,
+              lt_irrefl, Bool.false_eq_true, _root_.false_and]
+            cases s1.stack <;> rfl
+          rw [hcb] at Hcerr
+          by_cases htt : topTrue s1.stack = true
+          swap
+          · -- the script left a false or empty top: `CheckErrorCondition` fails
+            have hne : cerr ≠ interface.nil := fun h => htt (Hcerr.1 h)
+            cases cerr
+            all_goals first | exact absurd rfl hne | skip
+            wp_auto
+            iright
+            iright
+            isplitr
+            · ipureintro; rfl
+            iexists _
+            iframe
+            ipureintro
+            refine ⟨hne, ?_⟩
+            rw [hverW]
+            simp [htt]
+          have hcn : cerr = interface.nil := Hcerr.2 htt
+          subst hcn
+          have hsx' : s1.stack = [pp, x] := hsx
+          have hst1 : st' = [x] := by rw [Hst'.2 htap rfl, hsx']; rfl
+          subst hst1
+          have hverW' : P.verdict = okB (_root_.BtcLean.Script.verifyWitnessProgram P.flags
+              P.sc P.witness pv pp P.bip16) := by
+            rw [hverW]; simp [htt]
+          ihave Hx := Hxw $$ Hscripts
+          wp_auto
           ihave %Htslen := ownSlice_len $$ Hins
           have hts : sint.Z F.extra.sig.txIdx < sint.Z ts.len := by
             have e : sint.nat ts.len = (sint.Z ts.len).toNat := rfl
@@ -515,22 +571,16 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
             $$ [] as -
           · iframe Hins; ipureintro; rw [hidxZ]; simpa using Hinsp.1
           wp_apply (wpWitnessCall C K T SD TSD W sc vm ws P.witness
-              { F.mode with scriptIdx := W64 ((2 : Nat) : Int) } F.mode.scriptIdx F.extra s1.stack
+              { F.mode with scriptIdx := W64 ((2 : Nat) : Int) } F.mode.scriptIdx F.extra [x]
               tbl stagL stagB htap hf.rel.version hwpne (by simpa [hf.rel.word] using hpol)
-              (by rw [hsx]; simp)
+              (by simp)
               (by have := length_le_goWitnessSize P.witness; omega) (by omega) Hrel.checker.2 hidx63
               (by rw [hf.rel.witnessEq, hsc]) hres hkey)
-            $$ [Hfl Hv Hbp Hsi Hwv Hwp Htp Hds Hx Hcap Hitems] as %err Hcp
-          · isplitl [Hfl Hv Hbp Hsi Hwv Hwp Htp]
-            · unfold ownMode
-              iframe Hfl Hv Hwv Hwp Htp
-              isplitl [Hbp]
-              · iExactEq Hbp; simp [hbb]
-              isplitl [Hsi]
-              · iExactEq Hsi; rfl
-              iexact Hwpb
-            isplitl [Hds]
-            · iExactEq Hds; rfl
+            $$ [Hm2 Hds2 Hx Hcap Hitems] as %err Hcp
+          · isplitl [Hm2]
+            · iExactEq Hm2; rfl
+            isplitl [Hds2]
+            · iExactEq Hds2; rfl
             isplitl [Hx]
             · iExactEq Hx; rfl
             isplitl [Hcap]
@@ -540,8 +590,8 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
             iExactEq Hitems; rw [hwitP]
           ihave Hj := witness_join W.ops W.schnorrPubKey W.schnorrSig P sc hsc F _ ctx BL _ _ hf.rel
             Hrel.dstackMinimal hw vm tbl { s1 with opcodePosition := s1.opcodePosition + 1 } BL
-            items 2 (by rw [hBL2]; rfl) (by rw [hb16]; rfl) htap hlen2 hce x hsx hxl hxb hv16
-            hsize hverW hchk err $$ [Hcp Has Hc Hn Hcs Ht]
+            items 2 (by rw [hBL2]; rfl) (by rw [hb16]; rfl) htap hlen2 hce x hxl hxb hv16
+            hsize hverW' hchk err $$ [Hcp Has Hc Hn Hcs Ht]
           · isplitl [Hcp]
             · iexact Hcp
             isplitl [Has]
@@ -868,6 +918,62 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
         wp_auto
         rw [decide_eq_false hwpne]
         wp_auto
+        ihave Hx : ownExtras GF sc vm F.mode F.extra $$ [Hx]
+        · iExactEq Hx; rfl
+        icases ownExtras_scripts sc vm F.mode F.extra $$ Hx with ⟨Hscripts, -, Hxw⟩
+        let m2 : EngineMode := { F.mode with scriptIdx := W64 3 }
+        ihave Hm2 : ownMode (GF := GF) vm m2 $$ [Hfl Hv Hbp Hsi Hwv Hwp Htp]
+        · unfold ownMode
+          iframe Hfl Hv Hwv Htp
+          isplitl [Hbp]
+          · iExactEq Hbp; simp [m2, hbb]
+          isplitl [Hsi]
+          · iExactEq Hsi; rfl
+          isplitl [Hwp]
+          · iExactEq Hwp; rfl
+          iExactEq Hwpb; rfl
+        ihave Hmust : ownMust (GF := GF) m2 F.extra.mustSucceed $$ []
+        · unfold ownMust; simp only [m2, htap, ↓reduceIte]; itrivial
+        ihave Hds2 : ownDStack (GF := GF) vm m2 s1.stack $$ [Hds]
+        · iExactEq Hds; rfl
+        wp_apply wpCheckErrorCondition vm m2 F.extra.sig.scripts F.extra.mustSucceed false
+          s1.stack (by omega) $$ [$Hm2 $Hscripts $Hmust $Hds2] as %cerr
+          ⟨Hm2, Hscripts, Hmust, ⟨%st', Hds2, %Hst'⟩, %Hcerr⟩
+        have hcb : checkErrorB m2 F.extra.sig.scripts.len F.extra.mustSucceed false s1.stack =
+            topTrue s1.stack := by
+          rw [hlen2]
+          simp only [checkErrorB, m2, htap, ne_eq, not_true_eq_false, _root_.false_and,
+            ↓reduceIte,
+            lt_irrefl, Bool.false_eq_true, _root_.false_and]
+          cases s1.stack <;> rfl
+        rw [hcb] at Hcerr
+        by_cases htt : topTrue s1.stack = true
+        swap
+        · -- the script left a false or empty top: `CheckErrorCondition` fails
+          have hne : cerr ≠ interface.nil := fun h => htt (Hcerr.1 h)
+          cases cerr
+          all_goals first | exact absurd rfl hne | skip
+          wp_auto
+          iright
+          iright
+          isplitr
+          · ipureintro; rfl
+          iexists _
+          iframe
+          ipureintro
+          refine ⟨hne, ?_⟩
+          rw [hverW]
+          simp [htt]
+        have hcn : cerr = interface.nil := Hcerr.2 htt
+        subst hcn
+        have hsx' : s1.stack = [pp, x] := hsx
+        have hst1 : st' = [x] := by rw [Hst'.2 htap rfl, hsx']; rfl
+        subst hst1
+        have hverW' : P.verdict = okB (_root_.BtcLean.Script.verifyWitnessProgram P.flags
+            P.sc P.witness pv pp P.bip16) := by
+          rw [hverW]; simp [htt]
+        ihave Hx := Hxw $$ Hscripts
+        wp_auto
         ihave %Htslen := ownSlice_len $$ Hins
         have hts : sint.Z F.extra.sig.txIdx < sint.Z ts.len := by
           have e : sint.nat ts.len = (sint.Z ts.len).toNat := rfl
@@ -878,22 +984,16 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
           $$ [] as -
         · iframe Hins; ipureintro; rw [hidxZ]; simpa using Hinsp.1
         wp_apply (wpWitnessCall C K T SD TSD W sc vm ws P.witness
-            { F.mode with scriptIdx := W64 ((3 : Nat) : Int) } F.mode.scriptIdx F.extra s1.stack
+            { F.mode with scriptIdx := W64 ((3 : Nat) : Int) } F.mode.scriptIdx F.extra [x]
             tbl stagL stagB htap hf.rel.version hwpne (by simpa [hf.rel.word] using hpol)
-            (by rw [hsx]; simp)
+            (by simp)
             (by have := length_le_goWitnessSize P.witness; omega) (by omega) Hrel.checker.2 hidx63
             (by rw [hf.rel.witnessEq, hsc]) hres hkey)
-          $$ [Hfl Hv Hbp Hsi Hwv Hwp Htp Hds Hx Hcap Hitems] as %err Hcp
-        · isplitl [Hfl Hv Hbp Hsi Hwv Hwp Htp]
-          · unfold ownMode
-            iframe Hfl Hv Hwv Hwp Htp
-            isplitl [Hbp]
-            · iExactEq Hbp; simp [hbb]
-            isplitl [Hsi]
-            · iExactEq Hsi; rfl
-            iexact Hwpb
-          isplitl [Hds]
-          · iExactEq Hds; rfl
+          $$ [Hm2 Hds2 Hx Hcap Hitems] as %err Hcp
+        · isplitl [Hm2]
+          · iExactEq Hm2; rfl
+          isplitl [Hds2]
+          · iExactEq Hds2; rfl
           isplitl [Hx]
           · iExactEq Hx; rfl
           isplitl [Hcap]
@@ -903,8 +1003,8 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
           iExactEq Hitems; rw [hwitP]
         ihave Hj := witness_join W.ops W.schnorrPubKey W.schnorrSig P sc hsc F _ ctx BL _ _ hf.rel
           Hrel.dstackMinimal hw vm tbl { s1 with opcodePosition := s1.opcodePosition + 1 } BL
-          items 3 (by rw [hBL2]; rfl) (by rw [hb16]; rfl) htap hlen2 hce x hsx hxl hxb hv16
-          hsize hverW hchk err $$ [Hcp Has Hc Hn Hcs Ht]
+          items 3 (by rw [hBL2]; rfl) (by rw [hb16]; rfl) htap hlen2 hce x hxl hxb hv16
+          hsize hverW' hchk err $$ [Hcp Has Hc Hn Hcs Ht]
         · isplitl [Hcp]
           · iexact Hcp
           isplitl [Has]

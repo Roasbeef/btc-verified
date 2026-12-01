@@ -86,7 +86,7 @@ dependency package, `Base` (names, type descriptors, constants), one module of
 function bodies per Go file, and `Types` (structures and per-type
 assumptions); `TxscriptGoose.lean` is the umbrella. [Snapshot](TxscriptGoose.lean) · [Left out](TxscriptGoose/Dropped.txt)
 
-The snapshot is of the fork at `713a2a4`: about 27.0K lines, 251 txscript
+The snapshot is of the fork at `24e83b1`: about 27.0K lines, 251 txscript
 function bodies and 20 modules, with 38 declarations dropped by the generator
 and listed in `Dropped.txt`. Besides the spend-path files, the generator
 translates the `standard.go`, `pkscript.go`, `consensus.go` and `taproot.go`
@@ -184,7 +184,7 @@ no build was run for this documentation change.
 ## The Go-source statement
 
 `newEngine_execute_any` ([`Engine/Loop/ExecWitnessTop.lean`](Txscript/Engine/Loop/ExecWitnessTop.lean))
-states, for the fork at `713a2a4`, that for a spend meeting the assumptions
+states, for the fork at `24e83b1`, that for a spend meeting the assumptions
 below, `NewEngine` either returns a non-nil error and the Lean rule
 `verifyScript` fails the spend, or returns `nil` and an engine on which
 `vm.Execute()` returns `nil` exactly when `verifyScript` accepts it. The spend
@@ -192,8 +192,14 @@ may be legacy, P2SH, native or nested witness v0 (P2WPKH, P2WSH), Taproot key
 path or script path, or a witness version without rules.
 `newEngine_execute_any_scriptCheck` is the same against `scriptCheck`, for
 coins matching the inputs one for one. Both are in
-`Engine/Loop/ExecWitnessAudit.lean`, which checks their axioms; no build was
-run for this documentation change.
+`Engine/Loop/ExecWitnessAudit.lean`, which checks their axioms.
+
+Since fork commit `24e83b1` the engine checks the top stack element after the
+script that leaves a witness program (the scriptPubKey of a native program,
+the redeem script of a nested one) before it verifies the program, with
+`CheckErrorCondition(false)`, in the order of BIP 141 and of the rule's
+`verifyScript`. The theorems therefore make no assumption about a recorded
+program whose bytes read as false.
 
 **MINIMALDATA allowed on.** The Lean rule models MINIMALDATA as off: it has
 no minimal-push check and reads numbers without the minimality requirement
@@ -271,16 +277,6 @@ a field of the structure `ExecHyps`
   version 0 witness may hold more than 1,000 items: the witness script then
   starts on an over-full stack, and the first step's stack-size check
   applies in Go as in the rule.
-* **Recorded witness programs that read as false.** For every `(v, p)` that
-  `recordedProgram` gives for the flags, scriptSig, scriptPubKey and witness
-  presence: for an unwrapped 32-byte version 1 program under the TAPROOT
-  flag, the theorem assumes `castToBool p = true` (`hprog`); for a version 0
-  program with `castToBool p = false`, it assumes that the SHA-256 and the
-  HASH160 of the witness's last element read as true (`hcommit`), which
-  excludes a hash preimage of an all-zero (or negative-zero) program. The
-  rule then rejects the program (`okB_verifyWitnessProgram_v0`). Every other
-  recorded program needs no assumption; with the TAPROOT flag off, the final
-  check reads the 32-byte program (`done_accept_top`).
 * **The Go semantics.** Perennial's Go instruction semantics and the type and
   `FuncUnfold` assumptions are typeclass parameters, and Goose's translation is
   trusted, as for the finality proof.

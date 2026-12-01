@@ -84,7 +84,6 @@ theorem between_sig_w (P : SpendParams) (sc : SpendContext)
       amin := hrel.amin
       witness := hrel.witness
       checks := hrel.checks
-      falseProg := hrel.falseProg
       witnessEq := hrel.witnessEq
       cleanOff := hrel.cleanOff
       policy := hrel.policy
@@ -176,7 +175,6 @@ theorem between_pk_bip16_w (P : SpendParams) (sc : SpendContext)
       amin := hrel.amin
       witness := hrel.witness
       checks := hrel.checks
-      falseProg := hrel.falseProg
       witnessEq := hrel.witnessEq
       cleanOff := hrel.cleanOff
       policy := hrel.policy
@@ -295,7 +293,6 @@ theorem between_witness_run (P : SpendParams) (sc : SpendContext)
         amin := hrel.amin
         witness := hrel.witness
         checks := hrel.checks
-        falseProg := hrel.falseProg
         witnessEq := hrel.witnessEq
         cleanOff := hrel.cleanOff
         policy := hrel.policy

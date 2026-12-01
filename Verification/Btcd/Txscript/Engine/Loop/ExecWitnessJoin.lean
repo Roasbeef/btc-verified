@@ -179,13 +179,12 @@ def ownDoneAt (P : SpendParams) (vm : Loc) : IProp GF :=
 
 /-- **What the call leads to** (module header). At the end of the
 scriptPubKey (native, `k = 2`) or redeem script (nested, `k = 3`) stage of a
-spend recording `(pv, pp)`, with the finished script's state `s1` holding the
-program on its version push, the scripts `BL` (`k` of them, held by the
-`scripts` slice of length `k`), the verdict being the rule's
-a true top and `verifyWitnessProgram` succeeding, the witness's Go size below
-`2 ^ 30 - 50`,
-and `StageRel.falseProg` for a program reading as false:
-what `wpWitnessCall` leaves, with the alt stack,
+spend recording `(pv, pp)`, with the finished script's state `s1`, the
+program popped by `CheckErrorCondition(false)` so that the data stack is the
+version push `x`, the scripts `BL` (`k` of them, held by the `scripts` slice
+of length `k`), the verdict being the rule's `verifyWitnessProgram`
+succeeding and the witness's Go size below `2 ^ 30 - 50`:
+what `wpWitnessCall` leaves on the stack `[x]`, with the alt stack,
 condition stack and counter reset and the rest of the engine, is a non-`nil`
 error with a false verdict, or `nil` with the engine between two scripts
 (`Between`) or past the last script (`ownDoneAt`). -/
@@ -201,14 +200,14 @@ theorem witness_join (ops : Sig.SigOps)
     (vm tbl : Loc) (s1 : ExecState) (BL : List (List UInt8)) (items : List (List w8)) (k : Nat)
     (hBL : BL.length = k) (hk : k = if P.bip16 then 3 else 2) (htap : F.mode.taprootCtx = null)
     (hlen : F.extra.sig.scripts.len = W64 (k : Int)) (hcond : s1.conditions = [])
-    (x : List UInt8) (hst : s1.stack = [pp, x]) (hxl : x.length ≤ 1)
+    (x : List UInt8) (hxl : x.length ≤ 1)
     (hxb : castToBool x = decide (pv ≠ 0)) (hv16 : pv ≤ 16)
     (hsize : Setup.goWitnessSize P.witness + 50 < 2 ^ 30)
-    (hverW : P.verdict = (topTrue s1.stack &&
-      okB (_root_.BtcLean.Script.verifyWitnessProgram P.flags P.sc P.witness pv pp P.bip16)))
+    (hverW : P.verdict =
+      okB (_root_.BtcLean.Script.verifyWitnessProgram P.flags P.sc P.witness pv pp P.bip16))
     (hchk : extrasChecker sc F.extra (P.sc.signatureChecker none none)) (err : GoInterface) :
-    (callPost sc vm { F.mode with scriptIdx := W64 (k : Int) } F.mode.scriptIdx F.extra s1.stack
-        (callOutcome sc ops { F.mode with scriptIdx := W64 (k : Int) } P.witness s1.stack) err ∗
+    (callPost sc vm { F.mode with scriptIdx := W64 (k : Int) } F.mode.scriptIdx F.extra [x]
+        (callOutcome sc ops { F.mode with scriptIdx := W64 (k : Int) } P.witness [x]) err ∗
       ownAStack vm F.mode [] ∗ ownCondStack vm [] ∗ ownNumOps vm 0 ∗
       ownCodeSep vm F.mode s1.codeSeparator ∗ (∃ tst, ownTokenizer (tokenizerRef vm) tst) ∗
       ownScripts F.extra.sig.scriptList BL ∗ ownElements F.extra.saved items ∗ isOpcodeTable tbl ∗
@@ -230,88 +229,17 @@ theorem witness_join (ops : Sig.SigOps)
   have hb16 : F.mode.bip16 = P.bip16 := hrel.bip16
   have hcl : hasFlagBit F.mode.flags flagCleanStack = false := by
     rw [hrel.word]; exact hrel.cleanOff
-  by_cases hp : castToBool pp = true ∨ pv = 0
-  swap
-  · have hpf : castToBool pp = false := by simpa using (not_or.mp hp).1
-    have hpv : pv ≠ 0 := (not_or.mp hp).2
-    by_cases hoff : pv = 1 ∧ pp.length = 32 ∧ P.bip16 = false ∧
-        hasFlagBit F.mode.flags flagTaproot = false
-    · -- the TAPROOT flag off: `verifyWitnessProgram` returns, and the final
-      -- check reads the program
-      obtain ⟨hv1, hl32, hbf, htf⟩ := hoff
-      have hacc : callOutcome P.sc ops { F.mode with scriptIdx := W64 (k : Int) } P.witness
-          s1.stack = .accept := by
-        unfold callOutcome
-        simp only
-        rw [hwv, hvn, hbytes, TxscriptCrypto.toU8_ofU8, hst, hb16, htf]
-        unfold Setup.goWitnessOutcome
-        simp [hv1, hl32, hbf]
-      rw [hacc]
-      iintro ⟨Hcp, Has, Hc, Hn, Hcs, Ht, #Hscr, #Hsaved, #Htbl, %Htnn⟩
-      unfold ownCodeSep
-      icases Hcs with ⟨⟨%lw, Hlcs, -⟩, -⟩
-      unfold callPost
-      icases Hcp with ⟨%Herr, Hm, Hds, Hs⟩
-      iright
-      isplitr
-      · ipureintro; exact Herr
-      iright
-      unfold ownDoneAt
-      iexists { F.mode with scriptIdx := W64 (k : Int) }, F.extra.sig.scripts, false, s1.stack,
-        lw
-      iframe Hm Hs Hds Hlcs
-      isplitl []
-      · unfold ownMust
-        simp only [htap, ↓reduceIte]
-        itrivial
-      ipureintro
-      refine ⟨hlen.symm, by rw [hlen, hkZ]; omega, by rw [hlen, hkZ]; omega, ?_,
-        by rw [hst]; simp⟩
-      rw [hverW, hst, done_accept_top { F.mode with scriptIdx := W64 (k : Int) } _ false pp x
-        htap (hwv.trans (by rw [hv1]; rfl)) hcl (by simp [hlen])]
-      simp [topTrue, hpf]
-    -- a program reading as false otherwise: `verifyWitnessProgram` rejects the stack
-    have hnot : ¬ (pv = 1 ∧ pp.length = 32 ∧ P.bip16 = false) := by
-      rintro ⟨h1, h2, h3⟩
-      cases htf : hasFlagBit F.mode.flags flagTaproot
-      · exact hoff ⟨h1, h2, h3, htf⟩
-      · exact (hrel.falseProg pv pp hw hpf).2 ⟨h1, h2, h3, by rw [← hrel.word]; exact htf⟩
-    have hrs : callOutcome P.sc ops { F.mode with scriptIdx := W64 (k : Int) } P.witness
-        s1.stack = .rejectStack := by
-      unfold callOutcome
-      simp only
-      rw [hwv, hvn, hbytes, TxscriptCrypto.toU8_ofU8, hst, hb16]
-      exact outcome_rejectStack_of_false hpf hpv hnot
-    rw [hrs]
-    iintro ⟨Hcp, -⟩
-    unfold callPost
-    icases Hcp with %Herr
-    ileft
-    ipureintro
-    refine ⟨Herr, ?_⟩
-    rw [hverW, hst]
-    simp [topTrue, hpf]
-  have hverW' : P.verdict =
-      okB (_root_.BtcLean.Script.verifyWitnessProgram P.flags P.sc P.witness pv pp
-        P.bip16) := by
-    by_cases hpt : castToBool pp = true
-    · rw [hverW, hst]; simp [topTrue, hpt]
-    · have hpf : castToBool pp = false := by simpa using hpt
-      have hpv : pv = 0 := hp.resolve_left hpt
-      have hrej := (hrel.falseProg pv pp hw hpf).1 hpv
-      subst hpv
-      rw [hverW, hst, hrej]; simp [topTrue, hpf]
   have hvc := verdict_call P P.sc rfl ops hP hS { F.mode with scriptIdx := W64 (k : Int) }
-    hrel.word hwv hv16 hbytes s1.stack (by simpa [hb16] using hverW')
-  have hO0 : callOutcome P.sc ops { F.mode with scriptIdx := W64 (k : Int) } P.witness s1.stack =
+    hrel.word hwv hv16 hbytes [x] (by simpa [hb16] using hverW)
+  have hO0 : callOutcome P.sc ops { F.mode with scriptIdx := W64 (k : Int) } P.witness [x] =
       Setup.goWitnessOutcome (hasFlagBit F.mode.flags flagTaproot) pv pp F.mode.bip16 P.witness
-        [pp, x] (fun sig => Setup.keySpendVerdict ops P.sc.spentOutputs P.sc.tx
+        [x] (fun sig => Setup.keySpendVerdict ops P.sc.spentOutputs P.sc.tx
           P.sc.index (_root_.BtcLean.Script.Taproot.annex? P.witness) pp sig) := by
     unfold callOutcome
     simp only
-    rw [hwv, hvn, hbytes, TxscriptCrypto.toU8_ofU8, hst]
+    rw [hwv, hvn, hbytes, TxscriptCrypto.toU8_ofU8]
   generalize hO : callOutcome P.sc ops { F.mode with scriptIdx := W64 (k : Int) } P.witness
-    s1.stack = O at hvc hO0 ⊢
+    [x] = O at hvc hO0 ⊢
   iintro ⟨Hcp, Has, Hc, Hn, Hcs, Ht, #Hscr, #Hsaved, #Htbl, %Htnn⟩
   unfold ownCodeSep
   icases Hcs with ⟨⟨%lw, Hlcs, -⟩, -⟩
@@ -322,10 +250,8 @@ theorem witness_join (ops : Sig.SigOps)
     ileft
     ipureintro
     exact ⟨Herr, hvc⟩
-  · -- rejectStack: not for a program on a version push
-    rcases hp with hp | hp
-    · exact absurd hO0.symm (outcome_ne_rejectStack hp hxl)
-    · exact absurd hp (Setup.rejectStack_cases hO0.symm).1
+  · -- rejectStack: not for the version push
+    exact absurd hO0.symm (outcome_ne_rejectStack hxb hxl)
   · -- accept
     unfold callPost
     icases Hcp with ⟨%Herr, Hm, Hds, Hs⟩
@@ -334,7 +260,7 @@ theorem witness_join (ops : Sig.SigOps)
     · ipureintro; exact Herr
     iright
     unfold ownDoneAt
-    iexists { F.mode with scriptIdx := W64 (k : Int) }, F.extra.sig.scripts, false, s1.stack, lw
+    iexists { F.mode with scriptIdx := W64 (k : Int) }, F.extra.sig.scripts, false, [x], lw
     iframe Hm Hs Hds Hlcs
     isplitl []
     · unfold ownMust
@@ -342,11 +268,10 @@ theorem witness_join (ops : Sig.SigOps)
       itrivial
     ipureintro
     have hv1 : pv = 1 := outcome_accept hO0.symm
-    refine ⟨hlen.symm, by rw [hlen, hkZ]; omega, by rw [hlen, hkZ]; omega, ?_,
-      by rw [hst]; simp⟩
-    rw [hvc, hst]
-    exact (done_accept { F.mode with scriptIdx := W64 (k : Int) } _ false pp x htap
-      (hwv.trans (by rw [hv1]; rfl)) hcl (by simp [hlen]) (hp.resolve_right (by omega))).symm
+    refine ⟨hlen.symm, by rw [hlen, hkZ]; omega, by rw [hlen, hkZ]; omega, ?_, by simp⟩
+    rw [hvc]
+    exact (done_accept { F.mode with scriptIdx := W64 (k : Int) } _ false x htap
+      (hwv.trans (by rw [hv1]; rfl)) hcl (by simp [hlen]) (by simp [hxb, hv1])).symm
   · -- succeed
     unfold callPost
     icases Hcp with ⟨%Herr, %t, %Ht, Hm, Hds, Hs, Hmust⟩
@@ -356,11 +281,10 @@ theorem witness_join (ops : Sig.SigOps)
     iright
     unfold ownDoneAt
     iexists { F.mode with scriptIdx := W64 (k : Int), taprootCtx := t }, F.extra.sig.scripts,
-      true, s1.stack, lw
+      true, [x], lw
     iframe Hm Hs Hds Hlcs Hmust
     ipureintro
-    refine ⟨hlen.symm, by rw [hlen, hkZ]; omega, by rw [hlen, hkZ]; omega, ?_,
-      by rw [hst]; simp⟩
+    refine ⟨hlen.symm, by rw [hlen, hkZ]; omega, by rw [hlen, hkZ]; omega, ?_, by simp⟩
     rw [hvc, done_succeed _ _ _ Ht]
   · -- keepBottom
     unfold callPost
@@ -378,7 +302,7 @@ theorem witness_join (ops : Sig.SigOps)
       itrivial
     ipureintro
     obtain ⟨hv0, hbx⟩ := outcome_keepBottom hO0.symm
-    simp only [List.getLast?_cons_cons, List.getLast?_singleton, Option.getD_some] at hbx
+    simp only [List.getLast?_singleton, Option.getD_some] at hbx
     subst hbx
     refine ⟨hlen.symm, by rw [hlen, hkZ]; omega, by rw [hlen, hkZ]; omega, ?_, by simp⟩
     have hwv0 : F.mode.witnessVersion ≠ W64 0 := by

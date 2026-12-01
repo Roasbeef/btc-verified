@@ -21,7 +21,8 @@ import Txscript.Engine.If
   Checked claims:
   * `wpCheckErrorCondition`: `vm.CheckErrorCondition(final)` returns nil
     exactly when `checkErrorB` holds, leaving the mode, `scripts`,
-    `mustSucceed`, and a data stack no longer than before.
+    `mustSucceed`, and a data stack no longer than before; without a taproot
+    context, a nil error leaves the stack without its top.
 -/
 
 set_option linter.unusedSectionVars false
@@ -207,7 +208,8 @@ local macro "ce_rest" : tactic => `(tactic| (
 items, `vm.CheckErrorCondition(final)` returns nil exactly when `checkErrorB`
 holds of the mode, `len(scripts)`, `mustSucceed`, `final` and the stack; it
 leaves the mode, `scripts` and `mustSucceed` unchanged and the data stack
-representing a stack no longer than before. -/
+representing a stack no longer than before, which, without a taproot context
+and with a nil error, is the stack without its top. -/
 theorem wpCheckErrorCondition (vm : Loc) (m : EngineMode) (scr : GoSlice) (must final : Bool)
     (stack : List (List UInt8)) (hsmall : stack.length < 2 ^ 31) :
     {{ (ownMode vm m ∗ engineField go!"scripts" vm ↦ scr ∗ ownMust m must ∗
@@ -216,7 +218,8 @@ theorem wpCheckErrorCondition (vm : Loc) (m : EngineMode) (scr : GoSlice) (must 
           go!"CheckErrorCondition")) (Val #final))
     {{ (err : GoInterface), RET #err;
         ownMode vm m ∗ engineField go!"scripts" vm ↦ scr ∗ ownMust m must ∗
-        (∃ st', ownDStack vm m st' ∗ ⌜st'.length ≤ stack.length⌝) ∗
+        (∃ st', ownDStack vm m st' ∗ ⌜st'.length ≤ stack.length ∧
+          (m.taprootCtx = null → err = interface.nil → st' = stack.drop 1)⌝) ∗
         ⌜err = interface.nil ↔ checkErrorB m scr.len must final stack = true⌝ }} := by
   wp_start as ⟨Hm, Hscr, Hmust, Hd⟩
   unfold ownMode

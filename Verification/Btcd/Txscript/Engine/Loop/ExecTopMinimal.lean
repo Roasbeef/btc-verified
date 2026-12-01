@@ -13,8 +13,7 @@ import Txscript.Engine.Loop.ExecLoopMinimal
 
   Checked claims:
   * `Exec.Minimal.loopFacts_initial_any`: for a frame with `NewEngineFrame`'s
-    facts and every policy bit but MINIMALDATA clear, when a recorded program
-    reading as false satisfies `StageRel.falseProg` and, with a recorded
+    facts and every policy bit but MINIMALDATA clear, when, with a recorded
     program, the hash cache is not `nil` and the signed input's entry holds
     its spent output, the loop facts of the first stage hold in the rule's initial state.
   * `Exec.Minimal.ownReady_of_started_any`,
@@ -40,10 +39,7 @@ open Setup (ExtrasState extrasRep tokenizerRep ownElements)
 
 /-- **The loop facts of the engine `NewEngine` returns, for any spend.** For
 a frame with `NewEngineFrame`'s facts and every policy bit but MINIMALDATA
-clear, when a
-recorded program reading as false is, at version 0, rejected by the rule's
-`verifyWitnessProgram`, and is not of version 1 with 32 bytes outside P2SH
-under the TAPROOT flag, and, with a recorded program, the hash cache is not
+clear, when, with a recorded program, the hash cache is not
 `nil` and the signed input's entry holds its spent output, the loop facts of
 the first stage hold in the rule's initial state. -/
 theorem loopFacts_initial_any [GooseExts] {flags : BitVec 32} {sc : SpendContext}
@@ -53,13 +49,6 @@ theorem loopFacts_initial_any [GooseExts] {flags : BitVec 32} {sc : SpendContext
     (hfr : Setup.NewEngineFrame flags sig pkBytes (!(sc.tx.inputWitness sc.index).isEmpty)
       sigCache hashCache idx amount lookup sc.tx inp F)
     (hpol : PolicyOffMinimal flags)
-    (hprog : ∀ v p, (spendParamsOf flags sc sig (toU8 pkBytes)).wp = some (v, p) →
-      _root_.BtcLean.Script.castToBool p = false →
-      (v = 0 → okB (_root_.BtcLean.Script.verifyWitnessProgram (flagsOf flags) sc
-        (sc.tx.inputWitness sc.index) 0 p
-        (spendParamsOf flags sc sig (toU8 pkBytes)).bip16) = false) ∧
-      ¬ (v = 1 ∧ p.length = 32 ∧ (spendParamsOf flags sc sig (toU8 pkBytes)).bip16 = false ∧
-        hasFlagBit flags flagTaproot = true))
     (hready : (spendParamsOf flags sc sig (toU8 pkBytes)).wp ≠ none →
       F.extra.sig.hashCache ≠ null ∧ ∀ o, sc.spentOutputs[sc.index]? = some o →
         F.extra.prevOutEntries[sc.index]? = some (some o)) :
@@ -106,7 +95,7 @@ theorem loopFacts_initial_any [GooseExts] {flags : BitVec 32} {sc : SpendContext
   have hrel : StageRel P (firstStage sig) F (Setup.newEngineContext flags sc sig (toU8 pkBytes))
       [sig, toU8 pkBytes] [] 0 :=
     ⟨hfr.flags, hfr.bip16, hfr.version, hfr.dstackMinimal, hfr.astackMinimal, hfr.witness,
-      hchecks, hprog, rfl,
+      hchecks, rfl,
       (hpol flagCleanStack (by decide)), hpol, (fun _ => hfr.taprootCtx), hfacts,
       hready, (fun h => by unfold firstStage at h; split at h <;> cases h),
       (fun hwn _ => tame_first hchecks hwn), (fun h => absurd hfr.taprootCtx h)⟩
