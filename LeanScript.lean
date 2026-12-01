@@ -37,6 +37,7 @@ import LeanScript.XLeafSpec
 import LeanScript.XOutput
 import LeanScript.XRun
 import LeanScript.XSteps
+import LeanScript.XMacro
 import LeanScript.Machine.Machine
 import LeanScript.Machine.Compiled
 import LeanScript.Machine.Refinement
@@ -52,6 +53,13 @@ import LeanScript.Machine.Layertree.Script
 import LeanScript.Machine.Layertree.Leaf
 import LeanScript.Machine.Layertree.Node
 import LeanScript.Machine.Layertree.Exit
+import LeanScript.Machine.Layertree.Macros
+import LeanScript.Machine.Layertree.ExitAuth
+import LeanScript.Machine.Layertree.Pay
+import LeanScript.Machine.Layertree.LeafJoin
+import LeanScript.Machine.Layertree.Level
+import LeanScript.Machine.Layertree.Final
+import LeanScript.Machine.Layertree.ExitLeaf
 import LeanScript.Examples.Vault
 import LeanScript.Examples.Multisig
 import LeanScript.Examples.Htlc

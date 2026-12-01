@@ -402,6 +402,16 @@ table such as `ExtOpcodes.layertree`) and says so in its statement.
   `xExecuteWitnessScript_eq_ok_iff_arun`); its rewriting evaluation is fast,
   but the kernel proofs it builds grow quickly with the number of
   data-dependent steps, so it is not yet used for whole leaves.
+* **Macro proofs over a general state** (`XMacro.lean`,
+  `Machine/Layertree/`). A macro's lemma talks about an arbitrary state
+  described only by hypotheses (its stack, that it executes and has not
+  halted) and returns `xmk s stack alt conds k`: the state with a new stack,
+  altstack and open conditionals and the position advanced. Each macro has
+  a soundness lemma (a successful run through it implies its checks, and
+  extends the known stack prefix where it reads deeper) and a completeness
+  lemma (its checks make the run equal to the run of the rest from the
+  post-state). Proof terms stay the size of one macro; the depth-2
+  `EXIT_1` leaf (474 tokens) is about a minute of elaboration in all.
 
 ### What is proved
 
@@ -455,6 +465,22 @@ Checked claims (registered in `Tests/AxiomAudit.lean`):
   terminal when the tree empties) with `exit_conservation`. Tests check the
   model's empty subtrees against the script constants and the dumped
   depth-4 spends' verdicts with the generator's bytes.
+- **layertree's depth-2 `EXIT_1` leaf against the extended interpreter**
+  (`Machine/Layertree/ExitLeaf.lean`): `exit_sound` (an accepting run under
+  `ExtOpcodes.layertree` satisfies `ExitAccepts` with the log it returns)
+  and `exit_complete` (`ExitAccepts`, with 32-byte sibling hashes, makes the
+  run return the log), composed from the macros' lemmas: `exitAuth_sound`,
+  `exitAuth_complete_evict`, `exitAuth_complete_owner` (`midExitAuth`),
+  `pay_sound`, `pay_complete` (`ccv0Pay 1`), `leafJoin_sound`,
+  `leafJoin_complete`, `level_sound`, `level_complete` (`midLevel`, dense),
+  `checkOld_sound`, `checkOld_complete`, `final_sound`,
+  `final_complete_empty`, `final_complete_output` (`ccv0FinalMode`), and
+  `padz_*`, `nonneg_*`, `le64_*`, `enc64_*`, `condSwap_*`. `ExitAccepts`
+  names the 37 stack items and states the authorisation, output 1's key and
+  exact amount, the leaf record's fields, both levels' encodings, the old
+  root (`exitOldRoot`) against the input's `ccvSpk` and the old sum against
+  its amount, and the new root (`exitNewRoot`): `E_2` (terminal) or output
+  0's `ccvSpk` with the new sum; and the log.
 
 ### Hypotheses, by class
 
@@ -477,13 +503,10 @@ Checked claims (registered in `Tests/AxiomAudit.lean`):
 
 ### Not yet (layer c)
 
-- The byte-level refinement and completeness of layertree's `EXIT_1` (the
-  `Compiled` obligations for `Layertree.exitMachine`): the Hoare lemmas of
-  its macros (`LEAF_ACC`, `LEVEL`, `ccv0Pay`, `ccv0CheckOld`,
-  `ccv0FinalMode`, the authorisation block), their composition, the
-  `LEVEL` induction to general depth, and `JOIN_0`. The step equations and
-  the abstract interpreter are in place; what blocks a whole-leaf proof is
-  proof-term size (see `Abs/AStep.lean`).
+- The `Compiled` obligations for `Layertree.exitMachine` on top of
+  `exit_sound`/`exit_complete` (the Merkle-sum reasoning from the leaf's
+  meaning to the machine's guard and outputs), the `LEVEL` induction to
+  general depth, and `JOIN_0`.
 - Several protocol inputs or outputs per transaction (`DETACH`'s child
   output needs `outs` to carry states, not only `TxOut`s).
 
