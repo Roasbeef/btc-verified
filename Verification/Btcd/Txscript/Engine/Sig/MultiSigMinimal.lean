@@ -116,7 +116,7 @@ theorem multiSigLoop_agrees_policyMinimal (ops : SigOps) (env : SigEnv) (ctx : C
         have := miss info rfl hgi
         rw [hs] at this
         simp only [↓reduceIte, hder, hs, List.isEmpty_nil, Bool.not_true, Bool.and_false,
-          Bool.false_and, Bool.false_eq_true, bind, Except.bind, hlink.ecdsa_nil]
+          Bool.false_and, Bool.false_eq_true, bind, Except.bind, hlink.ecdsa_nil, hpk]
         exact this
       · have h0 : info.signature.length ≠ 0 := by simpa using hs
         obtain ⟨init, last, hsig⟩ := List.eq_nil_or_concat info.signature |>.resolve_left hs

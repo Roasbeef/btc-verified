@@ -7,7 +7,7 @@ import Txscript.Engine.Sig.VerifyResult
   # The signature verifiers
 
   The fork's concrete verifier `sigVerifier` (`txscript/sigvalidate.go`,
-  commit `b2f0ec5`): a kind and the fields that kind uses. `SigVerifier` has
+  commit `9c971df`): a kind and the fields that kind uses. `SigVerifier` has
   one constructor per kind, carrying exactly those fields:
 
   * `base`: ECDSA over the legacy sighash, after removing the signature from
@@ -33,12 +33,18 @@ import Txscript.Engine.Sig.VerifyResult
     non-zero (that byte is the hash type and the first 64 bytes the
     signature), each checked with `SchnorrSignatureParse`; any other length
     is `ErrInvalidTaprootSigLen`.
-  * `newBaseTapscriptSigVerifier`: an empty key fails, a 32-byte key takes the
-    taproot parse, any other key is an unknown key type, rejected only under
-    the DISCOURAGE_UPGRADEABLE_PUBKEYTYPE policy.
+  * `checkTapscriptPubKeyEncoding` (`Engine` method, fork commit `9c971df`):
+    an empty key fails (`ErrTaprootPubkeyIsEmpty`), a key that is not 32
+    bytes long fails under the DISCOURAGE_UPGRADEABLE_PUBKEYTYPE policy; the
+    tapscript opcodes call it before they handle an empty signature.
+  * `newBaseTapscriptSigVerifier`: a 32-byte key takes the taproot parse, any
+    other key is an unknown key type (the opcodes have already applied
+    `checkTapscriptPubKeyEncoding`).
 
   `removeSignature(script, sig)` is `findAndDelete(script, pushEncoding(sig))`
   with "did the length change" as the match flag (`findanddelete.go`); the
+  legacy verifier ignores the flag, which `opcodeCheckSig` reads for the
+  CONST_SCRIPTCODE policy before building the verifier; the
   fork's `findAndDelete` and `pushEncoding` are ports of Core's that Goose
   translates with bodies, and their triples must equal the Lean
   `findAndDelete` and `pushEncoding` used here.
@@ -113,15 +119,19 @@ def parseTaprootSigAndPubKey (ops : SigOps) (pubKey rawSig : List UInt8) :
     if !ops.schnorrSignatureParses sig then .error .schnorrSignature else .ok (sig, hashType)
   else .error .invalidTaprootSigLen
 
-/-- `newBaseTapscriptSigVerifier(pkBytes, rawSig, vm)` (module header). -/
-def newBaseTapscriptSigVerifier (ops : SigOps) (env : SigEnv) (pubKey rawSig : List UInt8) :
-    Except SigError SigVerifier :=
+/-- `vm.checkTapscriptPubKeyEncoding(pkBytes)` (module header). -/
+def checkTapscriptPubKeyEncoding (env : SigEnv) (pubKey : List UInt8) : Except SigError Unit :=
   if pubKey.length = 0 then .error .taprootPubkeyIsEmpty
-  else if pubKey.length = 32 then do
+  else if pubKey.length ≠ 32 ∧ env.hasFlag flagDiscourageUpgradeablePubkeyType = true then
+    .error .discourageUpgradeablePubKeyType
+  else .ok ()
+
+/-- `newBaseTapscriptSigVerifier(pkBytes, rawSig, vm)` (module header). -/
+def newBaseTapscriptSigVerifier (ops : SigOps) (pubKey rawSig : List UInt8) :
+    Except SigError SigVerifier :=
+  if pubKey.length = 32 then do
     let (sig, hashType) ← parseTaprootSigAndPubKey ops pubKey rawSig
     .ok (.tapscript pubKey sig rawSig hashType)
-  else if env.hasFlag flagDiscourageUpgradeablePubkeyType then
-    .error .discourageUpgradeablePubKeyType
   else .ok .tapscriptUnknownKey
 
 /-- `sigVerifier.Verify()`, given the taproot context's current
@@ -130,18 +140,17 @@ signature; the zero verifier panics. -/
 def SigVerifier.verify (ops : SigOps) (codeSepPos : UInt32) : SigVerifier →
     Except SigError VerifyResult
   | .base pubKey sig fullSig subScript hashType =>
-    let (subScript, sigMatch) := removeSignature subScript fullSig
-    let sigHash := ops.legacySighash subScript hashType
-    .ok ⟨ops.ecdsaVerify pubKey sig sigHash, sigMatch⟩
+    let sigHash := ops.legacySighash (removeSignature subScript fullSig).1 hashType
+    .ok ⟨ops.ecdsaVerify pubKey sig sigHash⟩
   | .segwitV0 pubKey sig _ subScript hashType =>
     match ops.witnessV0Sighash subScript hashType with
-    | Option.none => .ok ⟨false, false⟩
-    | some sigHash => .ok ⟨ops.ecdsaVerify pubKey sig sigHash, false⟩
+    | Option.none => .ok ⟨false⟩
+    | some sigHash => .ok ⟨ops.ecdsaVerify pubKey sig sigHash⟩
   | .tapscript pubKey sig _ hashType =>
     match ops.tapscriptSighash hashType codeSepPos with
-    | Option.none => .ok ⟨false, false⟩
-    | some sigHash => .ok ⟨ops.schnorrVerify pubKey sig sigHash, false⟩
-  | .tapscriptUnknownKey => .ok ⟨true, false⟩
+    | Option.none => .ok ⟨false⟩
+    | some sigHash => .ok ⟨ops.schnorrVerify pubKey sig sigHash⟩
+  | .tapscriptUnknownKey => .ok ⟨true⟩
   | .none => .error .panic
 
 end Sig

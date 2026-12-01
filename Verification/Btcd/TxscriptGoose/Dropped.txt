@@ -1,4 +1,4 @@
-# Goose declarations dropped from the snapshot at 24e83b10dc53c6d83e224ff64c337784b58b4cd7
+# Goose declarations dropped from the snapshot at 9c971dfee80f8a154254ebf223d2e9374426f189
 # Each names a package without a Lean model here, or a dropped declaration.
 github_com.btcsuite.btcd.chainhash.v2: info' (needs pkg_id.encoding.json)
 github_com.btcsuite.btcd.chainhash.v2: initialize' (needs encoding.json.initialize')

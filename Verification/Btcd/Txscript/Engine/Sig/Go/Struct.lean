@@ -37,7 +37,6 @@ noncomputable instance verifyResult_typed_pointsto :
     TypedPointsto (GF := GF) txscript.v2.verifyResult where
   typedPointstoDef l v dq := iprop(
     "sigValid" ∷ typedPointsto (structFieldRef txscript.v2.verifyResult go!"sigValid" l) v.sigValid' dq ∗
-    "sigMatch" ∷ typedPointsto (structFieldRef txscript.v2.verifyResult go!"sigMatch" l) v.sigMatch' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -65,31 +64,13 @@ noncomputable instance verifyResult_access_store_sigValid (l : Loc) (v : txscrip
       (typedPointsto l ({ v with sigValid' := y } : txscript.v2.verifyResult) (DFrac.own 1)) := by
   solve_pointsto_access_struct
 
-/-- Loading field `sigMatch` through a `verifyResult` points-to (Goose `proofgen`). -/
-noncomputable instance verifyResult_access_load_sigMatch (l : Loc) (v : txscript.v2.verifyResult) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef txscript.v2.verifyResult go!"sigMatch" l) v.sigMatch' dq)
-      (typedPointsto (structFieldRef txscript.v2.verifyResult go!"sigMatch" l) v.sigMatch' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) := by
-  solve_pointsto_access_struct
-
-/-- Storing field `sigMatch` through a `verifyResult` points-to (Goose `proofgen`). -/
-noncomputable instance verifyResult_access_store_sigMatch (l : Loc) (v : txscript.v2.verifyResult) (y : Bool) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef txscript.v2.verifyResult go!"sigMatch" l) v.sigMatch' (DFrac.own 1))
-      (typedPointsto (structFieldRef txscript.v2.verifyResult go!"sigMatch" l) y (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1))
-      (typedPointsto l ({ v with sigMatch' := y } : txscript.v2.verifyResult) (DFrac.own 1)) := by
-  solve_pointsto_access_struct
-
 /-- A `verifyResult` points-to is its fields' points-tos (at the same fraction). -/
 theorem verifyResult_fields (l : Loc) (v : txscript.v2.verifyResult) (dq : DFrac) :
     typedPointsto (GF := GF) l v dq ⊢
-      typedPointsto (structFieldRef txscript.v2.verifyResult go!"sigValid" l) v.sigValid' dq ∗
-      typedPointsto (structFieldRef txscript.v2.verifyResult go!"sigMatch" l) v.sigMatch' dq := by
+      typedPointsto (structFieldRef txscript.v2.verifyResult go!"sigValid" l) v.sigValid' dq := by
   rw [typedPointsto_unseal_eq]
   dsimp only [typedPointstoDef]
-  iintro ⟨⟨H0, H1, -⟩, -⟩
+  iintro ⟨⟨H0, -⟩, -⟩
   iframe
 
 end verifyResult

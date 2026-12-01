@@ -50,8 +50,8 @@ def keySpendResult (spent : List _root_.BtcLean.TxOut) (tx : _root_.BtcLean.Tx)
     (idx : Nat) (ht : UInt8) (annex : Option (List UInt8)) (pk sig : List UInt8) :
     VerifyResult :=
   match _root_.BtcLean.Script.Sighash.taproot spent tx idx ht annex Option.none with
-  | Option.none => ⟨false, false⟩
-  | some h => ⟨_root_.BtcLean.Secp256k1.Schnorr.verify pk h.bytes sig, false⟩
+  | Option.none => ⟨false⟩
+  | some h => ⟨_root_.BtcLean.Secp256k1.Schnorr.verify pk h.bytes sig⟩
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
@@ -121,7 +121,7 @@ theorem wpTaprootSigVerifierVerify_any
             (sint.Z c.idx).toNat ht then
           keySpendResult spent tx (sint.Z c.idx).toNat ht
           (if c.annex = slice.nil then Option.none else some (toU8 annexBytes)) (toU8 pk) sig
-        else ⟨false, false⟩));
+        else ⟨false⟩));
         tp ↦ t }} := by
   wp_start as ⟨Ht, #Hrep, #Hpk, #Hanb, #Hsh, #Htx, #Hpo, #Hg, #Htg⟩
   unfold TapRep
@@ -212,7 +212,7 @@ theorem wpTaprootSigVerifierVerify_any
     obtain ⟨d, rfl⟩ := He
     simp only [interface.mkOk]
     wp_auto
-    rw [show (zero_val txscript.v2.verifyResult) = goVerifyResult ⟨false, false⟩ from rfl]
+    rw [show (zero_val txscript.v2.verifyResult) = goVerifyResult ⟨false⟩ from rfl]
     iapply HΦ
     iframe
   simp only [hR, ↓reduceIte]
@@ -232,7 +232,7 @@ theorem wpTaprootSigVerifierVerify_any
     | nil => exact absurd rfl hne
     | ok i =>
       wp_auto
-      rw [show (zero_val txscript.v2.verifyResult) = goVerifyResult ⟨false, false⟩ from rfl]
+      rw [show (zero_val txscript.v2.verifyResult) = goVerifyResult ⟨false⟩ from rfl]
       iapply HΦ
       iframe
   · simp only

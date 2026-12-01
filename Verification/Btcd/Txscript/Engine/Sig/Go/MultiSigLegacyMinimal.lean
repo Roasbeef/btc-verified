@@ -698,13 +698,24 @@ theorem wpOpcodeCheckMultiSigLegacy_minimal
     have hislZ := sliceLen_Z Hisl
     simp only [TxscriptCrypto.ofU8, List.length_map] at hislZ
     by_cases hemp : sg = []
-    · -- An empty signature: try the next key.
+    · -- An empty signature: the key's encoding check (policy, clear), then
+      -- the next key.
       subst hemp
       have hz : isl.len = W64 0 := by rw [w64_eq_iff_sint, hislZ]; rfl
       rw [decide_eq_true hz]
       wp_auto
+      have hv0e : decide (m.witnessProgram ≠ slice.nil ∧ m.witnessVersion = W64 0) = false := by
+        simp [hprog]
+      wp_apply wpCheckPubKeyEncoding vm m.flags m.witnessProgram m.witnessVersion psl (ofU8 pk)
+        DFrac.discard $$ [$Hf $Hwp $Hwv] as %err0 ⟨Hf, Hwp, Hwv, -, %Herr0⟩
+      on_goal 1 => iexact Hpk
+      rw [hv0e, TxscriptCrypto.toU8_ofU8, checkPubKeyEncoding_of_policyOffMinimal hpol] at Herr0
+      change err0 = interface.nil at Herr0
+      subst Herr0
+      wp_auto
       wp_for_post
-      simp only [List.length_nil, ↓reduceIte] at hM
+      simp only [List.length_nil, ↓reduceIte, legacyEnv,
+        checkPubKeyEncoding_of_policyOffMinimal hpol] at hM
       iframe
       ispecialize Hclose $$ %(ParsedSigInfo.mk [] ps pd) [Hpt]
       · iexists isl; iframe; iexact Hsig

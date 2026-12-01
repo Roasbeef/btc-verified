@@ -57,9 +57,9 @@ theorem checkSig_tap_frame (ops : SigOps) (env : SigEnv) (s s' : ExecState)
   simp only [ht, hp, hv, Bool.not_true, Bool.false_and, Bool.false_eq_true, ↓reduceIte,
     selectVerifier, tallySigOp] at h
   by_cases hl : sig.length > 0 <;> by_cases hw : w - 50 < 0 <;>
-    by_cases hpk : pk.length = 0 <;> by_cases hs : sig.length = 0 <;>
-    cases hN : newBaseTapscriptSigVerifier ops env pk sig <;>
-    simp only [hl, hw, hpk, hs, hN, ↓reduceIte, bind, Except.bind, reduceCtorEq] at h
+    cases hK : checkTapscriptPubKeyEncoding env pk <;> by_cases hs : sig.length = 0 <;>
+    cases hN : newBaseTapscriptSigVerifier ops pk sig <;>
+    simp only [hl, hw, hK, hs, hN, ↓reduceIte, bind, Except.bind, reduceCtorEq] at h
   all_goals first
     | (exfalso; omega)
     | (simp at h; done)

@@ -7,7 +7,7 @@ import Txscript.Engine.Compare
   # `opcodeCheckSig` in a legacy script returns the Go-order model
 
   `wpOpcodeCheckSigLegacy`: with no witness program and no taproot context,
-  the translated `opcodeCheckSig` (`opcode.go`, commit `b2f0ec5`) on a data
+  the translated `opcodeCheckSig` (`opcode.go`, commit `9c971df`) on a data
   stack holding `s.stack` returns nil exactly when the Go-order model
   `Sig.checkSig ops env s` succeeds, and then the data stack holds the model's
   new stack; otherwise a non-nil error. `ops` is any instantiation whose
@@ -16,10 +16,11 @@ import Txscript.Engine.Compare
   transaction at the engine's input index); `env` is read from the mode fields
   and the running script. The cover is `PolicyOffMinimal` of the flag word.
 
-  The proof follows the Go: two `PopByteArray`, the empty-signature branch
+  The proof follows the Go (fork commit `9c971df`): two `PopByteArray`, the
+  CONST_SCRIPTCODE test (policy bit, clear), the empty-signature branch
   (`checkPubKeyEncoding`, `PushBool(false)`), `newBaseSigVerifier` with its
-  `errors.As` split, `Verify`, and the CONST_SCRIPTCODE and NULLFAIL tests
-  (policy bits, clear).
+  `errors.As` split (a parse failure leaves the verdict false), `Verify`, and
+  the NULLFAIL test (policy bit, clear).
 
   Checked claims:
   * `wpOpcodeCheckSigLegacy`.
@@ -203,11 +204,20 @@ theorem wpOpcodeCheckSigLegacy
   icases Hpost with ⟨%Herr, #Hsig, Hd⟩
   subst Herr
   wp_auto
+  -- CONST_SCRIPTCODE, read with no witness program: the bit is clear.
+  rw [show decide (m.witnessProgram = slice.nil) = true by simp [hprog]]
+  wp_auto
+  simp only [txscript.v2.ScriptVerifyConstScriptCode]
+  wp_apply wpHasFlag vm m.flags (W32 1048576) $$ [$Hf] as Hf
+  rw [show hasFlagBit m.flags (W32 1048576) = false from hpol _ (by decide)]
+  wp_auto
   rw [htap]
   ihave %HlenSig := ownSlice_len $$ Hsig
   have env_v0 : decide (m.witnessProgram ≠ slice.nil ∧ m.witnessVersion = W64 0) = false := by
     simp [hprog]
-  simp only [popByteArray, bind, Except.bind, Bool.not_false, Bool.true_and]
+  have hcE : env.hasFlag flagConstScriptCode = false := hpol _ (by decide)
+  simp only [popByteArray, bind, Except.bind, hcE, eP, Bool.and_false, Bool.false_and,
+    Bool.false_eq_true, ↓reduceIte]
   rcases sig with _ | ⟨b0, sigt⟩
   · -- An empty signature: the key's encoding check, then `false`.
     have hz : sint.Z so2.len < sint.Z (W64 1) := by
@@ -280,7 +290,8 @@ theorem wpOpcodeCheckSigLegacy
         isplitr
         · ipureintro; exact scriptErrorValue_ne_nil _ _
         · iexists _; iExactEq Hd; rfl
-      · -- A parse failure: `errECDSAParse`, not a script error; push false.
+      · -- A parse failure: `errECDSAParse`, not a script error; the verdict is
+        -- false, and the NULLFAIL test (bit clear) passes it to `PushBool`.
         change err = D.ecdsaErr at Hrel
         subst Hrel
         have hEA := D.errorsAsEcdsa
@@ -292,12 +303,19 @@ theorem wpOpcodeCheckSigLegacy
         dsimp only
         wp_auto
         wp_apply hEA scriptErr_ptr _ $$ [$scriptErr] as -
+        have hnf : hasFlagBit m.flags (W32 512) = false := hpol _ (by decide)
+        simp only [txscript.v2.ScriptVerifyNullFail]
+        wp_apply wpHasFlag vm m.flags (W32 512) $$ [$Hf] as Hf
+        rw [hnf]
+        wp_auto
         wp_apply wpPushBool (dstackRef vm) m.dstackMinimal (rest.map ofU8) false $$ [$Hd] as Hd
         iapply HΦ
         ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
         iframe
+        have hnf' : env.hasFlag flagNullFail = false := hpol _ (by decide)
         simp only [SigError.isScriptError, Bool.false_eq_true, ↓reduceIte, ModelPost, pushBool,
-          pushByteArray]
+          pushByteArray, finishCheckSig, finishValid, eT, hnf', Bool.not_false,
+          Bool.false_and, Bool.and_false]
         isplitr
         · ipureintro; trivial
         · iExactEq Hd; rw [boolBytes_eq_ofU8]; rfl
@@ -305,18 +323,14 @@ theorem wpOpcodeCheckSigLegacy
       icases Hpost with ⟨%Herr, %Hk, #Hrep⟩
       subst Herr
       dsimp only
+      try wp_auto
       wp_apply wpVerifyBase D C verifier_ptr vr Hk vm so so2 h (ofU8 pk) (ofU8 (b0 :: sigt)).dropLast
         (ofU8 (b0 :: sigt)) (v.scriptBytes.drop (sint.Z lcs).toNat) tx v.txIdx v.sigCache hidx hidx2
         $$ [$verifier] as verifier
       on_goal 1 => (
         isplitr; iexact Hrep; isplitr; iexact Hpk; isplitr; iexact Hsig; isplitr; iexact Htx
         isplitr; iexact HtxIdx; isplitr; iexact Hsc; iexact Hg)
-      have hcsc : hasFlagBit m.flags (W32 1048576) = false := hpol _ (by decide)
       have hnf : hasFlagBit m.flags (W32 512) = false := hpol _ (by decide)
-      simp only [txscript.v2.ScriptVerifyConstScriptCode]
-      wp_apply wpHasFlag vm m.flags (W32 1048576) $$ [$Hf] as Hf
-      rw [hcsc]
-      wp_auto
       generalize hval : _root_.BtcLean.Secp256k1.Ecdsa.verifyEncoded false (toU8 (ofU8 pk))
         (toU8 (ofU8 (b0 :: sigt)).dropLast)
         (_root_.BtcLean.Script.Sighash.legacy
@@ -343,9 +357,9 @@ theorem wpOpcodeCheckSigLegacy
         iapply HΦ
         ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
         iframe
-        have hcsc' : env.hasFlag flagConstScriptCode = false := hpol _ (by decide)
         have hnf' : env.hasFlag flagNullFail = false := hpol _ (by decide)
-        simp only [finishCheckSig, SigVerifier.verify, hvalid, hcsc', hnf', eT, Bool.false_and,
+        simp only [finishCheckSig, finishValid, SigVerifier.verify, hvalid, hnf', eT,
+          Bool.false_and,
           Bool.and_false, Bool.false_eq_true, ↓reduceIte, bind, Except.bind, ModelPost, pushBool,
           pushByteArray]
         isplitr

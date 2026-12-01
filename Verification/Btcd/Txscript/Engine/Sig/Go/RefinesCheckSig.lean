@@ -37,35 +37,43 @@ open _root_.BtcLean.Script.Interpreter (execute)
 namespace TxscriptEngine
 namespace Sig
 
-/-- Without a taproot context the verifier switch returns either a pushed
-`false` on the given state or a verifier with the given state. -/
+/-- Without a taproot context the verifier switch returns the given state,
+with or without a verifier. -/
 theorem selectVerifier_legacy (ops : SigOps) (env : SigEnv) (pk sig : List UInt8) (s : ExecState)
-    (ht : env.taprootActive = false) (r : ExecState ⊕ (SigVerifier × ExecState))
+    (ht : env.taprootActive = false) (r : ExecState ⊕ (Option SigVerifier × ExecState))
     (h : selectVerifier ops env pk sig s = .ok r) :
-    r = .inl (pushBool false s) ∨ ∃ v, r = .inr (v, s) := by
+    ∃ v, r = .inr (v, s) := by
   unfold selectVerifier at h
   simp only [ht, Bool.false_eq_true, ↓reduceIte] at h
   split_ifs at h
   all_goals first
-    | (cases h; exact .inr ⟨_, rfl⟩)
+    | (cases h; exact ⟨_, rfl⟩)
     | (split at h
        all_goals (try split_ifs at h)
        all_goals first
          | (cases h; done)
-         | (cases h; exact .inl rfl)
-         | (cases h; exact .inr ⟨_, rfl⟩))
+         | (cases h; exact ⟨_, rfl⟩))
+
+/-- A successful run of the verdict tests pushes the verdict onto the given
+state. -/
+theorem finishValid_ok (env : SigEnv) (fs : List UInt8) (b : Bool) (s s' : ExecState)
+    (h : finishValid env fs b s = .ok s') : s' = pushBool b s := by
+  unfold finishValid at h
+  split_ifs at h <;> cases h
+  rfl
 
 /-- A successful end of `OP_CHECKSIG` pushes a Boolean onto the given
 state. -/
-theorem finishCheckSig_ok (ops : SigOps) (env : SigEnv) (fs : List UInt8) (v : SigVerifier)
-    (s s' : ExecState) (h : finishCheckSig ops env fs v s = .ok s') : ∃ b, s' = pushBool b s := by
-  unfold finishCheckSig at h
-  simp only [bind, Except.bind] at h
-  split at h
-  · cases h
-  · split_ifs at h
-    all_goals cases h
-    exact ⟨_, rfl⟩
+theorem finishCheckSig_ok (ops : SigOps) (env : SigEnv) (fs : List UInt8)
+    (v : Option SigVerifier) (s s' : ExecState) (h : finishCheckSig ops env fs v s = .ok s') :
+    ∃ b, s' = pushBool b s := by
+  cases v with
+  | none => exact ⟨_, finishValid_ok env fs _ s s' h⟩
+  | some v =>
+    simp only [finishCheckSig, bind, Except.bind] at h
+    split at h
+    · cases h
+    · exact ⟨_, finishValid_ok env fs _ s s' h⟩
 
 /-- In a legacy script (no taproot context), a successful `OP_CHECKSIG`
 model run changes only the data stack. -/
@@ -81,9 +89,8 @@ theorem checkSig_legacy_frame (ops : SigOps) (env : SigEnv) (s s' : ExecState)
   · split at h
     · cases h
     · rename_i r hr
-      rcases selectVerifier_legacy ops env pk sig _ ht r hr with rfl | ⟨v, rfl⟩
-      · cases h; rfl
-      · obtain ⟨b, rfl⟩ := finishCheckSig_ok ops env sig v _ s' h; rfl
+      obtain ⟨v, rfl⟩ := selectVerifier_legacy ops env pk sig _ ht r hr
+      obtain ⟨b, rfl⟩ := finishCheckSig_ok ops env sig v _ s' h; rfl
 
 /-- In a legacy script, a successful `OP_CHECKSIG` model run shortens the
 data stack (two items popped, one pushed). -/
@@ -99,9 +106,8 @@ theorem checkSig_legacy_len (ops : SigOps) (env : SigEnv) (s s' : ExecState)
   · split at h
     · cases h
     · rename_i r hr
-      rcases selectVerifier_legacy ops env pk sig _ ht r hr with rfl | ⟨v, rfl⟩
-      · cases h; simp [pushBool, pushByteArray]
-      · obtain ⟨b, rfl⟩ := finishCheckSig_ok ops env sig v _ s' h; simp [pushBool, pushByteArray]
+      obtain ⟨v, rfl⟩ := selectVerifier_legacy ops env pk sig _ ht r hr
+      obtain ⟨b, rfl⟩ := finishCheckSig_ok ops env sig v _ s' h; simp [pushBool, pushByteArray]
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]

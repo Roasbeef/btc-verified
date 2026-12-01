@@ -209,7 +209,7 @@ theorem wpBaseVerifyProved
   obtain ⟨hvm, hpk, hfs, hht⟩ := Hf
   wp_auto
   rw [hfs]
-  wp_apply wpRemoveSignatureRO beq b.subScript' sigSl sub full hfull as %r %m ⟨#Hr, %Hm⟩
+  wp_apply wpRemoveSignatureRO beq b.subScript' sigSl sub full hfull as %r %m ⟨#Hr, -⟩
   on_goal 1 => (isplitr; iexact Hsub; iexact Hfull)
   rw [hvm, hht]
   wp_auto
@@ -238,7 +238,6 @@ theorem wpBaseVerifyProved
   wp_auto
   ispecialize HΦ $$ Hb
   iExactEq HΦ
-  rw [Hm]
   simp only [TxscriptCrypto.toU8_ofU8]
   rfl
 

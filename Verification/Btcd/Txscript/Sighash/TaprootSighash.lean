@@ -24,7 +24,8 @@ import Txscript.Sighash.TaprootOpts
   entry per input, and `prevOuts` holds the signed input's spent output at
   the index.
 
-  The fork returns the script error `ErrMissingPrevOut` (code `81`) where the
+  The fork returns the script error `ErrMissingPrevOut` (code `82` since
+  fork commit `9c971df`, which adds a code before it) where the
   hash type reads the cache and `sigHashes` is `nil`, or reads `prevOuts[idx]`
   (`SIGHASH_ANYONECANPAY`) and the entry is missing or `nil`.
   `wpCalcTaprootSignatureHashRaw_any` drops the two last preconditions: the
@@ -207,7 +208,7 @@ theorem wpCalcTaprootSignatureHashRaw_any
           | none => ⌜err = taprootError tx.body (sint.Z idx).toNat (UInt8.ofNat hType.toNat)
               errType errIndex errSingle⌝
         else ⌜∃ d, err = interface.mkOk txscript.v2.Error.ty
-          #(txscript.v2.Error.mk (W64 81) d)⌝ }} := by
+          #(txscript.v2.Error.mk (W64 82) d)⌝ }} := by
   wp_start as ⟨#Hsh, Htx, Hprev, #Hopts, Hfs, #Hle, #HeT, #HeI, #HeS, #Htag, #Htags⟩
   wp_auto
   wp_apply wpDefaultTaprootSighashOptions as %o Ho
@@ -339,7 +340,7 @@ theorem wpCalcTaprootSignatureHashRaw_any
          Script.Sighash.Taproot.shaSequences inputs)) ∗ ⌜acp = false → sh ≠ null⌝) ∨
       (⌜v = returnVal #()⌝ ∗ «$res0_ptr» ↦ slice.nil ∗
         (∃ d : GoString, «$res1_ptr» ↦
-          (interface.mkOk txscript.v2.Error.ty #(txscript.v2.Error.mk (W64 81) d))) ∗
+          (interface.mkOk txscript.v2.Error.ty #(txscript.v2.Error.mk (W64 82) d))) ∗
         ⌜¬ TapReady sh outs tx.body.inputs.val.length (sint.Z idx).toNat
           (UInt8.ofNat hType.toNat)⌝))) at (if: _ then _ else _)
     with [Hbuf «$res0» «$res1»]
@@ -430,7 +431,7 @@ theorem wpCalcTaprootSignatureHashRaw_any
       ⌜(nn || sg) = false → sh ≠ null⌝) ∨
       (⌜v = returnVal #()⌝ ∗ «$res0_ptr» ↦ slice.nil ∗
         (∃ d : GoString, «$res1_ptr» ↦
-          (interface.mkOk txscript.v2.Error.ty #(txscript.v2.Error.mk (W64 81) d))) ∗
+          (interface.mkOk txscript.v2.Error.ty #(txscript.v2.Error.mk (W64 82) d))) ∗
         ⌜¬ TapReady sh outs tx.body.inputs.val.length (sint.Z idx).toNat
           (UInt8.ofNat hType.toNat)⌝)))
     at (if: _ then _ else _) with [Hbuf «$res0» «$res1»]
@@ -565,7 +566,7 @@ theorem wpCalcTaprootSignatureHashRaw_any
       ⌜acp = true → ∃ o, outs[(sint.Z idx).toNat]? = some (some o)⌝) ∨
       (⌜v = returnVal #()⌝ ∗ «$res0_ptr» ↦ slice.nil ∗
         (∃ d : GoString, «$res1_ptr» ↦
-          (interface.mkOk txscript.v2.Error.ty #(txscript.v2.Error.mk (W64 81) d))) ∗
+          (interface.mkOk txscript.v2.Error.ty #(txscript.v2.Error.mk (W64 82) d))) ∗
         ⌜¬ TapReady sh outs tx.body.inputs.val.length (sint.Z idx).toNat
           (UInt8.ofNat hType.toNat)⌝)))
     at (if: _ then _ else _) with [Hbuf err «$res0» «$res1»]

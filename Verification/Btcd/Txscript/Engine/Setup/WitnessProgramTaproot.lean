@@ -218,7 +218,8 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
         | some cb =>
           if _root_.BtcLean.Script.Taproot.tweakPubKey cb.internalKey
               (cb.merkleRoot script) ≠ some (cb.outputKeyOddY, toU8 prog) then .reject
-          else if _root_.BtcLean.Script.OpSuccessScan.scan script = .found then
+          else if cb.leafVersion = _root_.BtcLean.Script.tapscriptLeafVersion ∧
+              _root_.BtcLean.Script.OpSuccessScan.scan script = .found then
             .succeed (_root_.BtcLean.Script.Taproot.annex? wit)
           else if cb.leafVersion ≠ _root_.BtcLean.Script.tapscriptLeafVersion then
             .succeed (_root_.BtcLean.Script.Taproot.annex? wit)
@@ -533,45 +534,48 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
               List.mem_of_getElem? hgs
             have hslen : script.length ≤ goWitnessSize wit :=
               length_le_goWitnessSize (mem_of_mem_stripAnnex hsmem)
-            rw [FuncUnfold.func_unfold (f := txscript.v2.ScriptHasOpSuccess) (type_args := [])]
-            wp_apply TxscriptTokenizer.wpScriptHasOpSuccess W.le16 W.le32 tbl wsc (ofU8 script)
-              (by simp [TxscriptCrypto.ofU8]; omega) $$ [$Htbl $Hsucc $Hscr]
-            rw [show List.map UInt8.ofBitVec (ofU8 script) = script from
-              TxscriptCrypto.toU8_ofU8 _]
-            by_cases hfound : _root_.BtcLean.Script.OpSuccessScan.scan script = .found
-            · rw [decide_eq_true hfound, ite_eq_left hfound]
+            have hrel1 := Hrel.1
+            rw [T.leafByte_eq] at hrel1
+            have hlvb : (cb.leafVersion' = W8 0xc0) ↔
+                lcb.leafVersion = _root_.BtcLean.Script.tapscriptLeafVersion := by
+              rw [← hrel1]
+              constructor
+              · intro h; rw [h]; rfl
+              · intro h
+                exact congrArg UInt8.toBitVec h
+            by_cases hlv : lcb.leafVersion = _root_.BtcLean.Script.tapscriptLeafVersion
+            · -- The base leaf version: the OP_SUCCESSx scan runs.
+              rw [decide_eq_true (hlvb.mpr hlv)]
               wp_auto
-              wp_apply wpHasFlag vm fl (W32 262144) $$ [$Hfl] as Hfl
-              rw [show hasFlagBit fl (W32 262144) = false from hpolS]
-              wp_auto
-              iapply HΦ
-              isplitl [Hwp Hwv Hfl Hver Hb16]
-              · iframe; try iexact Hprog
-              unfold witnessPost
-              isplitr
-              · ipureintro; rfl
-              iframe
-              isplitr
-              · ipureintro; exact Htn
-              unfold ownTapAnnex
-              iexists a, ab
-              iframe
-              isplitr
-              · iexact Hab
-              ipureintro; exact hannE
-            · rw [decide_eq_false hfound, ite_eq_right hfound]
-              wp_auto
-              have hrel1 := Hrel.1
-              rw [T.leafByte_eq] at hrel1
-              have hlvb : (cb.leafVersion' = W8 0xc0) ↔
-                  lcb.leafVersion = _root_.BtcLean.Script.tapscriptLeafVersion := by
-                rw [← hrel1]
-                constructor
-                · intro h; rw [h]; rfl
-                · intro h
-                  exact congrArg UInt8.toBitVec h
-              by_cases hlv : lcb.leafVersion = _root_.BtcLean.Script.tapscriptLeafVersion
-              · rw [decide_eq_true (hlvb.mpr hlv), ite_eq_right (not_not.mpr hlv)]
+              rw [FuncUnfold.func_unfold (f := txscript.v2.ScriptHasOpSuccess) (type_args := [])]
+              wp_apply TxscriptTokenizer.wpScriptHasOpSuccess W.le16 W.le32 tbl wsc (ofU8 script)
+                (by simp [TxscriptCrypto.ofU8]; omega) $$ [$Htbl $Hsucc $Hscr]
+              rw [show List.map UInt8.ofBitVec (ofU8 script) = script from
+                TxscriptCrypto.toU8_ofU8 _]
+              by_cases hfound : _root_.BtcLean.Script.OpSuccessScan.scan script = .found
+              · rw [decide_eq_true hfound, ite_eq_left (show _ ∧ _ from ⟨hlv, hfound⟩)]
+                wp_auto
+                wp_apply wpHasFlag vm fl (W32 262144) $$ [$Hfl] as Hfl
+                rw [show hasFlagBit fl (W32 262144) = false from hpolS]
+                wp_auto
+                iapply HΦ
+                isplitl [Hwp Hwv Hfl Hver Hb16]
+                · iframe; try iexact Hprog
+                unfold witnessPost
+                isplitr
+                · ipureintro; rfl
+                iframe
+                isplitr
+                · ipureintro; exact Htn
+                unfold ownTapAnnex
+                iexists a, ab
+                iframe
+                isplitr
+                · iexact Hab
+                ipureintro; exact hannE
+              · rw [decide_eq_false hfound, ite_eq_right (fun h => hfound h.2)]
+                wp_auto
+                rw [decide_eq_true (hlvb.mpr hlv), ite_eq_right (not_not.mpr hlv)]
                 wp_auto
                 ihave #Hscr2 := Hscr
                 rw [FuncUnfold.func_unfold (f := txscript.v2.checkScriptParses) (type_args := [])]
@@ -814,26 +818,30 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
                     isplitl [Htc]
                     · iexists _; iexact Htc
                     iexists _; iexact Hst
-              · rw [decide_eq_false (fun h => hlv (hlvb.mp h)), ite_eq_left hlv]
-                wp_auto
-                wp_apply wpHasFlag vm fl (W32 131072) $$ [$Hfl] as Hfl
-                rw [show hasFlagBit fl (W32 131072) = false from hpolV]
-                wp_auto
-                iapply HΦ
-                isplitl [Hwp Hwv Hfl Hver Hb16]
-                · iframe; try iexact Hprog
-                unfold witnessPost
-                isplitr
-                · ipureintro; rfl
-                iframe
-                isplitr
-                · ipureintro; exact Htn
-                unfold ownTapAnnex
-                iexists a, ab
-                iframe
-                isplitr
-                · iexact Hab
-                ipureintro; exact hannE
+            · -- Another leaf version: no scan; the leaf succeeds unexecuted.
+              rw [decide_eq_false (fun h => hlv (hlvb.mp h))]
+              wp_auto
+              rw [ite_eq_right (fun h => hlv h.1)]
+              rw [decide_eq_false (fun h => hlv (hlvb.mp h)), ite_eq_left hlv]
+              wp_auto
+              wp_apply wpHasFlag vm fl (W32 131072) $$ [$Hfl] as Hfl
+              rw [show hasFlagBit fl (W32 131072) = false from hpolV]
+              wp_auto
+              iapply HΦ
+              isplitl [Hwp Hwv Hfl Hver Hb16]
+              · iframe; try iexact Hprog
+              unfold witnessPost
+              isplitr
+              · ipureintro; rfl
+              iframe
+              isplitr
+              · ipureintro; exact Htn
+              unfold ownTapAnnex
+              iexists a, ab
+              iframe
+              isplitr
+              · iexact Hab
+              ipureintro; exact hannE
           · have he : err2 ≠ interface.nil := fun h => htw (Herr2.mp h)
             rw [ite_eq_left htw]
             cases err2 with

@@ -6,13 +6,15 @@ import Txscript.Engine.Sig.Link
   ## The Go-order model
 
   `checkSigAdd ops env s` is `opcodeCheckSigAdd` (`txscript/opcode.go`, fork
-  revision `b2f0ec5`) statement by statement:
+  revision `9c971df`) statement by statement:
 
   1. outside tapscript (no taproot context) fail with `ErrReservedOpcode`;
   2. pop the public key, `PopInt` the accumulator, pop the signature;
   3. spend 50 units of the validation-weight budget for a non-empty signature
      (`tallysigOp`), failing if it goes negative;
-  4. fail on an empty public key (`ErrTaprootPubkeyIsEmpty`);
+  4. `checkTapscriptPubKeyEncoding`: fail on an empty public key
+     (`ErrTaprootPubkeyIsEmpty`) and, under the unknown-key-type policy bit,
+     on a key that is not 32 bytes long, even for an empty signature;
   5. for an empty signature push the accumulator back (`PushInt`);
   6. otherwise build the tapscript verifier (`newBaseTapscriptSigVerifier`,
      its errors fail), verify, fail with `ErrNullFail` on an invalid
@@ -52,10 +54,10 @@ def checkSigAdd (ops : SigOps) (env : SigEnv) (s : ExecState) : Except SigError 
   let (acc, s) ← popInt env.dstackMinimal s
   let (sig, s) ← popByteArray s
   let s ← if sig.length != 0 then tallySigOp s else .ok s
-  if pubKey.length = 0 then .error .taprootPubkeyIsEmpty
-  else if sig.length = 0 then .ok (pushInt acc s)
+  checkTapscriptPubKeyEncoding env pubKey
+  if sig.length = 0 then .ok (pushInt acc s)
   else do
-    let v ← newBaseTapscriptSigVerifier ops env pubKey sig
+    let v ← newBaseTapscriptSigVerifier ops pubKey sig
     let result ← v.verify ops (SigEnv.codeSepPos s)
     if !result.sigValid then .error .nullFail
     else .ok (pushInt (acc + 1) s)
@@ -75,7 +77,7 @@ theorem checkSigAdd_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : Ex
     simp only [htap, ne_eq, not_true_eq_false, ↓reduceIte]
     obtain ⟨stk, a, c, o, p, cs, w⟩ := s
     simp only [checkSigAdd, h3, Bool.not_true, Bool.false_eq_true, ↓reduceIte, popInt,
-      popByteArray, hmin, bind, Except.bind]
+      checkTapscriptPubKeyEncoding, popByteArray, hmin, bind, Except.bind]
     match stk with
     | [] => simp [Agrees]
     | [_] => simp [Agrees]
@@ -93,7 +95,7 @@ theorem checkSigAdd_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : Ex
           · subst hp
             simp [Agrees]
           · have hpl : pk.length ≠ 0 := by simpa using hp
-            simp [hp, hpl, Agrees, pushInt, pushByteArray]
+            simp [hp, hpl, hdisc', Agrees, pushInt, pushByteArray]
         · have hl : sig.length ≠ 0 := by simpa using hs
           have hie : sig.isEmpty = false := by simpa using hs
           simp only [hl, hie, bne_iff_ne, ne_eq, not_false_eq_true, ↓reduceIte,

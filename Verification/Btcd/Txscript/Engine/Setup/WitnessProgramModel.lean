@@ -8,7 +8,7 @@ import Txscript.Tokenizer.OpSuccess
   # `verifyWitnessProgram` in the Lean rule's vocabulary
 
   `goWitnessOutcome` is the fork's `Engine.verifyWitnessProgram` (`engine.go`,
-  fork commit `47c2e87`) read as a pure function of what it inspects, in Go's
+  fork commit `9c971df`) read as a pure function of what it inspects, in Go's
   order of checks and with the three DISCOURAGE policy flags off: the TAPROOT
   flag, the witness version and program, whether the program came from a
   P2SH redeem script, the witness (bottom element first), the data stack the
@@ -18,7 +18,10 @@ import Txscript.Tokenizer.OpSuccess
   (`isAnnexedWitness`, `extractAnnex`), `parseFieldsSpec` and `tweakPubKey`
   (the Taproot triples), `OpSuccessScan.scan` (`ScriptHasOpSuccess`),
   `witnessSerializedSize` (`TxWitness.SerializeSize`), and the element limits
-  the method checks on the stack it sets up (`elementsOk`).
+  the method checks on the stack it sets up (`elementsOk`). On the Taproot
+  script path the OP_SUCCESSx scan runs only for the base leaf version
+  `0xc0`, as in the fork since `9c971df`; a script of any other leaf version
+  succeeds unscanned, as in the rule's `verifyTaproot`.
 
   `verifyWitnessProgram_of_outcome` links every outcome to the rule's
   `verifyWitnessProgram` (`Spend/WitnessProgram.lean`), given that `keyOk` is
@@ -111,7 +114,8 @@ def goWitnessOutcome (taproot : Bool) (v : Nat) (p : List UInt8) (b16 : Bool)
         | some cb =>
           if Taproot.tweakPubKey cb.internalKey (cb.merkleRoot script) ≠
               some (cb.outputKeyOddY, p) then .reject
-          else if OpSuccessScan.scan script = .found then .succeed (Taproot.annex? wit)
+          else if cb.leafVersion = tapscriptLeafVersion ∧ OpSuccessScan.scan script = .found then
+            .succeed (Taproot.annex? wit)
           else if cb.leafVersion ≠ tapscriptLeafVersion then .succeed (Taproot.annex? wit)
           else if (Token.tokenize script).isNone then .reject
           else if elementsOk 1 inputs then
@@ -392,12 +396,12 @@ theorem verifyWitnessProgram_of_outcome (flags : Flags) (ctx : SpendContext)
                 simp only [htw, ne_eq, not_true_eq_false, ↓reduceIte, hsp, Bool.not_true,
                   Bool.false_eq_true]
                 by_cases hfound : OpSuccessScan.scan script = .found
-                · simp only [hfound, ↓reduceIte]
-                  split
-                  · unfold executeWitnessScript
+                · by_cases hlv : cb.leafVersion = tapscriptLeafVersion
+                  · simp only [hlv, hfound, and_self, ↓reduceIte]
+                    unfold executeWitnessScript
                     simp [hfound]
-                  · rfl
-                · simp only [hfound, ↓reduceIte]
+                  · simp only [hlv, false_and, ↓reduceIte, not_false_eq_true]
+                · simp only [hfound, and_false, ↓reduceIte]
                   by_cases hlv : cb.leafVersion = tapscriptLeafVersion
                   · simp only [hlv, not_true_eq_false, ↓reduceIte]
                     by_cases ht : (Token.tokenize script).isNone = true

@@ -46,6 +46,7 @@ run_cmd do
       ``Perennial.TxscriptEngine.Sig.parseBase_error_of_policyOff,
       ``Perennial.TxscriptEngine.Sig.wpOpcodeCheckSigLegacy,
       ``Perennial.TxscriptEngine.Sig.selectVerifier_legacy,
+      ``Perennial.TxscriptEngine.Sig.finishValid_ok,
       ``Perennial.TxscriptEngine.Sig.finishCheckSig_ok,
       ``Perennial.TxscriptEngine.Sig.checkSig_legacy_frame,
       ``Perennial.TxscriptEngine.Sig.checkSig_legacy_len,

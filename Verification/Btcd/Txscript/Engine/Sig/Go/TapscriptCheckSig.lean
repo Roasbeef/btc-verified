@@ -6,7 +6,7 @@ import Txscript.Engine.Sig.Go.CheckSigLegacy
 
   `wpOpcodeCheckSigTapscript`: with a taproot context and a witness program
   of a version other than 0, the translated `opcodeCheckSig` (`opcode.go`,
-  commit `b2f0ec5`) on a data stack holding `s.stack` and a signature-operation
+  commit `9c971df`) on a data stack holding `s.stack` and a signature-operation
   budget holding `s.validationWeight` returns nil exactly when the Go-order
   model `Sig.checkSig ops env s` succeeds, and then the data stack and the
   budget hold the model's new values; otherwise a non-nil error
@@ -23,9 +23,10 @@ import Txscript.Engine.Sig.Go.CheckSigLegacy
 
   The proof follows the Go: two `PopByteArray`, the verifier switch (the
   witness-program and version-0 tests fail), `tallysigOp` for a non-empty
-  signature, the empty-key failure, the empty-signature push,
-  `newBaseTapscriptSigVerifier`, `Verify`, and the CONST_SCRIPTCODE, BIP342 and
-  NULLFAIL tests.
+  signature, the key check `checkTapscriptPubKeyEncoding` (an empty key
+  fails; the unknown-key-type bit is clear), the empty-signature push,
+  `newBaseTapscriptSigVerifier`, `Verify`, and the BIP342 and NULLFAIL tests.
+  The CONST_SCRIPTCODE test is read only with no witness program.
 
   Checked claims:
   * `wpOpcodeCheckSigTapscript`.
@@ -157,9 +158,9 @@ variable [FuncUnfold txscript.v2.fromBool [] txscript.v2.fromBool.impl]
 omit [GooseSemantics] [GooseInterp] [GoGlobalContext] [go.Semantics] in
 /-- A tapscript verifier the transcription's constructor returns carries the
 key it was given. -/
-theorem newBaseTapscript_ok_pk {ops : SigOps} {env : SigEnv}
+theorem newBaseTapscript_ok_pk {ops : SigOps}
     {pk raw pk' sig full : List UInt8} {h : UInt8}
-    (hr : newBaseTapscriptSigVerifier ops env pk raw = .ok (.tapscript pk' sig full h)) :
+    (hr : newBaseTapscriptSigVerifier ops pk raw = .ok (.tapscript pk' sig full h)) :
     pk' = pk := by
   unfold newBaseTapscriptSigVerifier at hr
   split_ifs at hr
@@ -269,6 +270,9 @@ theorem wpOpcodeCheckSigTapscript_any
   icases Hpost with ⟨%Herr, #Hsig, Hd⟩
   subst Herr
   wp_auto
+  -- CONST_SCRIPTCODE is read only with no witness program.
+  rw [show decide (m.witnessProgram = slice.nil) = false by simp [hprog]]
+  wp_auto
   ihave %HlenSig := ownSlice_len $$ Hsig
   ihave %HlenPk := ownSlice_len $$ Hpk
   simp only [popByteArray, bind, Except.bind, Bool.not_true, Bool.false_and, Bool.false_eq_true,
@@ -287,29 +291,42 @@ theorem wpOpcodeCheckSigTapscript_any
   have hLpk := sliceLen_Z HlenPk
   have hLsig := sliceLen_Z HlenSig
   simp only [List.length_map] at hLpk hLsig
-  have e0pk : so.len = W64 0 ↔ (ofU8 pk).length = 0 := sliceLen_eq_iff HlenPk 0 (by norm_num)
   have e0sig : so2.len = W64 0 ↔ (ofU8 sig).length = 0 := sliceLen_eq_iff HlenSig 0 (by norm_num)
+  -- The key check: with the unknown-key-type bit clear, only an empty key fails.
+  have hK : ∀ pk : List UInt8, checkTapscriptPubKeyEncoding
+      ⟨m.flags, m.dstackMinimal, false, false, true, toU8 v.scriptBytes⟩ pk =
+        if pk.length = 0 then .error .taprootPubkeyIsEmpty else .ok () := by
+    intro pk
+    have hd : hasFlagBit m.flags 524288#32 = false := hpol _ (by decide)
+    simp [checkTapscriptPubKeyEncoding, SigEnv.hasFlag, hd]
+  simp only [hK]
   rcases sig with _ | ⟨b0, sigt⟩
   · -- An empty signature: no budget, then the key test and the empty push.
     rw [decide_eq_false (by rw [hLsig]; decide)]
     simp only [List.length_nil, gt_iff_lt, Nat.lt_irrefl, ↓reduceIte, Pure.pure, Except.pure]
     wp_auto
+    wp_apply wpCheckTapscriptPubKeyEncoding
+      ⟨m.flags, m.dstackMinimal, false, false, true, toU8 v.scriptBytes⟩ vm m.flags rfl so
+      (ofU8 pk) DFrac.discard $$ [$Hf] as %kerr ⟨Hf, -, %Hkerr⟩
+    on_goal 1 => iexact Hpk
+    rw [TxscriptCrypto.toU8_ofU8, hK] at Hkerr
     rcases pk with _ | ⟨p0, pkt⟩
-    · rw [decide_eq_true (e0pk.mpr rfl)]
+    · simp only [List.length_nil, ↓reduceIte, ScriptErrRel] at Hkerr
+      obtain ⟨kc, kd, rfl⟩ := Hkerr
+      simp only [interface.mkOk]
       wp_auto
-
-      wp_apply wpScriptError
       iapply HΦ
       ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
       iframe
       simp only [List.length_nil, ↓reduceIte, TapModelPost]
       isplitr
-      · ipureintro; simp [interface.mkOk]
+      · ipureintro; simp
       · iexists _, wt
         isplitl [Hd]
         · iExactEq Hd; rfl
         · iapply ownTapBudget_close m htap b _ Hbv $$ Hb
-    rw [decide_eq_false (fun h => by simpa using e0pk.mp h)]
+    simp only [List.length_cons, Nat.add_one_ne_zero, ↓reduceIte, ScriptErrRel] at Hkerr
+    subst Hkerr
     wp_auto
     rw [decide_eq_true (e0sig.mpr rfl)]
     wp_auto
@@ -361,21 +378,28 @@ theorem wpOpcodeCheckSigTapscript_any
   subst htal
   simp only [hw, ↓reduceIte]
   wp_auto
+  wp_apply wpCheckTapscriptPubKeyEncoding
+    ⟨m.flags, m.dstackMinimal, false, false, true, toU8 v.scriptBytes⟩ vm m.flags rfl so
+    (ofU8 pk) DFrac.discard $$ [$Hf] as %kerr ⟨Hf, -, %Hkerr⟩
+  on_goal 1 => iexact Hpk
+  rw [TxscriptCrypto.toU8_ofU8, hK] at Hkerr
   rcases pk with _ | ⟨p0, pkt⟩
-  · rw [decide_eq_true (e0pk.mpr rfl)]
+  · simp only [List.length_nil, ↓reduceIte, ScriptErrRel] at Hkerr
+    obtain ⟨kc, kd, rfl⟩ := Hkerr
+    simp only [interface.mkOk]
     wp_auto
-    wp_apply wpScriptError
     iapply HΦ
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
     simp only [List.length_nil, ↓reduceIte, TapModelPost]
     isplitr
-    · ipureintro; simp [interface.mkOk]
+    · ipureintro; simp
     · iexists _, (wt - 50)
       isplitl [Hd]
       · iExactEq Hd; rfl
       · iapply ownTapBudget_close m htap b' _ hb' $$ Hb
-  rw [decide_eq_false (fun h => by simpa using e0pk.mp h)]
+  simp only [List.length_cons, Nat.add_one_ne_zero, ↓reduceIte, ScriptErrRel] at Hkerr
+  subst Hkerr
   wp_auto
   rw [decide_eq_false (fun h => by simpa using e0sig.mp h)]
   wp_auto
@@ -384,8 +408,7 @@ theorem wpOpcodeCheckSigTapscript_any
   rw [if_neg htap]
   icases Hview with ⟨#HtxIdx, #Hamt, #HpoS, #Hsc, #Hhc, #HsList, #Hscript, %Hget,
     #Han, #Hanb, #Hlf⟩
-  wp_apply wpNewBaseTapscriptSigVerifier C ops
-    ⟨m.flags, m.dstackMinimal, false, false, true, toU8 v.scriptBytes⟩ hP hS vm m.flags rfl
+  wp_apply wpNewBaseTapscriptSigVerifier C ops hP hS vm m.flags
     m.taprootCtx ⟨engineField go!"tx" vm, v.txIdx, v.prevOuts, v.sigCache, v.hashCache, v.annex⟩
     rfl so so2 (ofU8 (p0 :: pkt)) (ofU8 (b0 :: sigt)) $$ [$Hf $Htap] as %vr %err Hout
   on_goal 1 => (
@@ -394,14 +417,9 @@ theorem wpOpcodeCheckSigTapscript_any
   simp only [TxscriptCrypto.toU8_ofU8]
   have hcs : UInt32.ofBitVec (tapCodeSepPos csep) =
       SigEnv.codeSepPos ⟨rest, alt, conds, opc, opos, csep, wt - 50⟩ := rfl
-  have hcsc : hasFlagBit m.flags (W32 1048576) = false := hpol _ (by decide)
-  have hnf : hasFlagBit m.flags (W32 512) = false := hpol _ (by decide)
-  have hcsc' : hasFlagBit m.flags flagConstScriptCode = false := hpol _ (by decide)
   have hnf' : hasFlagBit m.flags flagNullFail = false := hpol _ (by decide)
   unfold TapOutcome
-  rcases hr : newBaseTapscriptSigVerifier ops
-      ⟨m.flags, m.dstackMinimal, false, false, true, toU8 v.scriptBytes⟩ (p0 :: pkt) (b0 :: sigt)
-    with e | vv
+  rcases hr : newBaseTapscriptSigVerifier ops (p0 :: pkt) (b0 :: sigt) with e | vv
   · icases Hout with ⟨Hf, Htap, %Hne⟩
     cases err with
     | nil => exact absurd rfl Hne
@@ -436,15 +454,11 @@ theorem wpOpcodeCheckSigTapscript_any
       isplitr; iexact Hanb; isplitr; iexact Htx; isplitr; iexact Hpo; isplitr; iexact Hg
       iexact Htg)
     rw [TxscriptCrypto.toU8_ofU8, hcs]
-    simp only [txscript.v2.ScriptVerifyConstScriptCode]
-    wp_apply wpHasFlag vm m.flags (W32 1048576) $$ [$Hf] as Hf
-    rw [hcsc]
-    wp_auto
-    simp only [bind, Except.bind, finishCheckSig, verify_tapscript]
+    simp only [bind, Except.bind, finishCheckSig, finishValid, verify_tapscript]
     generalize hval : (tapscriptResult ops
       (SigEnv.codeSepPos ⟨rest, alt, conds, opc, opos, csep, wt - 50⟩) (p0 :: pkt) sig' h) = res
-    obtain ⟨val, mt⟩ := res
-    simp only [SigEnv.hasFlag, hcsc', hnf', Bool.false_and, Bool.false_eq_true, ↓reduceIte,
+    obtain ⟨val⟩ := res
+    simp only [SigEnv.hasFlag, hnf', Bool.false_and, Bool.false_eq_true, ↓reduceIte,
       Bool.and_true, List.length_cons, bne_iff_ne, ne_eq, Nat.add_one_ne_zero, not_false_eq_true,
       decide_true, Bool.and_false]
     cases val
@@ -485,17 +499,13 @@ theorem wpOpcodeCheckSigTapscript_any
     obtain ⟨rfl, hk⟩ := Hok
     wp_auto
     wp_apply wpVerifyUnknownKey verifier_ptr vr hk $$ [$verifier] as verifier
-    simp only [txscript.v2.ScriptVerifyConstScriptCode]
-    wp_apply wpHasFlag vm m.flags (W32 1048576) $$ [$Hf] as Hf
-    rw [hcsc]
-    wp_auto
     wp_apply wpPushBool (dstackRef vm) m.dstackMinimal (rest.map ofU8) true $$ [$Hd] as Hd
     iapply HΦ
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
-    simp only [bind, Except.bind, finishCheckSig, SigVerifier.verify, SigEnv.hasFlag, hcsc',
-      Bool.false_and, Bool.false_eq_true, ↓reduceIte, Bool.not_true, TapModelPost, pushBool,
-      pushByteArray]
+    simp only [bind, Except.bind, finishCheckSig, finishValid, SigVerifier.verify,
+      SigEnv.hasFlag, Bool.false_and, Bool.false_eq_true, ↓reduceIte, Bool.not_true, TapModelPost,
+      pushBool, pushByteArray]
     isplitr
     · ipureintro; trivial
     isplitl [Hd]

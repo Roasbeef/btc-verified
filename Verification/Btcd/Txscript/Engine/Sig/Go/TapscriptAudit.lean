@@ -22,6 +22,7 @@ run_cmd do
       ``Perennial.TxscriptEngine.Sig.wpParseTaprootSigAndPubKey,
       ``Perennial.TxscriptEngine.Sig.wpNewTaprootSigVerifier,
       ``Perennial.TxscriptEngine.Sig.wpNewBaseTapscriptSigVerifier,
+      ``Perennial.TxscriptEngine.Sig.wpCheckTapscriptPubKeyEncoding,
       ``Perennial.TxscriptEngine.Sig.verify_tapscript,
       ``Perennial.TxscriptEngine.Sig.sigVerifier_taproot_acc,
       ``Perennial.TxscriptEngine.Sig.wpVerifySigCheckSchnorr,

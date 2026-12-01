@@ -7,7 +7,7 @@ import Txscript.Engine.Sig.ParsedSigInfo
   ## The Go-order model
 
   `checkMultiSig ops env s` is `opcodeCheckMultiSig` (`txscript/opcode.go`,
-  fork revision `b2f0ec5`) statement by statement:
+  fork revision `9c971df`) statement by statement:
 
   1. fail in tapscript (`ErrTapscriptCheckMultisig`);
   2. `PopInt` the key count, clamp it with `Int32()`, fail outside
@@ -23,7 +23,8 @@ import Txscript.Engine.Sig.ParsedSigInfo
   8. the key walk (`multiSigLoop`): `numPubKeys` starts one above the key
      count; each round advances the key, decrements `numPubKeys` and stops
      with false once more signatures than keys remain; an empty current
-     signature skips the key; a signature not yet parsed has its hash type
+     signature has the key's encoding checked (policy), failing on an error,
+     and skips the key; a signature not yet parsed has its hash type
      (policy) and encoding (DERSIG) checked, failing on an error, and is
      parsed once; a signature that does not parse skips the key; then the
      key's encoding (policy) is checked and a key that does not parse is
@@ -56,8 +57,9 @@ import Txscript.Engine.Sig.ParsedSigInfo
   * Go stops a round before trying a pair when too few keys remain, the rule
     after trying the previous pair; with at most as many signatures as keys
     at the start these are the same rounds;
-  * an empty signature skips the key in Go and fails `checkEcdsa` in the
-    rule (`SigLink.ecdsa_nil`).
+  * an empty signature skips the key in Go, after the key's encoding check
+    (policy, clear), and fails `checkEcdsa` in the rule
+    (`SigLink.ecdsa_nil`).
 
   Checked claims:
   * `removeSignatures_eq_foldl`: with CONST_SCRIPTCODE clear, removing the
@@ -97,7 +99,10 @@ def multiSigLoop (ops : SigOps) (env : SigEnv) (script : List UInt8) :
           let info := sigs.getD signatureIdx (ParsedSigInfo.fresh [])
           let rawSig := info.signature
           if rawSig.length = 0 then
-            multiSigLoop ops env script keys sigs signatureIdx numSignatures numPubKeys
+            match checkPubKeyEncoding env.flags env.witnessV0Active pubKey with
+            | .error e => .error e
+            | .ok () =>
+              multiSigLoop ops env script keys sigs signatureIdx numSignatures numPubKeys
           else
             let hashType := (rawSig.getLast?.getD 0).toUInt32
             let sig := rawSig.dropLast
@@ -282,7 +287,7 @@ theorem multiSigLoop_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (code 
         have := miss info rfl hgi
         rw [hs] at this
         simp only [↓reduceIte, hder, hs, List.isEmpty_nil, Bool.not_true, Bool.and_false,
-          Bool.false_and, Bool.false_eq_true, bind, Except.bind, hlink.ecdsa_nil]
+          Bool.false_and, Bool.false_eq_true, bind, Except.bind, hlink.ecdsa_nil, hpk]
         exact this
       · have h0 : info.signature.length ≠ 0 := by simpa using hs
         obtain ⟨init, last, hsig⟩ := List.eq_nil_or_concat info.signature |>.resolve_left hs

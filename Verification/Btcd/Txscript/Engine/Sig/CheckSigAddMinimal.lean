@@ -48,7 +48,7 @@ theorem checkSigAdd_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Context)
     simp only [htap, ne_eq, not_true_eq_false, ↓reduceIte]
     obtain ⟨stk, a, c, o, p, cs, w⟩ := s
     simp only [checkSigAdd, h3, Bool.not_true, Bool.false_eq_true, ↓reduceIte, popInt,
-      popByteArray, bind, Except.bind]
+      checkTapscriptPubKeyEncoding, popByteArray, bind, Except.bind]
     match stk with
     | [] => simp [AgreesStrict]
     | [_] => simp [AgreesStrict]
@@ -68,7 +68,7 @@ theorem checkSigAdd_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Context)
           · subst hp
             simp [AgreesStrict]
           · have hpl : pk.length ≠ 0 := by simpa using hp
-            simp [hp, hpl, AgreesStrict, pushInt, pushByteArray]
+            simp [hp, hpl, hdisc', AgreesStrict, pushInt, pushByteArray]
         · have hl : sig.length ≠ 0 := by simpa using hs
           have hie : sig.isEmpty = false := by simpa using hs
           simp only [hl, hie, bne_iff_ne, ne_eq, not_false_eq_true, ↓reduceIte,

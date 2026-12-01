@@ -5,22 +5,30 @@ import Txscript.Engine.Sig.Go.Struct
   # The tapscript verifier constructors
 
   `newTaprootSigVerifier(pk, sig, tx, idx, prevOuts, sigCache, hashCache,
-  annex)` (`sigvalidate.go`, commit `b2f0ec5`) calls
+  annex)` (`sigvalidate.go`, commit `9c971df`) calls
   `parseTaprootSigAndPubKey` and, on success, returns a pointer to a fresh
   `taprootSigVerifier` holding its arguments, the 64-byte signature and the
-  hash type (`TapRep`). `newBaseTapscriptSigVerifier(pk, sig, vm)` fails on
-  an empty key, calls `newTaprootSigVerifier` with the engine's fields for a
-  32-byte key and wraps the result in a `sigVerifier` of kind
-  `sigVerifierTapscript` (`3`), and for any other key length returns a
-  verifier of kind `sigVerifierTapscriptUnknownKey` (`4`) unless the
-  DISCOURAGE_UPGRADEABLE_PUBKEYTYPE bit is set. Each returns the outcome of
-  its transcription (`TapOutcome`).
+  hash type (`TapRep`). `newBaseTapscriptSigVerifier(pk, sig, vm)` calls
+  `newTaprootSigVerifier` with the engine's fields for a 32-byte key and
+  wraps the result in a `sigVerifier` of kind `sigVerifierTapscript` (`3`),
+  and for any other key length returns a verifier of kind
+  `sigVerifierTapscriptUnknownKey` (`4`). Each returns the outcome of its
+  transcription (`TapOutcome`). The key-type checks the constructor made
+  before that commit are in `vm.checkTapscriptPubKeyEncoding(pk)`, which the
+  tapscript opcodes call first: an empty key is a script error, and so is a
+  key that is not 32 bytes long when the DISCOURAGE_UPGRADEABLE_PUBKEYTYPE
+  bit is set.
 
   Snapshot bodies unfolded: `newTaprootSigVerifier`,
-  `newBaseTapscriptSigVerifier`, `Engine.hasFlag`, `scriptError`.
+  `newBaseTapscriptSigVerifier`, `Engine.checkTapscriptPubKeyEncoding`,
+  `Engine.hasFlag`, `scriptError`.
 
   Checked claims:
-  * `wpNewTaprootSigVerifier`, `wpNewBaseTapscriptSigVerifier`.
+  * `wpNewTaprootSigVerifier`, `wpNewBaseTapscriptSigVerifier`: the
+    constructors return their transcriptions' outcomes.
+  * `wpCheckTapscriptPubKeyEncoding`: the key check returns the nil error
+    exactly when `checkTapscriptPubKeyEncoding` succeeds for the engine's
+    flag word, and otherwise a script error.
 -/
 
 set_option linter.unusedSectionVars false
@@ -145,18 +153,17 @@ variable [txscript.v2.baseSigVerifier.TypeAssumptions]
 
 /-- `newBaseTapscriptSigVerifier(pk, raw, vm)` returns the transcription's
 outcome (`TapOutcome`) for every `SigOps` whose Schnorr parse fields are the
-contracts' and every `SigEnv` with the engine's flag word, reading the
-engine's transaction pointer, input index, previous outputs, caches and the
-taproot context's annex (module header). -/
+contracts', reading the engine's transaction pointer, input index, previous
+outputs, caches and the taproot context's annex (module header). -/
 theorem wpNewBaseTapscriptSigVerifier
     [FuncUnfold txscript.v2.newTaprootSigVerifier [] txscript.v2.newTaprootSigVerifier.impl]
     [FuncUnfold txscript.v2.newBaseTapscriptSigVerifier []
       txscript.v2.newBaseTapscriptSigVerifier.impl]
-    (C : ScriptCryptoContracts GF) (ops : SigOps) (env : SigEnv)
+    (C : ScriptCryptoContracts GF) (ops : SigOps)
     (hP : ∀ pk, ops.schnorrPubKeyParses pk =
       (_root_.BtcLean.Secp256k1.parseXOnly pk).isSome)
     (hS : ops.schnorrSignatureParses = _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses)
-    (vm : Loc) (w : w32) (hw : env.flags = w) (tc : Loc) (c : TapCtx)
+    (vm : Loc) (w : w32) (tc : Loc) (c : TapCtx)
     (hc : c.tx = engineField go!"tx" vm)
     (pkSl sigSl : GoSlice) (pk raw : List w8) :
     {{ (engineField go!"flags" vm ↦ w ∗ engineField go!"taprootCtx" vm ↦ tc ∗
@@ -168,24 +175,14 @@ theorem wpNewBaseTapscriptSigVerifier
         (Val #sigSl)) (Val #vm))
     {{ (v : txscript.v2.sigVerifier) (err : GoInterface), RET (PairV #v #err);
         engineField go!"flags" vm ↦ w ∗ engineField go!"taprootCtx" vm ↦ tc ∗
-        TapOutcome vm pkSl sigSl c (newBaseTapscriptSigVerifier ops env (toU8 pk) (toU8 raw))
+        TapOutcome vm pkSl sigSl c (newBaseTapscriptSigVerifier ops (toU8 pk) (toU8 raw))
           v err }} := by
   wp_start as ⟨Hf, Htc, #Hidx, #Hpo, #Hsc, #Hhc, #Han, #Hpk, #Hsig⟩
   ihave %Hlen := ownSlice_len $$ Hpk
-  have e0 : pkSl.len = W64 0 ↔ pk.length = 0 := sliceLen_eq_iff Hlen 0 (by norm_num)
   have e32 : pkSl.len = W64 32 ↔ pk.length = 32 := sliceLen_eq_iff Hlen 32 (by norm_num)
   unfold newBaseTapscriptSigVerifier
   simp only [TxscriptCrypto.length_toU8]
   wp_auto
-  wp_if_destruct
-  · simp only [e0.mp Hif, ↓reduceIte]
-    wp_apply wpScriptError
-    iapply HΦ
-    iframe
-    simp only [TapOutcome]
-    ipureintro; simp [interface.mkOk]
-  have hn0 : ¬ pk.length = 0 := fun h => Hif (e0.mpr h)
-  simp only [hn0, ↓reduceIte]
   wp_if_destruct
   · simp only [e32.mp Hif, ↓reduceIte]
     rw [← hc]
@@ -211,22 +208,66 @@ theorem wpNewBaseTapscriptSigVerifier
       · ipureintro; simp
       · iexact Hrep
   have hn32 : ¬ pk.length = 32 := fun h => Hif (e32.mpr h)
-  simp only [hn32, ↓reduceIte, txscript.v2.ScriptVerifyDiscourageUpgradeablePubkeyType]
-  wp_apply wpHasFlag vm w (W32 524288) $$ [$Hf] as Hf
+  simp only [hn32, ↓reduceIte]
+  iapply HΦ
+  iframe
+  simp only [TapOutcome]
+  ipureintro; simp
+
+/-- `vm.checkTapscriptPubKeyEncoding(pk)` returns the nil error exactly when
+`checkTapscriptPubKeyEncoding` succeeds on a `SigEnv` with the engine's flag
+word, and otherwise a script error (`ScriptErrRel`); it leaves the flag
+field and the key unchanged. -/
+theorem wpCheckTapscriptPubKeyEncoding (env : SigEnv) (vm : Loc) (w : w32)
+    (hw : env.flags = w) (sl : GoSlice) (pk : List w8) (dq : DFrac) :
+    {{ (engineField go!"flags" vm ↦ w ∗ sl ↦*{dq} pk : IProp GF) }}
+      (App (Val (vm @!! go.GoType.PointerType txscript.v2.Engine.ty @!!
+          go!"checkTapscriptPubKeyEncoding")) (Val #sl))
+    {{ (err : GoInterface), RET #err; engineField go!"flags" vm ↦ w ∗ sl ↦*{dq} pk ∗
+        ⌜ScriptErrRel (checkTapscriptPubKeyEncoding env (toU8 pk)) err⌝ }} := by
+  wp_start as ⟨Hf, Hsl⟩
+  ihave %Hlen := ownSlice_len $$ Hsl
+  have e0 : sl.len = W64 0 ↔ pk.length = 0 := sliceLen_eq_iff Hlen 0 (by norm_num)
+  have e32 : sl.len = W64 32 ↔ pk.length = 32 := sliceLen_eq_iff Hlen 32 (by norm_num)
+  unfold checkTapscriptPubKeyEncoding
+  simp only [TxscriptCrypto.length_toU8]
   rw [show env.hasFlag flagDiscourageUpgradeablePubkeyType = hasFlagBit w (W32 524288) by
     rw [← hw]; rfl]
-  cases hasFlagBit w (W32 524288)
-  · wp_auto
-    iapply HΦ
-    iframe
-    simp only [TapOutcome, Bool.false_eq_true, ↓reduceIte]
-    ipureintro; simp
-  · wp_auto
+  wp_auto
+  wp_if_destruct
+  · have h0 : pk.length = 0 := e0.mp (by simpa using Hif)
+    simp only [h0, ↓reduceIte]
     wp_apply wpScriptError
     iapply HΦ
     iframe
-    simp only [TapOutcome, ↓reduceIte]
-    ipureintro; simp [interface.mkOk]
+    ipureintro
+    simp only [ScriptErrRel]
+    exact ⟨_, _, rfl⟩
+  have h0 : ¬ pk.length = 0 := fun h => Hif (by simpa using e0.mpr h)
+  simp only [h0, ↓reduceIte]
+  wp_if_destruct
+  · have h32 : pk.length = 32 := e32.mp Hif
+    try wp_auto
+    iapply HΦ
+    iframe
+    ipureintro
+    simp [h32, ScriptErrRel]
+  · have h32 : ¬ pk.length = 32 := fun h => Hif (e32.mpr h)
+    simp only [txscript.v2.ScriptVerifyDiscourageUpgradeablePubkeyType]
+    wp_apply wpHasFlag vm w (W32 524288) $$ [$Hf] as Hf
+    cases hd : hasFlagBit w (W32 524288)
+    · wp_auto
+      iapply HΦ
+      iframe
+      ipureintro
+      simp [h32, ScriptErrRel]
+    · wp_auto
+      wp_apply wpScriptError
+      iapply HΦ
+      iframe
+      ipureintro
+      simp only [ne_eq, h32, not_false_eq_true, and_self, ↓reduceIte, ScriptErrRel]
+      exact ⟨_, _, rfl⟩
 
 end
 

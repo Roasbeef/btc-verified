@@ -59,8 +59,8 @@ the sighash is undefined, else the Schnorr verdict (`SigVerifier.verify` of a
 def tapscriptResult (ops : SigOps) (pos : UInt32) (pk sig : List UInt8) (ht : UInt8) :
     VerifyResult :=
   match ops.tapscriptSighash ht pos with
-  | Option.none => ⟨false, false⟩
-  | some h => ⟨ops.schnorrVerify pk sig h, false⟩
+  | Option.none => ⟨false⟩
+  | some h => ⟨ops.schnorrVerify pk sig h⟩
 
 /-- `SigVerifier.verify` of a `tapscript` verifier succeeds with
 `tapscriptResult`. -/
@@ -73,7 +73,7 @@ theorem verify_tapscript (ops : SigOps) (pos : UInt32) (pk sig full : List UInt8
 
 /-- A transcription result as the Go `verifyResult` value. -/
 def goVerifyResult [GooseExts] (r : VerifyResult) : txscript.v2.verifyResult :=
-  txscript.v2.verifyResult.mk r.sigValid r.sigMatch
+  txscript.v2.verifyResult.mk r.sigValid
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
@@ -340,9 +340,9 @@ theorem wpVerifyTapscript_any (D : SigDeps GF) (T : TapSigDeps GF D) (C : Script
     simp only [interface.mkOk]
     wp_auto
     have hres' :
-        tapscriptResult ops (UInt32.ofBitVec posw) (toU8 pk) sig ht = ⟨false, false⟩ := by
+        tapscriptResult ops (UInt32.ofBitVec posw) (toU8 pk) sig ht = ⟨false⟩ := by
       simp only [tapscriptResult, hT, hR, ↓reduceIte]
-    rw [hres', show (zero_val txscript.v2.verifyResult) = goVerifyResult ⟨false, false⟩ from rfl]
+    rw [hres', show (zero_val txscript.v2.verifyResult) = goVerifyResult ⟨false⟩ from rfl]
     iapply HΦ
     iframe
   simp only [hR, ↓reduceIte]
@@ -365,10 +365,10 @@ theorem wpVerifyTapscript_any (D : SigDeps GF) (T : TapSigDeps GF D) (C : Script
     | ok i =>
       wp_auto
       have hres' :
-          tapscriptResult ops (UInt32.ofBitVec posw) (toU8 pk) sig ht = ⟨false, false⟩ := by
+          tapscriptResult ops (UInt32.ofBitVec posw) (toU8 pk) sig ht = ⟨false⟩ := by
 
         simp only [tapscriptResult, hTs, hres, Option.map_none]
-      rw [hres', show (zero_val txscript.v2.verifyResult) = goVerifyResult ⟨false, false⟩ from rfl]
+      rw [hres', show (zero_val txscript.v2.verifyResult) = goVerifyResult ⟨false⟩ from rfl]
       iapply HΦ
       iframe
   · simp only
@@ -382,7 +382,7 @@ theorem wpVerifyTapscript_any (D : SigDeps GF) (T : TapSigDeps GF D) (C : Script
     on_goal 1 => (rw [hpkf]; isplitr; iexact Hpk; isplitr; iexact Hsb; iexact Hr)
     have hres' : tapscriptResult ops (UInt32.ofBitVec posw) (toU8 pk) sig ht =
         ⟨_root_.BtcLean.Secp256k1.Schnorr.verify (toU8 pk) (toU8 (ofU8 h.bytes))
-          (toU8 (ofU8 sig)), false⟩ := by
+          (toU8 (ofU8 sig))⟩ := by
       simp only [tapscriptResult, hTs, hres, Option.map_some, hV, TxscriptCrypto.toU8_ofU8]
     rw [hres']
     simp only [goVerifyResult]
@@ -559,7 +559,7 @@ theorem wpVerifyUnknownKey (l : Loc) (v : txscript.v2.sigVerifier) (hk : v.kind'
     {{ (l ↦ v : IProp GF) }}
       (App (Val (l @!! go.GoType.PointerType txscript.v2.sigVerifier.ty @!! go!"Verify"))
         (Val #()))
-    {{ RET #(goVerifyResult ⟨true, false⟩); l ↦ v }} := by
+    {{ RET #(goVerifyResult ⟨true⟩); l ↦ v }} := by
   wp_start as Hl
   wp_auto
   rw [hk]

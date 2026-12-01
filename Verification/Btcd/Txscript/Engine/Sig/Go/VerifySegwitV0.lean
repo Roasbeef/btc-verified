@@ -16,10 +16,10 @@ import Txscript.Sighash.NewTxSigHashes
     code (`wpCalcWitnessSignatureHashRaw`), which for an index naming an
     input returns the Lean `witnessV0` digest of `witnessScriptCode` of the
     script code and `nil`, and verifies it (`wpBaseVerifySig`). No signature
-    is removed; the match flag is `false`.
+    is removed.
   * `sigVerifier.Verify()` dispatches on the kind.
 
-  The result is `segwitResult`: ECDSA over the BIP143 sighash, and `false`.
+  The result is `segwitResult`: ECDSA over the BIP143 sighash.
 
   With no hash cache, the triples ask for `BuildsCache`: one previous-output
   entry per input, agreeing with the spent outputs, and every previous output
@@ -45,13 +45,12 @@ namespace TxscriptEngine
 namespace Sig
 
 /-- The Lean result of the witness v0 verifier: ECDSA over the BIP143 sighash
-of `witnessScriptCode` of the script code, and no signature match. -/
+of `witnessScriptCode` of the script code. -/
 noncomputable def segwitResult [GooseExts] (pk sig sub : List w8) (tx : _root_.BtcLean.Tx)
     (idx : Nat) (amt : UInt64) (ht : UInt32) : txscript.v2.verifyResult :=
   txscript.v2.verifyResult.mk
     (_root_.BtcLean.Secp256k1.Ecdsa.verifyEncoded false (toU8 pk) (toU8 sig)
       (_root_.BtcLean.Script.Sighash.witnessV0 (witnessScriptCode sub) amt tx idx ht).bytes)
-    false
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]

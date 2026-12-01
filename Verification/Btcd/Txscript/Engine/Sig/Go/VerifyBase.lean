@@ -135,14 +135,13 @@ theorem wpBaseVerifySig [txscript.v2.baseSigVerifier.TypeAssumptions]
   iexact Hb
 
 /-- The Lean result of the legacy verifier: ECDSA over the legacy sighash of
-the script code with the signature removed, and whether anything was
-removed. -/
+the script code with the signature removed. -/
 noncomputable def baseResult (pk sig full sub : List w8) (tx : _root_.BtcLean.Tx) (idx : Nat)
     (ht : UInt32) : txscript.v2.verifyResult :=
   let rs := Sig.removeSignature (toU8 sub) (toU8 full)
   txscript.v2.verifyResult.mk
     (_root_.BtcLean.Secp256k1.Ecdsa.verifyEncoded false (toU8 pk) (toU8 sig)
-      (_root_.BtcLean.Script.Sighash.legacy rs.1 tx idx ht).bytes) rs.2
+      (_root_.BtcLean.Script.Sighash.legacy rs.1 tx idx ht).bytes)
 
 /-- `b.Verify()` on a represented base verifier returns `baseResult` for the
 represented transaction and an input index naming one of its inputs. -/
@@ -167,7 +166,7 @@ theorem wpBaseVerify [txscript.v2.baseSigVerifier.TypeAssumptions]
   obtain ⟨hvm, hpk, hfs, hht⟩ := Hf
   wp_auto
   rw [hfs]
-  wp_apply D.removeSignature b.subScript' sigSl sub full as %r %m ⟨#Hr, %Hm⟩
+  wp_apply D.removeSignature b.subScript' sigSl sub full as %r %m ⟨#Hr, -⟩
   on_goal 1 => (isplitr; iexact Hsub; iexact Hfull)
   rw [hvm, hht]
   wp_auto
@@ -188,7 +187,6 @@ theorem wpBaseVerify [txscript.v2.baseSigVerifier.TypeAssumptions]
   wp_auto
   ispecialize HΦ $$ Hb
   iExactEq HΦ
-  rw [Hm]
   simp only [TxscriptCrypto.toU8_ofU8]
   rfl
 

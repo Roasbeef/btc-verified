@@ -49,20 +49,24 @@ theorem checkSigAdd_frame (ops : SigOps) (env : SigEnv) (s s' : ExecState)
   all_goals
     cases hr : _root_.BtcLean.Script.ScriptNum.read env.dstackMinimal 4 num <;>
       simp only [hr, reduceCtorEq] at h
+  cases hK : checkTapscriptPubKeyEncoding env pk
+  · by_cases hs : sig = []
+    · subst hs; simp [hK] at h
+    · have hs' : (sig.length != 0) = true := by simpa using hs
+      by_cases hw : w - 50 < 0
+      · simp [hs', tallySigOp, hw] at h
+      · simp [hs', tallySigOp, hw, hK] at h
   by_cases hs : sig = []
   · subst hs
-    by_cases hpk : pk = [] <;> simp [hpk] at h
+    simp [hK] at h
     subst h; simp [pushInt, pushByteArray]
   have hs' : (sig.length != 0) = true := by simpa using hs
   by_cases hw : w - 50 < 0
   · simp [hs', tallySigOp, hw] at h
-  simp only [hs', tallySigOp, hw, ↓reduceIte] at h
-  by_cases hpk : pk = []
-  · simp [hpk] at h
-  have hpk' : pk.length ≠ 0 := by simpa using hpk
+  simp only [hs', tallySigOp, hw, ↓reduceIte, hK] at h
   have hsl : sig.length ≠ 0 := by simpa using hs
-  simp only [hpk', hsl, ↓reduceIte] at h
-  cases hN : newBaseTapscriptSigVerifier ops env pk sig <;> simp only [hN, reduceCtorEq] at h
+  simp only [hsl, ↓reduceIte] at h
+  cases hN : newBaseTapscriptSigVerifier ops pk sig <;> simp only [hN, reduceCtorEq] at h
   split at h
   · cases h
   · split_ifs at h

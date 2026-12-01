@@ -6,7 +6,7 @@ import Txscript.Engine.Numeric
   # `opcodeCheckSigAdd` in a tapscript returns the Go-order model
 
   `wpOpcodeCheckSigAdd`: with a taproot context and MINIMALDATA off on the data
-  stack, the translated `opcodeCheckSigAdd` (`opcode.go`, commit `b2f0ec5`)
+  stack, the translated `opcodeCheckSigAdd` (`opcode.go`, commit `9c971df`)
   returns nil exactly when the Go-order model `Sig.checkSigAdd ops env s`
   succeeds, and then the data stack and the budget hold the model's new
   values; otherwise a non-nil error (`TapModelPost`). `ops` and `env` are as
@@ -259,27 +259,34 @@ theorem wpOpcodeCheckSigAdd_any
   have hLpk := sliceLen_Z HlenPk
   have hLsig := sliceLen_Z HlenSig
   simp only [List.length_map] at hLpk hLsig
-  have e0pk : so.len = W64 0 ↔ (ofU8 pk).length = 0 := sliceLen_eq_iff HlenPk 0 (by norm_num)
   have e0sig : so2.len = W64 0 ↔ (ofU8 sig).length = 0 := sliceLen_eq_iff HlenSig 0 (by norm_num)
   rcases sig with _ | ⟨b0, sigt⟩
   · rw [decide_eq_true (e0sig.mpr rfl)]
     simp only [List.length_nil, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte]
     wp_auto
-    rcases pk with _ | ⟨p0, pkt⟩
-    · rw [decide_eq_true (e0pk.mpr rfl)]
+    wp_apply wpCheckTapscriptPubKeyEncoding
+      ⟨m.flags, m.dstackMinimal, false, false, true, toU8 v.scriptBytes⟩ vm m.flags rfl so
+      (ofU8 pk) DFrac.discard $$ [$Hf] as %kerr ⟨Hf, -, %Hkerr⟩
+    on_goal 1 => iexact Hpk
+    rw [TxscriptCrypto.toU8_ofU8] at Hkerr
+    rcases hK : checkTapscriptPubKeyEncoding
+        ⟨m.flags, m.dstackMinimal, false, false, true, toU8 v.scriptBytes⟩ pk with ke | ku
+    · simp only [hK, ScriptErrRel] at Hkerr
+      obtain ⟨kc, kd, rfl⟩ := Hkerr
+      simp only [interface.mkOk]
       wp_auto
-      wp_apply wpScriptError
       iapply HΦ
       ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
       iframe
-      simp only [List.length_nil, ↓reduceIte, TapModelPost]
+      simp only [TapModelPost]
       isplitr
-      · ipureintro; simp [interface.mkOk]
+      · ipureintro; simp
       · iexists _, wt
         isplitl [Hd]
         · iExactEq Hd; rfl
         · iapply ownTapBudget_close m htap b _ Hbv $$ Hb
-    rw [decide_eq_false (fun h => by simpa using e0pk.mp h)]
+    simp only [hK, ScriptErrRel] at Hkerr
+    subst Hkerr
     wp_auto
     rw [decide_eq_true (e0sig.mpr rfl)]
     wp_auto
@@ -288,8 +295,7 @@ theorem wpOpcodeCheckSigAdd_any
     iapply HΦ
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
-    simp only [List.length_cons, List.length_nil, Nat.add_one_ne_zero, ↓reduceIte, TapModelPost,
-      pushInt, pushByteArray]
+    simp only [TapModelPost, pushInt, pushByteArray]
     isplitr
     · ipureintro; trivial
     isplitl [Hd]
@@ -327,21 +333,29 @@ theorem wpOpcodeCheckSigAdd_any
   subst htal
   simp only [hw, ↓reduceIte]
   wp_auto
-  rcases pk with _ | ⟨p0, pkt⟩
-  · rw [decide_eq_true (e0pk.mpr rfl)]
+  wp_apply wpCheckTapscriptPubKeyEncoding
+    ⟨m.flags, m.dstackMinimal, false, false, true, toU8 v.scriptBytes⟩ vm m.flags rfl so
+    (ofU8 pk) DFrac.discard $$ [$Hf] as %kerr ⟨Hf, -, %Hkerr⟩
+  on_goal 1 => iexact Hpk
+  rw [TxscriptCrypto.toU8_ofU8] at Hkerr
+  rcases hK : checkTapscriptPubKeyEncoding
+      ⟨m.flags, m.dstackMinimal, false, false, true, toU8 v.scriptBytes⟩ pk with ke | ku
+  · simp only [hK, ScriptErrRel] at Hkerr
+    obtain ⟨kc, kd, rfl⟩ := Hkerr
+    simp only [interface.mkOk]
     wp_auto
-    wp_apply wpScriptError
     iapply HΦ
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
-    simp only [List.length_nil, ↓reduceIte, TapModelPost]
+    simp only [TapModelPost]
     isplitr
-    · ipureintro; simp [interface.mkOk]
+    · ipureintro; simp
     · iexists _, (wt - 50)
       isplitl [Hd]
       · iExactEq Hd; rfl
       · iapply ownTapBudget_close m htap b' _ hb' $$ Hb
-  rw [decide_eq_false (fun h => by simpa using e0pk.mp h)]
+  simp only [hK, ScriptErrRel] at Hkerr
+  subst Hkerr
   wp_auto
   rw [decide_eq_false hsz]
   wp_auto
@@ -350,10 +364,9 @@ theorem wpOpcodeCheckSigAdd_any
   rw [if_neg htap]
   icases Hview with ⟨#HtxIdx, #Hamt, #HpoS, #Hsc, #Hhc, #HsList, #Hscript, %Hget,
     #Han, #Hanb, #Hlf⟩
-  wp_apply wpNewBaseTapscriptSigVerifier C ops
-    ⟨m.flags, m.dstackMinimal, false, false, true, toU8 v.scriptBytes⟩ hP hS vm m.flags rfl
+  wp_apply wpNewBaseTapscriptSigVerifier C ops hP hS vm m.flags
     m.taprootCtx ⟨engineField go!"tx" vm, v.txIdx, v.prevOuts, v.sigCache, v.hashCache, v.annex⟩
-    rfl so so2 (ofU8 (p0 :: pkt)) (ofU8 (b0 :: sigt)) $$ [$Hf $Htap] as %vr %err Hout
+    rfl so so2 (ofU8 pk) (ofU8 (b0 :: sigt)) $$ [$Hf $Htap] as %vr %err Hout
   on_goal 1 => (
     isplitr; iexact HtxIdx; isplitr; iexact HpoS; isplitr; iexact Hsc; isplitr; iexact Hhc
     isplitr; iexact Han; isplitr; iexact Hpk; iexact Hsig)
@@ -361,9 +374,7 @@ theorem wpOpcodeCheckSigAdd_any
   have hcs : UInt32.ofBitVec (tapCodeSepPos csep) =
       SigEnv.codeSepPos ⟨rest, alt, conds, opc, opos, csep, wt - 50⟩ := rfl
   unfold TapOutcome
-  rcases hr : newBaseTapscriptSigVerifier ops
-      ⟨m.flags, m.dstackMinimal, false, false, true, toU8 v.scriptBytes⟩ (p0 :: pkt) (b0 :: sigt)
-    with e | vv
+  rcases hr : newBaseTapscriptSigVerifier ops pk (b0 :: sigt) with e | vv
   · icases Hout with ⟨Hf, Htap, %Hne⟩
     cases err with
     | nil => exact absurd rfl Hne
@@ -388,7 +399,7 @@ theorem wpOpcodeCheckSigAdd_any
     subst hpk'
     wp_auto
     wp_apply wpVerifyTapscriptKind_any D T C K ops verifier_ptr vr hk3 vm m.taprootCtx hvm so so2
-      (ofU8 (p0 :: pkt))
+      (ofU8 pk')
       ⟨engineField go!"tx" vm, v.txIdx, v.prevOuts, v.sigCache, v.hashCache, v.annex⟩ sig' h
       (tapCodeSepPos csep) v.tapLeafHash leaf hleaf v.annexBytes tx
       spent outs hidx hspent hag hT hV $$ [$verifier $Htap $Hpos $Hsh] as ⟨verifier, Htap, Hpos⟩
@@ -399,8 +410,8 @@ theorem wpOpcodeCheckSigAdd_any
     rw [TxscriptCrypto.toU8_ofU8, hcs]
     simp only [verify_tapscript]
     generalize hval : (tapscriptResult ops
-      (SigEnv.codeSepPos ⟨rest, alt, conds, opc, opos, csep, wt - 50⟩) (p0 :: pkt) sig' h) = res
-    obtain ⟨val, mt⟩ := res
+      (SigEnv.codeSepPos ⟨rest, alt, conds, opc, opos, csep, wt - 50⟩) pk' sig' h) = res
+    obtain ⟨val⟩ := res
     simp only [goVerifyResult]
     cases val
     · wp_auto

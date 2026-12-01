@@ -367,7 +367,7 @@ theorem wpVerifyTaprootKeySpend_any
     cases hv : (if TxscriptSighash.TapReady hashCache outs tx.body.inputs.val.length
         (sint.Z idx).toNat ht then keySpendResult spent tx (sint.Z idx).toNat ht
         (_root_.BtcLean.Script.Taproot.annex? (w.val.map (·.val))) (toU8 pk) sig
-      else ⟨false, false⟩).sigValid
+      else ⟨false⟩).sigValid
     · wp_auto
       simp only [txscript.v2.ErrTaprootSigInvalid]
       wp_apply wpScriptError
