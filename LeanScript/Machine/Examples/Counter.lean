@@ -121,7 +121,7 @@ def counter : Compiled ExtOpcodes.layertree (counterMachine key) where
     · subst hx
       obtain ⟨rfl, hlt⟩ := read_counterCommit hn
       refine .inl ⟨(), ⟨⟨sig, by simp, hsig, hsch⟩, hlt⟩, fun s' hs' => ?_,
-        by simp [counterMachine]⟩
+        by simp [counterMachine], fun _ h => by cases h⟩
       simp only [counterMachine] at hs'
       cases hs'
       refine ⟨out, hout, ?_, ?_⟩
@@ -159,8 +159,10 @@ theorem counter_reachable {s₀ s : Nat × UInt64} (h : (counterMachine key).Rea
     s₀.1 ≤ s.1 ∧ s.2 = s₀.2 :=
   Machine.reachable_inv (M := counterMachine key) (fun s => s₀.1 ≤ s.1 ∧ s.2 = s₀.2)
     ⟨le_rfl, rfl⟩ (fun s s' ⟨h₁, h₂⟩ ⟨_, _, _, _, hn⟩ => by
-      simp only [counterMachine] at hn
-      cases hn; exact ⟨by simp only; omega, h₂⟩) h
+      rcases hn with hn | ⟨j, hj⟩
+      · simp only [counterMachine] at hn
+        cases hn; exact ⟨by simp only; omega, h₂⟩
+      · cases hj) h
 
 /-- **Refinement, for the counter.** -/
 theorem counter_refinement {flags : Flags} (hwitness : flags.witness = true)

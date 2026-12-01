@@ -16,6 +16,8 @@ import BtcLean.Script.Ext
     absolute and relative lock times the transaction satisfies).
   * `next ℓ s a`: the next state, or `none` for a terminal transition,
     after which output 0 is not constrained.
+  * `children ℓ s a`: further coins of the machine the transition creates,
+    by output index (none by default).
   * `outs ℓ s a`: outputs the transaction must have, by index (payouts).
 
   A coin `Encodes` a state under a script-tree Merkle root `m` when its
@@ -23,13 +25,16 @@ import BtcLean.Script.Ext
   by the commitment with BIP 443's data tweak and then by `m` with BIP341's
   tweak; for an empty commitment, the NUMS point tweaked by `m`) and its
   value is the state's. A transaction `Realises` a transition when output
-  0 encodes the next state (unless terminal) and the required outputs are
-  present. `Step` and `Reachable` are the machine's own transition
+  0 encodes the next state (unless terminal), the required outputs are
+  present, and each child is encoded at its output. `Step` (to the next
+  state or a child) and `Reachable` are the machine's own transition
   relation and its reflexive-transitive closure.
 
   Checked claims:
   * `reachable_inv`: an invariant preserved by every step holds of every
     reachable state.
+  * `realises_protocolOutput`: a realised transition's protocol coins (next
+    state and children) are at their outputs.
 -/
 
 namespace LeanScript
@@ -57,6 +62,9 @@ structure Machine where
   value : State → UInt64
   /-- The data a coin of the state commits to. -/
   commit : State → List UInt8
+  /-- The child states a transition creates, by output index: coins of the
+  same machine besides output 0's next state (none by default). -/
+  children : (ℓ : Label) → State → Arg ℓ → List (Nat × State) := fun _ _ _ => []
 
 namespace Machine
 
@@ -73,11 +81,27 @@ present at its index. -/
 def Realises (m : List UInt8) (ℓ : M.Label) (s : M.State) (a : M.Arg ℓ)
     (outputs : List TxOut) : Prop :=
   (∀ s', M.next ℓ s a = some s' → ∃ o, outputs[0]? = some o ∧ M.Encodes m o s') ∧
-    ∀ jo ∈ M.outs ℓ s a, outputs[jo.1]? = some jo.2
+    (∀ jo ∈ M.outs ℓ s a, outputs[jo.1]? = some jo.2) ∧
+    ∀ jc ∈ M.children ℓ s a, ∃ o, outputs[jc.1]? = some o ∧ M.Encodes m o jc.2
 
-/-- One step of the machine: some guarded, non-terminal transition. -/
+/-- A transition's protocol coin at output `j`: the next state at output 0,
+or a child at its index. -/
+def ProtocolOutput (ℓ : M.Label) (s : M.State) (a : M.Arg ℓ) (j : Nat) (s' : M.State) : Prop :=
+  (j = 0 ∧ M.next ℓ s a = some s') ∨ (j, s') ∈ M.children ℓ s a
+
+/-- One step of the machine: some guarded transition to its next state or
+to one of its children. -/
 def Step (s s' : M.State) : Prop :=
-  ∃ ℓ a offer, M.Guard ℓ s a offer ∧ M.next ℓ s a = some s'
+  ∃ ℓ a offer, M.Guard ℓ s a offer ∧
+    (M.next ℓ s a = some s' ∨ ∃ j, (j, s') ∈ M.children ℓ s a)
+
+/-- A realised transition's protocol coins are at their outputs. -/
+theorem realises_protocolOutput {m : List UInt8} {ℓ : M.Label} {s : M.State} {a : M.Arg ℓ}
+    {outputs : List TxOut} (h : M.Realises m ℓ s a outputs) {j : Nat} {s' : M.State}
+    (hp : M.ProtocolOutput ℓ s a j s') : ∃ o, outputs[j]? = some o ∧ M.Encodes m o s' := by
+  rcases hp with ⟨rfl, hn⟩ | hc
+  · exact h.1 s' hn
+  · exact h.2.2 _ hc
 
 /-- States reachable by steps. -/
 def Reachable : M.State → M.State → Prop := Relation.ReflTransGen M.Step

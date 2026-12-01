@@ -826,6 +826,9 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms LeanScript.Compiled.completeness
 #assert_axioms LeanScript.Compiled.lineage
 #assert_axioms LeanScript.Compiled.lineage_inv
+#assert_axioms LeanScript.Machine.realises_protocolOutput
+#assert_axioms LeanScript.Compiled.lineageAt
+#assert_axioms LeanScript.Compiled.refinement_inputs
 #assert_axioms LeanScript.XAbs.of_initial
 #assert_axioms LeanScript.execute_abs
 #assert_axioms LeanScript.execOp_abs

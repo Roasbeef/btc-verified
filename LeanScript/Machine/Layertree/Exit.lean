@@ -117,9 +117,11 @@ theorem reachable_total {t₀ t : exitMachine.State} (h : exitMachine.Reachable 
     total2 t.1 ≤ total2 t₀.1 :=
   Machine.reachable_inv (M := exitMachine) (fun t => total2 t.1 ≤ total2 t₀.1) le_rfl
     (fun s s' hs ⟨_, a, _, _, hn⟩ => by
-      simp only [exitMachine] at hn
-      split_ifs at hn
-      cases hn
-      exact (total2_remove_le s.1 a.1).trans hs) h
+      rcases hn with hn | ⟨j, hj⟩
+      · simp only [exitMachine] at hn
+        split_ifs at hn
+        cases hn
+        exact (total2_remove_le s.1 a.1).trans hs
+      · cases hj) h
 
 end LeanScript.Layertree
