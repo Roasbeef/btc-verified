@@ -384,10 +384,11 @@ theorem exit_complete {flags : Flags} {ctx : SpendContext} {annex : Option (List
     simp [outputAssigned, inputChecked, deducted, xlog, XState.initial, deductEvent]
 
 
-/-- The depth-2 `EXIT_1` leaf as an extended program leaf. -/
+/-- The depth-2 `EXIT_1` leaf as an extended program leaf; its machine-level
+use needs BIP65 (`OP_CHECKLOCKTIMEVERIFY`) active. -/
 def exitLeaf : XLeafSpec ExtOpcodes.layertree where
   script := exitScript2
-  Pre _ := True
+  Pre flags := flags.checkLockTimeVerify = true
   Accepts := ExitAccepts
   Side _ _ _ _ _ _ stack := ExitSide stack
   sound _ h := exit_sound h

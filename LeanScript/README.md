@@ -481,6 +481,34 @@ Checked claims (registered in `Tests/AxiomAudit.lean`):
   root (`exitOldRoot`) against the input's `ccvSpk` and the old sum against
   its amount, and the new root (`exitNewRoot`): `E_2` (terminal) or output
   0's `ccvSpk` with the new sum; and the log.
+- **layertree's depth-2 `EXIT_1`, compiled** (`Machine/Layertree/Path.lean`,
+  `Bridge.lean`, `ExitCompiled.lean`): `exitCompiled` discharges both
+  `Compiled` obligations for `exitMachine`, whose states are well-formed
+  trees (`WellFormed2`: 32-byte keys, and `evict_after` none of `2^7`,
+  `2^15`, `2^23`, `2^31`). `exit_refines`: an accepted spend (BIP65 active)
+  of a coin encoding tree `t` removes the leaf at the position the
+  witness's directions name, guarded by the owner's signature or the
+  evictor's signature and `evict_after`, pays the leaf's exact amount to
+  `P2TR(exit_key)` at output 1, and unless the emptied tree is empty
+  carries it (root hash and total) at output 0 — or `ExitCollision`: a
+  collision of `d ↦ ccvSpk d m` at the witness's old root and `t`'s,
+  `NodeCollision`, `LeafCollision` (two messages under the node or leaf
+  tag with the same SHA-256), or `EmptyLeafHash` (a leaf record hashing to
+  the empty leaf's 32 zero bytes). `exit_complete_machine`: a realised
+  transition with `ExitAuthorised` (the tree's total and `evict_after`
+  below `2^31`, a verifying 64-byte signature by the authorising key on the
+  leaf's signature hash, and for eviction the lock time met) has a witness
+  the leaf accepts with `exitLog`. `exit_refinement` instantiates
+  `Compiled.refinement`; `exit_lineage` is the chain-level corollary: along
+  any chain of accepted spends from a coin encoding `t₀`, the last coin's
+  value is the total of a reachable tree whose total is at most `t₀`'s, or
+  a step made a terminal exit or exhibits one of the named events. The
+  bridge lemmas: the script's encodings are the model's for sums below
+  `2^31` (`pad4_encode_le64`, `enc9_encode`), a level is a parent
+  (`levelHash_up`), equal folds give equal siblings or a node collision
+  (`path_match`, `up_hash_inj`), a record determines a well-formed leaf
+  (`joinRecord_eq_serialize`), and a passing lock-time check meets
+  `evict_after` (`lockTime_of_cltv`).
 
 ### Hypotheses, by class
 
@@ -503,10 +531,11 @@ Checked claims (registered in `Tests/AxiomAudit.lean`):
 
 ### Not yet (layer c)
 
-- The `Compiled` obligations for `Layertree.exitMachine` on top of
-  `exit_sound`/`exit_complete` (the Merkle-sum reasoning from the leaf's
-  meaning to the machine's guard and outputs), the `LEVEL` induction to
-  general depth, and `JOIN_0`.
+- The `LEVEL` induction to general depth (the level lemmas are already
+  depth-independent; what is missing is the composition over `levels d`
+  and the depth-`d` tree model), and `JOIN_0`.
+- `ExitCollision`'s hash events are stated as existence of colliding
+  messages under the node or leaf tag, not pinned to the spend's items.
 - Several protocol inputs or outputs per transaction (`DETACH`'s child
   output needs `outs` to carry states, not only `TxOut`s).
 

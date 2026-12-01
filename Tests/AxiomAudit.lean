@@ -881,5 +881,26 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms LeanScript.Layertree.exit_sound
 #assert_axioms LeanScript.Layertree.exit_complete
 #assert_axioms LeanScript.Layertree.exitLeaf
+#assert_axioms LeanScript.Layertree.wellFormed2_remove
+#assert_axioms LeanScript.Layertree.pad4_encode_le64
+#assert_axioms LeanScript.Layertree.pad4_encode_le32
+#assert_axioms LeanScript.Layertree.enc9_encode
+#assert_axioms LeanScript.Layertree.levelHash_up
+#assert_axioms LeanScript.Layertree.root2_path
+#assert_axioms LeanScript.Layertree.root2_remove_path
+#assert_axioms LeanScript.Layertree.total2_remove_path
+#assert_axioms LeanScript.Layertree.up_hash_inj
+#assert_axioms LeanScript.Layertree.exitOldRoot_eq
+#assert_axioms LeanScript.Layertree.exitNewRoot_eq
+#assert_axioms LeanScript.Layertree.path_match
+#assert_axioms LeanScript.Layertree.joinRecord_eq_serialize
+#assert_axioms LeanScript.Layertree.lockTime_of_cltv
+#assert_axioms LeanScript.Layertree.root2_hash_eq_empty
+#assert_axioms LeanScript.Layertree.emptyHash2_eq
+#assert_axioms LeanScript.Layertree.exit_refines
+#assert_axioms LeanScript.Layertree.exit_complete_machine
+#assert_axioms LeanScript.Layertree.exitCompiled
+#assert_axioms LeanScript.Layertree.exit_refinement
+#assert_axioms LeanScript.Layertree.exit_lineage
 
 end Tests.AxiomAudit
