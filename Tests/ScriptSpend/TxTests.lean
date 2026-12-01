@@ -10,16 +10,20 @@ import Tests.ScriptSpend.TxVectors
   v28.0):
 
   * `tx_valid` rows list the flags to *exclude*: Core verifies every input
-    under all other flags and expects success. Here every input runs under
-    the modelled consensus flags not excluded. Dropping the policy flags is
-    sound for a passing row: Core's own test checks that removing flags
-    never invalidates a valid transaction (`:258-270`).
+    under all other flags, policy flags included, and expects success
+    (`:255-256`). It then checks that the flags are maximal: for each
+    excluded flag, turning it back on (with `TrimFlags` keeping the
+    combination valid) must make some input fail (`:272-277`,
+    `ExcludeIndividualFlags`, `:179-189`).
   * `tx_invalid` rows list the flags to *include*; `BADTX` marks a
     transaction that fails `CheckTransaction` (a non-script rule) and is
-    out of scope. Core expects some input to fail. A row that includes a
-    policy flag is excluded (the failure may come from it), counted by
-    flag; every other row runs under its flags and must have a failing
-    input.
+    out of scope. Core expects some input to fail under the listed flags
+    (`:346-347`), and checks that they are minimal: turning off any one of
+    them must make every input pass (`:363-368`).
+
+  Every flag runs through `scriptCheckWith`, so the policy-flag rows are
+  judged like the others. `CheckTxScripts` stops at the first failing input
+  (`:124`); the verdicts here are the same Boolean.
 
   Inputs are judged by `scriptCheck` on the coins looked up by outpoint, in
   input order; a missing amount is 0, as in Core's test.
@@ -45,11 +49,32 @@ def txRows : List TxRow :=
       some (kind, index.toNat!, prevouts, txHex, flags)
     | _ => none
 
-/-- The flags a row runs under: for `valid`, every modelled flag not
-excluded; for `invalid`, the listed flags. -/
-def txRowFlags (kind : String) (names : List String) : Flags :=
-  if kind == "valid" then toFlags (consensusFlagNames.filter fun f => !names.contains f)
-  else toFlags names
+/-- The complement of a flag set within Core's 21 flags (`~flags`). -/
+def complementFlags (v : VerifyFlags) : VerifyFlags := VerifyFlags.ofPredicate fun f => !v.has f
+
+/-- Core's `TrimFlags` (`transaction_tests.cpp:153-162`): drop WITNESS
+without P2SH, then CLEANSTACK without WITNESS. -/
+def trimFlags (v : VerifyFlags) : VerifyFlags :=
+  let v := if !v.has .p2sh then v.erase .witness else v
+  if !v.has .witness then v.erase .cleanStack else v
+
+/-- Core's `ExcludeIndividualFlags` (`transaction_tests.cpp:179-189`): each
+flag set obtained by removing one flag and trimming, when it differs. -/
+def excludeIndividualFlags (v : VerifyFlags) : List VerifyFlags :=
+  (VerifyFlag.all.map fun f => trimFlags (v.erase f)).filter (· ≠ v) |>.dedup
+
+/-- The flags a row runs under: for `valid`, every flag not excluded; for
+`invalid`, the listed flags. -/
+def txRowFlags (kind : String) (names : List String) : VerifyFlags :=
+  if kind == "valid" then complementFlags (verifyFlagsOf names) else verifyFlagsOf names
+
+/-- The flag sets of Core's maximality (`valid`) or minimality (`invalid`)
+check: for `valid`, the complement of each `excludeIndividualFlags` set of
+the excluded flags, which must fail; for `invalid`, each
+`excludeIndividualFlags` set of the listed flags, which must pass. -/
+def txRowNeighbourFlags (kind : String) (names : List String) : List VerifyFlags :=
+  if kind == "valid" then (excludeIndividualFlags (verifyFlagsOf names)).map complementFlags
+  else excludeIndividualFlags (verifyFlagsOf names)
 
 /-- The coins a transaction spends, in input order, from the row's prevouts;
 `none` if a script does not assemble or an input's prevout is missing. -/
@@ -71,27 +96,36 @@ def txRowCoins (tx : Tx) (prevouts : List (String × Nat × String × String)) :
 def txRowExclusion (row : TxRow) : Option String :=
   let (kind, _, _, _, flags) := row
   if kind == "invalid" && flags == "BADTX" then some "CheckTransaction (BADTX)"
-  else if kind == "invalid" && !(policyFlags (flagNames flags)).isEmpty then
-    some "failure under a policy flag"
   else none
 
-/-- The per-input verdicts of a row, or a test error. -/
-def txRowVerdicts (row : TxRow) : Except String (List Bool) :=
-  let (kind, _, prevouts, txHex, flags) := row
+/-- The transaction and coins of a row, or a test error. -/
+def txRowInputs (row : TxRow) : Except String (Tx × List Coin) :=
+  let (_, _, prevouts, txHex, _) := row
   match decodeTxExact (hex txHex) with
   | none => .error "transaction does not decode"
   | some tx =>
     match txRowCoins tx prevouts with
     | none => .error "missing prevout or unassemblable script"
-    | some coins =>
-      let flags := txRowFlags kind (flagNames flags)
-      .ok ((List.range coins.length).map fun i => scriptCheck flags coins i tx)
+    | some coins => .ok (tx, coins)
+
+/-- Whether every input passes under the flags (`CheckTxScripts`). -/
+def txAllInputsPass (tx : Tx) (coins : List Coin) (flags : VerifyFlags) : Bool :=
+  (List.range coins.length).all fun i => scriptCheckWith flags.policy flags.consensus coins i tx
 
 /-- Run one row: index, kind, and whether the outcome is Core's (every input
 passes for `valid`, some input fails for `invalid`), or the test error. -/
 def runTxRow (row : TxRow) : Nat × String × Except String Bool :=
-  let (kind, index, _, _, _) := row
-  (index, kind, (txRowVerdicts row).map fun verdicts =>
-    if kind == "valid" then verdicts.all id else verdicts.any (!·))
+  let (kind, index, _, _, flags) := row
+  (index, kind, (txRowInputs row).map fun (tx, coins) =>
+    txAllInputsPass tx coins (txRowFlags kind (flagNames flags)) == (kind == "valid"))
+
+/-- Run Core's maximality (`valid`) or minimality (`invalid`) check of one
+row: index, kind, how many neighbouring flag sets were checked, and whether
+each gave the opposite outcome, or the test error. -/
+def runTxRowNeighbours (row : TxRow) : Nat × String × Except String (Nat × Bool) :=
+  let (kind, index, _, _, flags) := row
+  (index, kind, (txRowInputs row).map fun (tx, coins) =>
+    let sets := txRowNeighbourFlags kind (flagNames flags)
+    (sets.length, sets.all fun v => txAllInputsPass tx coins v == (kind == "invalid")))
 
 end Tests.ScriptSpend

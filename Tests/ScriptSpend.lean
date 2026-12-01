@@ -13,19 +13,20 @@ import Tests.ScriptSpend.AssetVectors
 
   1. `script_tests.json` (Core v28.0, sha256
      `195d1ae4c1701ffa4e4b0ac14ba2b451da0e73fb22292656cd0f2196a78010db`):
-     all 1,207 test rows, 107 of them with a witness. 457 rows expect a
-     failure under a policy flag the specification does not model and are
-     excluded (counted by flag below); the other 750 — including every
-     signature row — run, and all 750 verdicts and all 750 error names agree
-     with Core. Of the 457 excluded rows, 340 fail anyway with the policy
-     flags dropped, 331 of them with Core's error name (informational).
+     all 1,207 test rows, 107 of them with a witness, run under their full
+     flag sets through `verifyScriptWith`, and all 1,207 verdicts and all
+     1,207 error names agree with Core. That includes the 457 rows that
+     expect a failure under a policy flag (counted by flag below).
   2. `tx_valid.json` / `tx_invalid.json` (Core v28.0, sha256
      `a85d479081d6fd93188377e27fdfa099fa1a6aefdae565d0f473003c855d1e90` /
      `0c02ce44ff3a880458f9569a25589315a07f924fcaadac828613d4615776ca52`):
      120 valid and 93 invalid rows; 9 invalid rows are `BADTX`
-     (`CheckTransaction`, out of scope) and 14 invalid rows include a policy
-     flag (12 `CONST_SCRIPTCODE`, 2 `DISCOURAGE_UPGRADABLE_WITNESS_PROGRAM`);
-     the remaining 120 valid and 70 invalid rows all agree with Core.
+     (`CheckTransaction`, a non-script rule, out of scope). The other 120
+     valid and 84 invalid rows, the 14 invalid rows with a policy flag
+     among them (12 `CONST_SCRIPTCODE`, 2
+     `DISCOURAGE_UPGRADABLE_WITNESS_PROGRAM`), all agree with Core under
+     `scriptCheckWith`, and so do the 190 flag sets of Core's maximality
+     (`tx_valid`) and minimality (`tx_invalid`) checks.
   3. `script_assets_test.json` (bitcoin-core/qa-assets `main`, sha256
      `cd789a58ec45916e1721cdd14e82ca4c93100959f1cef4e229b22e3bf539f095`):
      the pinned 22-entry sample of `AssetVectors.lean` (9 of them with an
@@ -33,8 +34,9 @@ import Tests.ScriptSpend.AssetVectors
      runs with `Tests/ScriptSpend/FullRun.lean` (see its header); its last
      run gave 4,136 checks over all 2,244 entries, all agreeing with Core.
 
-  Build cost: about 5 minutes, dominated by the asset sample's signature
-  and Taproot commitment checks (about 2–4 s per check, interpreted).
+  Build cost: about 8 minutes, dominated by the asset sample's signature
+  and Taproot commitment checks (about 2–4 s per check, interpreted) and
+  the transaction rows' flag neighbours.
 -/
 
 namespace Tests.ScriptSpend
@@ -45,18 +47,20 @@ set_option linter.hashCommand false
 
 /-! ## `script_tests.json` -/
 
-/-- The selected rows. -/
+/-- The selected rows (every row assembles, so every row). -/
 def selectedScriptRows : List ScriptRow := scriptRows.filter fun r => (scriptRowExclusion r).isNone
 
-/-- Rows excluded for a policy-flag failure, counted by each policy flag they
-carry. -/
+/-- Rows that expect a failure and carry a policy flag, counted by each policy
+flag they carry. -/
 def policyExclusionCounts (flagsOf : α → String) (rows : List α) : List (String × Nat) :=
   let names := (rows.flatMap fun r => policyFlags (flagNames (flagsOf r))).dedup
   names.map fun f => (f, (rows.filter fun r => (flagNames (flagsOf r)).contains f).length)
 
-/-- The rows `script_tests.json` excludes for a policy-flag failure. -/
-def policyExcludedScriptRows : List ScriptRow :=
-  scriptRows.filter fun r => scriptRowExclusion r == some "failure under a policy flag"
+/-- The rows of `script_tests.json` that expect a failure under a policy flag:
+before the policy flags were modelled these were not judged. -/
+def policyScriptRows : List ScriptRow :=
+  scriptRows.filter fun (_, _, _, _, _, flags, expected) =>
+    expected ≠ "OK" && !(policyFlags (flagNames flags)).isEmpty
 
 /-- The summary of the selected rows: how many ran, how many verdicts agree
 with Core, how many error names agree, and every verdict mismatch. -/
@@ -72,27 +76,14 @@ def scriptSummary : Nat × Nat × Nat × List (Nat × String × String) :=
 #guard ScriptVectors.sourceTestCount == 1207
 #guard scriptRows.length == 1207
 #guard (scriptRows.filter fun (_, w, _) => w.isSome).length == 107
-#guard (scriptRows.filter fun r => scriptRowExclusion r == some "does not assemble").length == 0
-#guard policyExcludedScriptRows.length == 457
-#guard policyExclusionCounts (fun (r : ScriptRow) => r.2.2.2.2.2.1) policyExcludedScriptRows ==
+#guard selectedScriptRows.length == 1207
+#guard policyScriptRows.length == 457
+#guard policyExclusionCounts (fun (r : ScriptRow) => r.2.2.2.2.2.1) policyScriptRows ==
   [("DISCOURAGE_UPGRADABLE_NOPS", 10), ("LOW_S", 1), ("STRICTENC", 319), ("SIGPUSHONLY", 2),
     ("CLEANSTACK", 2), ("DISCOURAGE_UPGRADABLE_WITNESS_PROGRAM", 1), ("WITNESS_PUBKEYTYPE", 10),
     ("MINIMALDATA", 76), ("MINIMALIF", 32), ("NULLFAIL", 4)]
-#guard (selectedScriptRows.filter fun (_, w, _) => w.isSome).length == 76
-#guard (selectedScriptRows.filter fun (_, _, _, s, p, _) =>
-  hasSignatureOpcode ((assemble s).getD []) || hasSignatureOpcode ((assemble p).getD [])).length ==
-    146
 #guard (selectedScriptRows.filter fun (_, _, _, _, _, _, e) => e == "OK").length == 668
-#guard scriptSummary == (750, 750, 750, [])
-
-/-- Informational: how many excluded policy-flag rows fail even with every
-policy flag dropped, and how many of those with Core's error name. -/
-def policyExcludedStillFailing : Nat × Nat :=
-  let outcomes := policyExcludedScriptRows.map runScriptRow
-  ((outcomes.filter fun (_, _, g) => g != "OK").length,
-    (outcomes.filter fun (_, e, g) => g == e).length)
-
-#guard policyExcludedStillFailing == (340, 331)
+#guard scriptSummary == (1207, 1207, 1207, [])
 
 /-! ## `tx_valid.json` and `tx_invalid.json` -/
 
@@ -106,6 +97,14 @@ def txSummary : Nat × List (Nat × String × Except String Bool) :=
   ((outcomes.filter fun (_, _, r) => r == .ok true).length,
     outcomes.filter fun (_, _, r) => r != .ok true)
 
+/-- How many neighbouring flag sets Core's maximality and minimality checks
+visit over the selected rows, and every row where one of them does not give
+the opposite outcome (or a test error). -/
+def txNeighbourSummary : Nat × List (Nat × String × Except String (Nat × Bool)) :=
+  let outcomes := selectedTxRows.map runTxRowNeighbours
+  ((outcomes.map fun (_, _, r) => match r with | .ok (n, _) => n | .error _ => 0).sum,
+    outcomes.filter fun (_, _, r) => match r with | .ok (_, b) => !b | .error _ => true)
+
 #guard TxVectors.validSha256 == "a85d479081d6fd93188377e27fdfa099fa1a6aefdae565d0f473003c855d1e90"
 #guard TxVectors.invalidSha256 ==
   "0c02ce44ff3a880458f9569a25589315a07f924fcaadac828613d4615776ca52"
@@ -113,11 +112,13 @@ def txSummary : Nat × List (Nat × String × Except String Bool) :=
 #guard txRows.length == 213
 #guard (txRows.filter fun r => txRowExclusion r == some "CheckTransaction (BADTX)").length == 9
 #guard policyExclusionCounts (fun (r : TxRow) => r.2.2.2.2)
-    (txRows.filter fun r => txRowExclusion r == some "failure under a policy flag") ==
+    (selectedTxRows.filter fun r =>
+      r.1 == "invalid" && !(policyFlags (flagNames r.2.2.2.2)).isEmpty) ==
   [("DISCOURAGE_UPGRADABLE_WITNESS_PROGRAM", 2), ("CONST_SCRIPTCODE", 12)]
 #guard (selectedTxRows.filter fun r => r.1 == "valid").length == 120
-#guard (selectedTxRows.filter fun r => r.1 == "invalid").length == 70
-#guard txSummary == (190, [])
+#guard (selectedTxRows.filter fun r => r.1 == "invalid").length == 84
+#guard txSummary == (204, [])
+#guard txNeighbourSummary == (190, [])
 
 /-! ## `script_assets_test.json` sample -/
 

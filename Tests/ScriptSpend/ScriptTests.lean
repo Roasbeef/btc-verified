@@ -11,12 +11,9 @@ import Tests.ScriptSpend.ScriptVectors
   witness array (0 without one), `CLEANSTACK` implying `P2SH` and `WITNESS`,
   and the real transaction checker.
 
-  Selection. A row whose flags include a policy flag the specification does
-  not model *and* whose expected result is a failure is excluded: the
-  failure may come from that flag. Every other row runs with the policy
-  flags dropped. For a passing row that is sound: `DoTest` itself checks
-  that removing flags from a passing test keeps it passing
-  (`script_tests.cpp:129-137`). Excluded rows are counted by policy flag.
+  Every row runs under its full flag set, consensus and policy flags alike,
+  through `verifyScriptWith`; its verdict and error name are compared with
+  Core's. A row is excluded only if a script does not assemble (none does).
 -/
 
 namespace Tests.ScriptSpend
@@ -35,18 +32,16 @@ def scriptRows : List ScriptRow :=
       some (index.toNat!, parseWitness witness, amount.toNat!, sig, pubKey, flags, expected)
     | _ => none
 
-/-- The modelled flags a row runs under: its consensus flags, with
-`CLEANSTACK` implying `P2SH` and `WITNESS` as in `DoTest`. -/
-def rowFlags (names : List String) : Flags :=
+/-- The flags a row runs under: its flags, with `CLEANSTACK` implying `P2SH`
+and `WITNESS` as in `DoTest`. -/
+def rowFlags (names : List String) : VerifyFlags :=
   let names := if names.contains "CLEANSTACK" then "P2SH" :: "WITNESS" :: names else names
-  toFlags names
+  verifyFlagsOf names
 
 /-- Why a row is not run, or `none` if it runs. -/
 def scriptRowExclusion (row : ScriptRow) : Option String :=
-  let (_, _, _, sig, pubKey, flags, expected) := row
+  let (_, _, _, sig, pubKey, _, _) := row
   if (assemble sig).isNone || (assemble pubKey).isNone then some "does not assemble"
-  else if expected ≠ "OK" && !(policyFlags (flagNames flags)).isEmpty then
-    some "failure under a policy flag"
   else none
 
 /-- Run one row: Core's expected result and the specification's. -/
@@ -62,7 +57,8 @@ def runScriptRow (row : ScriptRow) : Nat × String × String :=
       match spendingTx credit sig witness amount with
       | none => "TEST_ERROR: spending transaction"
       | some spend =>
-        resultName (verifyScript (rowFlags (flagNames flags))
+        let flags := rowFlags (flagNames flags)
+        resultName (verifyScriptWith flags.policy flags.consensus
           ⟨credit.body.outputs.val, 0, spend⟩ sig pubKey witness)
   (index, expected, got)
 
