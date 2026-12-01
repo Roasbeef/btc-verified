@@ -1,4 +1,5 @@
 import Txscript.Crypto.Hash.Sha1
+import Txscript.Crypto.Hash.Ripemd160
 import Lean
 
 /-!
@@ -6,8 +7,9 @@ import Lean
 
   Checks the transitive axiom dependencies of the hash proofs against the
   repository's allowlist: `propext`, `Classical.choice`, `Quot.sound`. The
-  remaining assumptions (`Fips140OnlyOffContract`, the code assumptions
-  `crypto.sha1.Assumptions`) are hypotheses in each theorem's type, never
+  remaining assumptions (`Fips140OnlyOffContract`, the RIPEMD-160 tables'
+  initialisation `ripemdTables`, the code assumptions `crypto.sha1.Assumptions`
+  and `Ripemd160Code`) are hypotheses in each theorem's type, never
   axioms.
 -/
 
@@ -27,7 +29,17 @@ run_cmd do
       ``Perennial.TxscriptHash.wpRotateLeft32,
       ``Perennial.TxscriptHash.wpBEPutUint32,
       ``Perennial.TxscriptHash.wpBEPutUint64,
-      ``Perennial.TxscriptHash.wpUnreachable] do
+      ``Perennial.TxscriptHash.wpUnreachable,
+      ``Perennial.TxscriptCrypto.ripemd160Contract_of,
+      ``Perennial.TxscriptCrypto.ScriptCryptoContracts.ripemd160,
+      ``Perennial.TxscriptHash.Ripe.ripemd160_bv,
+      ``Perennial.TxscriptHash.Ripe.compress_bv,
+      ``Perennial.TxscriptHash.Ripe.goTables_eq,
+      ``Perennial.TxscriptHash.RipeGo.wpBlock,
+      ``Perennial.TxscriptHash.RipeGo.wpWrite,
+      ``Perennial.TxscriptHash.RipeGo.wpSum,
+      ``Perennial.TxscriptHash.RipeGo.wpReset,
+      ``Perennial.TxscriptHash.RipeGo.wpNew] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax => !allowed.contains ax
     unless extra.isEmpty do

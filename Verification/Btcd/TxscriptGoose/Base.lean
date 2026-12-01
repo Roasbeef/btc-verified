@@ -2,6 +2,7 @@ import Perennial.Golang.Defn
 import TxscriptGoose.Hex
 import TxscriptGoose.Chainhash
 import TxscriptGoose.Wire
+import TxscriptGoose.Ripemd160
 import TxscriptGoose.Scriptcrypto
 import Perennial.Code.bytes
 import Perennial.Code.crypto.sha256

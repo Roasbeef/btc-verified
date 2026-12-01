@@ -78,8 +78,8 @@ those name, with the body of `wire.VarIntSerializeSize`, which
 `TxWitness.SerializeSize` calls. Goose's declarations are kept verbatim and in order; a
 declaration is left out only when it names a package with no Lean model here,
 or a left-out declaration, and `TxscriptGoose/Dropped.txt` lists each with the
-name that caused it. The `scriptcrypto` functions that call btcec, secp256k1
-or ripemd160 keep their names but lose their bodies, so proofs give them
+name that caused it. The `scriptcrypto` functions that call btcec or secp256k1
+keep their names but lose their bodies, so proofs give them
 trusted contracts as hypotheses over `#(functions scriptcrypto.F [])`: this is
 the cryptographic boundary of D10. `TxscriptGoose/` holds one module per
 dependency package, `Base` (names, type descriptors, constants), one module of
@@ -91,9 +91,12 @@ master at `2c467023` (November 23, 2026): about 27.1K lines, 252 txscript
 function bodies and 20 modules, with 38 declarations dropped by the generator
 and listed in `Dropped.txt`. Besides the spend-path files, the generator
 translates the `standard.go`, `pkscript.go`, `consensus.go` and `taproot.go`
-declarations the spend path calls or names (`SPEND_PATH_DECLS`). Goose rejected nothing. Exactly eight boundary
-function bodies are absent because they call btcec, secp256k1 or ripemd160:
-`Ripemd160`, `ECDSAPubKeyParses`, `ECDSAVerifyRS`, `SchnorrPubKeyParse`,
+declarations the spend path calls or names (`SPEND_PATH_DECLS`), and every
+top-level declaration of `golang.org/x/crypto/ripemd160` at the version
+`txscript/go.mod` requires (`TxscriptGoose/Ripemd160.lean`; its `init`, which
+registers the hash with `crypto`, is dropped). Goose rejected nothing. Exactly seven boundary
+function bodies are absent because they call btcec or secp256k1:
+`ECDSAPubKeyParses`, `ECDSAVerifyRS`, `SchnorrPubKeyParse`,
 `SchnorrSignatureParse`, `SchnorrVerify`, `TaprootOutputKey` and
 `taprootOutputKeyFromTweak`. These are the trusted leaves of decision D10; the
 ECDSA signature parser (`parseDERLax`), the range checks and the low-S
@@ -229,13 +232,17 @@ The theorems assume the following. Each item is a hypothesis of the theorem or
 a field of the structure `ExecHyps`
 ([`ExecHyps.lean`](Txscript/Engine/Loop/ExecHyps.lean)); none is an axiom.
 
-* **Cryptographic contracts.** `ScriptCryptoContracts`: the eight boundary
+* **Cryptographic contracts.** `ScriptCryptoContracts`: the seven boundary
   functions named above, and `crypto/sha256.Sum256` and
   `chainhash.TaggedHash`, each assumed to return what its Lean specification
-  says; and `crypto/internal/fips140only.Enforced` returning `false` (the run
-  is not in FIPS 140-only mode) with the code assumptions of Goose's
-  `crypto/sha1` translation, from which `crypto/sha1.Sum` is proved to
-  compute `Sha1.sha1` (`Txscript/Crypto/Hash/`). The Taproot key path's two parse checks (`schnorrPubKey`,
+  says; `crypto/internal/fips140only.Enforced` returning `false` (the run is
+  not in FIPS 140-only mode); the four RIPEMD-160 tables of
+  `x/crypto/ripemd160` holding their initialisers' values (package
+  initialisation); and the code assumptions of Goose's `crypto/sha1` and
+  `x/crypto/ripemd160` translations. From these, `crypto/sha1.Sum` and
+  `scriptcrypto.Ripemd160` are proved to compute `Sha1.sha1` and
+  `Ripemd160.ripemd160` (`Txscript/Crypto/Hash/`), so the only hash still
+  assumed is SHA-256 (with double SHA-256 and the tagged hash built on it). The Taproot key path's two parse checks (`schnorrPubKey`,
   `schnorrSig`) are assumed to be the rule's.
 * **Standard-library and package-state facts still assumed.** `ExecHyps`
   carries only the parts of the contract structures that have no proof, and

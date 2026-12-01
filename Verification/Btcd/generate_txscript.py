@@ -12,6 +12,8 @@ Translated:
 * every top-level declaration of `txscript/internal/scriptcrypto`, the
   cryptographic boundary;
 * the declarations of `wire/v2` and `chainhash/v2` that the spend path names;
+* every top-level declaration of `golang.org/x/crypto/ripemd160` (RIPEMD160_FILES,
+  at the version txscript's go.mod requires), which `scriptcrypto.Ripemd160` calls;
 * the package initialisation the spend path needs: the functions of
   INIT_FUNCS, which the generator writes into its copy of the module (not
   the fork) from the variables' own initialiser expressions, and the
@@ -23,15 +25,15 @@ this workspace: a declaration is dropped when it names a package that has no
 Lean model here (no Perennial `Code` module and not translated below), or a
 declaration that was itself dropped. `TxscriptGoose/Dropped.txt` lists every
 dropped declaration with the first missing name it refers to. The
-`scriptcrypto` function bodies that call btcec, secp256k1 or ripemd160, which
+`scriptcrypto` function bodies that call btcec or secp256k1, which
 have no model, lose their bodies and keep their names: the proofs attach
 trusted contracts to `#(functions scriptcrypto.F [])`. The package's plain-Go
 functions (the hashes over `crypto/sha256`, the scalar checks and the lax DER
 parser of `ecdsalax.go`) keep their bodies.
 
 Layout (all under `Verification/Btcd/`):
-* `TxscriptGoose/Wire.lean`, `Chainhash.lean`, `Scriptcrypto.lean`: the
-  dependency packages;
+* `TxscriptGoose/Wire.lean`, `Chainhash.lean`, `Ripemd160.lean`,
+  `Scriptcrypto.lean`: the dependency packages;
 * `TxscriptGoose/Base.lean`: txscript's names, type descriptors, constants
   and globals, everything Goose emits before the first function body;
 * `TxscriptGoose/<GoFile>.lean`: the function bodies of one Go file;
@@ -40,7 +42,7 @@ Layout (all under `Verification/Btcd/`):
 * `TxscriptGoose/Alloc.lean`: per package, `spendPathAlloc`;
 * `TxscriptGoose.lean`: the umbrella;
 * `TxscriptGooseProof.lean`: proofgen instances the proofs use (txscript's
-  `Error`, scriptcrypto's `laxSignature`).
+  `Error`, scriptcrypto's `laxSignature`, ripemd160's `digest`).
 """
 
 import argparse
@@ -95,11 +97,24 @@ CHAINHASH_DECLS = ["Hash", "DoubleHashH", "DoubleHashRaw", "HashB", "HashH", "Ta
                    "TagTapBranch", "TagTapLeaf", "TagTapSighash"]
 # The non-test Go files of the cryptographic boundary package.
 SCRIPTCRYPTO_FILES = ["internal/scriptcrypto/scriptcrypto.go", "internal/scriptcrypto/ecdsalax.go"]
+# RIPEMD-160, which scriptcrypto's `Ripemd160` calls: every top-level
+# declaration of the two Go files of `golang.org/x/crypto/ripemd160` (the
+# module version txscript's go.mod requires), read from the module cache.
+# Its `init` (`crypto.RegisterHash`) names `crypto`, which has no model, and
+# is dropped like any such declaration.
+RIPEMD160 = "golang.org/x/crypto/ripemd160"
+RIPEMD160_FILES = ["ripemd160.go", "ripemd160block.go"]
+# proofgen's instances for its `digest` struct, retained as for `laxSignature`.
+RIPEMD160_PROOF_RETAINED = [
+    "noncomputable instance digest_typed_pointsto",
+    "noncomputable instance digest_into_val_typed",
+] + [f"noncomputable instance digest_access_{kind}_{field}"
+     for field in ["s", "x", "nx", "tc"] for kind in ["load", "store"]]
 # Packages with a Lean model: Perennial's Code modules (checked to exist) and
 # the packages translated here, in dependency order.
 TRANSLATED = [("Hex", HEX), ("Chainhash", CHAINHASH), ("Wire", WIRE),
-              ("Scriptcrypto", SCRIPTCRYPTO), ("Txscript", TXSCRIPT)]
-DEPENDENCIES = ["Hex", "Chainhash", "Wire", "Scriptcrypto"]
+              ("Ripemd160", RIPEMD160), ("Scriptcrypto", SCRIPTCRYPTO), ("Txscript", TXSCRIPT)]
+DEPENDENCIES = ["Hex", "Chainhash", "Wire", "Ripemd160", "Scriptcrypto"]
 # Perennial has no model of encoding/hex; the spend path's debug printers name these.
 HEX_DECLS = ["Dump", "EncodeToString"]
 BODY_MODULES = {f: "".join(w.capitalize() for w in f[:-3].split("_"))
@@ -395,21 +410,23 @@ def main():
         write_init_functions(module, env, initexprs)
         spend = sorted(set(spend) | set(INIT_FUNCS[TXSCRIPT]))
         crypto = sorted(set(crypto) | set(INIT_FUNCS[SCRIPTCRYPTO]))
+        ripemd = ripemd160_decls(module, env, declnames)
         config = work / "config"
         for package, names in [(TXSCRIPT, spend), (SCRIPTCRYPTO, crypto), (WIRE, WIRE_DECLS),
-                               (CHAINHASH, CHAINHASH_DECLS), (HEX, HEX_DECLS)]:
-            path = config / (package.replace("github.com", "github_com") + ".toml")
+                               (CHAINHASH, CHAINHASH_DECLS), (HEX, HEX_DECLS),
+                               (RIPEMD160, ripemd)]:
+            path = config / (package.replace(".", "_") + ".toml")
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("translate = " + json.dumps(names) + "\n")
-        packages = [TXSCRIPT, SCRIPTCRYPTO, WIRE, CHAINHASH, HEX]
+        packages = [TXSCRIPT, SCRIPTCRYPTO, WIRE, CHAINHASH, HEX, RIPEMD160]
         run([str(goose), "-tags", "purego", "-dir", str(module), "-configdir", str(config),
              "-out", str(work / "generated"), *packages], module, env)
         run([str(proofgen), "-tags", "purego", "-dir", str(module), "-configdir", str(config),
-             "-out", str(work / "proof"), TXSCRIPT, SCRIPTCRYPTO], module, env)
-        sources = {name: (work / "generated" / (pkg.replace("github.com", "github_com") + ".lean"))
+             "-out", str(work / "proof"), TXSCRIPT, SCRIPTCRYPTO, RIPEMD160], module, env)
+        sources = {name: (work / "generated" / (pkg.replace(".", "_") + ".lean"))
                    .read_text() for name, pkg in TRANSLATED}
-        proof = {pkg: (work / "proof" / (pkg.replace("github.com", "github_com") + ".lean"))
-                 .read_text() for pkg in [TXSCRIPT, SCRIPTCRYPTO]}
+        proof = {pkg: (work / "proof" / (pkg.replace(".", "_") + ".lean"))
+                 .read_text() for pkg in [TXSCRIPT, SCRIPTCRYPTO, RIPEMD160]}
     results = snapshot(repo, sources, proof)
     for name, result in results.items():
         output = HERE / name
@@ -422,6 +439,14 @@ def main():
     if stale:
         raise SystemExit("stale snapshot files: " + ", ".join(sorted(stale)))
     print(f"Matched the Goose snapshot of the btcd fork's txscript at {FORK}.")
+
+
+def ripemd160_decls(module, env, declnames):
+    """The top-level declarations of RIPEMD160_FILES, read from the module
+    cache at the version txscript's go.mod requires."""
+    crypto_dir = Path(run(["go", "list", "-m", "-f", "{{.Dir}}", "golang.org/x/crypto"],
+                          module, env))
+    return json.loads(run([str(declnames), *RIPEMD160_FILES], crypto_dir / "ripemd160", env))
 
 
 def write_init_functions(module, env, initexprs):
@@ -646,7 +671,9 @@ def snapshot(repo, sources, proof):
     sections = [PROOF_HEADER] + [block(proof[TXSCRIPT], head) for head in PROOF_RETAINED]
     sections += ["end", "end " + ns, CRYPTO_PROOF_HEADER]
     sections += [block(proof[SCRIPTCRYPTO], head) for head in CRYPTO_PROOF_RETAINED]
-    sections += ["end", "end " + namespaces["Scriptcrypto"], "end\nend Perennial\n"]
+    sections += ["end", "end " + namespaces["Scriptcrypto"], RIPEMD160_PROOF_HEADER]
+    sections += [block(proof[RIPEMD160], head) for head in RIPEMD160_PROOF_RETAINED]
+    sections += ["end", "end " + namespaces["Ripemd160"], "end\nend Perennial\n"]
     results["TxscriptGooseProof.lean"] = "\n\n".join(sections)
     return results
 
@@ -770,6 +797,16 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [laxSignature.TypeAssumptions]
+"""
+
+
+RIPEMD160_PROOF_HEADER = """namespace golang_org.x.crypto.ripemd160
+
+section
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [digest.TypeAssumptions]
 """
 
 

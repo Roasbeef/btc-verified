@@ -15,12 +15,12 @@ value. Finding numbers below are those of the
 
 ## Trusted contracts
 
-The eight functions whose bodies the snapshot drops (they call btcec, dcrd
-secp256k1 or `x/crypto/ripemd160`):
+The seven functions whose bodies the snapshot drops (they call btcec or dcrd
+secp256k1). `Ripemd160`, the eighth until `x/crypto/ripemd160` was added to
+the translation, is proved ([Hash leaves](#hash-leaves)).
 
 | Go function | Assumed | Lean definition |
 | --- | --- | --- |
-| `Ripemd160(data)` | returns the 20-byte digest | `Ripemd160.ripemd160` |
 | `ECDSAPubKeyParses(pk)` | true exactly when the SEC1 key parses (compressed, uncompressed or hybrid) | `(parseSec1 pk).isSome` |
 | `ECDSAVerifyRS(pk, hash, r, s)` | for a 32-byte hash and `r`, `s` in `[1, n - 1]`: the key parses and textbook ECDSA accepts `(r, s)`, `s` as given | `ecdsaVerifyRS` (`parseSec1`, `Ecdsa.verify`) |
 | `SchnorrPubKeyParse(pk)` | returns nil exactly when the x-only key lifts; else some non-nil error | `(parseXOnly pk).isSome` |
@@ -43,7 +43,11 @@ Functions outside `scriptcrypto` that the present bodies call:
 `crypto/sha1.Sum` is no longer assumed: it is proved from Go source
 ([Hash leaves](#hash-leaves)), given `Enforced` returning `false` and the
 code assumptions `crypto.sha1.Assumptions` (structure fields
-`fips140OnlyOff`, `sha1Code`).
+`fips140OnlyOff`, `sha1Code`). `Ripemd160` is proved given the package
+initialisation of `x/crypto/ripemd160`'s four tables `_n`, `_r`, `n_`, `r_`
+(`ripemd160Tables`: read-only points-to facts with the values of their
+initialisers, as `ExecHyps.globals` states the spend path's own package
+variables) and the code assumptions (`ripemd160Code`).
 
 Perennial's proof of `crypto/sha256` is not built in the shared package
 directory, so its contract restates it rather than imports it.
@@ -85,6 +89,53 @@ is `blockGeneric` (`sha1block.go`). On amd64, arm64 and other architectures
 with an assembly block function, a binary built without `purego` links that
 instead; the binary rung, not this one, would cover it.
 
+**`scriptcrypto.Ripemd160` is `BtcLean.Ripemd160.ripemd160`.**
+`ripemd160Contract_of` ([Hash/Ripemd160.lean](Hash/Ripemd160.lean)) proves
+`Ripemd160Contract`, and `ScriptCryptoContracts.ripemd160` derives it from
+the structure's fields. The generator translates every top-level declaration
+of `golang.org/x/crypto/ripemd160` (v0.57.0, `ripemd160.go` and
+`ripemd160block.go`) into `TxscriptGoose/Ripemd160.lean`; the package's
+`init` (registration with `crypto`) and Goose's `initialize'` are dropped, so
+the wrapper `Ripemd160` (`New`, `Write`, `Sum(out[:0])`) keeps its body.
+
+* `RipeGo.wpBlock` ([Ripemd160Block.lean](Hash/Ripemd160Block.lean)):
+  `_Block(md, p)` compresses `p`'s full blocks into `md.s` and returns their
+  length; the five step loops share one iteration proof.
+* `RipeGo.wpReset`, `wpNew`, `wpWrite`, `wpSum`
+  ([Ripemd160Digest.lean](Hash/Ripemd160Digest.lean)): the buffer, the block
+  compression, the padding and the 64-bit little-endian length, and the
+  little-endian digest written into the caller's array by `append` within
+  the slice's capacity. The wrapper's calls go through the `hash.Hash`
+  interface value `New` returns.
+* `Ripe.ripemd160_bv` ([Ripemd160Pure.lean](Hash/Ripemd160Pure.lean)):
+  RIPEMD-160 written over Go words in the shape of the Go code equals
+  `BtcLean.Ripemd160.ripemd160` on every byte string; `Ripe.goTables_eq`
+  checks the four Go tables, as written in `ripemd160block.go`, against
+  BtcLean's.
+
+`x/crypto/ripemd160` has a single, portable Go implementation (no assembly),
+so this theorem covers the code a build links, as Goose translates it.
+
+**HASH160, and what remains.** `wpHash160` composes `Sum256Contract` with
+`C.ripemd160`, now a theorem, so HASH160 rests only on the SHA-256 contract.
+After this the only assumed hash function is SHA-256: `Sum256Contract`, and
+through it double SHA-256 (`wpDoubleHashH`, `wpHash256`) and the tagged hash
+(`ChainhashTaggedHashContract`, which also assumes the SHA-256 digest object
+and the `precomputedTags` cache), plus the SHA-256 digest object in
+`SighashResidual`. Discharging it would need: a Perennial translation of the
+generic `crypto/internal/fips140/sha256` (`sha256.go`, `sha256block.go` with
+`purego`) in place of the trusted `Sum256` primitive (a Perennial
+configuration change, since Perennial translates nothing of `crypto/sha256`
+at the pinned commit and models `Sum256` with the opaque `sha256Hash`); proofs
+of its `Digest.Write`, `checkSum` and block function on the pattern of the
+SHA-1 ones here (the message schedule is 64 words with σ functions and the
+state 8 words, so the window argument changes); an equality of the resulting
+pure SHA-256 with `BtcLean.Sha256.sha256` on the pattern of `Sha1Bridge`;
+and, for the tagged hash, a translation of `crypto/sha256.New` and the
+`hash.Hash` methods with a proof of `precomputedTags`' initialisation. On
+amd64 and arm64 the standard library links assembly SHA-256 blocks, which
+would again be the binary rung's concern.
+
 ## Proved triples
 
 The bodies the snapshot keeps, each with an explicit `FuncUnfold`:
@@ -99,9 +150,9 @@ The bodies the snapshot keeps, each with an explicit `FuncUnfold`:
 | `ECDSAVerify` | `wpECDSAVerify` | `Ecdsa.verifyEncoded false pk sig hash` for a 32-byte hash, from the `ECDSAVerifyRS` contract alone |
 | `chainhash.DoubleHashH` | `wpDoubleHashH` ([Hashes.lean](Hashes.lean)) | `Sha256.sha256d`, from `Sum256Contract` |
 | `Sha256` | `wpSha256` | `Sha256.sha256` |
-| `Sha1` | `wpSha1` | `Sha1.sha1` |
+| `Sha1` | `wpSha1` | `Sha1.sha1`, via `C.sha1Sum` (proved) |
 | `Hash256` | `wpHash256` | `Sha256.sha256d` |
-| `Hash160` | `wpHash160` | `Hash160.hash160`, via `Sum256` and `Ripemd160` on the slice of the local digest |
+| `Hash160` | `wpHash160` | `Hash160.hash160`, via `Sum256` and `C.ripemd160` (proved) on the slice of the local digest |
 | `TaggedHash` | `wpTaggedHash`, `wpTaggedHash_string` | `taggedHashBytes`; `Secp256k1.taggedHash` for a `String` tag |
 | `TapTweakHash` | `wpTapTweakHash` | `Taproot.tapTweak`; needs `TagTapTweak` initialized and lengths summing below `2 ^ 63` |
 
@@ -140,7 +191,9 @@ obligation in `Secp256k1.Field`.
 
 ## Discharging the cryptographic contracts: an assessment
 
-None of the contracts below is proved; this section records, for each, where
+`crypto/sha1.Sum` and `Ripemd160` are now proved ([Hash leaves](#hash-leaves));
+the rows for them below record the assessment that preceded the proofs. For
+each other contract this section records where
 the Go code is, whether Goose can translate it in this workspace, what Lean
 specification it would be proved against, and a rough size. The sources were
 read from the Go module cache at the versions `txscript/go.mod` names
@@ -156,7 +209,7 @@ and from the Go 1.26.11 toolchain.
 | crypto/sha256 digest object, `Sum256`, `chainhash.TaggedHash`, `DoubleHashRaw` | `crypto/internal/fips140/sha256` (`sha256.go`, generic `sha256block.go`; assembly on amd64 and arm64) | Not as pinned: Perennial translates nothing of `crypto/sha256` and treats `Sum256` as a trusted primitive (an opaque `sha256Hash`); translating the generic block needs a Perennial configuration change | `BtcLean.Sha256.sha256`, `taggedHashBytes` | As SHA-1 once translated; the tagged hash then follows, given the `precomputedTags` table, which is package initialisation |
 | `ECDSAVerifyRS`, `SchnorrVerify`, `TaprootOutputKey`, `taprootOutputKeyFromTweak` | `secp256k1/v4` `ScalarBaseMultNonConst`, `ScalarMultNonConst`, `AddNonConst` (`curve.go`, 1,300 lines; `math/bits.Mul64`/`Add64`), `ModNScalar` (`modnscalar.go`, 1,100 lines), `btcec/v2/schnorr` verify | Only in part: `ScalarBaseMultNonConst` reads a precomputed table that `loadprecomputed.go` decodes at first use from a base64, zlib-compressed string (`encoding/base64`, `compress/zlib`, `sync.Once`), which have no Lean model | `Ecdsa.verify`, `Schnorr.verify`, `tweakPubKey` (`Secp256k1.Point`, `Ecdsa`, `Schnorr`) | Jacobian point formulas, the endomorphism split and the window loops against the affine group law; the largest item |
 
-Recommended order: `crypto/sha1.Sum` (a proof exists to copy), then
+Recommended order (the first two done): `crypto/sha1.Sum` (a proof exists to copy), then
 `Ripemd160`, then `SchnorrSignatureParse`, then the two key parsers (they
 share the field layer the verifiers need), then SHA-256 and the tagged hash
 once Perennial translates the generic block, and last the point arithmetic,

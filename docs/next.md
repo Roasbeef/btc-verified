@@ -45,7 +45,7 @@ The [register of proof preconditions, assumptions and specification alignments](
 
 The Go-source statement (rung 2) is proved under the assumptions listed in the [proof guide](../Verification/Btcd/README.md#the-go-source-statement). The remaining rung 2 work is to discharge those assumptions, tracked as the stretch goals of [issue #10](https://github.com/Roasbeef/btclean/issues/10):
 
-1. Cryptographic leaves: the contracts of `ScriptCryptoContracts`. [D10](../Verification/Btcd/decisions.md#d10--treat-cryptography-as-a-trusted-boundary-for-now) · [Issue #5](https://github.com/Roasbeef/btclean/issues/5)
+1. Cryptographic leaves: the contracts of `ScriptCryptoContracts`. `crypto/sha1.Sum` and `Ripemd160` are proved from Go source; SHA-256 is the remaining assumed hash. [Hash leaves](../Verification/Btcd/Txscript/Crypto/README.md#hash-leaves) [D10](../Verification/Btcd/decisions.md#d10--treat-cryptography-as-a-trusted-boundary-for-now) · [Issue #5](https://github.com/Roasbeef/btclean/issues/5)
 2. Standard-library facts: the digest object, `encoding/binary.Write`, `chainhash.DoubleHashRaw` and the `wire/v2` workers of `SighashContracts`.
 3. Caller obligations: the fetcher, the hash cache, the spent amount, and the resolution of previous outputs (findings 25 to 28). The recorded-program condition is gone: since fork commit `9c971df` (`24e83b1` before the fork was rebased) the engine checks the top stack element before verifying a witness program, in the order of BIP 141 (finding 30).
 4. Flags: the policy bits and the witness bit condition.

@@ -1,5 +1,6 @@
 import Txscript.Crypto.Contracts
 import Txscript.Crypto.Hash.Sha1
+import Txscript.Crypto.Hash.Ripemd160
 
 /-!
   # The scriptcrypto hash wrappers compute the Lean hashes
@@ -10,12 +11,14 @@ import Txscript.Crypto.Hash.Sha1
   callee's contract from `Contracts.lean`; nothing else is assumed.
 
   * `Sha256`, `Sha1`: one call each to `crypto/sha256.Sum256` and
-    `crypto/sha1.Sum` (`Sum256Contract`, `Sha1SumContract`).
+    `crypto/sha1.Sum` (`Sum256Contract`, and `Sha1SumContract`, which
+    `Hash/Sha1.lean` proves: `C.sha1Sum`).
   * `chainhash.DoubleHashH`: `Sum256`, then `Sum256` on the slice `first[:]`
     of the local digest array, returned as a `chainhash.Hash`. Its body is in
     the snapshot since commit c15308e, so it is proved, not assumed.
   * `Hash256`: one call to `chainhash.DoubleHashH` (`wpDoubleHashH`).
-  * `Hash160`: `Sum256`, then `Ripemd160` (a trusted leaf) on the slice
+  * `Hash160`: `Sum256`, then `Ripemd160` (proved in `Hash/Ripemd160.lean`:
+    `C.ripemd160`) on the slice
     `h[:]` of the local digest array. The proof turns the array's
     points-to into the slice's (`slice_array`), so `Ripemd160` reads exactly
     the 32 digest bytes.

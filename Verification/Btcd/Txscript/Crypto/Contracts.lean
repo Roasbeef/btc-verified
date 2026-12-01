@@ -1,20 +1,21 @@
 import TxscriptGoose
 import Perennial.Golang.Theory
 import Txscript.Crypto.Spec
+import Txscript.Crypto.Hash.Ripemd160Base
 
 /-!
   # The trusted contracts of the spend path's cryptography
 
   Decision D10 routes all spend-path cryptography through the fork's package
-  `txscript/internal/scriptcrypto` (commit c15308e). Eight of its functions
-  call btcec, secp256k1 or ripemd160, which have no Lean model, and the
-  snapshot keeps their names but not their bodies. A proof can only *assume* what they
-  do: each is given here a contract, a Texan triple about the function value
+  `txscript/internal/scriptcrypto` (commit c15308e). Seven of its functions
+  call btcec or secp256k1, which have no Lean model, and the snapshot keeps
+  their names but not their bodies. A proof can only *assume* what they do:
+  each is given here a contract, a Texan triple about the function value
   `#(functions scriptcrypto.F [])` stated against the Lean specification, and
   `ScriptCryptoContracts` bundles all of them so later theorems take one
   parameter. Nothing here is an `axiom`: every contract is a hypothesis.
 
-  Three further contracts concern functions *outside* `scriptcrypto` that the
+  Two further contracts concern functions *outside* `scriptcrypto` that the
   present bodies call and that cannot be proved in this environment:
 
   * `crypto/sha256.Sum256` is Perennial's trusted hash primitive (the SHA-256
@@ -24,15 +25,19 @@ import Txscript.Crypto.Spec
     with FIPS 180-4 `Sha256.sha256`. (Perennial's `Proof/crypto/sha256` is
     not built in the shared package directory, so the spec is restated, not
     imported.)
-  * `crypto/sha1.Sum` is *proved* in Perennial (`crypto.sha1.Sum.spec`,
-    against Perennial's own FIPS 180-4 `crypto.sha1.sha1`, when the run's
-    `fips140` GODEBUG setting is off). `Sha1SumContract` states it against
-    `BtcLean.Sha1.sha1`; deriving it needs that setting and the equality of
-    the two pure Lean SHA-1 definitions, which is pure math, not yet done.
   * `chainhash.TaggedHash`: its body is in the snapshot, but it calls
     `crypto/sha256.New` and the `hash.Hash` methods, which Perennial does not
     translate, and reads the `precomputedTags` map, whose initializer is
     opaque. `ChainhashTaggedHashContract` assumes its documented result.
+
+  Two contracts stated here are *proved* in `Hash/` and are no longer fields:
+  `Sha1SumContract` (`crypto/sha1.Sum`, from Perennial's translation of
+  `crypto/sha1`) and `Ripemd160Contract` (`scriptcrypto.Ripemd160`, from the
+  snapshot's translation of `x/crypto/ripemd160`). In their place the
+  structure holds what those proofs need: `Fips140OnlyOffContract` (an
+  environment assumption: the run is not in FIPS 140-only mode), the
+  RIPEMD-160 tables' initialisation, and the code assumptions of the two
+  translations.
 
   Conventions (as in the other Script triples): Go bytes are `w8`, the Lean
   rule's are `UInt8`, related by `toU8 = map UInt8.ofBitVec` and
@@ -178,15 +183,16 @@ def ChainhashTaggedHashContract : Prop :=
         stag ↦*{dqTag} tag ∗ smsgs ↦*{dqMsgs} slices ∗
         [∗list] p ∈ slices.zip msgs, p.1 ↦*{dqMsg} p.2 }}
 
-/-! ### The eight trusted `scriptcrypto` leaves -/
+/-! ### The `scriptcrypto` leaves: `Ripemd160` (proved in `Hash/`) and seven trusted -/
 
 /-- `Ripemd160(data)` returns, by value, the 20-byte RIPEMD-160 digest
 `Ripemd160.ripemd160` of the slice's bytes, any length including empty.
 
-Cross-check. Go doc: "RIPEMD-160(data). Any length, including empty"; body
-`ripemd160.New`, `Write`, `Sum(out[:0])`, return `out`. Lean:
-`BtcLean.Ripemd160.ripemd160` (Dobbertin–Bosselaers–Preneel, validated
-against the published vectors in `Tests`). Agree. -/
+Not assumed: `Hash/Ripemd160.lean` proves it (`ripemd160Contract_of`,
+`ScriptCryptoContracts.ripemd160`) from Goose's translation of
+`golang.org/x/crypto/ripemd160` (v0.57.0, the version `txscript/go.mod`
+requires) and of the wrapper's body, given the package tables
+(`ripemd160Tables`) and the code assumptions (`ripemd160Code`). -/
 def Ripemd160Contract : Prop :=
   ∀ (s : GoSlice) (data : List w8) (dq : DFrac),
     {{ (s ↦*{dq} data : IProp GF) }}
@@ -416,10 +422,13 @@ def TaprootOutputKeyFromTweakContract : Prop :=
 end contracts
 
 /-- **The trusted set.** Every assumption the spend path makes about
-cryptography, in one structure: the three hash functions outside
-`scriptcrypto` that the present bodies call, and the eight `scriptcrypto`
-functions whose bodies are absent. A theorem that depends on cryptography
-takes `C : ScriptCryptoContracts GF`. -/
+cryptography, in one structure: the two hash functions outside `scriptcrypto`
+that the present bodies call and are not proved (SHA-256 and the tagged hash),
+the seven `scriptcrypto` functions whose bodies are absent, and what the proofs
+of `crypto/sha1.Sum` and `scriptcrypto.Ripemd160` (`Hash/`) need: the FIPS
+140-only mode off, the RIPEMD-160 tables initialised, and the code assumptions
+of the two translations. A theorem that depends on cryptography takes
+`C : ScriptCryptoContracts GF`; `C.sha1Sum` and `C.ripemd160` are theorems. -/
 structure ScriptCryptoContracts [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
     {hlc : HasLC} (GF : BundledGFunctors) [HeapGS hlc GF] [go.Semantics] : Prop where
   /-- `crypto/sha256.Sum256` is SHA-256. -/
@@ -433,8 +442,12 @@ structure ScriptCryptoContracts [GooseExts] [GooseSemantics] [GooseInterp] [GoGl
   sha1Code : crypto.sha1.Assumptions
   /-- `chainhash.TaggedHash` is the BIP340 tagged hash. -/
   chainhashTaggedHash : ChainhashTaggedHashContract GF
-  /-- `scriptcrypto.Ripemd160` is RIPEMD-160. -/
-  ripemd160 : Ripemd160Contract GF
+  /-- The package variables `_n`, `_r`, `n_`, `r_` of `x/crypto/ripemd160` hold their
+  initialisers' values (package initialisation; `Ripemd160` is proved from it). -/
+  ripemd160Tables : ⊢ TxscriptHash.RipeGo.ripemdTables (GF := GF)
+  /-- Goose's translations of `x/crypto/ripemd160` and of `scriptcrypto.Ripemd160` are the
+  code that runs (`FuncUnfold`, `MethodUnfold` and type facts). -/
+  ripemd160Code : TxscriptHash.RipeGo.Ripemd160Code
   /-- `scriptcrypto.ECDSAPubKeyParses` is `parseSec1` success. -/
   ecdsaPubKeyParses : ECDSAPubKeyParsesContract GF
   /-- `scriptcrypto.ECDSAVerifyRS` is key parse and textbook ECDSA on range-checked `(r, s)`. -/

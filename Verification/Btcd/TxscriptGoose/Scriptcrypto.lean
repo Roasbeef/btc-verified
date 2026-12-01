@@ -1,8 +1,10 @@
 import Perennial.Golang.Defn
 import TxscriptGoose.Chainhash
+import TxscriptGoose.Ripemd160
 import Perennial.Code.crypto.sha1
 import Perennial.Code.crypto.sha256
 import Perennial.Code.errors
+import Perennial.Code.hash
 
 /-!
   # Goose snapshot: `github_com.btcsuite.btcd.txscript.v2.internal.scriptcrypto` (Scriptcrypto)
@@ -792,6 +794,37 @@ noncomputable def Sha1.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 20 go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 20 go.byte)))) (Var "$res0")))))
+
+/-- Ripemd160 returns RIPEMD-160(data).  Any length, including empty.
+
+    go: scriptcrypto.go:85:6 -/
+noncomputable def Ripemd160.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "data"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 20 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 20 go.byte)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "data" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "data"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.golang_org.x.crypto.ripemd160.New []))) (Val #())) (Val #()))
+  (Let "h" (App (Val (GoInstruction (GoAlloc _root_.Perennial.hash.Hash.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.hash.Hash.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "out" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 20 go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 20 go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 20 go.byte)))) (Var "out"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 20 go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Let "$s" (Var "out")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 20 go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 0)))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.hash.Hash.ty go!"Sum"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.hash.Hash.ty))) (Var "h"))) (Var "$a0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "data"))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.hash.Hash.ty go!"Write"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.hash.Hash.ty))) (Var "h"))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.hash.Hash.ty))) (Pair (Var "h") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 20 go.byte)))) (Var "$res0")))))
 
 /-- Hash160 returns RIPEMD-160(SHA-256(data)).  Any length, including empty.

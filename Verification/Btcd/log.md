@@ -2,6 +2,25 @@
 
 [Current handoff](../../docs/next.md) · [Decisions](decisions.md)
 
+## 2026-12-01 — SHA-1 and RIPEMD-160 proved from Go source
+
+Two of the hash contracts of `ScriptCryptoContracts` are now theorems.
+[Hash leaves](Txscript/Crypto/README.md#hash-leaves)
+
+| Check | Observation |
+| --- | --- |
+| `crypto/sha1.Sum` | Perennial's proof of the generic `crypto/sha1` (Goose with `purego`) against its pure FIPS 180-4 SHA-1 is not built in the shared package directory. It is copied into `Txscript/Crypto/Hash/`, with `isPkgInit` dropped and the GODEBUG premise replaced by a contract that `crypto/internal/fips140only.Enforced` returns `false`. The four standard-library leaves it calls are re-proved. `Sha1Bridge.sha1_bv` proves Perennial's pure SHA-1 equal to `BtcLean.Sha1.sha1` on every byte string. |
+| `Ripemd160` | The generator now also translates `golang.org/x/crypto/ripemd160` (v0.57.0) into `TxscriptGoose/Ripemd160.lean`, so the wrapper keeps its body. `_Block` (80 steps of both lines), `Reset`, `New`, `Write` and `Sum` are proved, the wrapper's calls through the `hash.Hash` interface included. `Ripe.ripemd160_bv` proves the Go-shaped pure RIPEMD-160 equal to `BtcLean.Ripemd160.ripemd160` on every byte string. |
+| Structure | `ScriptCryptoContracts` loses `sha1Sum` and `ripemd160` and gains `fips140OnlyOff`, `sha1Code`, `ripemd160Tables` (package initialisation of the four tables) and `ripemd160Code`. `C.sha1Sum` and `C.ripemd160` are theorems, so the proofs that use them are unchanged. |
+| Snapshot | Regenerated: `TxscriptGoose/Ripemd160.lean` (new), `Scriptcrypto.lean` (the `Ripemd160` body), `Base.lean` (one import), `Dropped.txt`, `TxscriptGooseProof.lean` (the `digest` instances). The fork commit is unchanged. |
+| Axioms | `Txscript/Crypto/Hash/Audit.lean`: the standard three only. |
+
+The theorems cover the portable implementations as translated: SHA-1's
+`blockGeneric` (a binary built without `purego` on amd64 or arm64 links an
+assembly block instead) and `x/crypto/ripemd160`, which has no assembly.
+HASH160 now rests on `Sum256Contract` alone; SHA-256 is the remaining assumed
+hash.
+
 ## 2026-11-28 — unchanged btcd v0.26.0 finality helper
 
 The experiment started from btclean `d16a5c3`, which already contained

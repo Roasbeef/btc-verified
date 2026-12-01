@@ -120,5 +120,98 @@ end
 
 end github_com.btcsuite.btcd.txscript.v2.internal.scriptcrypto
 
+namespace golang_org.x.crypto.ripemd160
+
+section
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [digest.TypeAssumptions]
+
+
+noncomputable instance digest_typed_pointsto :
+    TypedPointsto (GF := GF) golang_org.x.crypto.ripemd160.digest where
+  typedPointstoDef l v dq := iprop(
+    "s" ∷ typedPointsto (structFieldRef golang_org.x.crypto.ripemd160.digest go!"s" l) v.s' dq ∗
+    "x" ∷ typedPointsto (structFieldRef golang_org.x.crypto.ripemd160.digest go!"x" l) v.x' dq ∗
+    "nx" ∷ typedPointsto (structFieldRef golang_org.x.crypto.ripemd160.digest go!"nx" l) v.nx' dq ∗
+    "tc" ∷ typedPointsto (structFieldRef golang_org.x.crypto.ripemd160.digest go!"tc" l) v.tc' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance digest_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) golang_org.x.crypto.ripemd160.digest golang_org.x.crypto.ripemd160.digest.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance digest_access_load_s (l : Loc) (v : golang_org.x.crypto.ripemd160.digest) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef golang_org.x.crypto.ripemd160.digest go!"s" l) v.s' dq)
+      (typedPointsto (structFieldRef golang_org.x.crypto.ripemd160.digest go!"s" l) v.s' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance digest_access_store_s (l : Loc) (v : golang_org.x.crypto.ripemd160.digest) (s' : (GoArray w32 5)) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef golang_org.x.crypto.ripemd160.digest go!"s" l) v.s' (DFrac.own 1))
+      (typedPointsto (structFieldRef golang_org.x.crypto.ripemd160.digest go!"s" l) s' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with s' := s' } : golang_org.x.crypto.ripemd160.digest) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance digest_access_load_x (l : Loc) (v : golang_org.x.crypto.ripemd160.digest) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef golang_org.x.crypto.ripemd160.digest go!"x" l) v.x' dq)
+      (typedPointsto (structFieldRef golang_org.x.crypto.ripemd160.digest go!"x" l) v.x' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance digest_access_store_x (l : Loc) (v : golang_org.x.crypto.ripemd160.digest) (x' : (GoArray w8 64)) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef golang_org.x.crypto.ripemd160.digest go!"x" l) v.x' (DFrac.own 1))
+      (typedPointsto (structFieldRef golang_org.x.crypto.ripemd160.digest go!"x" l) x' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with x' := x' } : golang_org.x.crypto.ripemd160.digest) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance digest_access_load_nx (l : Loc) (v : golang_org.x.crypto.ripemd160.digest) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef golang_org.x.crypto.ripemd160.digest go!"nx" l) v.nx' dq)
+      (typedPointsto (structFieldRef golang_org.x.crypto.ripemd160.digest go!"nx" l) v.nx' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance digest_access_store_nx (l : Loc) (v : golang_org.x.crypto.ripemd160.digest) (nx' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef golang_org.x.crypto.ripemd160.digest go!"nx" l) v.nx' (DFrac.own 1))
+      (typedPointsto (structFieldRef golang_org.x.crypto.ripemd160.digest go!"nx" l) nx' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with nx' := nx' } : golang_org.x.crypto.ripemd160.digest) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance digest_access_load_tc (l : Loc) (v : golang_org.x.crypto.ripemd160.digest) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef golang_org.x.crypto.ripemd160.digest go!"tc" l) v.tc' dq)
+      (typedPointsto (structFieldRef golang_org.x.crypto.ripemd160.digest go!"tc" l) v.tc' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance digest_access_store_tc (l : Loc) (v : golang_org.x.crypto.ripemd160.digest) (tc' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef golang_org.x.crypto.ripemd160.digest go!"tc" l) v.tc' (DFrac.own 1))
+      (typedPointsto (structFieldRef golang_org.x.crypto.ripemd160.digest go!"tc" l) tc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with tc' := tc' } : golang_org.x.crypto.ripemd160.digest) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end
+
+end golang_org.x.crypto.ripemd160
+
 end
 end Perennial
