@@ -274,10 +274,11 @@ a field of the structure `ExecHyps`
   a previous output or of the sighash cache and return the script error
   `ErrMissingPrevOut` instead of reading what is missing; at those read sites
   the triples hold without it (`wpNewTxSigHashes_entries`,
-  `wpCalcTaprootSignatureHashRaw_any`, `wpOpcodeCheckSigWitnessV0_any`, the
-  tapscript `wpOpcodeCheckSigTapscript_any`, `wpOpcodeCheckSigAdd_any` and
-  `wpOpcodeCheckSigAdd_minimal_any`, and the key path's
-  `wpVerifyTaprootKeySpend_any`). The witness v0 multisig handler, the loop
+  `wpCalcTaprootSignatureHashRaw_any`, `wpOpcodeCheckSigWitnessV0_any`,
+  `wpOpcodeCheckMultiSigWitnessV0_any`, the tapscript
+  `wpOpcodeCheckSigTapscript_any`, `wpOpcodeCheckSigAdd_any` and
+  `wpOpcodeCheckSigAdd_minimal_any`, the key path's
+  `wpVerifyTaprootKeySpend_any`, and `wpVerifyWitnessProgram_any`). The loop
   and the two top-level theorems still take it whole. `SpendKinds`: for a
   version 0 program some input
   counts as version 0, and for an unwrapped 32-byte version 1 program some
@@ -312,8 +313,8 @@ Not proved:
   (`Exec.Minimal.newEngine_execute_any`), and nothing characterises the
   spends btcd rejects beyond the rule's rejections.
 * **Unresolved previous outputs at the engine level.** The signature handlers
-  except witness v0 `OP_CHECKMULTISIG(VERIFY)`, and the key path, have triples
-  without the resolution assumption; the loop and the top-level theorems
+  and the key path have triples without the resolution assumption; the loop
+  and the top-level theorems
   (`newEngine_execute_any` and `Exec.Minimal.newEngine_execute_any`) still
   carry it in their loop state, so they assume it for safety as well as for
   the agreement.

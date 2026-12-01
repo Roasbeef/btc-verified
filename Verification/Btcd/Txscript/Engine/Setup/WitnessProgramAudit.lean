@@ -52,7 +52,13 @@ run_cmd do
       ``Perennial.TxscriptEngine.Setup.length_le_goWitnessSize,
       ``Perennial.TxscriptEngine.Setup.mem_of_mem_stripAnnex,
       ``Perennial.TxscriptEngine.Setup.ownElements_wf,
+      ``Perennial.TxscriptEngine.Setup.wpVerifyWitnessProgram_taproot_gen,
       ``Perennial.TxscriptEngine.Setup.wpVerifyWitnessProgram_taproot,
+      ``Perennial.TxscriptEngine.Setup.wpVerifyWitnessProgram_taproot_any,
+      ``Perennial.TxscriptEngine.Setup.ownKeySpendInputs_eq,
+      ``Perennial.TxscriptEngine.Setup.ownKeySpendInputsWith_of_not,
+      ``Perennial.TxscriptEngine.Setup.verifyWitnessProgramSpecAny_of_spec,
+      ``Perennial.TxscriptEngine.Setup.wpVerifyWitnessProgram_any,
       ``Perennial.TxscriptEngine.Setup.witnessOutcome_rule,
       ``Perennial.TxscriptEngine.Setup.wpVerifyWitnessProgram] do
     let axioms ← liftCoreM (collectAxioms name)

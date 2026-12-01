@@ -26,9 +26,22 @@ import Txscript.Engine.Setup.WitnessProgramTaproot
   own witness at a non-negative index naming an input, with one spent output
   per input and `prevOuts` holding the signed input's spent output.
 
+  `wpVerifyWitnessProgram_any` drops the resolution of the signed input's
+  previous output and allows a `nil` hash cache on the key path: the Taproot
+  case is `wpVerifyWitnessProgram_taproot_any`, through
+  `wpVerifyTaprootKeySpend_any`; the version 0 and other cases never read the
+  key path's inputs (`verifyWitnessProgramSpecAny_of_spec`). The method then
+  returns the outcome of `goWitnessOutcome` or a non-`nil` error.
+
   Checked claims:
   * `wpVerifyWitnessProgram`: `VerifyWitnessProgramSpec` holds under the
     assumptions above.
+  * `wpVerifyWitnessProgram_any`: `VerifyWitnessProgramSpecAny` holds under
+    the assumptions above with previous-output entries agreeing with the
+    spent outputs where resolved in place of the signed input's resolved
+    entry.
+  * `ownKeySpendInputsWith_of_not`, `verifyWitnessProgramSpecAny_of_spec`:
+    off the key path the key-path resource is not read.
   * `witnessOutcome_rule`: the outcome is the rule's `verifyWitnessProgram`
     in the sense of `verifyWitnessProgram_of_outcome`.
 -/
@@ -172,6 +185,83 @@ theorem wpVerifyWitnessProgram (C : ScriptCryptoContracts GF)
         minimal stack tbl stagL stagB tx idx po outs hc sigc spent inp w htc.1 htc.2.1 htc.2.2
         hpolS hpolV hwp hstk hwl hsize hidx hinp hw hwit hspent hprev
     · exact wpVerifyWitnessProgram_other T D TD W vm wsl wit wp prog wv fl b16 ss sl minimal
+        stack tbl stagL stagB tx idx po outs hc sigc spent hv0 htc hpolW hwp hstk
+
+/-- Off the key path the key-path resource is not read: for `keyPath` false,
+`ownKeySpendInputsWith` is the same for any two resources. -/
+theorem ownKeySpendInputsWith_of_not (vm : Loc) (tx : _root_.BtcLean.Tx) (idx : w64)
+    (po : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) (hc sigc : Loc)
+    {keyPath : Prop} [Decidable keyPath] (hk : ¬ keyPath) (R1 R2 : IProp GF) :
+    ownKeySpendInputsWith vm tx idx po outs hc sigc keyPath R1 =
+      ownKeySpendInputsWith vm tx idx po outs hc sigc keyPath R2 := by
+  unfold ownKeySpendInputsWith
+  simp only [hk, ↓reduceIte]
+
+/-- Off the key path, `VerifyWitnessProgramSpec` gives
+`VerifyWitnessProgramSpecAny`. -/
+theorem verifyWitnessProgramSpecAny_of_spec (T : TxscriptTaproot.TaprootVerifyContracts GF)
+    (D : Sig.SigDeps GF) (TD : Sig.TapSigDeps GF D) (W : WitnessProgramDeps T)
+    (vm : Loc) (wsl : GoSlice) (wit : List (List UInt8)) (wp : GoSlice) (prog : List w8)
+    (wv : w64) (fl : w32) (b16 : Bool) (ss : GoSlice) (sl : List GoSlice) (minimal : Bool)
+    (stack : List (List w8)) (tbl : Loc) (stagL stagB : GoSlice) (tx : _root_.BtcLean.Tx)
+    (idx : w64) (po : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) (hc sigc : Loc)
+    (spent : List _root_.BtcLean.TxOut) (hk : ¬ keyPathInputs prog wv fl b16)
+    (h : VerifyWitnessProgramSpec T D TD W vm wsl wit wp prog wv fl b16 ss sl minimal stack tbl
+      stagL stagB tx idx po outs hc sigc spent) :
+    VerifyWitnessProgramSpecAny T D TD W vm wsl wit wp prog wv fl b16 ss sl minimal stack tbl
+      stagL stagB tx idx po outs hc sigc spent := by
+  unfold VerifyWitnessProgramSpec at h
+  rw [ownKeySpendInputs_eq, ownKeySpendInputsWith_of_not vm tx idx po outs hc sigc hk _
+    iprop(⌜hc = null⌝ ∨ TxscriptSighash.sigHashesV1 hc tx.body spent)] at h
+  unfold VerifyWitnessProgramSpecAny VerifyWitnessProgramSpecWith
+  iintro %Φ Hpre HΦ
+  iapply h $$ [$Hpre]
+  inext
+  iintro %err ⟨Hm, Hpost⟩
+  iapply HΦ
+  iframe
+
+/-- **The `verifyWitnessProgram` triple with previous outputs that may be
+unresolved.** Under the hypotheses of `wpVerifyWitnessProgram`, with, in
+place of the signed input's resolved previous output, previous-output entries
+agreeing with the spent outputs where resolved,
+`VerifyWitnessProgramSpecAny` holds: on the key path the hash cache may be
+`nil`, and the method returns the outcome of `goWitnessOutcome` or a
+non-`nil` error. -/
+theorem wpVerifyWitnessProgram_any (C : ScriptCryptoContracts GF)
+    (K : TxscriptSighash.SighashContracts GF)
+    (T : TxscriptTaproot.TaprootVerifyContracts GF) (D : Sig.SigDeps GF)
+    (TD : Sig.TapSigDeps GF D) (W : WitnessProgramDeps T)
+    (vm : Loc) (wsl : GoSlice) (wit : List (List UInt8)) (wp : GoSlice) (prog : List w8)
+    (wv : w64) (fl : w32) (b16 : Bool) (ss : GoSlice) (sl : List GoSlice) (minimal : Bool)
+    (stack : List (List w8)) (tbl : Loc) (stagL stagB : GoSlice) (tx : _root_.BtcLean.Tx)
+    (idx : w64) (po : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) (hc sigc : Loc)
+    (spent : List _root_.BtcLean.TxOut)
+    (inp : _root_.BtcLean.TxIn) (w : _root_.BtcLean.WitnessStack)
+    (hpolW : hasFlagBit fl flagDiscourageUpgradeableWitnessProgram = false)
+    (hpolS : hasFlagBit fl flagDiscourageOpSuccess = false)
+    (hpolV : hasFlagBit fl flagDiscourageUpgradeableTaprootVersion = false)
+    (hwp : wp ≠ slice.nil) (hstk : stack.length < 2 ^ 31) (hwl : wit.length < 2 ^ 31)
+    (hsize : goWitnessSize wit + 50 < 2 ^ 31)
+    (hidx : 0 ≤ sint.Z idx) (hinp : tx.body.inputs.val[(sint.Z idx).toNat]? = some inp)
+    (hw : tx.witnesses[(sint.Z idx).toNat]? = some w) (hwit : wit = w.val.map (·.val))
+    (hspent : spent.length = tx.body.inputs.val.length)
+    (hag : (sint.Z idx).toNat < tx.body.inputs.val.length → ∀ o,
+      outs[(sint.Z idx).toNat]? = some (some o) → spent[(sint.Z idx).toNat]? = some o) :
+    VerifyWitnessProgramSpecAny T D TD W vm wsl wit wp prog wv fl b16 ss sl minimal stack tbl
+      stagL stagB tx idx po outs hc sigc spent := by
+  by_cases hv0 : wv = W64 0
+  · apply verifyWitnessProgramSpecAny_of_spec
+    · rintro ⟨h1, -⟩; rw [hv0] at h1; exact absurd h1 (by decide)
+    exact wpVerifyWitnessProgram_v0 C T D TD W vm wsl wit wp prog wv fl b16 ss sl minimal stack
+      tbl stagL stagB tx idx po outs hc sigc spent hv0 hwp hstk hwl
+  · by_cases htc : wv = W64 1 ∧ prog.length = 32 ∧ b16 = false
+    · exact wpVerifyWitnessProgram_taproot_any C K T D TD W vm wsl wit wp prog wv fl b16 ss sl
+        minimal stack tbl stagL stagB tx idx po outs hc sigc spent inp w htc.1 htc.2.1 htc.2.2
+        hpolS hpolV hwp hstk hwl hsize hidx hinp hw hwit hspent hag
+    · apply verifyWitnessProgramSpecAny_of_spec
+      · rintro ⟨h1, h2, h3, -⟩; exact htc ⟨h1, h2, h3⟩
+      exact wpVerifyWitnessProgram_other T D TD W vm wsl wit wp prog wv fl b16 ss sl minimal
         stack tbl stagL stagB tx idx po outs hc sigc spent hv0 htc hpolW hwp hstk
 
 end

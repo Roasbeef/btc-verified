@@ -25,7 +25,8 @@ import Txscript.Taproot.LeafHash
   * `ownKeySpendInputs`: what the key path reads, read-only: the embedded
     transaction, the input index, the previous outputs and the two caches;
     the BIP341 sub-hashes are required only when the program is an unwrapped
-    32-byte version 1 program under the TAPROOT flag;
+    32-byte version 1 program under the TAPROOT flag
+    (`ownKeySpendInputsWith` takes that requirement as a parameter);
   * `ownTapAnnex t annex`: the context's `annex` field holds the Lean annex;
   * `witnessPost`: the postcondition, by `WitnessOutcome` (module
     `WitnessProgramOutcome.lean`);
@@ -33,9 +34,15 @@ import Txscript.Taproot.LeafHash
   * `VerifyWitnessProgramSpec`: the triple itself, with the outcome
     `goWitnessOutcome` of the TAPROOT flag, the version, the program, the
     P2SH bit, the witness, the data stack and the key-path verdict
-    `keySpendVerdict`.
+    `keySpendVerdict`;
+  * `VerifyWitnessProgramSpecWith`: the same triple with the key path's
+    resource and verdict as parameters and, unless `Exact` holds, a
+    rejection allowed in place of the outcome; `VerifyWitnessProgramSpecAny`
+    instantiates it with a hash cache that may be `nil`.
 
-  Checked claims: none; this module defines predicates.
+  Checked claims:
+  * `ownKeySpendInputs_eq`: `ownKeySpendInputs` is `ownKeySpendInputsWith`
+    with the BIP341 sub-hashes as the key-path resource.
 -/
 
 set_option linter.unusedSectionVars false
@@ -100,6 +107,25 @@ instance instPersistentOwnWitnessGlobals (tbl : Loc) (stagL stagB : GoSlice)
 
 /-- What the Taproot key path reads, read-only: the embedded transaction, the
 input index, the previous outputs, the signature cache and the hash cache,
+and the resource `R` about the hash cache when `keyPath` holds. -/
+def ownKeySpendInputsWith (vm : Loc) (tx : _root_.BtcLean.Tx) (idx : w64) (po : GoSlice)
+    (outs : List (Option _root_.BtcLean.TxOut)) (hc sigc : Loc) (keyPath : Prop)
+    [Decidable keyPath] (R : IProp GF) : IProp GF :=
+  iprop(TxscriptSighash.ownMsgTx (engineField go!"tx" vm) tx ∗
+    engineField go!"txIdx" vm ↦□ idx ∗ engineField go!"prevOuts" vm ↦□ po ∗
+    TxscriptSighash.ownPrevOuts po outs ∗ engineField go!"hashCache" vm ↦□ hc ∗
+    engineField go!"sigCache" vm ↦□ sigc ∗ (if keyPath then R else True))
+
+/-- The key path's inputs are persistent for a persistent `R`. -/
+instance instPersistentOwnKeySpendInputsWith (vm : Loc) (tx : _root_.BtcLean.Tx) (idx : w64)
+    (po : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) (hc sigc : Loc)
+    (keyPath : Prop) [Decidable keyPath] (R : IProp GF) [Persistent R] :
+    Persistent (ownKeySpendInputsWith (GF := GF) vm tx idx po outs hc sigc keyPath R) := by
+  unfold ownKeySpendInputsWith
+  by_cases h : keyPath <;> simp only [h, ↓reduceIte] <;> infer_instance
+
+/-- What the Taproot key path reads, read-only: the embedded transaction, the
+input index, the previous outputs, the signature cache and the hash cache,
 whose BIP341 sub-hashes are required when `keyPath` holds. -/
 def ownKeySpendInputs (vm : Loc) (tx : _root_.BtcLean.Tx) (idx : w64) (po : GoSlice)
     (outs : List (Option _root_.BtcLean.TxOut)) (hc sigc : Loc)
@@ -110,6 +136,15 @@ def ownKeySpendInputs (vm : Loc) (tx : _root_.BtcLean.Tx) (idx : w64) (po : GoSl
     TxscriptSighash.ownPrevOuts po outs ∗ engineField go!"hashCache" vm ↦□ hc ∗
     engineField go!"sigCache" vm ↦□ sigc ∗
     (if keyPath then TxscriptSighash.sigHashesV1 hc tx.body spent else True))
+
+/-- `ownKeySpendInputs` is `ownKeySpendInputsWith` with the BIP341 sub-hashes
+as the key-path resource. -/
+theorem ownKeySpendInputs_eq (vm : Loc) (tx : _root_.BtcLean.Tx) (idx : w64) (po : GoSlice)
+    (outs : List (Option _root_.BtcLean.TxOut)) (hc sigc : Loc)
+    (spent : List _root_.BtcLean.TxOut) (keyPath : Prop) [Decidable keyPath] :
+    ownKeySpendInputs (GF := GF) vm tx idx po outs hc sigc spent keyPath =
+      ownKeySpendInputsWith vm tx idx po outs hc sigc keyPath
+        (TxscriptSighash.sigHashesV1 hc tx.body spent) := rfl
 
 /-- The key path's inputs are persistent. -/
 instance instPersistentOwnKeySpendInputs (vm : Loc) (tx : _root_.BtcLean.Tx) (idx : w64)
@@ -202,6 +237,48 @@ def VerifyWitnessProgramSpec (T : TxscriptTaproot.TaprootVerifyContracts GF)
           (stack.map toU8)
           (fun sig => keySpendVerdict W.ops spent tx (sint.Z idx).toNat
             (_root_.BtcLean.Script.Taproot.annex? wit) (toU8 prog) sig)) err }}
+
+/-- **The `verifyWitnessProgram` triple, generic in the key path**: as
+`VerifyWitnessProgramSpec`, with the key path's resource `R` about the hash
+cache, the key-path verdict `kv`, and, unless `Exact` holds, a rejection
+(a non-`nil` error) in place of the outcome. -/
+def VerifyWitnessProgramSpecWith (T : TxscriptTaproot.TaprootVerifyContracts GF)
+    (D : Sig.SigDeps GF) (TD : Sig.TapSigDeps GF D)
+    (vm : Loc) (wsl : GoSlice) (wit : List (List UInt8)) (wp : GoSlice) (prog : List w8)
+    (wv : w64) (fl : w32) (b16 : Bool) (ss : GoSlice) (sl : List GoSlice) (minimal : Bool)
+    (stack : List (List w8)) (tbl : Loc) (stagL stagB : GoSlice) (tx : _root_.BtcLean.Tx)
+    (idx : w64) (po : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) (hc sigc : Loc)
+    (R : IProp GF) (kv : List UInt8 → Bool) (Exact : Prop) : Prop :=
+  {{ (ownWitnessMode vm wp prog wv fl b16 ∗ engineField go!"scripts" vm ↦ ss ∗ ss ↦*□ sl ∗
+      ownSliceCap GoSlice ss (DFrac.own 1) ∗ engineField go!"taprootCtx" vm ↦ null ∗
+      ownStack (structFieldRef txscript.v2.Engine go!"dstack" vm) minimal stack ∗
+      ownWitnessItems wsl wit ∗ ownWitnessGlobals tbl stagL stagB T D TD ∗
+      ownKeySpendInputsWith vm tx idx po outs hc sigc (keyPathInputs prog wv fl b16) R :
+      IProp GF) }}
+    (App (Val (vm @!! go.GoType.PointerType txscript.v2.Engine.ty @!! go!"verifyWitnessProgram"))
+      (Val #wsl))
+  {{ (err : GoInterface), RET #err; ownWitnessMode vm wp prog wv fl b16 ∗
+      (witnessPost vm minimal ss sl stack
+        (goWitnessOutcome (hasFlagBit fl flagTaproot) wv.toNat (toU8 prog) b16 wit
+          (stack.map toU8) kv) err ∨
+        (⌜¬ Exact⌝ ∗ witnessPost vm minimal ss sl stack .reject err)) }}
+
+/-- **The `verifyWitnessProgram` triple with previous outputs that may be
+unresolved**: `VerifyWitnessProgramSpecWith` with, on the key path, a hash
+cache that is `nil` or holds the BIP341 sub-hashes, the key-path verdict
+`keySpendVerdict`, and a rejection allowed in place of the outcome. -/
+def VerifyWitnessProgramSpecAny (T : TxscriptTaproot.TaprootVerifyContracts GF)
+    (D : Sig.SigDeps GF) (TD : Sig.TapSigDeps GF D) (W : WitnessProgramDeps T)
+    (vm : Loc) (wsl : GoSlice) (wit : List (List UInt8)) (wp : GoSlice) (prog : List w8)
+    (wv : w64) (fl : w32) (b16 : Bool) (ss : GoSlice) (sl : List GoSlice) (minimal : Bool)
+    (stack : List (List w8)) (tbl : Loc) (stagL stagB : GoSlice) (tx : _root_.BtcLean.Tx)
+    (idx : w64) (po : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) (hc sigc : Loc)
+    (spent : List _root_.BtcLean.TxOut) : Prop :=
+  VerifyWitnessProgramSpecWith T D TD vm wsl wit wp prog wv fl b16 ss sl minimal stack tbl
+    stagL stagB tx idx po outs hc sigc
+    iprop(⌜hc = null⌝ ∨ TxscriptSighash.sigHashesV1 hc tx.body spent)
+    (fun sig => keySpendVerdict W.ops spent tx (sint.Z idx).toNat
+      (_root_.BtcLean.Script.Taproot.annex? wit) (toU8 prog) sig) False
 
 end
 

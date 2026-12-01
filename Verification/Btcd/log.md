@@ -1150,3 +1150,28 @@ stepping its 256-entry literal ran out of memory; `isOpcodeTable` stays in
 the precondition `Setup.ownWitnessGlobals`. The trusted step is that the Go
 runtime runs the package initialisers, whose relevant part is
 `spendPathInit`.
+## 2026-12-01 — Witness v0 `OP_CHECKMULTISIG` and `verifyWitnessProgram` without resolution
+
+**Proved.** `wpOpcodeCheckMultiSigWitnessV0_any`: under `PolicyOffMinimal`,
+with a hash cache that is `nil` or built for the spend and, with no cache,
+previous-output entries one per input that agree with the spent outputs
+where resolved, the witness v0 `opcodeCheckMultiSig` returns the Go-order
+model's outcome, or `ErrMissingPrevOut` (code `82`) with no cache when
+`newTxSigHashes` finds an unresolved entry. The return comes from inside the
+key walk: the cache branch is joined on either the cache or that return
+(`wpNewTxSigHashes_entries`), and the return leaves the loop through the
+handler's postcondition. `wpOpcodeCheckMultiSigWitnessV0` (under `PolicyOff`)
+and `wpOpcodeCheckMultiSigWitnessV0_minimal` are its corollaries for fully
+resolved entries, and the second copy of the proof is gone.
+
+`wpVerifyWitnessProgram_any`: `verifyWitnessProgram` with previous-output
+entries that need not be resolved and, on the key path, a hash cache that may
+be `nil` (`VerifyWitnessProgramSpecAny`) returns the outcome of
+`goWitnessOutcome` or a non-`nil` error. The Taproot case is proved once,
+generic in the key path (`wpVerifyWitnessProgram_taproot_gen`, over
+`VerifyWitnessProgramSpecWith`); `wpVerifyWitnessProgram_taproot` is its
+instance with `wpVerifyTaprootKeySpend`, `wpVerifyWitnessProgram_taproot_any`
+with `wpVerifyTaprootKeySpend_any`.
+
+**Open.** The loops: both `newEngine_execute_any` statements still carry
+readiness in `StageRel.ready`.

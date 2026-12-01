@@ -28,13 +28,25 @@ import Txscript.Taproot.Commitment
   `tapLeafHash`, `stack.Depth`; assumed: `WitnessProgramDeps` and what the
   Taproot and key-path triples assume.
 
+  The proof is stated once, generic in the key path
+  (`wpVerifyWitnessProgram_taproot_gen`): it takes the key-path resource on
+  the hash cache, the verdict, and a triple of `verifyTaprootKeySpend` saying
+  the call returns `nil` only when the verdict holds (and, for the exact
+  statement, whenever it does).
+
   Checked claims:
-  * `wpVerifyWitnessProgram_taproot`: `VerifyWitnessProgramSpec` holds for an
-    unwrapped 32-byte version 1 program, with the two Taproot DISCOURAGE
-    flags off, for a recorded program, a data stack of fewer than `2 ^ 31`
-    items, the input's own witness (of fewer than `2 ^ 31` elements and a Go
-    size below `2 ^ 31 - 50`), and the key path's index, input and previous
-    output facts.
+  * `wpVerifyWitnessProgram_taproot_gen`: `VerifyWitnessProgramSpecWith`
+    holds for an unwrapped 32-byte version 1 program, with the two Taproot
+    DISCOURAGE flags off, for a recorded program, a data stack of fewer than
+    `2 ^ 31` items, the input's own witness (of fewer than `2 ^ 31` elements
+    and a Go size below `2 ^ 31 - 50`), given such a key-path triple.
+  * `wpVerifyWitnessProgram_taproot`: `VerifyWitnessProgramSpec` holds under
+    those assumptions and the key path's index, input and previous output
+    facts (`wpVerifyTaprootKeySpend`).
+  * `wpVerifyWitnessProgram_taproot_any`: `VerifyWitnessProgramSpecAny` holds
+    with a hash cache that may be `nil` and previous-output entries that need
+    not be resolved (`wpVerifyTaprootKeySpend_any`): a key-path signature the
+    verdict accepts may also give a non-`nil` error.
 -/
 
 set_option linter.unusedSectionVars false
@@ -155,13 +167,15 @@ theorem ownElements_wf (sl : GoSlice) (data : List (List w8)) :
   iapply ownSlice_wf $$ Hws
 
 attribute [-instance] go.SliceSemantics.composite_literal_slice in
-/-- For an unwrapped 32-byte version 1 program, with the two Taproot
-DISCOURAGE flags off, a recorded program, a data stack of fewer than `2 ^ 31`
-items, the input's own witness `w` (fewer than `2 ^ 31` elements, Go size
-below `2 ^ 31 - 50`), a non-negative index naming the input, one spent output
-per input and `prevOuts` holding the signed input's spent output,
-`VerifyWitnessProgramSpec` holds. -/
-theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
+/-- **The Taproot case, generic in the key path.** For an unwrapped 32-byte
+version 1 program, with the two Taproot DISCOURAGE flags off, a recorded
+program, a data stack of fewer than `2 ^ 31` items, a witness of fewer than
+`2 ^ 31` elements with Go size below `2 ^ 31 - 50`, a persistent key-path
+resource `R` and a verdict `kv` such that `verifyTaprootKeySpend` on the
+program and any signature slice returns `nil` only when `kv` holds of the
+signature, and, when `Exact` holds, whenever it does,
+`VerifyWitnessProgramSpecWith` holds with `R`, `kv` and `Exact`. -/
+theorem wpVerifyWitnessProgram_taproot_gen (C : ScriptCryptoContracts GF)
     (K : TxscriptSighash.SighashContracts GF)
     (T : TxscriptTaproot.TaprootVerifyContracts GF) (D : Sig.SigDeps GF)
     (TD : Sig.TapSigDeps GF D) (W : WitnessProgramDeps T)
@@ -169,22 +183,27 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
     (wv : w64) (fl : w32) (b16 : Bool) (ss : GoSlice) (sl : List GoSlice) (minimal : Bool)
     (stack : List (List w8)) (tbl : Loc) (stagL stagB : GoSlice) (tx : _root_.BtcLean.Tx)
     (idx : w64) (po : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) (hc sigc : Loc)
-    (spent : List _root_.BtcLean.TxOut)
-    (inp : _root_.BtcLean.TxIn) (w : _root_.BtcLean.WitnessStack)
+    (R : IProp GF) [Persistent R] (kv : List UInt8 → Bool) (Exact : Prop)
     (hv : wv = W64 1) (h32 : prog.length = 32) (hb : b16 = false)
     (hpolS : hasFlagBit fl flagDiscourageOpSuccess = false)
     (hpolV : hasFlagBit fl flagDiscourageUpgradeableTaprootVersion = false)
     (hwp : wp ≠ slice.nil) (hstk : stack.length < 2 ^ 31) (hwl : wit.length < 2 ^ 31)
     (hsize : goWitnessSize wit + 50 < 2 ^ 31)
-    (hidx : 0 ≤ sint.Z idx) (hinp : tx.body.inputs.val[(sint.Z idx).toNat]? = some inp)
-    (hw : tx.witnesses[(sint.Z idx).toNat]? = some w) (hwit : wit = w.val.map (·.val))
-    (hspent : spent.length = tx.body.inputs.val.length)
-    (hprev : ∀ o, spent[(sint.Z idx).toNat]? = some o →
-      outs[(sint.Z idx).toNat]? = some (some o)) :
-    VerifyWitnessProgramSpec T D TD W vm wsl wit wp prog wv fl b16 ss sl minimal stack tbl
-      stagL stagB tx idx po outs hc sigc spent := by
+    (KS : ∀ (sigSl : GoSlice) (raw : List w8),
+      {{ (TxscriptSighash.ownMsgTx (engineField go!"tx" vm) tx ∗ wp ↦*□ prog ∗
+          sigSl ↦*□ raw ∗ R ∗ TxscriptSighash.ownPrevOuts po outs ∗
+          ownSigGlobals GF D.ecdsaErr D.le D.errIdx ∗
+          ownTapGlobals GF TD.errType TD.errSingle TD.stag : IProp GF) }}
+        (App (App (App (App (App (App (App
+          (Val #(functions txscript.v2.verifyTaprootKeySpend [])) (Val #wp)) (Val #sigSl))
+          (Val #(engineField go!"tx" vm))) (Val #idx)) (Val #po)) (Val #hc)) (Val #sigc))
+      {{ (err : GoInterface), RET #err;
+          ⌜(err = interface.nil → kv (toU8 raw) = true) ∧
+            (Exact → kv (toU8 raw) = true → err = interface.nil)⌝ }}) :
+    VerifyWitnessProgramSpecWith T D TD vm wsl wit wp prog wv fl b16 ss sl minimal stack tbl
+      stagL stagB tx idx po outs hc sigc R kv Exact := by
   subst hv hb
-  unfold VerifyWitnessProgramSpec ownWitnessMode ownWitnessGlobals
+  unfold VerifyWitnessProgramSpecWith ownWitnessMode ownWitnessGlobals
   wp_start as ⟨⟨Hwp, #Hprog, Hwv, Hfl, Hver, Hb16⟩, Hss, #Hsl, Hcap, Htc, Hst, #Hwit,
     ⟨#Htbl, #Hsucc, #HgL, #HtagL, #HgB, #HtagB, #Hte, #Hie, #Hsg, #Htg⟩, #Hks⟩
   ihave %Hpl := ownSlice_len $$ Hprog
@@ -204,13 +223,11 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
   wp_auto
   wp_apply wpHasFlag vm fl (W32 65536) $$ [$Hfl] as Hfl
   have hmodel : ∀ tf, goWitnessOutcome tf (W64 1).toNat (toU8 prog) false wit (stack.map toU8)
-      (fun sig => keySpendVerdict W.ops spent tx (sint.Z idx).toNat
-        (_root_.BtcLean.Script.Taproot.annex? wit) (toU8 prog) sig) =
+      kv =
       if tf = false then .accept else if wit = [] then .reject else
       match (_root_.BtcLean.Script.Taproot.stripAnnex wit).reverse with
       | [] => .reject
-      | [sig] => if keySpendVerdict W.ops spent tx (sint.Z idx).toNat
-          (_root_.BtcLean.Script.Taproot.annex? wit) (toU8 prog) sig then
+      | [sig] => if kv sig then
           .succeed (_root_.BtcLean.Script.Taproot.annex? wit) else .reject
       | control :: script :: inputs =>
         match parseFieldsSpec control with
@@ -241,6 +258,7 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
     iapply HΦ
     isplitl [Hwp Hwv Hfl Hver Hb16]
     · iframe; try iexact Hprog
+    ileft
     simp only [↓reduceIte]
     unfold witnessPost
     isplitr
@@ -264,6 +282,7 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
       iapply HΦ
       isplitl [Hwp Hwv Hfl Hver Hb16]
       · iframe; try iexact Hprog
+      ileft
       rw [ite_eq_left hw0]
       unfold witnessPost
       isplitr
@@ -388,40 +407,57 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
           $$ [] as -
         · iframe Hws2; ipureintro; simpa using Hw0
         have hkp : keyPathInputs prog (W64 1) fl false := ⟨rfl, h32, rfl, htf⟩
-        unfold ownKeySpendInputs
+        unfold ownKeySpendInputsWith
         rw [ite_eq_left hkp]
         icases Hks with ⟨#Htx, #HtxIdx, #Hpo, #Hpos, #Hhc, #Hsigc, #Hsh⟩
         wp_auto
-        wp_apply wpVerifyTaprootKeySpend D TD C K W.isAnnexed W.extractAnnex W.ops W.schnorrPubKey
-          W.schnorrSig wp w0 prog (ofU8 sig) _ tx idx po outs sigc hc spent inp w hidx hinp hw
-          hspent hprev $$ [$Htx $Hprog $Hs0 $Hsh $Hpos $Hsg $Htg] as %err %Herr
-        rw [← hwit, TxscriptCrypto.toU8_ofU8] at Herr
+        wp_apply KS w0 (ofU8 sig) $$ [$Htx $Hprog $Hs0 $Hsh $Hpos $Hsg $Htg] as %err %Herr
+        rw [TxscriptCrypto.toU8_ofU8] at Herr
         have hrev : (_root_.BtcLean.Script.Taproot.stripAnnex wit).reverse = [sig] := by
           rw [hsig]; rfl
         rw [hrev]
         simp only
-        by_cases hk : keySpendVerdict W.ops spent tx (sint.Z idx).toNat
-            (_root_.BtcLean.Script.Taproot.annex? wit) (toU8 prog) sig = true
-        · have he : err = interface.nil := Herr.mpr hk
-          subst he
-          rw [ite_eq_left hk]
-          wp_auto
-          iapply HΦ
-          isplitl [Hwp Hwv Hfl Hver Hb16]
-          · iframe; try iexact Hprog
-          unfold witnessPost
-          isplitr
-          · ipureintro; rfl
-          iframe
-          isplitr
-          · ipureintro; exact Htn
-          unfold ownTapAnnex
-          iexists a, ab
-          iframe
-          isplitr
-          · iexact Hab
-          ipureintro; exact hannE
-        · have he : err ≠ interface.nil := fun h => hk (Herr.mp h)
+        by_cases hk : kv sig = true
+        · rw [ite_eq_left hk]
+          by_cases he : err = interface.nil
+          · subst he
+            wp_auto
+            iapply HΦ
+            isplitl [Hwp Hwv Hfl Hver Hb16]
+            · iframe; try iexact Hprog
+            ileft
+            unfold witnessPost
+            isplitr
+            · ipureintro; rfl
+            iframe
+            isplitr
+            · ipureintro; exact Htn
+            unfold ownTapAnnex
+            iexists a, ab
+            iframe
+            isplitr
+            · iexact Hab
+            ipureintro; exact hannE
+          · have hnex : ¬ Exact := fun hx => he (Herr.2 hx hk)
+            cases err with
+            | nil => exact absurd rfl he
+            | ok i =>
+              wp_auto
+              iapply HΦ
+              isplitl [Hwp Hwv Hfl Hver Hb16]
+              · iframe; try iexact Hprog
+              iright
+              isplitr
+              · ipureintro; exact hnex
+              unfold witnessPost
+              isplitr
+              · ipureintro; simp
+              isplitl [Hss]
+              · iexists _; iexact Hss
+              isplitl [Htc]
+              · iexists _; iexact Htc
+              iexists _; iexact Hst
+        · have he : err ≠ interface.nil := fun h => hk (Herr.1 h)
           rw [ite_eq_right hk]
           cases err with
           | nil => exact absurd rfl he
@@ -430,6 +466,7 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
             iapply HΦ
             isplitl [Hwp Hwv Hfl Hver Hb16]
             · iframe; try iexact Hprog
+            ileft
             unfold witnessPost
             isplitr
             · ipureintro; simp
@@ -483,6 +520,7 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
             iapply HΦ
             isplitl [Hwp Hwv Hfl Hver Hb16]
             · iframe; try iexact Hprog
+            ileft
             unfold witnessPost
             isplitr
             · ipureintro; simp
@@ -561,6 +599,7 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
                 iapply HΦ
                 isplitl [Hwp Hwv Hfl Hver Hb16]
                 · iframe; try iexact Hprog
+                ileft
                 unfold witnessPost
                 isplitr
                 · ipureintro; rfl
@@ -659,6 +698,7 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
                     iapply HΦ
                     isplitl [Hwp Hwv Hfl Hver Hb16]
                     · iframe; try iexact Hprog
+                    ileft
                     unfold witnessPost
                     isplitr
                     · ipureintro; simp [interface.mkOk]
@@ -726,6 +766,7 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
                         iapply HΦ
                         isplitl [Hwp Hwv Hfl Hver Hb16]
                         · iframe; try iexact Hprog
+                        ileft
                         unfold witnessPost
                         isplitr
                         · ipureintro; simp [interface.mkOk]
@@ -776,6 +817,7 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
                       iapply HΦ
                       isplitl [Hwp Hwv Hfl Hver Hb16]
                       · iframe; try iexact Hprog
+                      ileft
                       unfold witnessPost
                       isplitr
                       · ipureintro; rfl
@@ -810,6 +852,7 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
                     iapply HΦ
                     isplitl [Hwp Hwv Hfl Hver Hb16]
                     · iframe; try iexact Hprog
+                    ileft
                     unfold witnessPost
                     isplitr
                     · ipureintro; simp
@@ -830,6 +873,7 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
               iapply HΦ
               isplitl [Hwp Hwv Hfl Hver Hb16]
               · iframe; try iexact Hprog
+              ileft
               unfold witnessPost
               isplitr
               · ipureintro; rfl
@@ -851,6 +895,7 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
               iapply HΦ
               isplitl [Hwp Hwv Hfl Hver Hb16]
               · iframe; try iexact Hprog
+              ileft
               unfold witnessPost
               isplitr
               · ipureintro; simp
@@ -859,6 +904,111 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
               isplitl [Htc]
               · iexists _; iexact Htc
               iexists _; iexact Hst
+
+attribute [-instance] go.SliceSemantics.composite_literal_slice in
+/-- For an unwrapped 32-byte version 1 program, with the two Taproot
+DISCOURAGE flags off, a recorded program, a data stack of fewer than `2 ^ 31`
+items, the input's own witness `w` (fewer than `2 ^ 31` elements, Go size
+below `2 ^ 31 - 50`), a non-negative index naming the input, one spent output
+per input and `prevOuts` holding the signed input's spent output,
+`VerifyWitnessProgramSpec` holds. -/
+theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
+    (K : TxscriptSighash.SighashContracts GF)
+    (T : TxscriptTaproot.TaprootVerifyContracts GF) (D : Sig.SigDeps GF)
+    (TD : Sig.TapSigDeps GF D) (W : WitnessProgramDeps T)
+    (vm : Loc) (wsl : GoSlice) (wit : List (List UInt8)) (wp : GoSlice) (prog : List w8)
+    (wv : w64) (fl : w32) (b16 : Bool) (ss : GoSlice) (sl : List GoSlice) (minimal : Bool)
+    (stack : List (List w8)) (tbl : Loc) (stagL stagB : GoSlice) (tx : _root_.BtcLean.Tx)
+    (idx : w64) (po : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) (hc sigc : Loc)
+    (spent : List _root_.BtcLean.TxOut)
+    (inp : _root_.BtcLean.TxIn) (w : _root_.BtcLean.WitnessStack)
+    (hv : wv = W64 1) (h32 : prog.length = 32) (hb : b16 = false)
+    (hpolS : hasFlagBit fl flagDiscourageOpSuccess = false)
+    (hpolV : hasFlagBit fl flagDiscourageUpgradeableTaprootVersion = false)
+    (hwp : wp ≠ slice.nil) (hstk : stack.length < 2 ^ 31) (hwl : wit.length < 2 ^ 31)
+    (hsize : goWitnessSize wit + 50 < 2 ^ 31)
+    (hidx : 0 ≤ sint.Z idx) (hinp : tx.body.inputs.val[(sint.Z idx).toNat]? = some inp)
+    (hw : tx.witnesses[(sint.Z idx).toNat]? = some w) (hwit : wit = w.val.map (·.val))
+    (hspent : spent.length = tx.body.inputs.val.length)
+    (hprev : ∀ o, spent[(sint.Z idx).toNat]? = some o →
+      outs[(sint.Z idx).toNat]? = some (some o)) :
+    VerifyWitnessProgramSpec T D TD W vm wsl wit wp prog wv fl b16 ss sl minimal stack tbl
+      stagL stagB tx idx po outs hc sigc spent := by
+  have : Persistent (TxscriptSighash.sigHashesV1 (GF := GF) hc tx.body spent) := by
+    unfold TxscriptSighash.sigHashesV1; infer_instance
+  have G := wpVerifyWitnessProgram_taproot_gen C K T D TD W vm wsl wit wp prog wv fl b16 ss sl
+    minimal stack tbl stagL stagB tx idx po outs hc sigc
+    (TxscriptSighash.sigHashesV1 hc tx.body spent)
+    (fun sig => keySpendVerdict W.ops spent tx (sint.Z idx).toNat
+      (_root_.BtcLean.Script.Taproot.annex? wit) (toU8 prog) sig) True hv h32 hb hpolS hpolV
+    hwp hstk hwl hsize (fun sigSl raw => by
+      iintro %Φ Hpre HΦ
+      iapply (wpVerifyTaprootKeySpend D TD C K W.isAnnexed W.extractAnnex W.ops
+        W.schnorrPubKey W.schnorrSig wp sigSl prog raw _ tx idx po outs sigc hc spent inp w
+        hidx hinp hw hspent hprev) $$ [$Hpre]
+      inext
+      iintro %err %Herr
+      iapply HΦ
+      ipureintro
+      rw [← hwit] at Herr
+      exact ⟨Herr.mp, fun _ => Herr.mpr⟩)
+  unfold VerifyWitnessProgramSpecWith at G
+  unfold VerifyWitnessProgramSpec
+  rw [ownKeySpendInputs_eq]
+  iintro %Φ Hpre HΦ
+  iapply G $$ [$Hpre]
+  inext
+  iintro %err ⟨Hm, Hpost⟩
+  icases Hpost with (Hpost | ⟨%Hf, -⟩)
+  · iapply HΦ; iframe
+  · exact absurd trivial Hf
+
+attribute [-instance] go.SliceSemantics.composite_literal_slice in
+/-- **The Taproot case with previous outputs that may be unresolved.** For an
+unwrapped 32-byte version 1 program, under the hypotheses of
+`wpVerifyWitnessProgram_taproot` with, in place of the signed input's
+resolved previous output, previous-output entries agreeing with the spent
+outputs where resolved, `VerifyWitnessProgramSpecAny` holds: on the key path
+the hash cache may be `nil`, and the method returns the outcome of
+`goWitnessOutcome` or a non-`nil` error. -/
+theorem wpVerifyWitnessProgram_taproot_any (C : ScriptCryptoContracts GF)
+    (K : TxscriptSighash.SighashContracts GF)
+    (T : TxscriptTaproot.TaprootVerifyContracts GF) (D : Sig.SigDeps GF)
+    (TD : Sig.TapSigDeps GF D) (W : WitnessProgramDeps T)
+    (vm : Loc) (wsl : GoSlice) (wit : List (List UInt8)) (wp : GoSlice) (prog : List w8)
+    (wv : w64) (fl : w32) (b16 : Bool) (ss : GoSlice) (sl : List GoSlice) (minimal : Bool)
+    (stack : List (List w8)) (tbl : Loc) (stagL stagB : GoSlice) (tx : _root_.BtcLean.Tx)
+    (idx : w64) (po : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) (hc sigc : Loc)
+    (spent : List _root_.BtcLean.TxOut)
+    (inp : _root_.BtcLean.TxIn) (w : _root_.BtcLean.WitnessStack)
+    (hv : wv = W64 1) (h32 : prog.length = 32) (hb : b16 = false)
+    (hpolS : hasFlagBit fl flagDiscourageOpSuccess = false)
+    (hpolV : hasFlagBit fl flagDiscourageUpgradeableTaprootVersion = false)
+    (hwp : wp ≠ slice.nil) (hstk : stack.length < 2 ^ 31) (hwl : wit.length < 2 ^ 31)
+    (hsize : goWitnessSize wit + 50 < 2 ^ 31)
+    (hidx : 0 ≤ sint.Z idx) (hinp : tx.body.inputs.val[(sint.Z idx).toNat]? = some inp)
+    (hw : tx.witnesses[(sint.Z idx).toNat]? = some w) (hwit : wit = w.val.map (·.val))
+    (hspent : spent.length = tx.body.inputs.val.length)
+    (hag : (sint.Z idx).toNat < tx.body.inputs.val.length → ∀ o,
+      outs[(sint.Z idx).toNat]? = some (some o) → spent[(sint.Z idx).toNat]? = some o) :
+    VerifyWitnessProgramSpecAny T D TD W vm wsl wit wp prog wv fl b16 ss sl minimal stack tbl
+      stagL stagB tx idx po outs hc sigc spent := by
+  have : Persistent (iprop(⌜hc = null⌝ ∨ TxscriptSighash.sigHashesV1 (GF := GF) hc tx.body
+      spent)) := by
+    unfold TxscriptSighash.sigHashesV1; infer_instance
+  exact wpVerifyWitnessProgram_taproot_gen C K T D TD W vm wsl wit wp prog wv fl b16 ss sl
+    minimal stack tbl stagL stagB tx idx po outs hc sigc _ _ False hv h32 hb hpolS hpolV
+    hwp hstk hwl hsize (fun sigSl raw => by
+      iintro %Φ Hpre HΦ
+      iapply (wpVerifyTaprootKeySpend_any D TD C K W.isAnnexed W.extractAnnex W.ops
+        W.schnorrPubKey W.schnorrSig wp sigSl prog raw _ tx idx po outs sigc hc spent inp w
+        hidx hinp hw hspent hag) $$ [$Hpre]
+      inext
+      iintro %err %Herr
+      iapply HΦ
+      ipureintro
+      rw [← hwit] at Herr
+      exact ⟨Herr, fun h => h.elim⟩)
 
 end
 

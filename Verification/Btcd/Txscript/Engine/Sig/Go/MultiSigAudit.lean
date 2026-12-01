@@ -40,6 +40,7 @@ run_cmd do
       ``Perennial.TxscriptEngine.Sig.legacyEnv_facts,
       ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckMultiSig_legacy,
       ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckMultiSigVerify_legacy,
+      ``Perennial.TxscriptEngine.Sig.wpOpcodeCheckMultiSigWitnessV0_any,
       ``Perennial.TxscriptEngine.Sig.wpOpcodeCheckMultiSigWitnessV0,
       ``Perennial.TxscriptEngine.Sig.witnessV0Env_facts,
       ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckMultiSig_witnessV0,

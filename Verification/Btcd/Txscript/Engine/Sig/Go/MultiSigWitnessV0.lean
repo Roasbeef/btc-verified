@@ -1,19 +1,23 @@
 import Txscript.Engine.Sig.Go.MultiSigLegacy
 import Txscript.Engine.Sig.Go.VerifySegwitV0
+import Txscript.Engine.Sig.EncodingMinimal
 
 /-!
   # `opcodeCheckMultiSig` in a witness v0 script returns the Go-order model
 
-  `wpOpcodeCheckMultiSigWitnessV0`: with a version 0 witness program and no
-  taproot context, under `PolicyOff`, the translated `opcodeCheckMultiSig`
-  (`opcode.go`, commit `9c971df`) on a data stack holding `s.stack` and an
-  operation count `s.opCount` returns nil exactly when the Go-order model
-  `Sig.checkMultiSig ops (witnessV0Env m v) s` succeeds, and then the data
-  stack and `numOps` hold the model's (`MultiSigPost`); otherwise a non-nil
-  error. `ops` is any instantiation whose ECDSA fields are the Lean functions
-  the Go calls compute: the contracts' parses, `Ecdsa.verifyEncoded false`,
-  and the BIP143 sighash of the represented transaction at the engine's input
-  index and input amount.
+  `wpOpcodeCheckMultiSigWitnessV0_any`: with a version 0 witness program and
+  no taproot context, under `PolicyOffMinimal`, the translated
+  `opcodeCheckMultiSig` (`opcode.go`, commit `9c971df`) on a data stack
+  holding `s.stack` and an operation count `s.opCount` returns nil exactly
+  when the Go-order model `Sig.checkMultiSig ops (witnessV0Env m v) s`
+  succeeds, and then the data stack and `numOps` hold the model's
+  (`MultiSigPost`); otherwise a non-nil error. The one exception is the
+  script error `ErrMissingPrevOut` (code `82`), returned with no hash cache
+  when `newTxSigHashes` finds a previous output it reads unresolved. `ops` is
+  any instantiation whose ECDSA fields are the Lean functions the Go calls
+  compute: the contracts' parses, `Ecdsa.verifyEncoded false`, and the
+  BIP143 sighash of the represented transaction at the engine's input index
+  and input amount.
 
   The proof follows `wpOpcodeCheckMultiSigLegacy` (`MultiSigLegacy.lean`)
   statement by statement, with the same loop invariants for the key and
@@ -23,22 +27,32 @@ import Txscript.Engine.Sig.Go.VerifySegwitV0
     skipped and the key walk runs over `vm.subScript()` itself;
   * in each round that reaches the sighash, the handler takes `vm.hashCache`
     when it is set and builds a cache with `newTxSigHashes(&vm.tx,
-    vm.prevOuts)` otherwise (`wpNewTxSigHashes`). The two branches are joined
-    on `ownTxSigHashes` of the represented transaction and spent outputs,
-    which gives the BIP143 midstate (`ownTxSigHashes_sigHashesV0`). It then
-    calls `calcWitnessSignatureHashRaw` (`wpCalcWitnessSignatureHashRaw`),
-    which returns `nil` and the Lean `witnessV0` digest of
-    `witnessScriptCode` of the script code for an index naming an input.
+    vm.prevOuts)` otherwise (`wpNewTxSigHashes_entries`). A `nil` result
+    returns `ErrMissingPrevOut` from inside the key walk: the branch is
+    joined on either the cache or that return, and the return case leaves
+    the loop through the handler's postcondition. Otherwise the cache
+    satisfies `ownTxSigHashes` of the represented transaction and spent
+    outputs, which gives the BIP143 midstate (`ownTxSigHashes_sigHashesV0`).
+    It then calls `calcWitnessSignatureHashRaw`
+    (`wpCalcWitnessSignatureHashRaw`), which returns `nil` and the Lean
+    `witnessV0` digest of `witnessScriptCode` of the script code for an index
+    naming an input.
 
   The triple assumes, besides what the legacy triple assumes:
   * the hash cache is `nil` or built for the represented transaction and
-    spent outputs (`ownHashCache`), the previous outputs are fully resolved,
-    and some input counts as version 0 (`hasV0Inputs`);
+    spent outputs (`ownHashCache`), and with no cache the previous-output
+    entries are one per input and agree with the spent outputs where they
+    resolve; they need not be resolved;
+  * some input counts as version 0 (`hasV0Inputs`);
   * the script code `vm.subScript()` is not a P2WPKH program, so that
     `witnessScriptCode` leaves it unchanged.
 
+  `wpOpcodeCheckMultiSigWitnessV0` is the corollary under `PolicyOff` for
+  fully resolved previous outputs when the cache is `nil`
+  (`buildsCache_of_allPrevOuts`), where only the model's outcome remains.
+
   Checked claims:
-  * `wpOpcodeCheckMultiSigWitnessV0`.
+  * `wpOpcodeCheckMultiSigWitnessV0_any`, `wpOpcodeCheckMultiSigWitnessV0`.
 -/
 
 set_option linter.unusedSectionVars false
@@ -124,17 +138,21 @@ attribute [-instance] go.SliceSemantics.composite_literal_slice
 -- The handler is one Go function with four loops, proved in one Iris proof.
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4096 in
-/-- **`opcodeCheckMultiSig` in a witness v0 script.** With no taproot context
-and a version 0 witness program, under `PolicyOff`, with the last code
-separator inside the running script and the script code from it on not a
-P2WPKH program, an input index naming an input, a hash cache that is `nil` or
-built for the represented transaction and spent outputs (one per input, some
-counting as version 0), an operation count below `2 ^ 62` and a small data
-stack, `opcodeCheckMultiSig` returns the Go-order model's outcome
-`checkMultiSig ops (witnessV0Env m v) s` on the data stack and `numOps`
-(`MultiSigPost`), and leaves the mode and `lastCodeSep` unchanged (module
-header). -/
-theorem wpOpcodeCheckMultiSigWitnessV0
+/-- **`opcodeCheckMultiSig` in a witness v0 script, with previous outputs that
+may be unresolved.** With no taproot context and a version 0 witness program,
+under `PolicyOffMinimal`, with the last code separator inside the running
+script and the script code from it on not a P2WPKH program, an input index
+naming an input, a hash cache that is `nil` or built for the represented
+transaction and spent outputs (one per input, some counting as version 0),
+previous-output entries that, when the cache is `nil`, are one per input and
+agree with the spent outputs where resolved, an operation count below `2 ^ 62`
+and a small data stack, `opcodeCheckMultiSig` returns the Go-order model's
+outcome `checkMultiSig ops (witnessV0Env m v) s` on the data stack and
+`numOps` (`MultiSigPost`), or, with no hash cache and a previous output
+`newTxSigHashes` reads unresolved, the script error `ErrMissingPrevOut` with
+some data stack and operation count; it leaves the mode and `lastCodeSep`
+unchanged (module header). -/
+theorem wpOpcodeCheckMultiSigWitnessV0_any
     [FuncUnfold txscript.v2.opcodeCheckMultiSig [] txscript.v2.opcodeCheckMultiSig.impl]
     [FuncUnfold bytes.Equal [] bytes.Equal.impl] (D : SigDeps GF) (C : ScriptCryptoContracts GF)
     (K : SighashContracts GF) (ops : SigOps)
@@ -142,14 +160,15 @@ theorem wpOpcodeCheckMultiSigWitnessV0
     (tx : _root_.BtcLean.Tx) (spent : List _root_.BtcLean.TxOut) (lcs nops : w64)
     (htap : m.taprootCtx = null) (hprog : m.witnessProgram ≠ slice.nil)
     (hwv : m.witnessVersion = W64 0)
-    (hpol : PolicyOff m.flags) (hsi : 0 ≤ sint.Z m.scriptIdx)
+    (hpol : PolicyOffMinimal m.flags) (hsi : 0 ≤ sint.Z m.scriptIdx)
     (hlcs : sint.Z lcs = (SigEnv.lastCodeSep s : Int))
     (hlcs2 : SigEnv.lastCodeSep s ≤ v.scriptBytes.length)
     (hp2wpkh : isP2WPKHProgram (v.scriptBytes.drop (SigEnv.lastCodeSep s)) = false)
     (hnops : sint.Z nops = (s.opCount : Int)) (hopc : s.opCount < 2 ^ 62)
     (hidx : 0 ≤ sint.Z v.txIdx) (hidx2 : (sint.Z v.txIdx).toNat < tx.body.inputs.val.length)
     (outs : List (Option _root_.BtcLean.TxOut))
-    (houts : v.hashCache = null → outs = allPrevOuts spent)
+    (hent : v.hashCache = null → outs.length = tx.body.inputs.val.length ∧
+      ∀ (i : Nat) (o : _root_.BtcLean.TxOut), outs[i]? = some (some o) → spent[i]? = some o)
     (hspent : spent.length = tx.body.inputs.val.length)
     (hv0in : hasV0Inputs tx.body spent = true)
     (hsmall : s.stack.length < 2 ^ 30)
@@ -170,7 +189,10 @@ theorem wpOpcodeCheckMultiSigWitnessV0
         (Val #dataSl)) (Val #vm))
     {{ (err : GoInterface), RET #err; ownMode vm m ∗ engineField go!"lastCodeSep" vm ↦ lcs ∗
         engineField go!"scripts" vm ↦ v.scripts ∗
-        MultiSigPost vm m (checkMultiSig ops (witnessV0Env m v) s) err }} := by
+        (MultiSigPost vm m (checkMultiSig ops (witnessV0Env m v) s) err ∨
+          (⌜v.hashCache = null ∧ ¬ TxscriptSighash.SigHashesBuildable tx.body spent outs ∧
+              ∃ d, err = interface.mkOk txscript.v2.Error.ty #(txscript.v2.Error.mk (W64 82) d)⌝ ∗
+            (∃ st, ownDStack vm m st) ∗ ∃ n, ownNumOps vm n)) }} := by
   wp_start as ⟨Hm, Hd, Hlcs, Hn, #Hview, Hscripts, #Htx, #Hprev, #Hcache, #Hg⟩
   icases ownMode_sigFields vm m $$ Hm with ⟨⟨Hf, Hwp, Hwv, Htap, Hsi⟩, Hmc⟩
   unfold ownSigView
@@ -197,6 +219,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0
     iapply HΦ
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
+    ileft
     iapply (multiSigPost_error [] nops ⟨_, hR.symm⟩ (scriptErrorValue_ne_nil _ _) hn0)
     iframe
     iExactEq Hd; rfl
@@ -213,6 +236,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0
     iapply HΦ
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
+    ileft
     iapply (multiSigPost_error _ nops ⟨_, hR.symm⟩ Herr hn0)
     iframe
   | some k =>
@@ -235,6 +259,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0
     iapply HΦ
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
+    ileft
     iapply (multiSigPost_error _ nops ⟨_, hR.symm⟩ (scriptErrorValue_ne_nil _ _) hn0)
     iframe
   have hpos : ¬ k < 0 := by rw [hkZ] at Hif; simpa using Hif
@@ -248,6 +273,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0
     iapply HΦ
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
+    ileft
     iapply (multiSigPost_error _ nops ⟨_, hR.symm⟩ (scriptErrorValue_ne_nil _ _) hn0)
     iframe
   have hsm : ¬ k > 20 := by
@@ -266,6 +292,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0
     iapply HΦ
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
+    ileft
     iapply (multiSigPost_error _ (nops + W64 k) ⟨_, hR.symm⟩ (scriptErrorValue_ne_nil _ _)
       (by rw [hops]; omega))
     iframe
@@ -311,6 +338,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0
       iapply HΦ
       ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
       iframe
+      ileft
       iapply (multiSigPost_error [] (nops + W64 k) ⟨_, hR.symm⟩ (scriptErrorValue_ne_nil _ _)
         (by rw [hops]; omega))
       iframe
@@ -363,6 +391,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0
     iapply HΦ
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
+    ileft
     iapply (multiSigPost_error [] (nops + W64 k) ⟨_, hR.symm⟩ (scriptErrorValue_ne_nil _ _)
       (by rw [hops]; omega))
     iframe
@@ -381,6 +410,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0
     iapply HΦ
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
+    ileft
     iapply (multiSigPost_error _ (nops + W64 k) ⟨_, hR.symm⟩ Herr (by rw [hops]; omega))
     iframe
   | some ms =>
@@ -403,6 +433,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0
     iapply HΦ
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
+    ileft
     iapply (multiSigPost_error _ (nops + W64 k) ⟨_, hR.symm⟩ (scriptErrorValue_ne_nil _ _)
       (by rw [hops]; omega))
     iframe
@@ -417,6 +448,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0
     iapply HΦ
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
+    ileft
     iapply (multiSigPost_error _ (nops + W64 k) ⟨_, hR.symm⟩ (scriptErrorValue_ne_nil _ _)
       (by rw [hops]; omega))
     iframe
@@ -462,6 +494,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0
       iapply HΦ
       ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
       iframe
+      ileft
       iapply (multiSigPost_error [] (nops + W64 k) ⟨_, hR.symm⟩ (scriptErrorValue_ne_nil _ _)
         (by rw [hops]; omega))
       iframe
@@ -522,6 +555,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0
     iapply HΦ
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
+    ileft
     iapply (multiSigPost_error [] (nops + W64 k) ⟨_, hR.symm⟩ (scriptErrorValue_ne_nil _ _)
       (by rw [hops]; omega))
     iframe
@@ -556,6 +590,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0
     iapply HΦ
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
+    ileft
     iapply (multiSigPost_error _ (nops + W64 k) ⟨_, hR.symm⟩ (scriptErrorValue_ne_nil _ _)
       (by rw [hops]; omega))
     iframe
@@ -653,6 +688,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0
       iapply HΦ
       ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
       iframe
+      ileft
       rw [← hM] at hR
       subst hR
       unfold MultiSigPost
@@ -708,13 +744,13 @@ theorem wpOpcodeCheckMultiSigWitnessV0
       wp_apply wpCheckPubKeyEncoding vm m.flags m.witnessProgram m.witnessVersion psl (ofU8 pk)
         DFrac.discard $$ [$Hf $Hwp $Hwv] as %err0 ⟨Hf, Hwp, Hwv, -, %Herr0⟩
       on_goal 1 => iexact Hpk
-      rw [hv0e, TxscriptCrypto.toU8_ofU8, checkPubKeyEncoding_of_policyOff hpol] at Herr0
+      rw [hv0e, TxscriptCrypto.toU8_ofU8, checkPubKeyEncoding_of_policyOffMinimal hpol] at Herr0
       change err0 = interface.nil at Herr0
       subst Herr0
       wp_auto
       wp_for_post
-      simp only [List.length_nil, ↓reduceIte, witnessV0Env, checkPubKeyEncoding_of_policyOff hpol]
-        at hM
+      simp only [List.length_nil, ↓reduceIte, witnessV0Env,
+        checkPubKeyEncoding_of_policyOffMinimal hpol] at hM
       iframe
       ispecialize Hclose $$ %(ParsedSigInfo.mk [] ps pd) [Hpt]
       · iexists isl; iframe; iexact Hsig
@@ -767,14 +803,14 @@ theorem wpOpcodeCheckMultiSigWitnessV0
       wp_auto
       wp_apply wpCheckHashTypeEncoding vm m.flags (W32 (uint.Z glast)) $$ [$Hf]
         as %err1 ⟨Hf, %Herr1⟩
-      rw [ofBitVec_W32_uint, checkHashTypeEncoding_of_policyOff hpol] at Herr1
+      rw [ofBitVec_W32_uint, checkHashTypeEncoding_of_policyOffMinimal hpol] at Herr1
       change err1 = interface.nil at Herr1
       subst Herr1
       wp_auto
       wp_apply wpCheckSignatureEncoding vm m.flags _ ginit $$ [$Hf] as %err2 ⟨Hf, %Herr2⟩
       on_goal 1 => (isplitr; iexact Hinit; iexact Hho)
       simp only [Bool.not_false, ↓reduceIte, witnessV0Env,
-        checkHashTypeEncoding_of_policyOff hpol,
+        checkHashTypeEncoding_of_policyOffMinimal hpol,
         bind, Except.bind] at hM
       rcases h2 : checkSignatureEncoding m.flags (toU8 ginit) with e2 | u2
       · -- A DER error.
@@ -787,6 +823,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0
         iapply HΦ
         ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
         iframe
+        ileft
         iapply (multiSigPost_error _ (nops + W64 k) ⟨_, hR.symm⟩ (scriptErrorValue_ne_nil _ _)
           (by rw [hops]; omega))
         iframe
@@ -844,13 +881,13 @@ theorem wpOpcodeCheckMultiSigWitnessV0
     intro hM
     iintro Hf Hpt
     -- A parsed signature: the key's encoding, its parse, the sighash and ECDSA.
-    simp only [checkPubKeyEncoding_of_policyOff hpol, hP] at hM
+    simp only [checkPubKeyEncoding_of_policyOffMinimal hpol, hP] at hM
     have hv0 : decide (m.witnessProgram ≠ slice.nil ∧ m.witnessVersion = W64 0) = true := by
       simp [hprog, hwv]
     wp_apply wpCheckPubKeyEncoding vm m.flags m.witnessProgram m.witnessVersion psl (ofU8 pk)
       DFrac.discard $$ [$Hf $Hwp $Hwv] as %err3 ⟨Hf, Hwp, Hwv, -, %Herr3⟩
     on_goal 1 => iexact Hpk
-    rw [hv0, TxscriptCrypto.toU8_ofU8, checkPubKeyEncoding_of_policyOff hpol] at Herr3
+    rw [hv0, TxscriptCrypto.toU8_ofU8, checkPubKeyEncoding_of_policyOffMinimal hpol] at Herr3
     change err3 = interface.nil at Herr3
     subst Herr3
     wp_auto
@@ -881,24 +918,72 @@ theorem wpOpcodeCheckMultiSigWitnessV0
     rw [hv0]
     wp_auto
     -- The hash cache: `vm.hashCache`, or one built by `newTxSigHashes`.
-    wp_join (iprop(∃ sh : Loc,
-        sigHashes_ptr ↦ sh ∗ vm_ptr ↦ vm ∗ ownTxSigHashes sh tx spent))
-      with [sigHashes vm] as ⟨%sh, sigHashes, vm, #Hsh⟩
-    · wp_apply (TxscriptSighash.wpNewTxSigHashes C K _ tx D.le v.prevOuts spent hspent) $$ []
-        as %sh ⟨#Hsh, %Hshnn⟩
-      · rw [← houts (by simpa using Hif)]
-        isplitr; iexact Htx; isplitr; iexact Hprev; iexact Hle
-      rw [decide_eq_false Hshnn]
+    wp_join (Q := fun r => iprop(
+        (⌜r = executeVal⌝ ∗ vm_ptr ↦ vm ∗ «$res0_ptr» ↦ (interface.nil : GoInterface) ∗
+          ∃ sh : Loc, sigHashes_ptr ↦ sh ∗ ownTxSigHashes sh tx spent) ∨
+        (⌜r = returnVal #()⌝ ∗ vm_ptr ↦ vm ∗
+          (∃ d : GoString, «$res0_ptr» ↦
+            (interface.mkOk txscript.v2.Error.ty #(txscript.v2.Error.mk (W64 82) d))) ∗
+          ⌜v.hashCache = null ∧ ¬ TxscriptSighash.SigHashesBuildable tx.body spent outs⌝)))
+      at (if: _ then _ else _) with [sigHashes vm «$res0»]
+    · by_cases hhcn : v.hashCache = null
+      · obtain ⟨hl, hag⟩ := hent hhcn
+        rw [decide_eq_true hhcn]
+        wp_auto
+        wp_apply (TxscriptSighash.wpNewTxSigHashes_entries C K _ tx D.le v.prevOuts spent outs
+          hspent hl hag) $$ [] as %sh0 Hpost0
+        · isplitr; iexact Htx; isplitr; iexact Hprev; iexact Hle
+        icases Hpost0 with (%Hn | ⟨#Hsh0, %Hb⟩)
+        · rw [decide_eq_true Hn.1]
+          wp_auto
+          simp only [txscript.v2.ErrMissingPrevOut]
+          wp_apply wpScriptError
+          iright
+          isplitr
+          · ipureintro; first | rfl | trivial
+          iframe
+          ipureintro
+          exact ⟨hhcn, Hn.2⟩
+        · ihave %Hsh0n : ⌜sh0 ≠ null⌝ $$ []
+          · unfold TxscriptSighash.ownTxSigHashes; icases Hsh0 with ⟨%h, -⟩; ipureintro; exact h
+          rw [decide_eq_false Hsh0n]
+          wp_auto
+          ileft
+          isplitr
+          · ipureintro; first | rfl | trivial
+          iframe
+          iexact Hsh0
+      · rw [decide_eq_false hhcn]
+        wp_auto
+        ileft
+        isplitr
+        · ipureintro; first | rfl | trivial
+        iframe
+        unfold ownHashCache
+        simp only [hhcn, ↓reduceIte]
+        iexact Hcache
+    iintro HQ
+    icases HQ with (⟨%Hv, vm, «$res0», %sh, sigHashes, #Hsh⟩ |
+      ⟨%Hv, vm, ⟨%d, «$res0»⟩, %Hmiss⟩)
+    rotate_left
+    · subst Hv
       wp_auto
-      wp_join_done
-      iexists sh
+      wp_for_post
+      iapply HΦ
+      ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
       iframe
-      iexact Hsh
-    · unfold ownHashCache
-      simp only [Hif, ↓reduceIte]
-      iexists v.hashCache
-      iframe
-      iexact Hcache
+      iright
+      isplitr
+      · ipureintro; exact ⟨Hmiss.1, Hmiss.2, d, rfl⟩
+      isplitl [Hd]
+      · iexists _; iexact Hd
+      · iexists (sint.Z (nops + W64 k)).toNat
+        unfold ownNumOps
+        iexists nops + W64 k
+        iframe
+        ipureintro; rw [hops]; omega
+    subst Hv
+    wp_auto
     ihave #HV0 := TxscriptSighash.ownTxSigHashes_sigHashesV0 sh tx spent hv0in $$ Hsh
     wp_apply (TxscriptSighash.wpCalcWitnessSignatureHashRaw K sub
       (v.scriptBytes.drop (sint.Z lcs).toNat) sh (W32 (uint.Z glast)) _ tx v.txIdx v.inputAmount
@@ -974,6 +1059,7 @@ theorem wpOpcodeCheckMultiSigWitnessV0
   iapply HΦ
   ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
   iframe
+  ileft
   rw [← hM] at hR
   subst hR
   unfold MultiSigPost
@@ -983,6 +1069,66 @@ theorem wpOpcodeCheckMultiSigWitnessV0
   · iExactEq Hd; simp only [pushBool, pushByteArray, boolBytes_eq_ofU8]; rfl
   · unfold ownNumOps; iexists nops + W64 k; iframe; ipureintro; simp only [pushBool,
       pushByteArray]; rw [hops]; omega
+
+
+/-- **`opcodeCheckMultiSig` in a witness v0 script.** With no taproot context
+and a version 0 witness program, under `PolicyOff`, with the last code
+separator inside the running script and the script code from it on not a
+P2WPKH program, an input index naming an input, a hash cache that is `nil` or
+built for the represented transaction and spent outputs (one per input, some
+counting as version 0), fully resolved previous outputs when the cache is
+`nil`, an operation count below `2 ^ 62` and a small data stack,
+`opcodeCheckMultiSig` returns the Go-order model's outcome
+`checkMultiSig ops (witnessV0Env m v) s` on the data stack and `numOps`
+(`MultiSigPost`), and leaves the mode and `lastCodeSep` unchanged (module
+header). -/
+theorem wpOpcodeCheckMultiSigWitnessV0
+    [FuncUnfold txscript.v2.opcodeCheckMultiSig [] txscript.v2.opcodeCheckMultiSig.impl]
+    [FuncUnfold bytes.Equal [] bytes.Equal.impl] (D : SigDeps GF) (C : ScriptCryptoContracts GF)
+    (K : SighashContracts GF) (ops : SigOps)
+    (vm opp : Loc) (dataSl : GoSlice) (m : EngineMode) (s : ExecState) (v : SigView)
+    (tx : _root_.BtcLean.Tx) (spent : List _root_.BtcLean.TxOut) (lcs nops : w64)
+    (htap : m.taprootCtx = null) (hprog : m.witnessProgram ≠ slice.nil)
+    (hwv : m.witnessVersion = W64 0)
+    (hpol : PolicyOff m.flags) (hsi : 0 ≤ sint.Z m.scriptIdx)
+    (hlcs : sint.Z lcs = (SigEnv.lastCodeSep s : Int))
+    (hlcs2 : SigEnv.lastCodeSep s ≤ v.scriptBytes.length)
+    (hp2wpkh : isP2WPKHProgram (v.scriptBytes.drop (SigEnv.lastCodeSep s)) = false)
+    (hnops : sint.Z nops = (s.opCount : Int)) (hopc : s.opCount < 2 ^ 62)
+    (hidx : 0 ≤ sint.Z v.txIdx) (hidx2 : (sint.Z v.txIdx).toNat < tx.body.inputs.val.length)
+    (outs : List (Option _root_.BtcLean.TxOut))
+    (houts : v.hashCache = null → outs = allPrevOuts spent)
+    (hspent : spent.length = tx.body.inputs.val.length)
+    (hv0in : hasV0Inputs tx.body spent = true)
+    (hsmall : s.stack.length < 2 ^ 30)
+    (hP : ∀ pk, ops.ecdsaPubKeyParses pk = (_root_.BtcLean.Secp256k1.parseSec1 pk).isSome)
+    (hS : ops.ecdsaSignatureParses = laxSignatureParses)
+    (hV : ∀ pk sig hash, ops.ecdsaVerify pk sig hash =
+      _root_.BtcLean.Secp256k1.Ecdsa.verifyEncoded false pk sig hash)
+    (hW : ∀ code ht, ops.witnessV0Sighash code ht =
+      some (_root_.BtcLean.Script.Sighash.witnessV0 code (UInt64.ofBitVec v.inputAmount) tx
+        (sint.Z v.txIdx).toNat ht).bytes) :
+    {{ (ownMode vm m ∗ ownDStack vm m s.stack ∗ engineField go!"lastCodeSep" vm ↦ lcs ∗
+        engineField go!"numOps" vm ↦ nops ∗
+        ownSigView vm m v ∗ engineField go!"scripts" vm ↦ v.scripts ∗
+        TxscriptSighash.ownMsgTx (engineField go!"tx" vm) tx ∗
+        ownPrevOuts v.prevOuts outs ∗ ownHashCache v.hashCache tx spent ∗
+        ownSigGlobals GF D.ecdsaErr D.le D.errIdx : IProp GF) }}
+      (App (App (App (Val #(functions txscript.v2.opcodeCheckMultiSig [])) (Val #opp))
+        (Val #dataSl)) (Val #vm))
+    {{ (err : GoInterface), RET #err; ownMode vm m ∗ engineField go!"lastCodeSep" vm ↦ lcs ∗
+        engineField go!"scripts" vm ↦ v.scripts ∗
+        MultiSigPost vm m (checkMultiSig ops (witnessV0Env m v) s) err }} := by
+  iintro %Φ Hpre HΦ
+  have hb := buildsCache_of_allPrevOuts (body := tx.body) hspent houts
+  iapply (wpOpcodeCheckMultiSigWitnessV0_any D C K ops vm opp dataSl m s v tx spent lcs nops
+    htap hprog hwv hpol.toMinimal hsi hlcs hlcs2 hp2wpkh hnops hopc hidx hidx2 outs
+    (fun h => ⟨(hb h).1, (hb h).2.1⟩) hspent hv0in hsmall hP hS hV hW) $$ [$Hpre]
+  inext
+  iintro %err ⟨H1, H2, H3, Hpost⟩
+  icases Hpost with (Hpost | ⟨%Hmiss, -⟩)
+  · iapply HΦ; iframe
+  · exact absurd (hb Hmiss.1).2.2 Hmiss.2.1
 
 end
 

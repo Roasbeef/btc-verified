@@ -214,9 +214,9 @@ non-`nil` fetcher meeting `FetcherSpec`).
 | `WitnessProgramContractsProved.lean` | The two contracts proved from the translated bodies: `varIntSerializeSizeContract_holds`, `getStackContract_holds`. |
 | `WitnessProgramStack.lean` | `GetStack`, `SerializeSize`, `witnessProgramAcceptStack`, `IsPayToAnchorWitnessProgram`; witness-slice ownership. |
 | `WitnessProgramTapCtx.lean` | `taprootExecutionCtx` points-to; `newTaprootExecutionCtx`. |
-| `WitnessProgramDeps.lean`, `WitnessProgramSpec.lean` | The hypotheses bundle (`WitnessProgramDeps`, `WitnessProgramDeps.ofSnapshot`), the ownership, `witnessPost`, `VerifyWitnessProgramSpec`. |
+| `WitnessProgramDeps.lean`, `WitnessProgramSpec.lean` | The hypotheses bundle (`WitnessProgramDeps`, `WitnessProgramDeps.ofSnapshot`), the ownership, `witnessPost`, `VerifyWitnessProgramSpec`, `VerifyWitnessProgramSpecWith`, `VerifyWitnessProgramSpecAny`. |
 | `WitnessProgramV0.lean`, `WitnessProgramOther.lean`, `WitnessProgramTaproot.lean` | The three case triples. |
-| `WitnessProgram.lean` | `wpVerifyWitnessProgram`, `witnessOutcome_rule`. |
+| `WitnessProgram.lean` | `wpVerifyWitnessProgram`, `wpVerifyWitnessProgram_any`, `witnessOutcome_rule`. |
 | `WitnessProgramAudit.lean` | Axiom audit (`lake build Txscript.Engine.Setup.WitnessProgramAudit`). |
 
 Two callees are stated as contracts and proved from their translated
@@ -240,7 +240,17 @@ Checked claims:
   `0xFFFFFFFF`; on the key path, a leaf of the base version `0xc0` with an
   OP_SUCCESSx, or a leaf version without rules (whose script is not scanned
   for OP_SUCCESSx, fork commit `9c971df`), a context marked to succeed. The cases:
-  `wpVerifyWitnessProgram_v0`, `_taproot`, `_other`.
+  `wpVerifyWitnessProgram_v0`, `_taproot`, `_other`; the Taproot case is a
+  corollary of `wpVerifyWitnessProgram_taproot_gen`, stated once for any
+  key-path resource on the hash cache and any key-path triple.
+* `wpVerifyWitnessProgram_any`: the same with previous-output entries that
+  need not be resolved (agreeing with the spent outputs where they are) and,
+  on the key path, a hash cache that may be `nil`
+  (`VerifyWitnessProgramSpecAny`): the method leaves the engine as
+  `witnessPost` of `goWitnessOutcome` says, or returns a non-`nil` error. The
+  Taproot case `wpVerifyWitnessProgram_taproot_any` goes through
+  `wpVerifyTaprootKeySpend_any`; the version 0 and other cases never read
+  the key path's inputs (`verifyWitnessProgramSpecAny_of_spec`).
 * `verifyWitnessProgram_of_outcome`, `witnessOutcome_rule`: every outcome is
   the rule's `verifyWitnessProgram`: a rejection fails it, a run is
   `runWitnessScript` (eval, then one true element) under witness v0 or
