@@ -13,3 +13,5 @@ import LeanScript.Std.Prim
 import LeanScript.Std.PrimMeaning
 import LeanScript.Std.Steps
 import LeanScript.Std.PkRun
+import LeanScript.Std.LockRun
+import LeanScript.Std.HashRun

@@ -145,4 +145,15 @@ theorem step_eq_ok_tapscript {ctx : Context} {t : Token} {n : Nat} {s s' : ExecS
   obtain ⟨rfl, hroom⟩ := checkStackSize_eq_ok hc
   exact ⟨x, hx, rfl, hroom⟩
 
+/-- `step_eq_ok_tapscript` with the successful step first, so that the state
+is read off it. -/
+theorem step_ok_inv {ctx : Context} {t : Token} {n : Nat} {s s' : ExecState}
+    (h : step ctx t n s = .ok s') (hv : ctx.sigVersion = .tapscript)
+    (hexec : s.conditions.all id = true) (hsize : t.data.length ≤ 520)
+    (hdis : (Opcode.ofByte t.opcode).isDisabled = false) :
+    ∃ x, execute ctx t.data n (Opcode.ofByte t.opcode) s = .ok x ∧
+      s' = { x with opcodePosition := x.opcodePosition + 1 } ∧
+      x.stack.length + x.altStack.length ≤ 1000 :=
+  step_eq_ok_tapscript hv hexec hsize hdis h
+
 end LeanScript
