@@ -150,6 +150,12 @@ open _root_.LeanScript.Layertree
     Tests.ExtInterpreter.exit1Terminal, Tests.ExtInterpreter.exit1OwnerMutated].all fun c =>
   ({ c with script := toHex (exit1Script 4 emptyHash4) }).verdict == c.expect &&
     ({ c with script := toHex (exit1Script 4 emptyHash4) }).verdict == c.verdict
+-- Depth 4: the general-depth script (`exitScriptD`, with `E_4` computed from the model) is the
+-- dumped one, and the dumped depth-4 spends get their verdicts with it.
+#guard exitScriptD 4 == Tests.ExtInterpreter.XCase.bytes Tests.ExtInterpreter.exit1Owner.script
+#guard [Tests.ExtInterpreter.exit1Owner, Tests.ExtInterpreter.exit1Evict,
+    Tests.ExtInterpreter.exit1Terminal, Tests.ExtInterpreter.exit1OwnerMutated].all fun c =>
+  ({ c with script := toHex (exitScriptD 4) }).verdict == c.expect
 -- Depth 2: the dumped spends' script is the proved leaf's, every case is consistent (tapleaf
 -- hash, tree input's key), and the extended verdict is the expected one.
 #guard [Tests.ExtInterpreter.d2Owner, Tests.ExtInterpreter.d2Evict,

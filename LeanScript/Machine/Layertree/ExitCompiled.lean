@@ -1,6 +1,7 @@
 import LeanScript.Machine.Layertree.Bridge
 import LeanScript.Machine.Lineage
 import LeanScript.Sign
+import LeanScript.Machine.Layertree.Levels
 
 /-!
   # layertree's depth-2 `EXIT_1`, compiled
@@ -65,11 +66,6 @@ def exitLog (t : Tree2) (p : Fin 4) (ctx : SpendContext) : List CcvEvent :=
     else
       [⟨.deduct, 1, l.amount⟩, ⟨.checkInput, ctx.index, 0⟩,
         ⟨.default, 0, ctx.amount - l.amount⟩]
-
-/-- `PADZ`'s padding of `x`: the zero bytes up to four, then as many as `x`
-has. -/
-def padItems (x : List UInt8) : List (List UInt8) :=
-  [List.replicate x.length 0, List.replicate (4 - x.length) 0]
 
 /-- A level's nine witness items for sibling `sib`, direction `dir` and
 accumulator sums `a` (new) and `b` (old). -/

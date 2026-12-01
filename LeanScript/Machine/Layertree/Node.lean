@@ -13,6 +13,7 @@ import LeanScript.Machine.Layertree.Script
 
   Checked claims:
   * `parent_sum`: a parent's sum is its children's.
+  * `emptyAt_hash_length`: the empty subtree's hash has 32 bytes.
 -/
 
 namespace LeanScript.Layertree
@@ -54,6 +55,10 @@ def emptyAt : Nat → Node
 
 /-- A parent's sum is its children's. -/
 @[simp] theorem parent_sum (l r : Node) : (parent l r).sum = l.sum + r.sum := rfl
+
+/-- The empty subtree's hash has 32 bytes. -/
+theorem emptyAt_hash_length (d : Nat) : (emptyAt d).hash.length = 32 := by
+  cases d <;> simp [emptyAt, empty, parent, Sha256.sha256_length]
 
 end Node
 
