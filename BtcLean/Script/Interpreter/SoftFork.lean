@@ -40,12 +40,6 @@ theorem ScriptNum.read_mono {m m' : Bool} (hm : m = true → m' = true) {k : Nat
 
 namespace Interpreter
 
-/-- A successful bind: the first computation succeeded and the continuation
-succeeded on its value. -/
-theorem bind_eq_ok {ε α β : Type} {x : Except ε α} {f : α → Except ε β} {v : β} :
-    x >>= f = .ok v ↔ ∃ a, x = .ok a ∧ f a = .ok v := by
-  cases x <;> simp [bind, Except.bind]
-
 /-- Monotone composition: if the stronger first computation's success implies
 the weaker's, and likewise for the continuations, so for the binds. -/
 theorem bind_mono {ε α β : Type} {x x' : Except ε α} {f f' : α → Except ε β} {v : β}

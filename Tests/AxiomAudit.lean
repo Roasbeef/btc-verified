@@ -640,7 +640,7 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms LeanScript.run_encodeTokens
 #assert_axioms LeanScript.runTokens_append_eq_ok
 #assert_axioms LeanScript.runTokens_skip
-#assert_axioms LeanScript.step_if_exec_inv
+#assert_axioms BtcLean.Script.Interpreter.step_if_exec_inv
 #assert_axioms LeanScript.Cond.size_eq_length
 #assert_axioms LeanScript.Cond.eval_verify
 #assert_axioms LeanScript.Cond.eval_holds
@@ -673,7 +673,7 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms LeanScript.lock_run_sound
 #assert_axioms LeanScript.thresh_run_complete
 #assert_axioms LeanScript.thresh_run_sound
-#assert_axioms LeanScript.checkSignature_tapscript
+#assert_axioms BtcLean.Script.Interpreter.checkSignature_tapscript
 #assert_axioms LeanScript.signatureSize_spend
 #assert_axioms LeanScript.weightOf_le_witnessSerializedSize
 #assert_axioms LeanScript.Leaf.verifyTaproot_eq

@@ -38,7 +38,7 @@ theorem size_eq_length (b : Backend) {o : Out} (c : Cond P o) :
   | orIf a c iha ihc =>
     simp only [size, compile, tokens, encodeTokens_append, encodeTokens_cons,
       List.length_append, List.length_cons] at *
-    simp [opToken, encodeTokens, encodeToken] at *
+    simp [encodeTokens, encodeToken] at *
     omega
   | cast a ih =>
     simp only [size, compile, tokens, encodeTokens_append, List.length_append] at *

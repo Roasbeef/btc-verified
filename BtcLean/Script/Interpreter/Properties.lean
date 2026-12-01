@@ -18,6 +18,22 @@ import BtcLean.Script.Interpreter.Eval
     input stack.
   * `eval_dup_drop`: `OP_DUP OP_DROP` returns a non-empty input stack
     unchanged.
+  * `step_nextByte`: a step on any token other than `OP_CODESEPARATOR` does
+    not depend on the byte offset after it.
+  * `step_tapscript_exec`, `step_tapscript_skip`, `step_of_execute`,
+    `step_ok_inv`: one tapscript step in an executing branch is the opcode
+    followed by the stack-size check; in a skipped branch an ordinary token
+    only advances the opcode position.
+  * `step_if_exec`, `step_if_exec_inv`, `step_if_skip`, `step_else`,
+    `step_endif`, `step_one`, `step_one_inv`, `step_verify`,
+    `step_verify_inv`: the tapscript conditional, `OP_1` and `OP_VERIFY`
+    steps, including MINIMALIF.
+  * `checkSignature_tapscript`: a tapscript signature check with no executed
+    `OP_CODESEPARATOR` on a 32-byte key: an empty signature is a miss; a
+    non-empty one costs 50 weight, fails when the budget goes negative, and
+    otherwise fails unless the Schnorr check passes.
+  * `readNumber_encode`: a number below `2 ^ 31` reads back from its
+    encoding.
 -/
 
 namespace BtcLean.Script
@@ -254,6 +270,321 @@ theorem eval_dup_drop (flags : Flags) (sigVersion : SigVersion) (checker : Signa
       countOpcode, SigVersion.isPreTapscript, hopDup, hopDrop, Opcode.isDisabled, execute,
       applyShuffle, shuffle, ExecState.initial, bind, Except.bind, checkStackSize, hfit, hfit',
       run_nil, Except.map]
+
+/-! ## Tapscript steps
+
+One equation per opcode for an executing (or skipped) tapscript branch,
+the facts a compiler proved against this interpreter builds on. -/
+
+/-- A successful bind: the first computation succeeded and the continuation
+succeeded on its value. -/
+theorem bind_eq_ok {ε α β : Type} {x : Except ε α} {f : α → Except ε β} {v : β} :
+    x >>= f = .ok v ↔ ∃ a, x = .ok a ∧ f a = .ok v := by
+  cases x <;> simp [bind, Except.bind]
+
+private theorem ofByte_codeSeparator_table :
+    ∀ n < 256, Opcode.ofByte (UInt8.ofNat n) = .codeSeparator → n = 0xab := by
+  decide +kernel
+
+/-- Only the byte `0xab` means `OP_CODESEPARATOR`. -/
+theorem ofByte_eq_codeSeparator {b : UInt8} (h : Opcode.ofByte b = .codeSeparator) :
+    b = 0xab := by
+  have := ofByte_codeSeparator_table b.toNat b.toNat_lt
+  rw [UInt8.ofNat_toNat] at this
+  have := this h
+  exact UInt8.toNat_inj.mp (by simpa using this)
+
+/-- Executing any opcode other than `OP_CODESEPARATOR` does not depend on the
+byte offset after the token. -/
+theorem execute_nextByte {ctx : Context} {data : List UInt8} (n m : Nat) {op : Opcode}
+    (h : op ≠ .codeSeparator) (s : ExecState) :
+    execute ctx data n op s = execute ctx data m op s := by
+  cases op <;> first | rfl | exact absurd rfl h
+
+/-- A step on a token other than `OP_CODESEPARATOR` does not depend on the
+byte offset after the token. -/
+theorem step_nextByte {ctx : Context} {t : Token} (n m : Nat) (h : t.opcode ≠ 0xab)
+    (s : ExecState) : step ctx t n s = step ctx t m s := by
+  have hop : Opcode.ofByte t.opcode ≠ .codeSeparator := fun e => h (ofByte_eq_codeSeparator e)
+  have he := fun s' => execute_nextByte (ctx := ctx) (data := t.data) n m hop s'
+  simp only [step, dispatch, he]
+
+/-- In an executing tapscript branch, a step on a non-disabled token of at
+most 520 bytes executes its opcode and then checks the stack size. -/
+theorem step_tapscript_exec {ctx : Context} {t : Token} {n : Nat} {s : ExecState}
+    (hv : ctx.sigVersion = .tapscript) (hexec : s.conditions.all id = true)
+    (hsize : t.data.length ≤ 520) (hdis : (Opcode.ofByte t.opcode).isDisabled = false) :
+    step ctx t n s = execute ctx t.data n (Opcode.ofByte t.opcode) s >>= checkStackSize := by
+  simp [step, dispatch, countOpcode, hv, SigVersion.isPreTapscript,
+    show ¬ 520 < t.data.length by omega, hdis, hexec, bind, Except.bind]
+
+/-- In a skipped tapscript branch, a step on a token that is neither
+conditional nor disabled and of at most 520 bytes only advances the opcode
+position, given at most 1,000 stack elements. -/
+theorem step_tapscript_skip {ctx : Context} {t : Token} {n : Nat} {s : ExecState}
+    (hv : ctx.sigVersion = .tapscript) (hexec : s.conditions.all id = false)
+    (hsize : t.data.length ≤ 520) (hcond : (Opcode.ofByte t.opcode).isConditional = false)
+    (hdis : (Opcode.ofByte t.opcode).isDisabled = false)
+    (hroom : s.stack.length + s.altStack.length ≤ 1000) :
+    step ctx t n s = .ok { s with opcodePosition := s.opcodePosition + 1 } := by
+  simp [step, dispatch, countOpcode, hv, SigVersion.isPreTapscript,
+    show ¬ 520 < t.data.length by omega, hdis, hexec, hcond, bind, Except.bind,
+    checkStackSize, show ¬ 1000 < s.stack.length + s.altStack.length by omega]
+
+/-- The stack-size check passes on at most 1,000 elements and advances the
+opcode position. -/
+theorem checkStackSize_of_le {s : ExecState} (h : s.stack.length + s.altStack.length ≤ 1000) :
+    checkStackSize s = .ok { s with opcodePosition := s.opcodePosition + 1 } := by
+  simp [checkStackSize, show ¬ 1000 < s.stack.length + s.altStack.length by omega]
+
+/-- A passed stack-size check only advances the opcode position, and the
+checked state had at most 1,000 elements. -/
+theorem checkStackSize_eq_ok {s s' : ExecState} (h : checkStackSize s = .ok s') :
+    s' = { s with opcodePosition := s.opcodePosition + 1 } ∧
+      s.stack.length + s.altStack.length ≤ 1000 := by
+  unfold checkStackSize at h
+  split at h
+  · cases h
+  · cases h; exact ⟨rfl, by omega⟩
+
+/-- In an executing tapscript branch, `OP_IF` on a selector `[0x01]` or the
+empty string pops it and opens a branch that executes exactly when the
+selector is `[0x01]`. -/
+theorem step_if_exec {ctx : Context} {n : Nat} {s : ExecState} {sel : List UInt8}
+    {rest : List (List UInt8)} (hv : ctx.sigVersion = .tapscript)
+    (hexec : s.conditions.all id = true) (hstack : s.stack = sel :: rest)
+    (hsel : sel = [] ∨ sel = [1]) (hroom : rest.length + s.altStack.length ≤ 1000) :
+    step ctx ⟨0x63, []⟩ n s =
+      .ok { s with stack := rest,
+                   conditions := castToBool sel :: s.conditions,
+                   opcodePosition := s.opcodePosition + 1 } := by
+  have hif : Opcode.ofByte 0x63 = .opIf false := rfl
+  rw [step_tapscript_exec hv hexec (by simp) (by rw [hif]; rfl)]
+  have hmin : ¬ (ctx.sigVersion = .tapscript ∧ sel ≠ [] ∧ sel ≠ [1]) := by
+    rcases hsel with rfl | rfl <;> simp
+  simp [hif, execute, conditional, hstack, hmin, bind, Except.bind, checkStackSize,
+    show ¬ 1000 < rest.length + s.altStack.length by omega]
+
+/-- In an executing tapscript branch, a successful `OP_IF` popped a selector
+`[0x01]` or the empty string and opened a branch that executes exactly when
+it was `[0x01]`. -/
+theorem step_if_exec_inv {ctx : Context} {n : Nat} {s s' : ExecState}
+    (hv : ctx.sigVersion = .tapscript) (hexec : s.conditions.all id = true)
+    (h : step ctx (⟨0x63, []⟩ : Token) n s = .ok s') :
+    ∃ sel rest, s.stack = sel :: rest ∧ (sel = [] ∨ sel = [1]) ∧
+      s' = { s with stack := rest, conditions := castToBool sel :: s.conditions,
+                    opcodePosition := s.opcodePosition + 1 } := by
+  have hif : Opcode.ofByte 0x63 = .opIf false := rfl
+  rw [step_tapscript_exec hv hexec (by simp) (by rw [hif]; rfl)] at h
+  rw [bind_eq_ok] at h
+  obtain ⟨s₁, h₁, h₂⟩ := h
+  obtain ⟨rfl, -⟩ := checkStackSize_eq_ok h₂
+  simp only [hif, execute, conditional, Bool.false_eq_true, ite_true] at h₁
+  split at h₁
+  · cases h₁
+  · rename_i top rest hs
+    split at h₁
+    · cases h₁
+    · rename_i hmin
+      cases h₁
+      refine ⟨top, rest, hs, ?_, rfl⟩
+      simp only [hv, true_and, not_and, not_not] at hmin
+      by_cases h0 : top = []
+      · exact .inl h0
+      · exact .inr (hmin h0)
+
+/-- In a skipped tapscript branch, `OP_IF` opens a skipped branch without
+reading the stack. -/
+theorem step_if_skip {ctx : Context} {n : Nat} {s : ExecState}
+    (hv : ctx.sigVersion = .tapscript) (hexec : s.conditions.all id = false)
+    (hroom : s.stack.length + s.altStack.length ≤ 1000) :
+    step ctx ⟨0x63, []⟩ n s =
+      .ok { s with conditions := false :: s.conditions,
+                   opcodePosition := s.opcodePosition + 1 } := by
+  have hif : Opcode.ofByte 0x63 = .opIf false := rfl
+  simp [step, dispatch, countOpcode, hv, SigVersion.isPreTapscript, hif,
+    Opcode.isDisabled, Opcode.isConditional, hexec, conditional, bind, Except.bind,
+    checkStackSize, show ¬ 1000 < s.stack.length + s.altStack.length by omega]
+
+/-- In tapscript, `OP_ELSE` flips the innermost open branch, executing or
+not. -/
+theorem step_else {ctx : Context} {n : Nat} {s : ExecState} {c : Bool} {cs : List Bool}
+    (hv : ctx.sigVersion = .tapscript) (hcond : s.conditions = c :: cs)
+    (hroom : s.stack.length + s.altStack.length ≤ 1000) :
+    step ctx ⟨0x67, []⟩ n s =
+      .ok { s with conditions := (!c) :: cs,
+                   opcodePosition := s.opcodePosition + 1 } := by
+  have he : Opcode.ofByte 0x67 = .opElse := rfl
+  have hfit : ¬ 1000 < s.stack.length + s.altStack.length := by omega
+  unfold step dispatch
+  simp only [countOpcode, hv, SigVersion.isPreTapscript, he, Opcode.isDisabled,
+    Opcode.isConditional]
+  cases hx : s.conditions.all id <;>
+    simp [execute, conditional, hcond, bind, Except.bind, checkStackSize, hfit]
+
+/-- In tapscript, `OP_ENDIF` closes the innermost open branch, executing or
+not. -/
+theorem step_endif {ctx : Context} {n : Nat} {s : ExecState} {c : Bool} {cs : List Bool}
+    (hv : ctx.sigVersion = .tapscript) (hcond : s.conditions = c :: cs)
+    (hroom : s.stack.length + s.altStack.length ≤ 1000) :
+    step ctx ⟨0x68, []⟩ n s =
+      .ok { s with conditions := cs,
+                   opcodePosition := s.opcodePosition + 1 } := by
+  have he : Opcode.ofByte 0x68 = .endIf := rfl
+  have hfit : ¬ 1000 < s.stack.length + s.altStack.length := by omega
+  unfold step dispatch
+  simp only [countOpcode, hv, SigVersion.isPreTapscript, he, Opcode.isDisabled,
+    Opcode.isConditional]
+  cases hx : s.conditions.all id <;>
+    simp [execute, conditional, hcond, bind, Except.bind, checkStackSize, hfit]
+
+/-- In an executing tapscript branch, `OP_1` pushes `[0x01]`, given room for
+one more element. -/
+theorem step_one {ctx : Context} {n : Nat} {s : ExecState}
+    (hv : ctx.sigVersion = .tapscript) (hexec : s.conditions.all id = true)
+    (hroom : s.stack.length + 1 + s.altStack.length ≤ 1000) :
+    step ctx ⟨0x51, []⟩ n s =
+      .ok { s with stack := [1] :: s.stack,
+                   opcodePosition := s.opcodePosition + 1 } := by
+  have h1 : Opcode.ofByte 0x51 = .pushNumber 1 := rfl
+  rw [step_tapscript_exec hv hexec (by simp) (by rw [h1]; rfl)]
+  have he : ScriptNum.encode 1 = [1] := by decide +kernel
+  simp [h1, execute, push, he, bind, Except.bind, checkStackSize,
+    show ¬ 1000 < s.stack.length + 1 + s.altStack.length by omega]
+
+/-- In an executing tapscript branch, `OP_VERIFY` on a true top element pops
+it. -/
+theorem step_verify {ctx : Context} {n : Nat} {s : ExecState} {top : List UInt8}
+    {rest : List (List UInt8)} (hv : ctx.sigVersion = .tapscript)
+    (hexec : s.conditions.all id = true) (hstack : s.stack = top :: rest)
+    (htrue : castToBool top = true) (hroom : rest.length + s.altStack.length ≤ 1000) :
+    step ctx ⟨0x69, []⟩ n s =
+      .ok { s with stack := rest,
+                   opcodePosition := s.opcodePosition + 1 } := by
+  have h1 : Opcode.ofByte 0x69 = .verify := rfl
+  rw [step_tapscript_exec hv hexec (by simp) (by rw [h1]; rfl)]
+  simp [h1, execute, verifyTop, hstack, htrue, bind, Except.bind, checkStackSize,
+    show ¬ 1000 < rest.length + s.altStack.length by omega]
+
+/-- In an executing tapscript branch, a successful `OP_VERIFY` popped a true
+top element. -/
+theorem step_verify_inv {ctx : Context} {n : Nat} {s s' : ExecState}
+    (hv : ctx.sigVersion = .tapscript) (hexec : s.conditions.all id = true)
+    (h : step ctx (⟨0x69, []⟩ : Token) n s = .ok s') :
+    ∃ top rest, s.stack = top :: rest ∧ castToBool top = true ∧
+      s' = { s with stack := rest, opcodePosition := s.opcodePosition + 1 } := by
+  have h1 : Opcode.ofByte 0x69 = .verify := rfl
+  rw [step_tapscript_exec hv hexec (by simp) (by rw [h1]; rfl),
+    bind_eq_ok] at h
+  obtain ⟨s₁, h₁, h₂⟩ := h
+  obtain ⟨rfl, -⟩ := checkStackSize_eq_ok h₂
+  simp only [h1, execute, verifyTop] at h₁
+  split at h₁
+  · cases h₁
+  · rename_i top rest hs
+    split at h₁
+    · cases h₁; exact ⟨top, rest, hs, by assumption, rfl⟩
+    · cases h₁
+
+/-- In an executing tapscript branch, a successful `OP_1` pushed `[0x01]`. -/
+theorem step_one_inv {ctx : Context} {n : Nat} {s s' : ExecState}
+    (hv : ctx.sigVersion = .tapscript) (hexec : s.conditions.all id = true)
+    (h : step ctx (⟨0x51, []⟩ : Token) n s = .ok s') :
+    s' = { s with stack := [1] :: s.stack, opcodePosition := s.opcodePosition + 1 } := by
+  have h1 : Opcode.ofByte 0x51 = .pushNumber 1 := rfl
+  rw [step_tapscript_exec hv hexec (by simp) (by rw [h1]; rfl),
+    bind_eq_ok] at h
+  obtain ⟨s₁, h₁, h₂⟩ := h
+  obtain ⟨rfl, -⟩ := checkStackSize_eq_ok h₂
+  have he : ScriptNum.encode 1 = [1] := by decide +kernel
+  simp only [h1, execute, push, he] at h₁
+  cases h₁
+  rfl
+
+/-- In an executing tapscript branch, a step on a non-disabled token of at
+most 520 bytes whose opcode executes to a state is the stack-size check on
+that state. -/
+theorem step_of_execute {ctx : Context} {t : Token} {n : Nat} {s s₁ : ExecState}
+    (hv : ctx.sigVersion = .tapscript) (hexec : s.conditions.all id = true)
+    (hsize : t.data.length ≤ 520) (hdis : (Opcode.ofByte t.opcode).isDisabled = false)
+    (hx : execute ctx t.data n (Opcode.ofByte t.opcode) s = .ok s₁) :
+    step ctx t n s = checkStackSize s₁ := by
+  rw [step_tapscript_exec hv hexec hsize hdis, hx]
+  rfl
+
+/-- In an executing tapscript branch, a step whose opcode fails fails. -/
+theorem step_of_execute_error {ctx : Context} {t : Token} {n : Nat} {s : ExecState}
+    {e : ScriptError} (hv : ctx.sigVersion = .tapscript) (hexec : s.conditions.all id = true)
+    (hsize : t.data.length ≤ 520) (hdis : (Opcode.ofByte t.opcode).isDisabled = false)
+    (hx : execute ctx t.data n (Opcode.ofByte t.opcode) s = .error e) :
+    step ctx t n s = .error e := by
+  rw [step_tapscript_exec hv hexec hsize hdis, hx]
+  rfl
+
+/-- A number below `2 ^ 31` reads back from its minimal encoding as a
+four-byte operand. -/
+theorem readNumber_encode {n : Int} (h : |n| < 2 ^ 31) :
+    readNumber (ScriptNum.encode n) = .ok n := by
+  have hl : (ScriptNum.encode n).length ≤ 4 := ScriptNum.encode_length_le (by simpa using h)
+  simp [readNumber, ScriptNum.read_encode false hl]
+
+/-- A tapscript signature check with no executed `OP_CODESEPARATOR` on a
+32-byte key: an empty signature is a miss; a non-empty one costs 50 weight,
+fails when the budget goes negative, and otherwise fails unless the Schnorr
+check (at position `0xFFFFFFFF`) passes. -/
+theorem checkSignature_tapscript {ctx : Context} {s : ExecState} {sig key : List UInt8}
+    (hv : ctx.sigVersion = .tapscript) (hcs : s.codeSeparator = none) (hkey : key.length = 32) :
+    checkSignature ctx s sig key =
+      if sig = [] then .ok (false, s)
+      else if s.validationWeight - 50 < 0 then .error .tapscriptValidationWeight
+      else if ctx.checker.checkSchnorr sig key 0xFFFFFFFF then
+        .ok (true, { s with validationWeight := s.validationWeight - 50 })
+      else .error .schnorrSignature := by
+  have hkne : key.isEmpty = false := by
+    cases key with
+    | nil => simp at hkey
+    | cons _ _ => rfl
+  unfold checkSignature
+  rw [hv]
+  by_cases hs : sig = []
+  · subst hs
+    simp [hkne]
+  · have hsne : sig.isEmpty = false := by
+      cases sig with
+      | nil => exact absurd rfl hs
+      | cons _ _ => rfl
+    by_cases hw : s.validationWeight - 50 < 0
+    · simp [hs, hsne, hw]
+    · simp only [hsne, Bool.not_false, ite_true, Bool.true_and, hw, decide_false,
+        Bool.false_eq_true, ite_false, hkne, hkey, hs]
+      simp only [codeSeparatorPosition, hcs, Option.bind_none, Option.getD_none]
+      cases ctx.checker.checkSchnorr sig key 0xFFFFFFFF <;> rfl
+
+/-- In an executing tapscript branch, a successful step on a non-disabled
+token of at most 520 bytes executed its opcode to a state with at most 1,000
+elements and advanced the opcode position. -/
+theorem step_eq_ok_tapscript {ctx : Context} {t : Token} {n : Nat} {s s' : ExecState}
+    (hv : ctx.sigVersion = .tapscript) (hexec : s.conditions.all id = true)
+    (hsize : t.data.length ≤ 520) (hdis : (Opcode.ofByte t.opcode).isDisabled = false)
+    (h : step ctx t n s = .ok s') :
+    ∃ x, execute ctx t.data n (Opcode.ofByte t.opcode) s = .ok x ∧
+      s' = { x with opcodePosition := x.opcodePosition + 1 } ∧
+      x.stack.length + x.altStack.length ≤ 1000 := by
+  rw [step_tapscript_exec hv hexec hsize hdis, bind_eq_ok] at h
+  obtain ⟨x, hx, hc⟩ := h
+  obtain ⟨rfl, hroom⟩ := checkStackSize_eq_ok hc
+  exact ⟨x, hx, rfl, hroom⟩
+
+/-- `step_eq_ok_tapscript` with the successful step first, so that the state
+is read off it. -/
+theorem step_ok_inv {ctx : Context} {t : Token} {n : Nat} {s s' : ExecState}
+    (h : step ctx t n s = .ok s') (hv : ctx.sigVersion = .tapscript)
+    (hexec : s.conditions.all id = true) (hsize : t.data.length ≤ 520)
+    (hdis : (Opcode.ofByte t.opcode).isDisabled = false) :
+    ∃ x, execute ctx t.data n (Opcode.ofByte t.opcode) s = .ok x ∧
+      s' = { x with opcodePosition := x.opcodePosition + 1 } ∧
+      x.stack.length + x.altStack.length ≤ 1000 :=
+  step_eq_ok_tapscript hv hexec hsize hdis h
 
 end Interpreter
 

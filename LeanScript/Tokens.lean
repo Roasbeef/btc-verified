@@ -40,7 +40,7 @@ def tokenIsDirect (t : Token) : Bool :=
     (decide (0x4e < t.opcode.toNat) && t.data.isEmpty)
 
 /-- A token with no payload. -/
-def opToken (byte : UInt8) : Token := ⟨byte, []⟩
+abbrev opToken (byte : UInt8) : Token := ⟨byte, []⟩
 
 /-- A direct push of at most 75 bytes. -/
 def pushToken (data : List UInt8) : Token := ⟨UInt8.ofNat data.length, data⟩

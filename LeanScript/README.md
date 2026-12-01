@@ -109,7 +109,9 @@ Checked claims (tapscript):
   lemmas behind it, for a fragment on a stack with a frame underneath.
   Proved once by induction from each primitive's `run_complete` and
   `run_sound` (`Std/PkRun.lean`, `HashRun.lean`, `LockRun.lean`,
-  `ThreshRun.lean`) and the interpreter facts in `Run.lean`.
+  `ThreshRun.lean`), the token-run facts in `Run.lean` and the single-step
+  interpreter facts added to `BtcLean/Script/Interpreter/Properties.lean`
+  (`step_tapscript_exec`, `step_if_exec`, `checkSignature_tapscript`, …).
 - `Cond.compile_tokenizes`, `Cond.tokens_direct`: compiled scripts read back
   token by token to the end and contain no `OP_SUCCESSx` or
   `OP_CODESEPARATOR`.
@@ -184,11 +186,13 @@ merkle path in a tree gives.
 A new primitive supplies a `Primitive` record: tokens per backend,
 well-formedness, `eval`, `holds`, a satisfier, `peak` and `sigChecks`, and
 the local facts (`tokens_plain`, `eval_holds`, `satisfy_sound`/`_complete`,
-`run_complete`/`run_sound`). The run lemmas may use the interpreter facts in
-`Run.lean` (`runTokens`, `run_encodeTokens`, `step_tapscript_exec`,
-`step_tapscript_skip`, …). The combinators' proofs use only the conditional,
-`OP_1` and `OP_VERIFY` steps there and `runTokens_skip`; an extended
-interpreter must re-prove that list.
+`run_complete`/`run_sound`). The run lemmas may use `runTokens` and
+`run_encodeTokens` (`Run.lean`) and the step facts in the interpreter's
+`Properties` (`step_tapscript_exec`, `step_of_execute`, `step_ok_inv`, …).
+The combinators' proofs use only `step_if_exec`/`_inv`, `step_if_skip`,
+`step_else`, `step_endif`, `step_one`/`_inv`, `step_verify`/`_inv`,
+`step_tapscript_skip` and `step_nextByte`; an extended interpreter must
+re-prove that list.
 
 `OP_CHECKCONTRACTVERIFY` (BIP443), which layertree's state machines use, is
 not modelled. Adding it needs: (1) an interpreter that executes it — today
@@ -212,5 +216,3 @@ record whose run lemmas are proved against that interpreter, and the
   scriptPubKey glue are exercised by the tests, not yet proved.
 - A proof that the BIP340 signer produces verifying signatures (it is test
   tooling; nothing proved depends on it).
-- The interpreter lemmas in `Run.lean` and `Std/Steps.lean` are about
-  `BtcLean`'s interpreter; they live with LeanScript for now.
