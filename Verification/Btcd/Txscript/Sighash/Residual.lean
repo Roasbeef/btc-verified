@@ -1,4 +1,5 @@
 import Txscript.Sighash.StdBuffer
+import Txscript.Sighash.StdWire
 
 /-!
   # The sighash contracts that have no proof
@@ -49,12 +50,9 @@ structure SighashResidual [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalCo
   borrow : BorrowContract GF
   /-- `wire.binaryFreeList.Return`. -/
   ret : ReturnContract GF
-  /-- `wire.WriteTxOutBuf`. -/
-  writeTxOutBuf : WriteTxOutBufContract GF
-  /-- `wire.writeOutPointBuf`. -/
-  writeOutPointBuf : WriteOutPointBufContract GF
-  /-- `wire.WriteVarBytesBuf`. -/
-  writeVarBytesBuf : WriteVarBytesBufContract GF
+  /-- The package variable `wire.littleEndian` is allocated (package
+  initialisation): its address is not null. -/
+  wireLittleEndian : globalAddr wire.v2.littleEndian ≠ null
   /-- `wire.MsgTx.SerializeNoWitness`. -/
   serializeNoWitness : SerializeNoWitnessContract GF
 
@@ -66,7 +64,12 @@ variable [bytes.Buffer.TypeAssumptions] [bytes.readOp.TypeAssumptions]
 variable [wire.v2.OutPoint.TypeAssumptions] [chainhash.v2.Hash.TypeAssumptions]
 variable [wire.v2.TxWitness.TypeAssumptions] [wire.v2.TxIn.TypeAssumptions]
 variable [wire.v2.TxOut.TypeAssumptions] [wire.v2.MsgTx.TypeAssumptions]
+variable [encoding.binary.littleEndian.TypeAssumptions] [io.Writer.TypeAssumptions]
 variable [FuncUnfold bytes.growSlice [] bytes.growSlice.impl]
+variable [FuncUnfold wire.v2.WriteVarIntBuf [] wire.v2.WriteVarIntBuf.impl]
+variable [FuncUnfold wire.v2.WriteVarBytesBuf [] wire.v2.WriteVarBytesBuf.impl]
+variable [FuncUnfold wire.v2.writeOutPointBuf [] wire.v2.writeOutPointBuf.impl]
+variable [FuncUnfold wire.v2.WriteTxOutBuf [] wire.v2.WriteTxOutBuf.impl]
 variable [FuncUnfold txscript.v2.isWitnessPubKeyHashScript []
   txscript.v2.isWitnessPubKeyHashScript.impl]
 variable [FuncUnfold txscript.v2.extractWitnessPubKeyHash []
@@ -81,7 +84,11 @@ variable [FuncUnfold txscript.v2.extractWitnessV1KeyBytes []
 (`SighashContracts.ofStd`). -/
 def SighashResidual.contracts (R : SighashResidual GF) : SighashContracts GF :=
   SighashContracts.ofStd R.digest R.sha256New R.digestSumNil R.binaryWrite R.doubleHashRaw
-    R.borrow R.ret R.writeTxOutBuf R.writeOutPointBuf R.writeVarBytesBuf R.serializeNoWitness
+    R.borrow R.ret
+    (writeTxOutBufContract_of _ (littleEndian_at _ (zero_val _) R.wireLittleEndian))
+    (writeOutPointBufContract_of _ (littleEndian_at _ (zero_val _) R.wireLittleEndian))
+    (writeVarBytesBufContract_of _ (littleEndian_at _ (zero_val _) R.wireLittleEndian))
+    R.serializeNoWitness
 
 /-- The digest predicate of the built structure is the residual's. -/
 theorem SighashResidual.contracts_digest (R : SighashResidual GF) :

@@ -1,5 +1,6 @@
 import Txscript.Sighash.StdBuffer
 import Txscript.Sighash.Residual
+import Txscript.Sighash.StdWire
 import Lean
 
 /-!
@@ -34,7 +35,21 @@ run_cmd do
       ``Perennial.TxscriptSighash.bufferWriteByteContract_proved,
       ``Perennial.TxscriptSighash.SighashContracts.ofStd,
       ``Perennial.TxscriptSighash.SighashResidual.contracts,
-      ``Perennial.TxscriptSighash.SighashResidual.contracts_digest] do
+      ``Perennial.TxscriptSighash.SighashResidual.contracts_digest,
+      ``Perennial.TxscriptSighash.ofU8_compactSize_lt,
+      ``Perennial.TxscriptSighash.ofU8_compactSize_16,
+      ``Perennial.TxscriptSighash.ofU8_compactSize_32,
+      ``Perennial.TxscriptSighash.ofU8_compactSize_64,
+      ``Perennial.TxscriptSighash.wpPutUint16At,
+      ``Perennial.TxscriptSighash.wpPutUint32At,
+      ``Perennial.TxscriptSighash.wpPutUint64At,
+      ``Perennial.TxscriptSighash.littleEndian_at,
+      ``Perennial.TxscriptSighash.writeSpec_slicePrefix,
+      ``Perennial.TxscriptSighash.wpWriteVarIntBuf,
+      ``Perennial.TxscriptSighash.writeVarBytesBufContract_of,
+      ``Perennial.TxscriptSighash.array32_of_slice,
+      ``Perennial.TxscriptSighash.writeOutPointBufContract_of,
+      ``Perennial.TxscriptSighash.writeTxOutBufContract_of] do
     let axioms ← liftCoreM (collectAxioms name)
     -- The repository's codec laws (`BtcLean.CompactSize`) carry
     -- `bv_decide` certificates; they reach `SighashContracts.ofStd` through the

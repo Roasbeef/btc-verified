@@ -296,6 +296,10 @@ variable [FuncUnfold txscript.v2.isWitnessTaprootScript []
   txscript.v2.isWitnessTaprootScript.impl]
 variable [FuncUnfold txscript.v2.extractWitnessV1KeyBytes []
   txscript.v2.extractWitnessV1KeyBytes.impl]
+variable [FuncUnfold wire.v2.WriteVarIntBuf [] wire.v2.WriteVarIntBuf.impl]
+variable [FuncUnfold wire.v2.WriteVarBytesBuf [] wire.v2.WriteVarBytesBuf.impl]
+variable [FuncUnfold wire.v2.writeOutPointBuf [] wire.v2.writeOutPointBuf.impl]
+variable [FuncUnfold wire.v2.WriteTxOutBuf [] wire.v2.WriteTxOutBuf.impl]
 
 /-- **`NewEngine` then `Execute`, MINIMALDATA either value** (module header).
 Under the hypotheses of `Exec.Minimal.newEngine_execute_any` (every policy bit

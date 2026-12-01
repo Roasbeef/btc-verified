@@ -78,11 +78,14 @@ SPEND_PATH_DECLS = {
                    "ControlBlockNodeSize", "ControlBlockMaxNodeCount", "ControlBlockMaxSize"],
 }
 # The wire and chainhash declarations the spend path names (types, called
-# functions and methods), and the body of `VarIntSerializeSize`, which
-# `TxWitness.SerializeSize` calls.
+# functions and methods), the body of `VarIntSerializeSize`, which
+# `TxWitness.SerializeSize` calls, and the serialization workers the
+# sighash code reaches through `WriteTxOut`, `WriteOutPoint` and
+# `WriteVarBytes`, with wire's package variable `littleEndian` they use.
 WIRE_DECLS = ["OutPoint", "TxIn", "TxOut", "TxWitness", "MsgTx", "MsgTx.SerializeNoWitness",
               "MsgTx.TxHash", "TxWitness.SerializeSize", "WriteOutPoint", "WriteTxOut",
-              "WriteVarBytes", "VarIntSerializeSize"]
+              "WriteVarBytes", "VarIntSerializeSize", "WriteVarIntBuf", "WriteVarBytesBuf",
+              "writeOutPointBuf", "WriteTxOutBuf", "littleEndian"]
 CHAINHASH_DECLS = ["Hash", "DoubleHashH", "DoubleHashRaw", "HashB", "HashH", "TaggedHash",
                    "TagTapBranch", "TagTapLeaf", "TagTapSighash"]
 # The non-test Go files of the cryptographic boundary package.

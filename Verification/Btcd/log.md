@@ -1105,3 +1105,21 @@ the policy bits clear, reads as the named consensus flags, and sets WITNESS
 only with P2SH when `enforceSegWit → enforceBIP0016`, which stays a
 hypothesis. The goroutine validator `txValidator.Validate` and a cache taken
 from a `HashCache` are not proved.
+## 2026-12-01 — The `wire/v2` serialization workers from their bodies
+
+**Snapshot.** `generate_txscript.py` adds `WriteVarIntBuf`,
+`WriteVarBytesBuf`, `writeOutPointBuf`, `WriteTxOutBuf` and wire's package
+variable `littleEndian` to `WIRE_DECLS`; the regenerated snapshot changes
+only `TxscriptGoose/Wire.lean`. The fork commit is unchanged (`9c971df`).
+
+**Proved.** `Sighash/StdWire.lean`: `wpWriteVarIntBuf` (the CompactSize
+encoding, in each of its four ranges), and the three worker contracts
+`WriteVarBytesBufContract`, `WriteOutPointBufContract`,
+`WriteTxOutBufContract` from the translated bodies, given the read-only
+points-to of `wire.littleEndian`, which follows from its address being
+non-null. `SighashResidual` drops the three worker fields and takes that
+address instead; `SighashResidual.contracts` uses the proofs.
+
+**Not proved.** `binary.Write` on the fast path was not attempted;
+`MsgTx.SerializeNoWitness`, the free list and the SHA-256 digest object stay
+contracts. `lake build GoProof` passes (3,121 jobs).

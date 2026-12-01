@@ -58,15 +58,16 @@ import Txscript.Sighash.Repr
     for *every* writer, which is how the closures in `sighash.go` are
     written.
 
-  ## Group 3: `wire/v2` functions whose bodies the snapshot lacks
+  ## Group 3: `wire/v2` workers and the free list
 
   The snapshot keeps the wrappers `WriteTxOut`, `WriteOutPoint` and
   `WriteVarBytes`, which borrow an 8-byte
   scratch buffer from the package's `binarySerializer` free list, call a
-  `…Buf` worker and return the buffer in a `defer`; the workers and the free
-  list are not in the snapshot (`generate_txscript.py` keeps only the wire
-  declarations txscript names). Their contracts, checked against the
-  `wire/v2` v2.0.0 source (`common.go`, `msgtx.go`):
+  `…Buf` worker and return the buffer in a `defer`. The snapshot also
+  translates the three workers and `WriteVarIntBuf`, and `StdWire.lean`
+  proves their contracts from the bodies; the free list is not translated.
+  The contracts, checked against the `wire/v2` v2.0.0 source (`common.go`,
+  `msgtx.go`):
 
   * `binaryFreeList.Borrow` returns a slice of 8 bytes the caller owns;
     `Return` takes it back (`BorrowContract`, `ReturnContract`).
@@ -251,7 +252,7 @@ def DoubleHashRawContract : Prop :=
     {{ (bs : List w8), RET #(array.mk 32 (ofU8 (Sha256.sha256d (toU8 bs))) : chainhash.v2.Hash);
         Q bs }}
 
-/-! ### Group 3: the `wire/v2` workers the snapshot lacks -/
+/-! ### Group 3: the `wire/v2` workers and the free list -/
 
 /-- `binarySerializer.Borrow()` returns an 8-byte slice the caller owns. -/
 def BorrowContract : Prop :=

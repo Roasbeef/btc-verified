@@ -238,10 +238,12 @@ a field of the structure `ExecHyps`
   (`ExecHyps.deps`, `ExecHyps.sighash`, `ExecHyps.taproot`):
   * `SighashResidual`: the SHA-256 digest object and `hash.Hash` methods,
     `encoding/binary.Write` for the fixed-size types the code passes,
-    `chainhash.DoubleHashRaw`, the `wire/v2` workers `WriteTxOutBuf`,
-    `writeOutPointBuf`, `WriteVarBytesBuf`, `SerializeNoWitness`, and the
-    free-list `Borrow` and `Return`. The `bytes.Buffer` methods and the three
-    `standard.go` template tests are proved (`SighashResidual.contracts`).
+    `chainhash.DoubleHashRaw`, `MsgTx.SerializeNoWitness`, the free-list
+    `Borrow` and `Return`, and the address of wire's package variable
+    `littleEndian`. The `bytes.Buffer` methods, the three `standard.go`
+    template tests and the `wire/v2` workers `WriteTxOutBuf`,
+    `writeOutPointBuf` and `WriteVarBytesBuf` are proved
+    (`SighashResidual.contracts`).
   * The two tweak errors of `scriptcrypto` and their shape. `bytes.Compare`,
     the control-block constants and the leaf-version byte are proved
     (`TaprootVerifyContracts.ofSnapshotStd`).

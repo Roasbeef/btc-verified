@@ -564,6 +564,10 @@ variable [FuncUnfold txscript.v2.isWitnessTaprootScript []
   txscript.v2.isWitnessTaprootScript.impl]
 variable [FuncUnfold txscript.v2.extractWitnessV1KeyBytes []
   txscript.v2.extractWitnessV1KeyBytes.impl]
+variable [FuncUnfold wire.v2.WriteVarIntBuf [] wire.v2.WriteVarIntBuf.impl]
+variable [FuncUnfold wire.v2.WriteVarBytesBuf [] wire.v2.WriteVarBytesBuf.impl]
+variable [FuncUnfold wire.v2.writeOutPointBuf [] wire.v2.writeOutPointBuf.impl]
+variable [FuncUnfold wire.v2.WriteTxOutBuf [] wire.v2.WriteTxOutBuf.impl]
 
 /-- **`NewEngine` then `Execute`, without a witness program.** Under the
 hypotheses `H` and the caller facts of `wpNewEngine`, for a spend whose engine

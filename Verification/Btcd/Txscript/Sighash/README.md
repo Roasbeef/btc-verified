@@ -22,6 +22,7 @@ are those of the [findings register](../../findings.md).
 | `LegacyHash.lean` | `calcSignatureHash` for every hash type. |
 | `ContractsProved.lean` | `SighashContracts.ofSnapshot`: the structure with its three `standard.go` template tests proved from the translated bodies. |
 | `StdBuffer.lean`, `StdBufferGrow.lean`, `StdAudit.lean` | The `bytes.Buffer` contracts proved from the standard library's bodies; axiom audit. |
+| `StdWire.lean` | The `wire/v2` workers `WriteVarIntBuf`, `WriteVarBytesBuf`, `writeOutPointBuf`, `WriteTxOutBuf`, proved from their translated bodies. |
 | `Residual.lean` | `SighashResidual`: the eleven fields of `SighashContracts` with no proof, and the full structure built from them. |
 | `Audit.lean` | Axiom audit. |
 
@@ -150,16 +151,28 @@ Checked claims:
 * `SighashContracts.ofStd`: the structure from the digest predicate and the
   remaining contracts of the groups for the standard library and `wire/v2`.
 
+* `wpWriteVarIntBuf` (`StdWire.lean`): `WriteVarIntBuf` appends
+  `CompactSize.encode` of the value (`ofU8_compactSize_lt`, `_16`, `_32`,
+  `_64` for the four ranges); `writeVarBytesBufContract_of`,
+  `writeOutPointBufContract_of`, `writeTxOutBufContract_of`: the three
+  `wire/v2` worker contracts hold, given the read-only points-to of wire's
+  package variable `littleEndian` (`littleEndian_at`: from its address
+  being non-null).
 * `SighashResidual.contracts` (`Residual.lean`): the full structure from
-  the eleven fields with no proof (the digest predicate, groups 2 and 3),
-  through `SighashContracts.ofStd`; `SighashResidual.contracts_digest`: its
-  digest predicate is the residual's.
+  the fields with no proof (the digest predicate, the SHA-256 digest object,
+  `binary.Write`, `DoubleHashRaw`, the free list, `SerializeNoWitness`) and
+  the address of `wire.littleEndian`, through `SighashContracts.ofStd` and
+  the three worker proofs; `SighashResidual.contracts_digest`: its digest
+  predicate is the residual's.
 
 Not proved here: the digest object (`crypto/sha256.New` and the `hash.Hash`
-methods), `encoding/binary.Write`, `chainhash.DoubleHashRaw` and the `wire/v2`
-workers; they are the fields of `SighashResidual`. The top-level theorem
+methods), `encoding/binary.Write`, `chainhash.DoubleHashRaw`, the free list's
+`Borrow` and `Return` (a channel), and `MsgTx.SerializeNoWitness`, whose
+wrapper passes the opaque constant `BaseEncoding`; they are the fields of
+`SighashResidual`, with the address of `wire.littleEndian` (package
+initialisation). The top-level theorem
 takes a `SighashResidual` (`ExecHyps.sighashStd`) and builds the structure
-with `SighashResidual.contracts`, so the six proved fields are not among its
+with `SighashResidual.contracts`, so the nine proved fields are not among its
 assumptions.
 
 Why it matters: the serialization helpers of the sighash code no longer rest
