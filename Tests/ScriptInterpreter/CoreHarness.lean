@@ -65,6 +65,16 @@ def coreErrorName : ScriptError → String
   | .tapscriptValidationWeight => "TAPSCRIPT_VALIDATION_WEIGHT"
   | .tapscriptMinimalIf => "TAPSCRIPT_MINIMALIF"
   | .tapscriptCheckMultiSig => "TAPSCRIPT_CHECKMULTISIG"
+  | .minimalData => "MINIMALDATA"
+  | .discourageUpgradableNops => "DISCOURAGE_UPGRADABLE_NOPS"
+  | .minimalIf => "MINIMALIF"
+  | .sigHighS => "SIG_HIGH_S"
+  | .sigHashType => "SIG_HASHTYPE"
+  | .witnessPubkeyType => "WITNESS_PUBKEYTYPE"
+  | .sigNullFail => "NULLFAIL"
+  | .opCodeSeparator => "OP_CODESEPARATOR"
+  | .sigFindAndDelete => "SIG_FINDANDDELETE"
+  | .discourageUpgradablePubkeyType => "DISCOURAGE_UPGRADABLE_PUBKEYTYPE"
 
 /-- The test-side legacy `VerifyScript`: Core's error name, or `OK`. -/
 def verifyLegacy (flags : Flags) (scriptSig scriptPubKey : List UInt8) : String :=

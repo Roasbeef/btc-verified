@@ -4,10 +4,14 @@
   Bitcoin Core passes `EvalScript` a bit set of script verification flags
   (`src/script/interpreter.h`, v28.0). Some of them are soft-fork activations
   and therefore consensus; the rest are relay policy. This structure carries
-  only the consensus ones. Every policy-gated rule (MINIMALDATA, STRICTENC,
-  LOW_S, NULLFAIL, MINIMALIF in witness v0, CLEANSTACK, SIGPUSHONLY,
-  CONST_SCRIPTCODE, WITNESS_PUBKEYTYPE and the DISCOURAGE_* family) is
-  modelled with its flag off, which is the consensus behaviour.
+  only the consensus ones, and the consensus definitions (`eval`,
+  `verifyScript`, `scriptCheck`) take it alone: in them every policy-gated
+  rule (MINIMALDATA, STRICTENC, LOW_S, NULLFAIL, MINIMALIF in witness v0,
+  CLEANSTACK, SIGPUSHONLY, CONST_SCRIPTCODE, WITNESS_PUBKEYTYPE and the
+  DISCOURAGE_* family) is off, which is the consensus behaviour. The policy
+  flags are `PolicyFlags`; `evalWith`, `verifyScriptWith` and
+  `scriptCheckWith` take both and equal the consensus definitions when every
+  policy flag is off.
 
   Only `derSig`, `nullDummy`, `checkLockTimeVerify` and `checkSequenceVerify`
   change what the interpreter core does. `p2sh`, `witness` and `taproot`

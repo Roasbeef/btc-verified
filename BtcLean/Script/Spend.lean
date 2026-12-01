@@ -6,6 +6,10 @@ import BtcLean.Script.Spend.VerifyScript
 import BtcLean.Script.Spend.ScriptCheck
 import BtcLean.Script.Spend.Properties
 import BtcLean.Script.Spend.Reconcile
+import BtcLean.Script.Spend.PolicyWitnessProgram
+import BtcLean.Script.Spend.PolicyVerifyScript
+import BtcLean.Script.Spend.PolicyScriptCheck
+import BtcLean.Script.Spend.PolicyOff
 
 /-!
   # Spend verification
@@ -13,8 +17,10 @@ import BtcLean.Script.Spend.Reconcile
   The per-input Bitcoin Script verdict, composed from the interpreter
   (`Script.Interpreter`), the signature hashes (`Script.Sighash`), the
   Taproot commitments (`Script.Taproot`) and secp256k1 (`Crypto.Secp256k1`),
-  following Bitcoin Core v28.0 `src/script/interpreter.cpp` with every policy
-  flag off. One concern per module:
+  following Bitcoin Core v28.0 `src/script/interpreter.cpp`. `verifyScript`
+  and `scriptCheck` take the consensus flags; `verifyScriptWith` and
+  `scriptCheckWith` also take the policy flags and equal them when every
+  policy flag is off. One concern per module:
 
   * `SpendError` — why a spend failed, named after Core's codes;
   * `SpendContext` — the transaction, input index and spent outputs;
@@ -28,7 +34,10 @@ import BtcLean.Script.Spend.Reconcile
   * `Properties` — the flags-off rule, version 0 lengths, upgradable
     versions, the Taproot key path and `OP_SUCCESSx` leaves;
   * `Reconcile` — the duplicate `FindAndDelete` and BIP66 definitions are
-    equal.
+    equal;
+  * `PolicyWitnessProgram`, `PolicyVerifyScript`, `PolicyScriptCheck` — the
+    spend verdict under every flag (`verifyScriptWith`, `scriptCheckWith`);
+  * `PolicyOff` — with every policy flag off they are the consensus rule.
 
   Checked claims are listed in the submodules.
 -/

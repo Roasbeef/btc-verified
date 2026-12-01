@@ -81,6 +81,11 @@ def flagNames (field : String) : List String :=
 def policyFlags (names : List String) : List String :=
   names.filter fun f => !consensusFlagNames.contains f
 
+/-- The flag set of a list of Core flag names (unknown names are ignored;
+every name in the vector files is known). -/
+def verifyFlagsOf (names : List String) : VerifyFlags :=
+  VerifyFlags.ofList (names.filterMap VerifyFlag.ofName?)
+
 /-- Core's name for each spend error (`script_error.cpp`). -/
 def spendErrorName : SpendError → String
   | .script e => coreErrorName e
@@ -97,6 +102,9 @@ def spendErrorName : SpendError → String
   | .schnorrSigSize => "SCHNORR_SIG_SIZE"
   | .schnorrSigHashType => "SCHNORR_SIG_HASHTYPE"
   | .schnorrSig => "SCHNORR_SIG"
+  | .discourageUpgradableWitnessProgram => "DISCOURAGE_UPGRADABLE_WITNESS_PROGRAM"
+  | .discourageUpgradableTaprootVersion => "DISCOURAGE_UPGRADABLE_TAPROOT_VERSION"
+  | .discourageOpSuccess => "DISCOURAGE_OP_SUCCESS"
 
 /-- `OK`, or Core's name for the error. -/
 def resultName (r : Except SpendError Unit) : String :=

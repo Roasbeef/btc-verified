@@ -14,20 +14,33 @@ import BtcLean.Script.Interpreter.Eval
 import BtcLean.Script.Interpreter.Properties
 import BtcLean.Script.Interpreter.Skip
 import BtcLean.Script.Interpreter.ElementSize
+import BtcLean.Script.Interpreter.VerifyFlag
+import BtcLean.Script.Interpreter.PolicyFlags
+import BtcLean.Script.Interpreter.VerifyFlags
+import BtcLean.Script.Interpreter.PolicyEncoding
+import BtcLean.Script.Interpreter.PolicyOperations
+import BtcLean.Script.Interpreter.PolicySignature
+import BtcLean.Script.Interpreter.PolicyStep
+import BtcLean.Script.Interpreter.PolicyEval
+import BtcLean.Script.Interpreter.PolicyOff
 
 /-!
   # The Script interpreter core
 
   An executable functional specification of Bitcoin Core's `EvalScript`
   (`src/script/interpreter.cpp`, v28.0): evaluating one script on a stack
-  under the consensus flags, a signature version, and a signature checker
-  that supplies every transaction-dependent answer. Spend modes (legacy,
+  under the script verification flags, a signature version, and a signature
+  checker that supplies every transaction-dependent answer. `eval` takes the
+  consensus flags only; `evalWith` also takes the policy flags and is `eval`
+  when they are all off. Spend modes (legacy,
   P2SH, witness v0, tapscript) and signature hashing are separate layers that
   call `eval`.
 
   One type per module:
 
-  * `Flags` — the consensus verification flags (policy flags are off);
+  * `Flags` — the consensus verification flags;
+  * `PolicyFlags`, `VerifyFlag`, `VerifyFlags` — the policy flags, each of
+    Core's 21 flags by name and bit, and the whole flag word;
   * `SigVersion` — base, witness v0, tapscript;
   * `ScriptError` — why an execution failed, named after Core's codes;
   * `SignatureChecker` — ECDSA, Schnorr, lock-time and sequence queries;
@@ -40,7 +53,10 @@ import BtcLean.Script.Interpreter.ElementSize
   * `Eval` — `eval`, the total evaluation function;
   * `Properties`, `Skip`, `ElementSize` — the empty script, the size
     limits, checker determinism, opcode laws, skipped branches, and the
-    1,000-element / 520-byte invariant.
+    1,000-element / 520-byte invariant;
+  * `PolicyEncoding`, `PolicyOperations`, `PolicySignature`, `PolicyStep`,
+    `PolicyEval` — the same interpreter with every policy rule (`evalWith`);
+  * `PolicyOff` — with every policy flag off, `evalWith` is `eval`.
 
   Checked claims are listed in the submodules.
 -/

@@ -4,9 +4,13 @@ import BtcLean.Script.Interpreter.ScriptError
   # Spend verification errors
 
   The ways Bitcoin Core's `VerifyScript` (`src/script/interpreter.cpp:1958-2076`,
-  v28.0) and the witness spend modes it calls can fail with every policy
-  flag off. A failure inside one script execution carries the interpreter's
-  own `ScriptError`; every other constructor is a spend-level code, named
+  v28.0) and the witness spend modes it calls can fail. The constructors up
+  to `schnorrSig` are the failures possible with every policy flag off (the
+  consensus rule `verifyScript` raises only these; `sigPushOnly` and
+  `cleanStack` also arise under their policy flags); the three
+  `discourage…` constructors after them are raised only under their policy
+  flag (`verifyScriptWith`). A failure inside one script execution carries
+  the interpreter's own `ScriptError`; every other constructor is a spend-level code, named
   after Core's `ScriptError` (`src/script/script_error.h`). The verdict is
   all that consensus reads; the names exist so that tests and refinement
   proofs can compare failure classes too.
@@ -21,7 +25,8 @@ inductive SpendError where
   /-- The final stack is empty or its top element is false
   (`SCRIPT_ERR_EVAL_FALSE`). -/
   | evalFalse
-  /-- A P2SH scriptSig contains a non-push opcode (`SCRIPT_ERR_SIG_PUSHONLY`). -/
+  /-- A P2SH scriptSig, or under SIGPUSHONLY any scriptSig, contains a non-push
+  opcode (`SCRIPT_ERR_SIG_PUSHONLY`). -/
   | sigPushOnly
   /-- A native witness program is spent with a non-empty scriptSig
   (`SCRIPT_ERR_WITNESS_MALLEATED`). -/
@@ -43,7 +48,8 @@ inductive SpendError where
   script path whose commitment does not verify
   (`SCRIPT_ERR_WITNESS_PROGRAM_MISMATCH`). -/
   | witnessProgramMismatch
-  /-- A witness script left other than exactly one element
+  /-- A witness script left other than exactly one element; under CLEANSTACK
+  also any other spend whose final stack is not exactly one element
   (`SCRIPT_ERR_CLEANSTACK`). -/
   | cleanStack
   /-- A Taproot control block whose length is not `33 + 32m` with `m ≤ 128`
@@ -59,6 +65,16 @@ inductive SpendError where
   /-- A key-path Schnorr signature that does not verify
   (`SCRIPT_ERR_SCHNORR_SIG`). -/
   | schnorrSig
+  /-- DISCOURAGE_UPGRADABLE_WITNESS_PROGRAM: a witness program of an unknown
+  version or length (pay-to-anchor excepted)
+  (`SCRIPT_ERR_DISCOURAGE_UPGRADABLE_WITNESS_PROGRAM`). -/
+  | discourageUpgradableWitnessProgram
+  /-- DISCOURAGE_UPGRADABLE_TAPROOT_VERSION: a Taproot script path with an
+  unknown leaf version (`SCRIPT_ERR_DISCOURAGE_UPGRADABLE_TAPROOT_VERSION`). -/
+  | discourageUpgradableTaprootVersion
+  /-- DISCOURAGE_OP_SUCCESS: a tapscript leaf containing an `OP_SUCCESSx`
+  (`SCRIPT_ERR_DISCOURAGE_OP_SUCCESS`). -/
+  | discourageOpSuccess
   deriving DecidableEq, Repr
 
 end BtcLean.Script

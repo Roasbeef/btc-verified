@@ -3,11 +3,13 @@
 
   The ways one execution of the interpreter core can fail. The constructors
   follow Bitcoin Core's `ScriptError` names (`src/script/script_error.h`,
-  v28.0) for the errors `EvalScript` can raise with every policy flag off,
-  so that refinement proofs against other engines can compare error classes
-  as well as verdicts. Two constructors stand for Core codes whose
-  distinction lives in a layer the interpreter does not own, as their
-  doc-strings say.
+  v28.0) for the errors `EvalScript` can raise, so that refinement proofs
+  against other engines can compare error classes as well as verdicts. The
+  constructors up to `tapscriptCheckMultiSig` are the errors `EvalScript`
+  can raise with every policy flag off (the consensus interpreter `eval`
+  raises only these); the ones after it are raised only under a policy flag
+  (`evalWith`). Two constructors stand for Core codes whose distinction
+  lives in a layer the interpreter does not own, as their doc-strings say.
 -/
 
 namespace BtcLean.Script
@@ -72,14 +74,16 @@ inductive ScriptError where
   /-- An `OP_CHECKMULTISIG` signature count outside `0..keys`
   (`SCRIPT_ERR_SIG_COUNT`). -/
   | sigCount
-  /-- A non-empty ECDSA signature that is not strict DER under BIP66
+  /-- A non-empty ECDSA signature that is not strict DER under BIP66 (or under
+  the policy flags STRICTENC and LOW_S, which imply the check)
   (`SCRIPT_ERR_SIG_DER`). -/
   | sigDer
   /-- A non-empty `OP_CHECKMULTISIG` dummy under BIP147
   (`SCRIPT_ERR_SIG_NULLDUMMY`). -/
   | sigNullDummy
-  /-- An empty public key in a tapscript signature opcode
-  (`SCRIPT_ERR_PUBKEYTYPE`). -/
+  /-- An empty public key in a tapscript signature opcode; under STRICTENC
+  also a legacy or witness v0 key that is neither 33 bytes starting `02`/`03`
+  nor 65 bytes starting `04` (`SCRIPT_ERR_PUBKEYTYPE`). -/
   | pubkeyType
   /-- A non-empty tapscript signature that fails for a 32-byte key. Core
   distinguishes size, hash-type and verification failures
@@ -95,6 +99,38 @@ inductive ScriptError where
   /-- `OP_CHECKMULTISIG` or `OP_CHECKMULTISIGVERIFY` executed in tapscript
   (`SCRIPT_ERR_TAPSCRIPT_CHECKMULTISIG`). -/
   | tapscriptCheckMultiSig
+  /-- MINIMALDATA: an executed push that is not the minimal push of its data
+  (`SCRIPT_ERR_MINIMALDATA`). A non-minimal numeric operand is
+  `invalidNumber`, as in Core. -/
+  | minimalData
+  /-- DISCOURAGE_UPGRADABLE_NOPS: an executed `OP_NOP1` or `OP_NOP4..10`
+  (`SCRIPT_ERR_DISCOURAGE_UPGRADABLE_NOPS`). -/
+  | discourageUpgradableNops
+  /-- MINIMALIF: a witness v0 `OP_IF`/`OP_NOTIF` argument other than empty or
+  `0x01` (`SCRIPT_ERR_MINIMALIF`). -/
+  | minimalIf
+  /-- LOW_S: a DER signature whose `S` is above half the group order
+  (`SCRIPT_ERR_SIG_HIGH_S`). -/
+  | sigHighS
+  /-- STRICTENC: a signature whose hash type, without `ANYONECANPAY`, is not
+  `ALL`, `NONE` or `SINGLE` (`SCRIPT_ERR_SIG_HASHTYPE`). -/
+  | sigHashType
+  /-- WITNESS_PUBKEYTYPE: a witness v0 signature check on a key that is not
+  compressed (`SCRIPT_ERR_WITNESS_PUBKEYTYPE`). -/
+  | witnessPubkeyType
+  /-- NULLFAIL: a failed signature check with a non-empty signature
+  (`SCRIPT_ERR_SIG_NULLFAIL`). -/
+  | sigNullFail
+  /-- CONST_SCRIPTCODE: `OP_CODESEPARATOR` in a legacy script, even unexecuted
+  (`SCRIPT_ERR_OP_CODESEPARATOR`). -/
+  | opCodeSeparator
+  /-- CONST_SCRIPTCODE: a legacy signature check whose signature push occurs in
+  the script code (`SCRIPT_ERR_SIG_FINDANDDELETE`). -/
+  | sigFindAndDelete
+  /-- DISCOURAGE_UPGRADABLE_PUBKEYTYPE: a tapscript signature check on a
+  non-empty key that is not 32 bytes
+  (`SCRIPT_ERR_DISCOURAGE_UPGRADABLE_PUBKEYTYPE`). -/
+  | discourageUpgradablePubkeyType
   deriving DecidableEq, Repr
 
 end BtcLean.Script
