@@ -23,8 +23,11 @@ import LeanScript.Correctness
     64- or 65-byte signatures.
   * `weightOf_le_witnessSerializedSize`: a witness's serialized size is at
     least the total length of its items.
-  * `Leaf.verifyTaproot_iff`: the script-path spend of a committed compiled
-    leaf is accepted exactly when the condition evaluates to true.
+  * `Leaf.verifyTaproot_eq`: a script-path spend revealing a committed
+    tapscript leaf is `ExecuteWitnessScript` on it with the spend's checker.
+  * `Leaf.verifyTaproot_iff`, `Leaf.eval_of_verifyTaproot`: the script-path
+    spend of a committed compiled leaf is accepted exactly when the
+    condition evaluates to true (the accepted direction needs no room).
   * `Leaf.verifyScriptPath_singleLeaf`: the single-leaf control block
     proves the leaf against the tweaked output key.
 -/
@@ -81,6 +84,53 @@ private theorem leafVersion_ne_annex {first : UInt8} (h : first &&& 0xfe = 0xc0)
   revert h
   decide
 
+/-- A script-path spend that reveals a script with a control block of leaf
+version `0xc0` proving it against the program, and whose control block is
+the last witness element, runs `ExecuteWitnessScript` on the script with the
+spend's tapscript checker for that leaf, no annex, the witness's serialized
+size plus 50 as validation weight, and the remaining items (top first). -/
+theorem verifyTaproot_eq {flags : Flags} (ctx : SpendContext) {program control script : List UInt8}
+    {cb : Taproot.ControlBlock} (hcb : Taproot.ControlBlock.parse control = some cb)
+    (hversion : cb.leafVersion = tapscriptLeafVersion)
+    (hpath : Taproot.verifyScriptPath program control script = true)
+    (stack : List (List UInt8)) :
+    verifyTaproot flags ctx (witness stack script control) program =
+      executeWitnessScript flags .tapscript
+        (ctx.signatureChecker none (some (tapleafHash tapscriptLeafVersion script)))
+        (witnessSerializedSize (witness stack script control) + 50) script stack := by
+  obtain ⟨first, rest, rfl⟩ : ∃ first rest, control = first :: rest := by
+    cases control with
+    | nil => simp [Taproot.ControlBlock.parse] at hcb
+    | cons first rest => exact ⟨first, rest, rfl⟩
+  have hfirst : first &&& 0xfe = 0xc0 := by
+    unfold Taproot.ControlBlock.parse at hcb
+    split at hcb
+    · simp only [Option.some.injEq] at hcb
+      rw [← hcb] at hversion
+      exact hversion
+    · cases hcb
+  have hannex : Taproot.annex? (witness stack script (first :: rest)) = none := by
+    unfold Taproot.annex?
+    simp [witness, Taproot.annexTag, leafVersion_ne_annex hfirst]
+  have hstrip : Taproot.stripAnnex (witness stack script (first :: rest)) =
+      witness stack script (first :: rest) := by
+    simp [Taproot.stripAnnex, hannex]
+  unfold verifyTaproot
+  simp only [hannex, hstrip]
+  have hrev : (witness stack script (first :: rest)).reverse =
+      (first :: rest) :: script :: stack := by
+    simp [witness]
+  rw [hrev]
+  simp only [hcb, hpath, Bool.not_true, Bool.false_eq_true, ite_false, hversion, ite_true]
+
+private theorem weight_le (stack : List (List UInt8)) (script control : List UInt8) :
+    (weightOf stack : Int) ≤ witnessSerializedSize (witness stack script control) + 50 := by
+  have h₁ := weightOf_le_witnessSerializedSize (witness stack script control)
+  have h₂ : weightOf stack ≤ weightOf (witness stack script control) := by
+    rw [witness, weightOf_append, weightOf_reverse]
+    omega
+  omega
+
 /-- **A compiled condition as a Taproot leaf.** With TAPROOT, CLTV and CSV
 active, a control block of leaf version `0xc0` that proves the compiled
 well-formed `.bool` condition is committed to by the 32-byte program, and
@@ -98,37 +148,27 @@ theorem verifyTaproot_iff {P : Out → Type} (L : Primitive P) (c : Cond P .bool
     verifyTaproot flags ctx (witness stack (c.compile L .tapscript) control) program = .ok () ↔
       c.Eval L (Env.tapscript (ctx.signatureChecker none
         (some (tapleafHash tapscriptLeafVersion (c.compile L .tapscript))))) stack true := by
-  obtain ⟨first, rest, rfl⟩ : ∃ first rest, control = first :: rest := by
-    cases control with
-    | nil => simp [Taproot.ControlBlock.parse] at hcb
-    | cons first rest => exact ⟨first, rest, rfl⟩
-  have hfirst : first &&& 0xfe = 0xc0 := by
-    unfold Taproot.ControlBlock.parse at hcb
-    split at hcb
-    · simp only [Option.some.injEq] at hcb
-      rw [← hcb] at hversion
-      exact hversion
-    · cases hcb
-  have hannex : Taproot.annex? (witness stack (c.compile L .tapscript) (first :: rest)) = none := by
-    unfold Taproot.annex?
-    simp [witness, Taproot.annexTag, leafVersion_ne_annex hfirst]
-  have hstrip : Taproot.stripAnnex (witness stack (c.compile L .tapscript) (first :: rest)) =
-      witness stack (c.compile L .tapscript) (first :: rest) := by
-    simp [Taproot.stripAnnex, hannex]
-  unfold verifyTaproot
-  simp only [hannex, hstrip]
-  have hrev : (witness stack (c.compile L .tapscript) (first :: rest)).reverse =
-      (first :: rest) :: c.compile L .tapscript :: stack := by
-    simp [witness]
-  rw [hrev]
-  simp only [hcb, hpath, Bool.not_true, Bool.false_eq_true, ite_false, hversion, ite_true]
-  apply Cond.executeWitnessScript_iff L c hwf hcltv hcsv (signatureSize_spend ctx none _) hroom
-  have h₁ := weightOf_le_witnessSerializedSize (witness stack (c.compile L .tapscript)
-    (first :: rest))
-  have h₂ : weightOf stack ≤ weightOf (witness stack (c.compile L .tapscript) (first :: rest)) := by
-    rw [witness, weightOf_append, weightOf_reverse]
-    omega
-  omega
+  rw [verifyTaproot_eq ctx hcb hversion hpath]
+  exact Cond.executeWitnessScript_iff L c hwf hcltv hcsv (signatureSize_spend ctx none _) hroom
+    (weight_le _ _ _)
+
+/-- An accepted script-path spend of a committed compiled leaf makes the
+condition evaluate to true on its stack items, with no resource side
+condition. -/
+theorem eval_of_verifyTaproot {P : Out → Type} (L : Primitive P) (c : Cond P .bool)
+    (hwf : c.wellFormed L .tapscript = true) {flags : Flags}
+    (hcltv : flags.checkLockTimeVerify = true) (hcsv : flags.checkSequenceVerify = true)
+    (ctx : SpendContext) {program control : List UInt8} {cb : Taproot.ControlBlock}
+    (hcb : Taproot.ControlBlock.parse control = some cb)
+    (hversion : cb.leafVersion = tapscriptLeafVersion)
+    (hpath : Taproot.verifyScriptPath program control (c.compile L .tapscript) = true)
+    {stack : List (List UInt8)}
+    (h : verifyTaproot flags ctx (witness stack (c.compile L .tapscript) control) program =
+      .ok ()) :
+    c.Eval L (Env.tapscript (ctx.signatureChecker none
+      (some (tapleafHash tapscriptLeafVersion (c.compile L .tapscript))))) stack true := by
+  rw [verifyTaproot_eq ctx hcb hversion hpath] at h
+  exact Cond.eval_of_accepted L c hwf hcltv hcsv h
 
 /-- The control block of a single-leaf tree: leaf version `0xc0` with the
 output key's parity bit, then the internal key, and no path. -/
