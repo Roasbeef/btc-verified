@@ -35,6 +35,13 @@ import LeanScript.Assemble
 import LeanScript.TaprootRun
 import LeanScript.XLeafSpec
 import LeanScript.XOutput
+import LeanScript.XRun
+import LeanScript.XSteps
+import LeanScript.Machine.Machine
+import LeanScript.Machine.Compiled
+import LeanScript.Machine.Refinement
+import LeanScript.Machine.SpendStep
+import LeanScript.Machine.Lineage
 import LeanScript.Examples.Vault
 import LeanScript.Examples.Multisig
 import LeanScript.Examples.Htlc

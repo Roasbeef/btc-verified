@@ -805,5 +805,26 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms LeanScript.XOutput.xVerifyScript_p2tr
 #assert_axioms LeanScript.XOutput.xScriptCheck_cases
 #assert_axioms LeanScript.xVerifyScript_of_xScriptCheck
+#assert_axioms LeanScript.xrunTokens_append
+#assert_axioms LeanScript.xrun_encodeTokens
+#assert_axioms LeanScript.xExecuteWitnessScript_eq_ok_iff
+#assert_axioms LeanScript.xscan_encodeTokens
+#assert_axioms LeanScript.xstep_plain
+#assert_axioms LeanScript.xstep_op
+#assert_axioms LeanScript.xstep_shuffle
+#assert_axioms LeanScript.xstep_numEqualVerify
+#assert_axioms LeanScript.checkSig_verify_eq
+#assert_axioms LeanScript.xstep_active
+#assert_axioms LeanScript.xstep_ccv_nums_eq_ok
+#assert_axioms LeanScript.xstep_txInputAmount
+#assert_axioms LeanScript.xstep_txOutput
+#assert_axioms LeanScript.xrunTokens_cons_eq_ok
+#assert_axioms LeanScript.le64_injective
+#assert_axioms LeanScript.Machine.reachable_inv
+#assert_axioms LeanScript.Compiled.encodes_compile
+#assert_axioms LeanScript.Compiled.refinement
+#assert_axioms LeanScript.Compiled.completeness
+#assert_axioms LeanScript.Compiled.lineage
+#assert_axioms LeanScript.Compiled.lineage_inv
 
 end Tests.AxiomAudit
