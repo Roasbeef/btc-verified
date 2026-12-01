@@ -513,6 +513,24 @@ Checked claims (registered in `Tests/AxiomAudit.lean`):
   (`Tests/ExtInterpreter/VectorsDepth2.lean`: owner, eviction, terminal,
   two mutated stacks, and an eviction whose lock-time item is the negative
   zero `[0x80]`) against `exitScript2` and checks the verdicts and logs.
+- **`EXIT_1` at any depth** (`Levels.lean`, `ExitLeafD.lean`, `TreeD.lean`,
+  `BridgeD.lean`, `ExitCompiledD.lean`). `levels_sound` and
+  `levels_complete` compose `midLevel` over `levels d` by induction; a
+  path's witness is a list of `(sibling hash, direction, sibling sum)`
+  (`levelsWitness`) and the accumulators are folded by `levelsAcc`.
+  `exit_soundD` and `exit_completeD` (`d ≤ 100`, 32-byte sibling hashes)
+  prove `exitScriptD d` (the generated script with `E_d` from the model)
+  against `ExitAcceptsD d`. The model is a function from positions to
+  leaves (`nodeAt`, `rootD`, `exitMachineD d` over `WellFormedD d` trees);
+  the root is a position's path fold (`rootD_path`, `rootD_remove_path`),
+  equal folds give equal siblings or a node collision (`path_matchD`), and
+  a subtree hashing to the empty one is empty or a hash event occurred
+  (`nodeAt_hash_eq_empty`). `exitCompiledD d hd` discharges the `Compiled`
+  obligations (`exit_refinesD`, `exit_complete_machineD`) with the same
+  named events (`ExitCollisionD`); `exit_refinementD` and `exit_lineageD`
+  instantiate them. At depth 2 the script is `exitScript2`
+  (`exitScriptD_two`); the tests check that `exitScriptD 4` is the dumped
+  depth-4 script and gives the dumped spends their verdicts.
 
 ### Hypotheses, by class
 
@@ -535,9 +553,8 @@ Checked claims (registered in `Tests/AxiomAudit.lean`):
 
 ### Not yet (layer c)
 
-- The `LEVEL` induction to general depth (the level lemmas are already
-  depth-independent; what is missing is the composition over `levels d`
-  and the depth-`d` tree model), and `JOIN_0`.
+- `JOIN_0`; several protocol inputs per spend; `outs` carrying child
+  states.
 - `ExitCollision`'s hash events are stated as existence of colliding
   messages under the node or leaf tag, not pinned to the spend's items.
 - Several protocol inputs or outputs per transaction (`DETACH`'s child

@@ -63,6 +63,11 @@ import LeanScript.Machine.Layertree.ExitLeaf
 import LeanScript.Machine.Layertree.Path
 import LeanScript.Machine.Layertree.Bridge
 import LeanScript.Machine.Layertree.ExitCompiled
+import LeanScript.Machine.Layertree.Levels
+import LeanScript.Machine.Layertree.ExitLeafD
+import LeanScript.Machine.Layertree.TreeD
+import LeanScript.Machine.Layertree.BridgeD
+import LeanScript.Machine.Layertree.ExitCompiledD
 import LeanScript.Examples.Vault
 import LeanScript.Examples.Multisig
 import LeanScript.Examples.Htlc
