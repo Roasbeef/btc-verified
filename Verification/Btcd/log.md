@@ -1359,3 +1359,20 @@ versions and `newEngine_execute_any_minimal_iff`, and `wpValidateInput`,
 `wpValidateInput_noCache`, `wpValidateItems`, `wpValidateTxInputs`) drop
 the parameters `tbl`, `stagL`, `stagB` and take no package state in their
 preconditions.
+
+## 2026-12-01 — `binary.Write` on the fast path
+
+**Proved.** `Sighash/StdBinaryWrite.lean`, from Perennial's translation of
+`encoding/binary`: `intDataSize` of a `uint32`, `int32`, `int64` returns
+`4`, `4`, `8` (`wpIntDataSize_*`), `encodeFast` with the little-endian
+order stores the value's little-endian bytes (`wpEncodeFast_*`, through the
+value methods `wpPutUint32Val`, `wpPutUint64Val`), and `Write` on that path
+appends them to the writer and returns `nil` (`wpBinaryWrite_of`). The call
+sites of the fork's sighash code pass `uint32` (code-separator position,
+lock time, sequence, input index), `int32` (version), `int64` (output
+value) and the named `SigHashType` (legacy hash type).
+`binaryWriteContract_of` builds `BinaryWriteContract` from its
+`SigHashType` case, `BinaryWriteSigHashContract`, which replaces the whole
+contract as the field of `SighashResidual` (`binaryWriteSigHash`). A named
+type has no case in `intDataSize`, so Go encodes it through `reflect`,
+which Perennial does not model.

@@ -1,6 +1,7 @@
 import Txscript.Sighash.StdBuffer
 import Txscript.Sighash.Residual
 import Txscript.Sighash.StdWire
+import Txscript.Sighash.StdBinaryWrite
 import Lean
 
 /-!
@@ -36,6 +37,16 @@ run_cmd do
       ``Perennial.TxscriptSighash.SighashContracts.ofStd,
       ``Perennial.TxscriptSighash.SighashResidual.contracts,
       ``Perennial.TxscriptSighash.SighashResidual.contracts_digest,
+      ``Perennial.TxscriptSighash.wpPutUint32Val,
+      ``Perennial.TxscriptSighash.wpPutUint64Val,
+      ``Perennial.TxscriptSighash.wpIntDataSize_uint32,
+      ``Perennial.TxscriptSighash.wpIntDataSize_int32,
+      ``Perennial.TxscriptSighash.wpIntDataSize_int64,
+      ``Perennial.TxscriptSighash.wpEncodeFast_uint32,
+      ``Perennial.TxscriptSighash.wpEncodeFast_int32,
+      ``Perennial.TxscriptSighash.wpEncodeFast_int64,
+      ``Perennial.TxscriptSighash.wpBinaryWrite_of,
+      ``Perennial.TxscriptSighash.binaryWriteContract_of,
       ``Perennial.TxscriptSighash.ofU8_compactSize_lt,
       ``Perennial.TxscriptSighash.ofU8_compactSize_16,
       ``Perennial.TxscriptSighash.ofU8_compactSize_32,

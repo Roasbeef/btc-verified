@@ -30,10 +30,11 @@ import Txscript.Taproot.StdBytesCompare
   * `crypto`: the cryptographic contracts (`ScriptCryptoContracts`).
   * `sighashStd`: the residual of the sighash contracts
     (`TxscriptSighash.SighashResidual`): the SHA-256 digest object,
-    `binary.Write`, `chainhash.DoubleHashRaw`, the free list and
-    `SerializeNoWitness`. `ExecHyps.sighash` builds the full
+    `binary.Write` of a `SigHashType`, `chainhash.DoubleHashRaw`, the free
+    list and `SerializeNoWitness`. `ExecHyps.sighash` builds the full
     `SighashContracts`, with the `bytes.Buffer` methods, the three
-    `standard.go` template tests and the `wire/v2` workers proved.
+    `standard.go` template tests, the `wire/v2` workers and `binary.Write`
+    of a `uint32`, `int32` or `int64` proved.
   * `ops`, `schnorrPubKey`, `schnorrSig`: the key path's signature-parse
     checks and their agreement with the rule.
 
@@ -299,6 +300,9 @@ variable [FuncUnfold wire.v2.WriteVarIntBuf [] wire.v2.WriteVarIntBuf.impl]
 variable [FuncUnfold wire.v2.WriteVarBytesBuf [] wire.v2.WriteVarBytesBuf.impl]
 variable [FuncUnfold wire.v2.writeOutPointBuf [] wire.v2.writeOutPointBuf.impl]
 variable [FuncUnfold wire.v2.WriteTxOutBuf [] wire.v2.WriteTxOutBuf.impl]
+variable [FuncUnfold encoding.binary.Write [] encoding.binary.Write.impl]
+variable [FuncUnfold encoding.binary.intDataSize [] encoding.binary.intDataSize.impl]
+variable [FuncUnfold encoding.binary.encodeFast [] encoding.binary.encodeFast.impl]
 
 variable (GF) in
 /-- The hypotheses of `newEngine_execute` (module header). -/

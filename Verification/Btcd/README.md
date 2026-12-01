@@ -250,11 +250,13 @@ a field of the structure `ExecHyps`
   (`ExecHyps.deps`, `ExecHyps.tapDeps`, `ExecHyps.sighash`,
   `ExecHyps.taproot`):
   * `SighashResidual`: the SHA-256 digest object and `hash.Hash` methods,
-    `encoding/binary.Write` for the fixed-size types the code passes,
+    `encoding/binary.Write` of a `SigHashType` (`BinaryWriteSigHashContract`:
+    a named type, which Go encodes through `reflect`),
     `chainhash.DoubleHashRaw`, `MsgTx.SerializeNoWitness` and the free-list
     `Borrow` and `Return`. The `bytes.Buffer` methods, the three `standard.go`
-    template tests and the `wire/v2` workers `WriteTxOutBuf`,
-    `writeOutPointBuf` and `WriteVarBytesBuf` are proved
+    template tests, the `wire/v2` workers `WriteTxOutBuf`,
+    `writeOutPointBuf` and `WriteVarBytesBuf`, and `binary.Write` of a
+    `uint32`, `int32` or `int64` (`Sighash/StdBinaryWrite.lean`) are proved
     (`SighashResidual.contracts`).
   * The residual signature contracts: `removeSignature` and
     `calcSignatureHash` stated as contracts, and the signature cache's

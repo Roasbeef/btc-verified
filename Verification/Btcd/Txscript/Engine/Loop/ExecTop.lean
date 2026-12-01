@@ -568,6 +568,9 @@ variable [FuncUnfold wire.v2.WriteVarIntBuf [] wire.v2.WriteVarIntBuf.impl]
 variable [FuncUnfold wire.v2.WriteVarBytesBuf [] wire.v2.WriteVarBytesBuf.impl]
 variable [FuncUnfold wire.v2.writeOutPointBuf [] wire.v2.writeOutPointBuf.impl]
 variable [FuncUnfold wire.v2.WriteTxOutBuf [] wire.v2.WriteTxOutBuf.impl]
+variable [FuncUnfold encoding.binary.Write [] encoding.binary.Write.impl]
+variable [FuncUnfold encoding.binary.intDataSize [] encoding.binary.intDataSize.impl]
+variable [FuncUnfold encoding.binary.encodeFast [] encoding.binary.encodeFast.impl]
 
 /-- **`NewEngine` then `Execute`, without a witness program.** Under the
 hypotheses `H` and the caller facts of `wpNewEngine`, for a spend whose engine
