@@ -743,6 +743,9 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms LeanScript.Policy.weight_le_of_accepted
 #assert_axioms LeanScript.Policy.holds_ofBranches
 #assert_axioms LeanScript.Policy.holds_ofBranches_iff
+#assert_axioms LeanScript.TapTree.leaves_balanced
+#assert_axioms LeanScript.TapTree.balanced_isSome
+#assert_axioms LeanScript.TapOutput.leaves_ofBranches
 #assert_axioms LeanScript.sigOk_of_signer
 #assert_axioms LeanScript.signed_of_signer
 #assert_axioms LeanScript.holds_of_verifyTaproot

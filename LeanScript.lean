@@ -79,6 +79,8 @@ import LeanScript.Machine.Layertree.RefScripts
 import LeanScript.Branches
 import LeanScript.Surface.Command
 import LeanScript.Surface.Policy
+import LeanScript.TapBranches
+import LeanScript.Surface.Taproot
 import LeanScript.Examples.Vault
 import LeanScript.Examples.Multisig
 import LeanScript.Examples.Htlc

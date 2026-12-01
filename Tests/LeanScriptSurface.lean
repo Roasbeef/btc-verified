@@ -9,7 +9,9 @@ import BtcLean.Script.Spend
   * requirement lists (`requires a, b, c`) are the nested `andThen` with
     `verify` inserted where a hand-written term has it;
   * `policy` definitions are the hand-written `orIf` terms of
-    `LeanScript/Examples/`.
+    `LeanScript/Examples/`;
+  * `taproot` definitions build the outputs `TapOutput` describes by hand,
+    with one leaf per branch.
 
   Every example in the book's chapters on the surface syntax is copied
   from this file.
@@ -109,5 +111,30 @@ def k₃ : List UInt8 := List.replicate 32 3
   (Examples.htlc k₁ k₂ k₃ 800000).compile
 #guard (vault k₁ k₂ 144).compile == (Examples.vault k₁ k₂ 144).compile
 #guard (twoOfThree k₁ k₂ k₃).compile == (Examples.twoOfThree k₁ k₂ k₃).compile
+
+/-! ## The `taproot` command -/
+
+taproot htlcOut (payment recipient sender : List UInt8) (timeout : Nat) where
+  key := unspendable
+  | claim  => sha256 payment, sig recipient
+  | refund => after timeout, sig sender
+
+-- One leaf per branch, in order, under the unspendable key.
+#guard (htlcOut k₁ k₂ k₃ 800000).map TapOutput.internalKey == some TapOutput.numsKey
+#guard ((htlcOut k₁ k₂ k₃ 800000).map fun d => d.leaves.map LeafSpec.script) ==
+  some [(htlc.branch k₁ k₂ k₃ 800000 .claim).compile,
+    (htlc.branch k₁ k₂ k₃ 800000 .refund).compile]
+-- A branch that is not well formed (a 3-byte key) gives no output.
+#guard (htlcOut k₁ [1, 2, 3] k₃ 800000).isNone
+
+-- A given key, and a leaf holding a whole policy.
+taproot vaultOut (cold hot recovery : List UInt8) (delay : Nat) where
+  key := cold
+  | spend   => vault cold hot delay
+  | recover => sig recovery
+
+#guard ((vaultOut k₁ k₂ k₃ 144).map TapOutput.internalKey) == some k₁
+#guard ((vaultOut k₁ k₂ k₃ 144).map fun d => d.leaves.map LeafSpec.script) ==
+  some [(vault k₁ k₂ 144).compile, (Policy.pk k₃).compile]
 
 end Tests.LeanScriptSurface
