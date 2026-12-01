@@ -102,8 +102,24 @@ theorem wpCheckSignatureECDSA
     {{ RET #(_root_.BtcLean.Secp256k1.Ecdsa.verifyEncoded false (toU8 pk) (toU8 sig)
         (toU8 hash)); c ↦ chk }} := by
   iintro %Φ Hpre HΦ
-  iapply (D.checkSignature sc c Φ)
-  iapply (wpVerifySigCheckECDSA C c chk pk sig hash hk hlen) $$ Hpre HΦ
+  ihave Hw := D.checkSignature sc c (fun b => iprop(⌜b =
+      (_root_.BtcLean.Secp256k1.Ecdsa.verifyEncoded false (toU8 pk) (toU8 sig)
+        (toU8 hash))⌝ ∗ Φ #b))
+    $$ [Hpre HΦ]
+  · iapply (wpVerifySigCheckECDSA C c chk pk sig hash hk hlen) $$ Hpre
+    inext
+    iintro Hc
+    iexists _
+    isplitr
+    · ipureintro; rfl
+    isplitr
+    · ipureintro; rfl
+    iapply HΦ $$ Hc
+  ihave H2 := wp_wand $$ Hw
+  iapply H2
+  iintro %v ⟨%b, %hv, %hb, HΦ⟩
+  subst hv
+  iexact HΦ
 
 local notation "engineField" => structFieldRef txscript.v2.Engine
 

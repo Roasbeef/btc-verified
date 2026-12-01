@@ -90,16 +90,19 @@ Checked claims:
 `SigDeps` (all hypotheses, no axioms): the values of `errECDSAParse` (non-nil),
 `binary.LittleEndian` and `errSigHashInputIndex` and the package variables'
 read-only points-to facts; `removeSignature` (= Lean `removeSignature`);
-`calcSignatureHash` (= `Sighash.legacy`); `checkSignature` behaves as
-`verifySigCheck` (cache transparency); `errors.As` on a script `Error`
+`calcSignatureHash` (= `Sighash.legacy`); `checkSignature` returns the
+Boolean `verifySigCheck` returns (cache transparency); `errors.As` on a script `Error`
 (true) and on `errECDSAParse` (false). `DepsProved.lean` proves the
 `removeSignature` and `calcSignatureHash` statements under the preconditions
 of their triples, and the `…legacyProved` theorems use those in place of the
 fields.
-The `errors.As` fields are fields of `SigDeps` that `StdErrorsAs.lean`
-proves the statements of (below): the no-match case needs `errECDSAParse` to
-be an `errors.New` value, which is a fact of package initialisation
-([`../../../Init/`](../../../Init/README.md)).
+The `errors.As` and `checkSignature` fields are fields of `SigDeps` that
+`StdErrorsAs.lean` and `StdCheckSignature.lean` prove the statements of
+(below): the no-match case needs `errECDSAParse` to be an `errors.New` value,
+which is a fact of package initialisation, and `checkSignature` needs the
+signature cache's method contract. `SigDepsResidual`
+([`../../../Init/SigDepsResidual.lean`](../../../Init/SigDepsResidual.lean))
+keeps only the fields with no proof and builds `SigDeps` from them.
 
 The tapscript signature opcodes and `OP_CHECKMULTISIG(VERIFY)` are covered in
 the sections below.
@@ -209,9 +212,8 @@ The method is declared in `sigcache.go`, which the snapshot does not translate
 `verifySigCheck(c)` returns. The fork's comment on the method states why this
 is expected: entries are added only after a successful verification, keyed on
 the exact sighash, signature and public key bytes. The statements are about
-calls whose result is a Go `bool`; the `SigDeps.checkSignature` field
-quantifies over every postcondition on Go values, so it is not derivable from
-these statements without a triple for `verifySigCheck` itself.
+calls whose result is a Go `bool`, as is the `SigDeps.checkSignature` field,
+so `wpCheckSignature_of_cache` is that field's statement.
 
 Checked claims:
 
@@ -243,8 +245,9 @@ Checked claims:
   every cache pointer.
 
 Not proved here: that `errECDSAParse` holds an `errors.New` value (package
-initialisation), the behaviour of the signature cache's method, and the
-`SigDeps` fields themselves, which `SigDeps` still carries.
+initialisation) and the behaviour of the signature cache's method; both are
+fields of `SigDepsResidual`, which the top-level theorem takes in place of
+`SigDeps`.
 
 Why it matters: the statements about `errors.As` and the cache-free path of
 `checkSignature` no longer rest on assumed standard-library behaviour; only

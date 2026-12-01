@@ -11,6 +11,7 @@ assumptions of the top-level theorem, and why.
 | --- | --- |
 | `LittleEndian.lean` | The read-only points-to of `binary.LittleEndian` from its address being non-null; the tokenizer's two width specifications from that fact. |
 | `SigDeps.lean` | The two width specifications from a `SigDeps` value. |
+| `SigDepsResidual.lean` | `SigDepsResidual`: the fields of `SigDeps` with no proof; `SigDeps` built from them with `errors.As` and `checkSignature` proved. |
 | `Audit.lean` | Axiom audit (`lake build Txscript.Init.Audit`). |
 
 The proofs of the specifications themselves are in
@@ -54,6 +55,13 @@ Checked claims:
   `SigDeps.littleEndianUint32Spec`: a `SigDeps` value gives the points-to of
   `LittleEndian` and both specifications, so a theorem that takes a `SigDeps`
   value needs neither as a separate hypothesis.
+* `errorString_ne_nil`: an `errors.New` value is not the nil interface.
+* `SigDepsResidual.deps`: the full `SigDeps` from `SigDepsResidual`, with
+  `errorsAsScript` (`wpErrorsAsScript`), `errorsAsEcdsa` (`wpErrorsAsEcdsa`
+  on the `errors.New` value at the residual's pointer), `ecdsaErr_ne_nil`
+  and `checkSignature` (`wpCheckSignature_of_cache`, given the cache's method
+  contract) proved. `SigDepsResidual.deps_ecdsaErr`, `deps_le`,
+  `deps_errIdx`: its values are the residual's.
 
 ## What stays assumed, and why
 
@@ -67,16 +75,44 @@ Checked claims:
   `ownSigGlobals`, `ownTapGlobals`, `ownParseGlobals`, `ownWitnessGlobals`,
   and the values of the error variables) are therefore hypotheses with no
   program to prove them against. The theorem takes them through
-  `SigDeps.globals`, `TapSigDeps.globals` and `Setup.ownWitnessGlobals`
-  ([findings 13](../../findings.md)).
+  `SigDepsResidual.globals`, `TapSigDeps.globals` and
+  `Setup.ownWitnessGlobals` ([findings 13](../../findings.md)).
+* **`removeSignature` and `calcSignatureHash`.** Their triples are proved
+  (`wpRemoveSignatureRO`, `wpCalcSignatureHashRO`), but under a signature
+  length bound, a script code that tokenizes with fewer than `2 ^ 31` bytes
+  and the opcode table, which the `SigDeps` fields do not carry; the legacy
+  `OP_CHECKSIG` and `OP_CHECKMULTISIG` handlers the loop uses consume the
+  unconditional fields. `SigDepsResidual` keeps them.
 * **The signature cache.** `checkSignature` is proved with a `nil` cache
   (`wpCheckSignature_nil`); the cache's method is declared in `sigcache.go`,
   which the snapshot does not translate, so its behaviour is the hypothesis
   `SigCacheMethodContract` ([`../Engine/Sig/Go/`](../Engine/Sig/Go/README.md)).
 
-Not proved here: any of the four items above. They are the standing
+Not proved here: any of the items above. They are the standing
 hypotheses of
 [issue #10](https://github.com/Roasbeef/btclean/issues/10).
+
+## Package initialisation: routes per variable
+
+The variables the spend path reads, how each is initialised in Go, and the
+cheapest route to a proof. None is taken yet.
+
+| Variable | Go initialiser | Cheapest route |
+| --- | --- | --- |
+| `opcodeArray`, `opcodeArrayRef` (`isOpcodeTable`) | a 256-entry composite literal of `opcode{value, name, length}`; `init()` in `tokenizer.go` stores `&opcodeArray` | translate the two stores as an init function and prove the typed points-to of the literal; mechanical but long (256 entries) |
+| `successOpcodes` (`isSuccessTable`) | a `[256]bool` literal read only by `script.go` | a fork change to a `switch` function, proved against `isOpSuccess` as the dispatch was; or the store, as above |
+| `halfOrder` (txscript), `groupOrder`, `halfOrder` (scriptcrypto) | `[32]byte` literals | the stores, as an init function; small |
+| `errECDSAParse`, `errSigHashInputIndex`, `errInvalidTaprootSigHashType`, `errSigHashSingleNoOutput`, `ErrTapTweakOutOfRange`, `ErrTapTweakInfinity` | `errors.New(...)` | the `errors.New` calls (Perennial's translation of `errors`), giving fresh `*errorString` pointers: the non-nil facts, the `errors.New` shape of `errECDSAParse` and the two different tweak-error pointers |
+| `chainhash.TagTapLeaf`, `TagTapBranch`, `TagTapSighash` | `[]byte("...")` | the string-to-bytes conversions; small |
+| `binary.LittleEndian` | a `struct{}` value | proved from the variable's address being non-null (`littleEndian_global`) |
+
+The obstacle common to the init-function routes is the generator: Goose
+emits one `initialize'` per package, which first runs the initialisers of
+the package's imports (`bufio`, `encoding/base32`, `encoding/json`,
+`btcec/v2/ecdsa`), and the snapshot drops it. A route that keeps the
+per-variable stores needs the generator to split those stores out of
+`initialize'`, or a fork change that moves them into functions the snapshot
+translates.
 
 Why it matters: the assumptions the Go-source statement takes about package
 state and the standard library are few and named, and the ones that follow

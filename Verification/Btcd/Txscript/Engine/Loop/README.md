@@ -235,7 +235,7 @@ with the MINIMALDATA bit set, in the accept-only form the rule can support.
 | `ExecStepEnd.lean` | `refines_step_end`: `Step` on the last token of a script, for a spend without a witness program. |
 | `ExecMid.lean` | `refines_step_mid`: `Step` inside a script, in the loop state. |
 | `ExecLoop.lean` | `refines_step_loop`, `wpExecuteLoop`, `wpExecute`. |
-| `ExecHyps.lean` | `ExecHyps`: the remaining assumptions in one structure. |
+| `ExecHyps.lean` | `ExecHyps`: the remaining assumptions in one structure, and the contract structures built from them. |
 | `ExecTop.lean` | `newEngine_execute`, `newEngine_execute_scriptCheck`. |
 | `ExecAudit.lean` | Axiom audit of the `Exec*` modules. |
 
@@ -387,9 +387,12 @@ recorded program a passed hash cache or every previous output resolving
 through the fetcher, and the signed input's resolving, and `SpendKinds` (an
 input index below `2 ^ 63`, some input counting as version 0 for a version 0 program and as version 1
 for an unwrapped 32-byte version 1 program, a witness Go size below
-`2 ^ 30 - 50`). `ExecHyps` carries the cryptographic,
-sighash, signature and Taproot contracts; the assumptions are listed in
-the [proof guide](../../../README.md#the-go-source-statement).
+`2 ^ 30 - 50`). `ExecHyps` carries the cryptographic contracts and the
+parts of the sighash, signature and Taproot contracts that have no proof
+(`SighashResidual`, `SigDepsResidual`, the two tweak errors); it builds the
+full structures with the proved parts (`ExecHyps.sighash`, `ExecHyps.deps`,
+`ExecHyps.taproot`). The assumptions are listed in the
+[proof guide](../../../README.md#the-go-source-statement).
 
 Not proved: termination (the triples are partial-correctness statements) and
 the assumptions above. With MINIMALDATA on, see the next section.

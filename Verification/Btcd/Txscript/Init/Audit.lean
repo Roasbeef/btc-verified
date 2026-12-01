@@ -1,5 +1,6 @@
 import Txscript.Init.LittleEndian
 import Txscript.Init.SigDeps
+import Txscript.Init.SigDepsResidual
 import Lean
 
 /-!
@@ -20,7 +21,12 @@ run_cmd do
       ``Perennial.TxscriptInit.littleEndianUint32Spec_of_ne_null,
       ``Perennial.TxscriptEngine.Sig.SigDeps.littleEndian_global,
       ``Perennial.TxscriptEngine.Sig.SigDeps.littleEndianUint16Spec,
-      ``Perennial.TxscriptEngine.Sig.SigDeps.littleEndianUint32Spec] do
+      ``Perennial.TxscriptEngine.Sig.SigDeps.littleEndianUint32Spec,
+      ``Perennial.TxscriptEngine.Sig.errorString_ne_nil,
+      ``Perennial.TxscriptEngine.Sig.SigDepsResidual.deps,
+      ``Perennial.TxscriptEngine.Sig.SigDepsResidual.deps_ecdsaErr,
+      ``Perennial.TxscriptEngine.Sig.SigDepsResidual.deps_le,
+      ``Perennial.TxscriptEngine.Sig.SigDepsResidual.deps_errIdx] do
     let axioms ← liftCoreM (collectAxioms name)
     -- The repository's codec laws carry `bv_decide` certificates; they reach
     -- the `SigDeps` corollaries through the `Codec` instances `SigDeps`

@@ -225,23 +225,26 @@ a field of the structure `ExecHyps`
   `chainhash.TaggedHash`, each assumed to return what its Lean specification
   says. The Taproot key path's two parse checks (`schnorrPubKey`,
   `schnorrSig`) are assumed to be the rule's.
-* **Standard-library and package-state facts still assumed.**
-  * `SighashContracts`: the SHA-256 digest object and `hash.Hash` methods,
+* **Standard-library and package-state facts still assumed.** `ExecHyps`
+  carries only the parts of the contract structures that have no proof, and
+  builds the structures with the proved parts
+  (`ExecHyps.deps`, `ExecHyps.sighash`, `ExecHyps.taproot`):
+  * `SighashResidual`: the SHA-256 digest object and `hash.Hash` methods,
     `encoding/binary.Write` for the fixed-size types the code passes,
     `chainhash.DoubleHashRaw`, the `wire/v2` workers `WriteTxOutBuf`,
     `writeOutPointBuf`, `WriteVarBytesBuf`, `SerializeNoWitness`, and the
-    free-list `Borrow` and `Return`. The structure also carries the
-    `bytes.Buffer` methods and the three `standard.go` template tests, which
-    have proofs (`SighashContracts.ofStd`, `ofSnapshot`) that `ExecHyps` does
-    not use; it takes the structure whole.
-  * `TaprootVerifyContracts`, likewise a whole structure: `bytes.Compare`,
-    the control-block constants, the leaf-version byte and the shape of the
-    two tweak errors; `bytes.Compare`, the constants and the leaf-version byte
-    have proofs (`TaprootVerifyContracts.ofSnapshotStd`) that `ExecHyps` does
-    not use.
-  * `SigDeps` and `TapSigDeps`: `removeSignature`, `calcSignatureHash` and
-    `checkSignature` stated as contracts, `errors.As` on a script `Error` and
-    on `errECDSAParse`, and the values of the package variables they name.
+    free-list `Borrow` and `Return`. The `bytes.Buffer` methods and the three
+    `standard.go` template tests are proved (`SighashResidual.contracts`).
+  * The two tweak errors of `scriptcrypto` and their shape. `bytes.Compare`,
+    the control-block constants and the leaf-version byte are proved
+    (`TaprootVerifyContracts.ofSnapshotStd`).
+  * `SigDepsResidual`: `removeSignature` and `calcSignatureHash` stated as
+    contracts, the signature cache's method (`SigCacheMethodContract`), and
+    the values of `errECDSAParse` (an `errors.New` value),
+    `binary.LittleEndian` and `errSigHashInputIndex`. `errors.As` on a
+    script `Error` and on `errECDSAParse`, and `checkSignature`, are proved
+    (`SigDepsResidual.deps`).
+  * `TapSigDeps`: the values of the Taproot sighash's package variables.
   * Package initialisation: the opcode and OP_SUCCESS tables, the tag
     strings, the tweak errors and the signature and Taproot globals
     (`Setup.ownWitnessGlobals`). The snapshot holds no package initialiser

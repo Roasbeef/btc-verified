@@ -528,6 +528,22 @@ variable [FuncUnfold txscript.v2.isAnnexedWitness [] txscript.v2.isAnnexedWitnes
 variable [FuncUnfold txscript.v2.extractAnnex [] txscript.v2.extractAnnex.impl]
 variable [FuncUnfold txscript.v2.payToPubKeyHashScript [] txscript.v2.payToPubKeyHashScript.impl]
 
+variable [errors.errorString.TypeAssumptions]
+variable [FuncUnfold errors.asAssign [] errors.asAssign.impl]
+variable [FuncUnfold errors.asWalk [] errors.asWalk.impl]
+variable [FuncUnfold errors.As [] errors.As.impl]
+variable [FuncUnfold txscript.v2.checkSignature [] txscript.v2.checkSignature.impl]
+variable [FuncUnfold bytes.growSlice [] bytes.growSlice.impl]
+variable [FuncUnfold bytes.Compare [] bytes.Compare.impl]
+variable [FuncUnfold txscript.v2.isWitnessPubKeyHashScript []
+  txscript.v2.isWitnessPubKeyHashScript.impl]
+variable [FuncUnfold txscript.v2.extractWitnessPubKeyHash []
+  txscript.v2.extractWitnessPubKeyHash.impl]
+variable [FuncUnfold txscript.v2.isWitnessTaprootScript []
+  txscript.v2.isWitnessTaprootScript.impl]
+variable [FuncUnfold txscript.v2.extractWitnessV1KeyBytes []
+  txscript.v2.extractWitnessV1KeyBytes.impl]
+
 /-- **`NewEngine` then `Execute`, for every spend** (module header). Under the
 hypotheses `H`, the caller facts of `wpNewEngine`, with a recorded program
 the cache passed or every previous output resolving (and the signed input's

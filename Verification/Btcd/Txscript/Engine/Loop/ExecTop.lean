@@ -549,6 +549,22 @@ theorem verdict_iff {flags : BitVec 32} {sc : SpendContext}
   cases _root_.BtcLean.Script.verifyScript (flagsOf flags) sc sig (toU8 pkBytes)
     (sc.tx.inputWitness sc.index) <;> simp [okB]
 
+variable [errors.errorString.TypeAssumptions]
+variable [FuncUnfold errors.asAssign [] errors.asAssign.impl]
+variable [FuncUnfold errors.asWalk [] errors.asWalk.impl]
+variable [FuncUnfold errors.As [] errors.As.impl]
+variable [FuncUnfold txscript.v2.checkSignature [] txscript.v2.checkSignature.impl]
+variable [FuncUnfold bytes.growSlice [] bytes.growSlice.impl]
+variable [FuncUnfold bytes.Compare [] bytes.Compare.impl]
+variable [FuncUnfold txscript.v2.isWitnessPubKeyHashScript []
+  txscript.v2.isWitnessPubKeyHashScript.impl]
+variable [FuncUnfold txscript.v2.extractWitnessPubKeyHash []
+  txscript.v2.extractWitnessPubKeyHash.impl]
+variable [FuncUnfold txscript.v2.isWitnessTaprootScript []
+  txscript.v2.isWitnessTaprootScript.impl]
+variable [FuncUnfold txscript.v2.extractWitnessV1KeyBytes []
+  txscript.v2.extractWitnessV1KeyBytes.impl]
+
 /-- **`NewEngine` then `Execute`, without a witness program.** Under the
 hypotheses `H` and the caller facts of `wpNewEngine`, for a spend whose engine
 records no witness program: `NewEngine` either returns a non-`nil` error, and

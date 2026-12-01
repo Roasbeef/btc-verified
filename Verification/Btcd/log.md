@@ -1012,3 +1012,33 @@ base-version leaf; `verifyWitnessProgram_of_outcome` and
 succeeds without the scan, as in the rule's `verifyTaproot`, so the
 outcome is the rule's on every input. The top-level statements keep their
 hypotheses. `lake build GoProof` passes (3,118 jobs).
+
+## 2026-12-01 — `ExecHyps` takes only the unproved contract fields
+
+**Restructured.** `ExecHyps` no longer takes `SighashContracts`,
+`TaprootVerifyContracts` and `SigDeps` whole. It takes `SighashResidual`
+(`Sighash/Residual.lean`: the digest predicate, the SHA-256 digest object,
+`binary.Write`, `chainhash.DoubleHashRaw`, the free list and the four
+`wire/v2` workers), the two tweak errors with their shape, and
+`SigDepsResidual` (`Init/SigDepsResidual.lean`: the `errors.New` pointer of
+`errECDSAParse`, the values of `binary.LittleEndian` and
+`errSigHashInputIndex` with their package variables, the `removeSignature`
+and `calcSignatureHash` statements, and `SigCacheMethodContract`).
+`ExecHyps.sighash`, `ExecHyps.taproot` and `ExecHyps.deps` build the full
+structures with `SighashContracts.ofStd`,
+`TaprootVerifyContracts.ofSnapshotStd` and `SigDepsResidual.deps`, so the
+top-level theorems keep their proofs and no longer assume the `bytes.Buffer`
+methods, the three `standard.go` template tests, `bytes.Compare`, the
+control-block constants, the leaf-version byte, `errors.As` on either error
+kind, or `checkSignature`.
+
+**Restated.** `SigDeps.checkSignature` is stated over a Boolean result, the
+statement of `wpCheckSignature_of_cache`; `wpCheckSignatureECDSA` and
+`wpCheckSignatureSchnorr` are reproved against it.
+
+**Not discharged.** `removeSignature` and `calcSignatureHash`: their triples
+need a signature length bound, a tokenizing script code under `2 ^ 31`
+bytes and the opcode table, which the legacy handlers the loop uses do not
+carry. The remaining standard-library contracts, package initialisation and
+the cryptographic leaves are assessed in `Init/README.md` and
+`Crypto/README.md`.

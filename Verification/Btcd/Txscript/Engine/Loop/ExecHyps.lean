@@ -1,26 +1,48 @@
 import Txscript.Engine.Loop.ExecLoop
 import Txscript.Engine.Loop.TableProved
 import Txscript.Engine.Setup.NewEngineFull
-import Txscript.Init.SigDeps
+import Txscript.Init.SigDepsResidual
 import Txscript.Engine.Setup.WitnessProgramContracts
-import Txscript.Taproot.Contracts
+import Txscript.Sighash.Residual
+import Txscript.Taproot.StdBytesCompare
 
 /-!
   # The hypotheses of the script-check theorem
 
   `ExecHyps` gathers what `newEngine_execute` (`ExecTop.lean`) assumes of
-  code outside the proved snapshot bodies: the signature and tapscript
-  dependencies (`Sig.SigDeps`, which also give the `binary.LittleEndian`
-  specifications, and `Sig.TapSigDeps`), the cryptographic and sighash
-  contracts, and for
-  witness programs the Taproot verification contracts and the key path's
-  signature-parse checks with their agreement with the rule. The
-  `bytes.Equal` contract, the three `standard.go` script-template contracts,
-  `getStack` and `wire.VarIntSerializeSize` are proved from their translated
-  bodies, and `LockTimeThreshold` is a translated constant; none is a
-  field.
+  code outside the proved snapshot bodies, and only what has no proof in
+  the repository:
 
-  Checked claims: none; this module fixes a structure.
+  * `sigDeps`: the residual of the signature dependencies
+    (`Sig.SigDepsResidual`): the values of `errECDSAParse` (an `errors.New`
+    pointer), `binary.LittleEndian` and `errSigHashInputIndex` with the
+    package variables holding them, the `removeSignature` and
+    `calcSignatureHash` statements, and the signature cache's method.
+    `ExecHyps.deps` builds the full `Sig.SigDeps`, with `errors.As` and
+    `checkSignature` proved; it also gives the `binary.LittleEndian`
+    specifications (`Init/SigDeps.lean`).
+  * `tapDeps`: the tapscript signature dependencies (`Sig.TapSigDeps`),
+    package variables and their non-nil facts.
+  * `crypto`: the cryptographic contracts (`ScriptCryptoContracts`).
+  * `sighashStd`: the residual of the sighash contracts
+    (`TxscriptSighash.SighashResidual`): the SHA-256 digest object,
+    `binary.Write`, `chainhash.DoubleHashRaw`, the free list and the four
+    `wire/v2` workers. `ExecHyps.sighash` builds the full
+    `SighashContracts`, with the `bytes.Buffer` methods and the three
+    `standard.go` template tests proved.
+  * `tweakError`, `infinityError`, `tweakErrorShape`: the values of the two
+    tweak errors of `scriptcrypto` and their shape. `ExecHyps.taproot`
+    builds the full `TaprootVerifyContracts`, with `bytes.Compare`, the
+    control-block constants and the leaf-version byte proved.
+  * `ops`, `schnorrPubKey`, `schnorrSig`: the key path's signature-parse
+    checks and their agreement with the rule.
+
+  The `bytes.Equal` contract, `getStack` and `wire.VarIntSerializeSize` are
+  proved from their translated bodies, and `LockTimeThreshold` is a
+  translated constant; none is a field.
+
+  Checked claims: none; this module fixes a structure and three
+  constructors (`ExecHyps.deps`, `ExecHyps.sighash`, `ExecHyps.taproot`).
 -/
 
 set_option linter.unusedSectionVars false
@@ -248,20 +270,39 @@ variable [FuncUnfold txscript.v2.extractWitnessProgramInfo []
   txscript.v2.extractWitnessProgramInfo.impl]
 variable [FuncUnfold txscript.v2.IsSmallInt [] txscript.v2.IsSmallInt.impl]
 variable [FuncUnfold txscript.v2.AsSmallInt [] txscript.v2.AsSmallInt.impl]
+variable [errors.errorString.TypeAssumptions]
+variable [FuncUnfold errors.asAssign [] errors.asAssign.impl]
+variable [FuncUnfold errors.asWalk [] errors.asWalk.impl]
+variable [FuncUnfold errors.As [] errors.As.impl]
+variable [FuncUnfold txscript.v2.checkSignature [] txscript.v2.checkSignature.impl]
+variable [FuncUnfold bytes.growSlice [] bytes.growSlice.impl]
+variable [FuncUnfold bytes.Compare [] bytes.Compare.impl]
+variable [FuncUnfold txscript.v2.isWitnessPubKeyHashScript []
+  txscript.v2.isWitnessPubKeyHashScript.impl]
+variable [FuncUnfold txscript.v2.extractWitnessPubKeyHash []
+  txscript.v2.extractWitnessPubKeyHash.impl]
+variable [FuncUnfold txscript.v2.isWitnessTaprootScript []
+  txscript.v2.isWitnessTaprootScript.impl]
+variable [FuncUnfold txscript.v2.extractWitnessV1KeyBytes []
+  txscript.v2.extractWitnessV1KeyBytes.impl]
 
 variable (GF) in
 /-- The hypotheses of `newEngine_execute` (module header). -/
 structure ExecHyps where
-  /-- The signature handlers' dependencies. -/
-  deps : Sig.SigDeps GF
+  /-- The signature handlers' dependencies with no proof. -/
+  sigDeps : Sig.SigDepsResidual GF
   /-- The tapscript signature dependencies. -/
-  tapDeps : Sig.TapSigDeps GF deps
+  tapDeps : Sig.TapSigDeps GF sigDeps.deps
   /-- The cryptographic primitives' contracts. -/
   crypto : TxscriptCrypto.ScriptCryptoContracts GF
-  /-- The sighash contracts. -/
-  sighash : TxscriptSighash.SighashContracts GF
-  /-- The Taproot verification contracts (`verifyWitnessProgram`). -/
-  taproot : TxscriptTaproot.TaprootVerifyContracts GF
+  /-- The sighash contracts with no proof. -/
+  sighashStd : TxscriptSighash.SighashResidual GF
+  /-- The value of `scriptcrypto.ErrTapTweakOutOfRange`. -/
+  tweakError : GoInterface
+  /-- The value of `scriptcrypto.ErrTapTweakInfinity`. -/
+  infinityError : GoInterface
+  /-- The two tweak errors are two different pointers of one type. -/
+  tweakErrorShape : TxscriptTaproot.TweakErrorShape tweakError infinityError
   /-- The key path's signature-parse checks. -/
   ops : Sig.SigOps
   /-- The x-only key parse check is the rule's. -/
@@ -269,6 +310,22 @@ structure ExecHyps where
     (_root_.BtcLean.Secp256k1.parseXOnly pk).isSome
   /-- The signature parse check is the rule's. -/
   schnorrSig : ops.schnorrSignatureParses = _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses
+
+/-- The signature handlers' dependencies, with `errors.As` and
+`checkSignature` proved (`Sig.SigDepsResidual.deps`). -/
+noncomputable abbrev ExecHyps.deps (H : ExecHyps GF) : Sig.SigDeps GF := H.sigDeps.deps
+
+/-- The sighash contracts, with the `bytes.Buffer` methods and the
+`standard.go` tests proved (`TxscriptSighash.SighashResidual.contracts`). -/
+abbrev ExecHyps.sighash (H : ExecHyps GF) : TxscriptSighash.SighashContracts GF :=
+  H.sighashStd.contracts
+
+/-- The Taproot verification contracts, with `bytes.Compare`, the
+control-block constants and the leaf-version byte proved
+(`TxscriptTaproot.TaprootVerifyContracts.ofSnapshotStd`). -/
+abbrev ExecHyps.taproot (H : ExecHyps GF) : TxscriptTaproot.TaprootVerifyContracts GF :=
+  TxscriptTaproot.TaprootVerifyContracts.ofSnapshotStd H.tweakError H.infinityError
+    H.tweakErrorShape
 
 end
 

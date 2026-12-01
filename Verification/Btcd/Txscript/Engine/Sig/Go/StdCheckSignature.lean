@@ -15,11 +15,10 @@ import Txscript.Engine.Sig.Go.Deps
   earlier successful check of the same bytes.
 
   The statements here are about calls whose result is a Go `bool`
-  (`v = #b`); the continuation sees the Boolean. The `SigDeps.checkSignature`
-  field quantifies over every postcondition on Go values, including ones
-  about results that are not Booleans; `checkSignature` stores the result in
-  a `bool` variable first, so that field is not derivable from these
-  statements without a triple for `verifySigCheck` itself.
+  (`v = #b`); the continuation sees the Boolean. `wpCheckSignature_of_cache`
+  is the statement of the `SigDeps.checkSignature` field, so a `SigDeps`
+  value needs only `SigCacheMethodContract` for it
+  (`Init/SigDepsResidual.lean`).
 
   Snapshot bodies unfolded: `checkSignature`.
 

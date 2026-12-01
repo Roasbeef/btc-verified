@@ -14,7 +14,7 @@ import Txscript.Sighash.WitnessV0
   | --- | --- | --- |
   | `removeSignature` | `removeSignature(script, sig)` (`findanddelete.go`) | `Sig.removeSignature` (`findAndDelete` of `pushEncoding`, and whether the length changed) |
   | `calcSignatureHash` | `calcSignatureHash(script, hashType, &vm.tx, idx)` | `Script.Sighash.legacy` |
-  | `checkSignature` | `checkSignature(sigCache, c)` | behaves as `verifySigCheck(c)`, with or without a cache |
+  | `checkSignature` | `checkSignature(sigCache, c)` | returns the Boolean `verifySigCheck(c)` returns, with or without a cache |
   | `errorsAsScript`, `errorsAsEcdsa` | `errors.As(err, &scriptErr)` | true on a script `Error`, false on `errECDSAParse` |
 
   `calcWitnessSignatureHashRaw` is not a dependency: it is proved
@@ -109,10 +109,13 @@ structure SigDeps where
         (Val #(interface.mkOk (go.GoType.PointerType txscript.v2.Error.ty) #l)))
     {{ RET #false; l ↦ v }}
   /-- `checkSignature(sigCache, c)` behaves as `verifySigCheck(c)`, whether or
-  not a cache is present. -/
-  checkSignature : ∀ (sc c : Loc) (Φ : val → IProp GF),
-    WP (App (Val #(functions txscript.v2.verifySigCheck [])) (Val #c)) {{ Φ }} ⊢
-      WP (App (App (Val #(functions txscript.v2.checkSignature [])) (Val #sc)) (Val #c)) {{ Φ }}
+  not a cache is present: every weakest precondition of `verifySigCheck(c)`
+  with a Boolean result satisfying `Φ` is one of `checkSignature(sc, c)`. -/
+  checkSignature : ∀ (sc c : Loc) (Φ : Bool → IProp GF),
+    WP (App (Val #(functions txscript.v2.verifySigCheck [])) (Val #c))
+        {{ v, ∃ b : Bool, ⌜v = #b⌝ ∗ Φ b }} ⊢
+      WP (App (App (Val #(functions txscript.v2.checkSignature [])) (Val #sc)) (Val #c))
+        {{ v, ∃ b : Bool, ⌜v = #b⌝ ∗ Φ b }}
 
 end
 

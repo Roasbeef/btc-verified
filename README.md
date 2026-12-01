@@ -183,8 +183,11 @@ What they assume, in short (the full list, hypothesis by hypothesis, is in
   contracts on byte slices: each is assumed to return what its Lean
   specification says.
 - **Some standard-library and package state.** The SHA-256 digest object,
-  `binary.Write`, the `wire` serialisers, `errors.As`, and the values the
-  packages set at start-up.
+  `binary.Write`, the `wire` serialisers, the signature cache, two legacy
+  signature helpers stated as contracts, and the values the packages set at
+  start-up. The standard-library facts with a proof from Perennial's
+  translation (`bytes.Buffer`, `bytes.Compare`, `errors.As`) are not
+  assumptions of the statement.
 - **Caller facts.** The index names an input, the previous outputs resolve and
   match the spent outputs, a supplied sighash cache was built for this
   transaction, the amount is the spent amount.

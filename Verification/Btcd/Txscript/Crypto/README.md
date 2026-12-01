@@ -102,6 +102,31 @@ Also recorded: "is a square mod p" (Go) and the candidate-root test (Lean
 `liftX`) coincide because `p` is a prime `≡ 3 (mod 4)`; primality is an open
 obligation in `Secp256k1.Field`.
 
+## Discharging the cryptographic contracts: an assessment
+
+None of the contracts below is proved; this section records, for each, where
+the Go code is, whether Goose can translate it in this workspace, what Lean
+specification it would be proved against, and a rough size. The sources were
+read from the Go module cache at the versions `txscript/go.mod` names
+(`btcec/v2` v2.5.0, `dcrd/dcrec/secp256k1/v4` v4.4.1, `x/crypto` v0.57.0)
+and from the Go 1.26.11 toolchain.
+
+| Contract | Go code | Translatable here | Lean specification | Rough size |
+| --- | --- | --- | --- | --- |
+| `crypto/sha1.Sum` | `crypto/sha1` (`sha1.go`, generic `sha1block.go`; assembly blocks per architecture) | Already translated and built (`Perennial.Code.crypto.sha1`); Perennial proves `Sum` against its own FIPS 180 definition (`Perennial/Proof/crypto/sha1/`, about 2,000 lines, not built in the shared package directory) | `BtcLean.Sha1.sha1` | Copy Perennial's proof as was done for `bytes.Buffer`, and prove the two pure SHA-1 definitions equal; small to medium |
+| `Ripemd160` | `x/crypto/ripemd160` (290 lines of plain Go; `math/bits.RotateLeft32`, which Perennial models; `init` registers with `crypto`) | Yes, by adding the package to the generator; its `init` registration would be trusted as Perennial trusts `crypto/sha1`'s | `BtcLean.Ripemd160.ripemd160` | One block function and the padding; medium |
+| `SchnorrSignatureParse` | `btcec/v2/schnorr.ParseSignature` over `secp256k1/v4` `FieldVal.SetByteSlice` and `ModNScalar.SetByteSlice` (overflow tests) | Yes (plain Go limb arithmetic) | `schnorrSigParses` | The two overflow tests on 10x26-bit and 8x32-bit limbs; medium |
+| `ECDSAPubKeyParses`, `SchnorrPubKeyParse` | `secp256k1/v4` `ParsePubKey`, `DecompressY`, `FieldVal` square root (`field.go`, 1,700 lines, plain Go) | Yes | `parseSec1`, `parseXOnly` (`Secp256k1.PubKey`, `Field`) | Field representation lemmas (limbs to `ZMod p`), the square-root chain; large. The Lean side also needs the primality of `p` (open in `Secp256k1.Field`) |
+| crypto/sha256 digest object, `Sum256`, `chainhash.TaggedHash`, `DoubleHashRaw` | `crypto/internal/fips140/sha256` (`sha256.go`, generic `sha256block.go`; assembly on amd64 and arm64) | Not as pinned: Perennial translates nothing of `crypto/sha256` and treats `Sum256` as a trusted primitive (an opaque `sha256Hash`); translating the generic block needs a Perennial configuration change | `BtcLean.Sha256.sha256`, `taggedHashBytes` | As SHA-1 once translated; the tagged hash then follows, given the `precomputedTags` table, which is package initialisation |
+| `ECDSAVerifyRS`, `SchnorrVerify`, `TaprootOutputKey`, `taprootOutputKeyFromTweak` | `secp256k1/v4` `ScalarBaseMultNonConst`, `ScalarMultNonConst`, `AddNonConst` (`curve.go`, 1,300 lines; `math/bits.Mul64`/`Add64`), `ModNScalar` (`modnscalar.go`, 1,100 lines), `btcec/v2/schnorr` verify | Only in part: `ScalarBaseMultNonConst` reads a precomputed table that `loadprecomputed.go` decodes at first use from a base64, zlib-compressed string (`encoding/base64`, `compress/zlib`, `sync.Once`), which have no Lean model | `Ecdsa.verify`, `Schnorr.verify`, `tweakPubKey` (`Secp256k1.Point`, `Ecdsa`, `Schnorr`) | Jacobian point formulas, the endomorphism split and the window loops against the affine group law; the largest item |
+
+Recommended order: `crypto/sha1.Sum` (a proof exists to copy), then
+`Ripemd160`, then `SchnorrSignatureParse`, then the two key parsers (they
+share the field layer the verifiers need), then SHA-256 and the tagged hash
+once Perennial translates the generic block, and last the point arithmetic,
+which first needs a model of the precomputed base-point table or a call path
+that avoids it.
+
 ## Theorems for `ScriptAudit.lean`
 
 `Perennial.TxscriptCrypto.`: `wpParseDERLax`, `wpScalarBelowOrder`,

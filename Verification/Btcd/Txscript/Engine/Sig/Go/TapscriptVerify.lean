@@ -149,8 +149,23 @@ theorem wpCheckSignatureSchnorr
     {{ RET #(_root_.BtcLean.Secp256k1.Schnorr.verify (toU8 pk) (toU8 hash) (toU8 sig));
         c ↦ chk }} := by
   iintro %Φ Hpre HΦ
-  iapply (D.checkSignature sc c Φ)
-  iapply (wpVerifySigCheckSchnorr C c chk pk sig hash hk hlen) $$ Hpre HΦ
+  ihave Hw := D.checkSignature sc c (fun b => iprop(⌜b =
+      (_root_.BtcLean.Secp256k1.Schnorr.verify (toU8 pk) (toU8 hash) (toU8 sig))⌝ ∗ Φ #b))
+    $$ [Hpre HΦ]
+  · iapply (wpVerifySigCheckSchnorr C c chk pk sig hash hk hlen) $$ Hpre
+    inext
+    iintro Hc
+    iexists _
+    isplitr
+    · ipureintro; rfl
+    isplitr
+    · ipureintro; rfl
+    iapply HΦ $$ Hc
+  ihave H2 := wp_wand $$ Hw
+  iapply H2
+  iintro %v ⟨%b, %hv, %hb, HΦ⟩
+  subst hv
+  iexact HΦ
 
 /-- `t.verifySig(sigHash)` on a taproot verifier whose key and signature
 fields hold `pk` and `sig` returns the Lean `Schnorr.verify` of them and a
