@@ -51,6 +51,13 @@ def btcLeanPolicy : Policy where
   libraryPrefix := libraryPrefix
   armRecordClusters := armRecordClusters
 
+/-- The `LeanScript` library is held to the same discipline. -/
+def leanScriptPolicy : Policy where
+  libraryPrefix := `LeanScript
+
+/-- Every production library the audit covers. -/
+def productionPolicies : List Policy := [btcLeanPolicy, leanScriptPolicy]
+
 /-- The module a declaration was compiled in, when it is imported. -/
 def moduleOf (env : Environment) (n : Name) : Option Name := do
   let idx ← env.getModuleIdxFor? n

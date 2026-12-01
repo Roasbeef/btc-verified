@@ -1,4 +1,5 @@
 import BtcLean
+import LeanScript
 import Tests.CollisionScope
 import Lean
 /-!
@@ -631,5 +632,64 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcLean.BitVM.BitCommitment.CollisionResistance.nonEquivocation
 #assert_axioms BtcLean.BitVM.BitCommitment.NonEquivocation.binding
 #assert_axioms BtcLean.BitVM.BitCommitment.CollisionResistance.binding
+
+/-! ## LeanScript -/
+
+#assert_axioms LeanScript.read_of_tokenIsDirect
+#assert_axioms LeanScript.scan_encodeTokens
+#assert_axioms LeanScript.run_encodeTokens
+#assert_axioms LeanScript.runTokens_append_eq_ok
+#assert_axioms LeanScript.runTokens_skip
+#assert_axioms LeanScript.step_if_exec_inv
+#assert_axioms LeanScript.Cond.size_eq_length
+#assert_axioms LeanScript.Cond.eval_verify
+#assert_axioms LeanScript.Cond.eval_holds
+#assert_axioms LeanScript.Cond.eval_size
+#assert_axioms LeanScript.Cond.satisfy_sound
+#assert_axioms LeanScript.Cond.satisfy_complete
+#assert_axioms LeanScript.Cond.runTokens_skip
+#assert_axioms LeanScript.Cond.run_complete
+#assert_axioms LeanScript.Cond.run_sound
+#assert_axioms LeanScript.Cond.tokens_direct
+#assert_axioms LeanScript.Cond.compile_tokenizes
+#assert_axioms LeanScript.Cond.eval_of_accepted
+#assert_axioms LeanScript.Cond.accepted_of_eval
+#assert_axioms LeanScript.Cond.executeWitnessScript_iff
+#assert_axioms LeanScript.Cond.holds_of_accepted
+#assert_axioms LeanScript.Cond.accepted_of_satisfy
+#assert_axioms LeanScript.Cond.accepted_of_holds
+#assert_axioms LeanScript.Prim.tokens_plain
+#assert_axioms LeanScript.Prim.eval_holds
+#assert_axioms LeanScript.Prim.satisfy_sound
+#assert_axioms LeanScript.Prim.satisfy_complete
+#assert_axioms LeanScript.Prim.run_complete
+#assert_axioms LeanScript.Prim.run_sound
+#assert_axioms LeanScript.Prim.spec
+#assert_axioms LeanScript.pk_run_complete
+#assert_axioms LeanScript.pk_run_sound
+#assert_axioms LeanScript.hash_run_complete
+#assert_axioms LeanScript.hash_run_sound
+#assert_axioms LeanScript.lock_run_complete
+#assert_axioms LeanScript.lock_run_sound
+#assert_axioms LeanScript.thresh_run_complete
+#assert_axioms LeanScript.thresh_run_sound
+#assert_axioms LeanScript.checkSignature_tapscript
+#assert_axioms LeanScript.signatureSize_spend
+#assert_axioms LeanScript.weightOf_le_witnessSerializedSize
+#assert_axioms LeanScript.Leaf.verifyTaproot_eq
+#assert_axioms LeanScript.Leaf.verifyTaproot_iff
+#assert_axioms LeanScript.Leaf.eval_of_verifyTaproot
+#assert_axioms LeanScript.Leaf.verifyScriptPath_singleLeaf
+#assert_axioms LeanScript.Policy.size_eq
+#assert_axioms LeanScript.Policy.executeWitnessScript_iff
+#assert_axioms LeanScript.Policy.weight_le_of_accepted
+#assert_axioms LeanScript.sigOk_of_signer
+#assert_axioms LeanScript.signed_of_signer
+#assert_axioms LeanScript.holds_of_verifyTaproot
+#assert_axioms LeanScript.accepted_of_signed
+#assert_axioms LeanScript.Examples.vault_spend
+#assert_axioms LeanScript.Examples.checkSequence_blocks
+#assert_axioms LeanScript.Examples.twoOfThree_spend
+#assert_axioms LeanScript.Examples.htlc_spend
 
 end Tests.AxiomAudit

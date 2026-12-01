@@ -294,6 +294,12 @@ statement of what stands.
 - [`BitVM/`](BtcLean/BitVM/README.md): An abstract model of BitVM's bit
   commitments, with a proof that equivocating on a committed bit yields a
   hash collision.
+- [`LeanScript/`](LeanScript/README.md): A separate library of spending
+  conditions (signatures, hash locks, time locks, thresholds, choices)
+  that compile to tapscript, with a proof that the real spend rule accepts
+  a witness exactly when the condition says it should, a satisfier and
+  signer proved to produce accepted witnesses, and worked examples (a
+  vault, two-of-three, an HTLC) whose spend properties are theorems.
 
 ## Roadmap
 
