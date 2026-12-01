@@ -32,7 +32,9 @@ import Perennial.Code.crypto.internal.fips140only
   `EnforcedSpec` is the shape the SHA-1 proofs use for
   `crypto/internal/fips140only.Enforced()`; it is not proved here (it reads
   `crypto/fips140`'s package variable `enabled`, set from the run's
-  `GODEBUG`), and `Txscript.Crypto.Contracts` assumes it.
+  `GODEBUG`). `Txscript.Crypto.Contracts` derives it from
+  `Fips140OnlyOffContract`, which `Fips140.lean` proves from the setting not
+  being `only`.
 
   Checked claims:
   * `toNat_or_shl`, `leToU32_4`, `u64Le_8`, `u32Le_4`, `sint_W64_lit`: the

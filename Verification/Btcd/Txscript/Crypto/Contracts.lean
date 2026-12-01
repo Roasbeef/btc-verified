@@ -4,6 +4,7 @@ import Txscript.Crypto.Spec
 import Txscript.Crypto.Hash.Ripemd160Base
 import Txscript.Crypto.Bytes
 import Txscript.Crypto.Secp.Hyps
+import Txscript.Crypto.Hash.Fips140
 
 /-!
   # The trusted contracts of the spend path's cryptography
@@ -36,10 +37,14 @@ import Txscript.Crypto.Secp.Hyps
   `Sha1SumContract` (`crypto/sha1.Sum`, from Perennial's translation of
   `crypto/sha1`) and `Ripemd160Contract` (`scriptcrypto.Ripemd160`, from the
   snapshot's translation of `x/crypto/ripemd160`). In their place the
-  structure holds what those proofs need: `Fips140OnlyOffContract` (an
-  environment assumption: the run is not in FIPS 140-only mode), the
+  structure holds what those proofs need: `Fips140OnlyOffContract`
+  (`crypto/internal/fips140only.Enforced()` returns `false`), the
   RIPEMD-160 tables' initialisation, and the code assumptions of the two
-  translations.
+  translations. `ScriptCryptoResidual`, which the top-level theorems take,
+  replaces `Fips140OnlyOffContract` by the environment fact
+  `GodebugFips140NotOnly` (the `fips140` GODEBUG setting is not `only`) and
+  the package state of `crypto/fips140` (`Fips140EnabledInit`), from which
+  `fips140OnlyOffContract_of` proves it (`Hash/Fips140.lean`).
 
   Conventions (as in the other Script triples): Go bytes are `w8`, the Lean
   rule's are `UInt8`, related by `toU8 = map UInt8.ofBitVec` and
@@ -66,8 +71,6 @@ import Txscript.Crypto.Secp.Hyps
   `NormalizeS.lean` and `Ecdsa.lean`. `chainhash.DoubleHashH` has a body
   since the snapshot at that commit and is proved in `Hashes.lean`.
 
-  No proof obligations live here beyond the conversion lemmas.
-
   `ECDSAVerifyRSContract` is no longer a field: `Secp/EcdsaVerifyRS.lean`
   proves it (`ScriptCryptoContracts.ecdsaVerifyRS`) from the field
   `secpEcdsa`, which assumes the secp256k1/v4 and btcec code below it, as
@@ -75,6 +78,11 @@ import Txscript.Crypto.Secp.Hyps
   operations (`Secp/README.md`).
 
   The byte conversions `toU8` and `ofU8` are in `Bytes.lean`.
+
+  Checked claims:
+  * `fips140OnlyOffContract_of`: `Fips140OnlyOffContract` from the code
+    assumptions of `crypto/sha1`, the package state of `crypto/fips140` and
+    the setting not being `only`.
 -/
 
 namespace Perennial
@@ -464,8 +472,12 @@ structure ScriptCryptoResidual [GooseExts] [GooseSemantics] [GooseInterp] [GoGlo
     {hlc : HasLC} (GF : BundledGFunctors) [HeapGS hlc GF] [go.Semantics] : Prop where
   /-- `crypto/sha256.Sum256` is SHA-256. -/
   sum256 : Sum256Contract GF
-  /-- The run is not in FIPS 140-only mode. -/
-  fips140OnlyOff : Fips140OnlyOffContract GF
+  /-- The process environment: the run's `fips140` GODEBUG setting is not
+  `only` (`TxscriptHash.GodebugFips140NotOnly`). -/
+  godebugFips140NotOnly : TxscriptHash.GodebugFips140NotOnly
+  /-- `crypto/fips140`'s package variable `enabled` holds what its initialiser
+  leaves in it (`TxscriptHash.wpFips140EnabledInit`). -/
+  fips140Enabled : ⊢ TxscriptHash.Fips140EnabledInit (GF := GF)
   /-- Goose's translation of `crypto/sha1` is the code that runs. -/
   sha1Code : crypto.sha1.Assumptions
   /-- `chainhash.TaggedHash` is the BIP340 tagged hash. -/
@@ -486,6 +498,25 @@ structure ScriptCryptoResidual [GooseExts] [GooseSemantics] [GooseInterp] [GoGlo
   /-- `scriptcrypto.taprootOutputKeyFromTweak` is the tweak with a given hash. -/
   taprootOutputKeyFromTweak : TaprootOutputKeyFromTweakContract GF
 
+/-- With Goose's translation of `crypto/sha1` (whose `Assumptions` include
+those of `crypto/internal/fips140only` and `crypto/fips140`), `crypto/fips140`'s
+package variable `enabled` initialised and the `fips140` setting not `only`,
+`crypto/internal/fips140only.Enforced()` returns `false`
+(`Fips140OnlyOffContract`). -/
+theorem fips140OnlyOffContract_of [GooseExts] [GooseSemantics] [GooseInterp]
+    [GoGlobalContext] {hlc : HasLC} {GF : BundledGFunctors} [HeapGS hlc GF] [go.Semantics]
+    (hA : crypto.sha1.Assumptions) (hoff : TxscriptHash.GodebugFips140NotOnly)
+    (hinit : ⊢ TxscriptHash.Fips140EnabledInit (GF := GF)) :
+    Fips140OnlyOffContract GF := by
+  have := hA.import_fips140only_Assumption
+  unfold Fips140OnlyOffContract
+  iintro %Φ _ HΦ
+  ihave #Hi := hinit
+  wp_apply (TxscriptHash.wpFips140OnlyEnforced_false hoff) $$ [Hi]
+  · iexact Hi
+  iapply HΦ
+  itrivial
+
 /-- The full `ScriptCryptoContracts` from the residual and the RIPEMD-160
 tables. -/
 theorem ScriptCryptoResidual.contracts [GooseExts] [GooseSemantics] [GooseInterp]
@@ -493,7 +524,7 @@ theorem ScriptCryptoResidual.contracts [GooseExts] [GooseSemantics] [GooseInterp
     (R : ScriptCryptoResidual GF) (hT : ⊢ TxscriptHash.RipeGo.ripemdTables (GF := GF)) :
     ScriptCryptoContracts GF where
   sum256 := R.sum256
-  fips140OnlyOff := R.fips140OnlyOff
+  fips140OnlyOff := fips140OnlyOffContract_of R.sha1Code R.godebugFips140NotOnly R.fips140Enabled
   sha1Code := R.sha1Code
   chainhashTaggedHash := R.chainhashTaggedHash
   ripemd160Tables := hT
