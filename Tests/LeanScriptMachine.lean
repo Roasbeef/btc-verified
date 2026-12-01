@@ -3,6 +3,7 @@ import Tests.Taproot
 import BtcLean.Transaction.Txid
 import Tests.ExtInterpreter.Vectors
 import Tests.ExtInterpreter.VectorsDepth2
+import Tests.ExtInterpreter.VectorsJoin
 
 /-!
   # Layer (c) state machines, through the extended transaction rule
@@ -160,6 +161,24 @@ open _root_.LeanScript.Layertree
 -- and 4.
 #guard joinScriptD 2 0 goJoinKey == goJoin0Depth2
 #guard joinScriptD 4 0 goJoinKey == goJoin0Depth4
+-- `JOIN_0` spends built and signed by layertree's builder at depths 2 and 4: the script is the
+-- proved leaf's, every case is consistent, the extended verdict is the expected one, and the
+-- accepted joins log the input check and output 0's default check.
+#guard [Tests.ExtInterpreter.j2Join, Tests.ExtInterpreter.j2JoinEmpty,
+    Tests.ExtInterpreter.j2JoinSumMutated, Tests.ExtInterpreter.j2JoinHashMutated,
+    Tests.ExtInterpreter.j2JoinDirFlipped].all fun c =>
+  Tests.ExtInterpreter.XCase.bytes c.script == joinScriptD 2 0 goJoinKey && c.consistent &&
+    c.verdict == c.expect
+#guard [Tests.ExtInterpreter.j4Join, Tests.ExtInterpreter.j4JoinEmpty,
+    Tests.ExtInterpreter.j4JoinSumMutated, Tests.ExtInterpreter.j4JoinHashMutated,
+    Tests.ExtInterpreter.j4JoinDirFlipped].all fun c =>
+  Tests.ExtInterpreter.XCase.bytes c.script == joinScriptD 4 0 goJoinKey && c.consistent &&
+    c.verdict == c.expect
+#guard [Tests.ExtInterpreter.j2Join, Tests.ExtInterpreter.j2JoinEmpty,
+    Tests.ExtInterpreter.j4Join, Tests.ExtInterpreter.j4JoinEmpty].all fun c =>
+  (c.run ExtOpcodes.layertree).map (fun r => match r with
+    | .ok log => log.map (·.mode) | .error _ => []) ==
+    some [CcvMode.checkInput, CcvMode.default]
 -- Depth 2: the dumped spends' script is the proved leaf's, every case is consistent (tapleaf
 -- hash, tree input's key), and the extended verdict is the expected one.
 #guard [Tests.ExtInterpreter.d2Owner, Tests.ExtInterpreter.d2Evict,

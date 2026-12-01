@@ -939,5 +939,17 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms LeanScript.Layertree.join_soundD
 #assert_axioms LeanScript.Layertree.join_completeD
 #assert_axioms LeanScript.Layertree.joinLeafD
+#assert_axioms LeanScript.Layertree.Slot.toNode_hash_length
+#assert_axioms LeanScript.Layertree.Slot.toNode_ofOption
+#assert_axioms LeanScript.Layertree.wellFormedD_set
+#assert_axioms LeanScript.Layertree.rootD_set_path
+#assert_axioms LeanScript.Layertree.totalD_set
+#assert_axioms LeanScript.Layertree.rootD_two_ofOption
+#assert_axioms LeanScript.Layertree.join_conservationD
+#assert_axioms LeanScript.Layertree.join_refinesD
+#assert_axioms LeanScript.Layertree.join_complete_machineD
+#assert_axioms LeanScript.Layertree.layertreeCompiledD
+#assert_axioms LeanScript.Layertree.layertree_refinementD
+#assert_axioms LeanScript.Layertree.layertree_lineageD
 
 end Tests.AxiomAudit

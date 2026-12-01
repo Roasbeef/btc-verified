@@ -528,13 +528,19 @@ Checked claims (registered in `Tests/AxiomAudit.lean`):
   `exit_soundD` and `exit_completeD` (`d ≤ 100`, 32-byte sibling hashes)
   prove `exitScriptD d` (the generated script with `E_d` from the model)
   against `ExitAcceptsD d`. The model is a function from positions to
-  leaves (`nodeAt`, `rootD`, `exitMachineD d` over `WellFormedD d` trees);
-  the root is a position's path fold (`rootD_path`, `rootD_remove_path`),
-  equal folds give equal siblings or a node collision (`path_matchD`), and
-  a subtree hashing to the empty one is empty or a hash event occurred
-  (`nodeAt_hash_eq_empty`). `exitCompiledD d hd` discharges the `Compiled`
-  obligations (`exit_refinesD`, `exit_complete_machineD`) with the same
-  named events (`ExitCollisionD`); `exit_refinementD` and `exit_lineageD`
+  `Slot`s (`Slot.lean`: empty, a leaf, or an opaque node known by hash and
+  sum; `nodeAt`, `rootD`, `exitMachineD d` over `WellFormedD d` trees);
+  the root is a position's path fold (`rootD_path`, `rootD_set_path`,
+  `rootD_remove_path`), and equal folds give equal siblings or a node
+  collision (`path_matchD`). An exit is guarded at a position holding a
+  leaf, and it is terminal exactly when the emptied tree's root hash is the
+  empty tree's, the script's own test (`nextTree`; `nodeAt_hash_eq_empty`
+  relates that to emptiness). `exitCompiledD d hd` discharges the
+  `Compiled` obligations (`exit_refinesD`, `exit_complete_machineD`, both
+  under any Merkle root) with the named events of `ExitCollisionD`: the
+  depth-2 ones and `OpaqueLeafHash`, a witness opening an opaque position
+  as a leaf (not a collision: it is how a leaf joined by `JOIN_0` exits,
+  which the model does not grant); `exit_refinementD` and `exit_lineageD`
   instantiate them. At depth 2 the script is `exitScript2`
   (`exitScriptD_two`); the tests check that `exitScriptD 4` is the dumped
   depth-4 script and gives the dumped spends their verdicts.
@@ -552,6 +558,29 @@ Checked claims (registered in `Tests/AxiomAudit.lean`):
   input's with the input's amount as its sum, and the new root folded from
   the new subtree `(nh, m)` is the empty tree's or output 0's with the new
   sum; `joinLeafD` packages the leaf.
+- **The tree coin with `EXIT_1` and `JOIN_0`** (`JoinCompiled.lean`,
+  `LayerOp.lean`, `LayertreeD.lean`). A join (`JoinGuard`, `joinNext`)
+  replaces a position whose node hash is the empty leaf's by the opaque
+  node `(nh, m)` the witness gives, guarded by the operator key's
+  signature; `join_conservationD`: joining at an empty position adds the
+  node's sum to the total. `join_refinesD` (a 32-byte key): an accepted
+  `JOIN_0` spend under any Merkle root is that join with output 0 encoding
+  the joined tree, or a collision of the CCV tweak map or a node collision
+  (`JoinCollisionD`). `join_complete_machineD`: a join into an empty
+  position with a 32-byte node hash, the joined total below `2^31` and a
+  verifying 64-byte operator signature (`JoinAuthorisedD`) has a witness
+  the leaf accepts with `joinLogD`. `layertreeCompiledD d hd key hk`
+  compiles `layertreeMachineD d key` (labels `LayerOp.exit`,
+  `LayerOp.join`) to the taptree `{EXIT_1, JOIN_0}`;
+  `layertree_refinementD` and `layertree_lineageD` (BIP65 active): along
+  any chain of joins and exits from a coin encoding a well-formed tree, the
+  last coin encodes a reachable tree and its value is that tree's total,
+  or a step was terminal or exhibits a named event.
+  `Tests/LeanScriptMachine.lean` runs `JOIN_0` spends built and signed by
+  layertree's builder at depths 2 and 4
+  (`Tests/ExtInterpreter/VectorsJoin.lean`: joins into a populated and the
+  empty tree, and mutated sum, hash and direction) against
+  `joinScriptD d 0 key` and checks the verdicts and logs.
 
 ### Hypotheses, by class
 
@@ -574,9 +603,11 @@ Checked claims (registered in `Tests/AxiomAudit.lean`):
 
 ### Not yet (layer c)
 
-- A machine instance for `JOIN`: the leaf inserts a subtree known only by
-  its hash and sum, so the tree model (positions holding leaves) cannot
-  state the joined tree; it needs positions that can hold nodes.
+- Exits of opaque positions: a leaf joined by `JOIN_0` is an opaque node in
+  the model, and its exit is the event `OpaqueLeafHash` rather than a
+  transition; granting it needs an exit argument carrying the opened leaf.
+- `JOIN` at heights above 0 as a machine transition (the leaf is proved for
+  any height).
 - Joint semantics for transitions that consume several protocol coins at
   once (`JOINK`-style): `Compiled.refinement_inputs` gives each protocol
   input its own transition, but no machine transition yet takes several
