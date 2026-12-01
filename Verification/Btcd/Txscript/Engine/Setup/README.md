@@ -4,7 +4,7 @@ The opcode-handler theorems of `Engine/` are stated over abstract
 interfaces: a tokenizer `TokenizerRep`, engine extras `ExtrasRep`, and the
 views `LockTimeRep`, `SigRep`, `HashCacheRep` and `TapSigRep` over them. This
 directory gives each one a concrete instance over the fork's real `Engine`
-struct (snapshot of fork commit `730d3af`), proves the previous-output
+struct (snapshot of fork commit `713a2a4`), proves the previous-output
 helpers `NewEngine` calls, the whole `NewEngine` triple (`wpNewEngine`) and
 `verifyWitnessProgram` (`wpVerifyWitnessProgram`). The first sections cover the
 representation and the first three `NewEngine` rejections; the later ones the
@@ -35,7 +35,7 @@ fetched, a cache built when all resolve). Its ownership `ownExtras` holds,
 read-only, the two existing views (`ownSigView`, `ownLockTimeView`), the
 embedded transaction (`ownMsgTx` at `vm.tx`), the previous outputs
 (`ownPrevOuts` of the entries the state records, whatever their
-resolution), the hash cache (`nil` or built for the spend, and built for it
+resolution; an unresolved entry is the `nil` pointer), the hash cache (`nil` or built for the spend, and built for it
 under a taproot context); in full the `scripts` field (the engine assigns it
 between scripts) and the fields no handler reads (`opcodeIdx`,
 `savedFirstStack`, `stepCallback`, the taproot context's `mustSucceed`); and
@@ -155,7 +155,9 @@ Checked claims:
 * `wpSetStack`, `wpEngineSetStack`: the data stack becomes `data.reverse`.
 * `wpVerifyTaprootKeySpend`, `keySpendVerdict_eq`: the key-path wrapper
   returns `nil` exactly when the rule's `checkSchnorrSignature` (annex, no
-  extension) accepts.
+  extension) accepts. `wpVerifyTaprootKeySpend_any`: with a cache that may
+  be `nil` and previous outputs that need not be resolved, it returns `nil`
+  only when that check accepts (fork commit `713a2a4`).
 
 The whole `NewEngine` and `verifyWitnessProgram` triples are in the sections
 below.

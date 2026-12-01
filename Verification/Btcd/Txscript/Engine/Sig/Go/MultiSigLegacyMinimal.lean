@@ -77,6 +77,7 @@ local notation "engineField" => structFieldRef txscript.v2.Engine
 attribute [-instance] go.SliceSemantics.composite_literal_slice
 
 set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 -- The handler is one Go function with four loops, proved in one Iris proof.
 /-- **`opcodeCheckMultiSig` in a legacy script.** With no taproot context and
 no witness program, under `PolicyOffMinimal`, with the last code separator inside the

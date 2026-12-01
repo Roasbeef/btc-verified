@@ -82,6 +82,7 @@ variable [FuncUnfold txscript.v2.calcHashPrevOuts [] txscript.v2.calcHashPrevOut
 variable [FuncUnfold txscript.v2.calcHashSequence [] txscript.v2.calcHashSequence.impl]
 variable [FuncUnfold txscript.v2.calcHashOutputs [] txscript.v2.calcHashOutputs.impl]
 variable [FuncUnfold txscript.v2.calcHashInputAmounts [] txscript.v2.calcHashInputAmounts.impl]
+variable [FuncUnfold txscript.v2.prevOutsResolved [] txscript.v2.prevOutsResolved.impl]
 variable [FuncUnfold txscript.v2.calcHashInputScripts [] txscript.v2.calcHashInputScripts.impl]
 variable [FuncUnfold chainhash.v2.HashH [] chainhash.v2.HashH.impl]
 

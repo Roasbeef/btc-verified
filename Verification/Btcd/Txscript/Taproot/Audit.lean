@@ -43,6 +43,7 @@ run_cmd do
       ``Perennial.TxscriptTaproot.goScriptPath_iff,
       ``Perennial.TxscriptTaproot.wpVerifyTaprootLeafCommitmentFields,
       ``Perennial.TxscriptTaproot.wpTaprootSigVerifierVerify,
+      ``Perennial.TxscriptTaproot.wpTaprootSigVerifierVerify_any,
       ``Perennial.TxscriptTaproot.controlBlockBaseSize_eq,
       ``Perennial.TxscriptTaproot.controlBlockNodeSize_eq,
       ``Perennial.TxscriptTaproot.controlBlockMaxSize_eq,

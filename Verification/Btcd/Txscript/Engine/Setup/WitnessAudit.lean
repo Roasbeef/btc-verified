@@ -67,6 +67,7 @@ run_cmd do
       ``Perennial.TxscriptEngine.Setup.ownWitness_items,
       ``Perennial.TxscriptEngine.Setup.ownMsgTx_witness,
       ``Perennial.TxscriptEngine.Setup.wpVerifyTaprootKeySpend,
+      ``Perennial.TxscriptEngine.Setup.wpVerifyTaprootKeySpend_any,
       ``Perennial.TxscriptEngine.Setup.toBitVec_ofNat,
       ``Perennial.TxscriptEngine.Setup.wpCanonicalDataPushScript,
       ``Perennial.TxscriptEngine.Setup.toU8_getElem?,

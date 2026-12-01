@@ -49,6 +49,16 @@ Checked claims:
   and one spent output per input; the null-outpoint test,
   `bytes.Equal(outpoint.Hash[:], zeroHash[:])`, goes through the
   standard-library body (`bytesEqualContract_proved`).
+  `wpNewTxSigHashes_entries`: from previous-output entries that may be
+  unresolved (one per input, agreeing with the spent outputs where
+  resolved), `newTxSigHashes` returns `nil` exactly when a previous output it
+  reads is unresolved (`SigHashesBuildable` fails: an input that is not
+  coinbase-shaped, or any input when some input counts as version 1), and
+  otherwise the same cache; `wpNewTxSigHashes` is its corollary for fully
+  resolved entries. Since fork commit `713a2a4` the function checks each read
+  instead of reading a `nil` entry. `prevOutEntry_nil_iff`,
+  `prevOutEntries_nil_iff` (`Repr.lean`): an unresolved entry is the `nil`
+  pointer and a resolved one is not.
   `ownTxSigHashes_sigHashesV0` and `ownTxSigHashes_sigHashesV1`: the cache
   holds the BIP143 midstate when some input counts as version 0, and the BIP341
   sub-hashes when some input counts as version 1.
@@ -60,6 +70,11 @@ Checked claims:
   non-negative index, a hash type below 256, one spent output per input, a
   cache holding the BIP341 sub-hashes (`sigHashesV1`), and that `prevOuts`
   holds the signed input's spent output (register 21).
+  `wpCalcTaprootSignatureHashRaw_any` drops the last two: with a cache that
+  may be `nil` and entries that need not be resolved, the post above holds
+  where `TapReady` does (what the hash type reads is present, or an earlier
+  check fails), and otherwise the function returns the script error
+  `ErrMissingPrevOut` (fork commit `713a2a4`).
 * `wpShallowCopyTx`: on a represented transaction, `shallowCopyTx` returns a
   copy (`copyRepr`) of its body; `ownSlice_elems`, `bigSepL_zip_set` and
   `bigSepL_zip_snoc` are the supporting list facts.

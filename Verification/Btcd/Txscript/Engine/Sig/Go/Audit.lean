@@ -55,6 +55,8 @@ run_cmd do
       ``Perennial.TxscriptEngine.Sig.wpVerifySegwitV0,
       ``Perennial.TxscriptEngine.Sig.wpVerifyWitnessV0,
       ``Perennial.TxscriptEngine.Sig.wpOpcodeCheckSigWitnessV0,
+      ``Perennial.TxscriptEngine.Sig.wpOpcodeCheckSigWitnessV0_any,
+      ``Perennial.TxscriptEngine.Sig.buildsCache_of_allPrevOuts,
       ``Perennial.TxscriptEngine.Sig.sigVersion_witnessV0,
       ``Perennial.TxscriptEngine.Sig.scriptIdx_nonneg,
       ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckSig_witnessV0,

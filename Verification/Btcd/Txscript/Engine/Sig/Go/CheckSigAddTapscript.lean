@@ -26,6 +26,10 @@ import Txscript.Engine.Numeric
 
   Checked claims:
   * `wpOpcodeCheckSigAdd`.
+  * `wpOpcodeCheckSigAdd_any`: the same with a cache that may be `nil` and previous outputs
+    that need not be resolved, for a `SigOps` whose tapscript sighash is
+    undefined where `TapReady` fails (`wpVerifyTapscriptKind_any`); `wpOpcodeCheckSigAdd`
+    is its corollary.
 -/
 
 set_option linter.unusedSectionVars false
@@ -93,8 +97,11 @@ variable [FuncUnfold txscript.v2.newBaseTapscriptSigVerifier []
 variable [FuncUnfold txscript.v2.fromBool [] txscript.v2.fromBool.impl]
 
 attribute [-instance] go.SliceSemantics.composite_literal_slice in
-/-- **`opcodeCheckSigAdd` in a tapscript** (module header). -/
-theorem wpOpcodeCheckSigAdd
+open Classical in
+/-- **`opcodeCheckSigAdd` in a tapscript** (module header).
+The cache may be `nil` and the previous outputs need not be resolved; the
+tapscript sighash of `ops` is undefined where `TapReady` fails. -/
+theorem wpOpcodeCheckSigAdd_any
     [FuncUnfold txscript.v2.opcodeCheckSigAdd [] txscript.v2.opcodeCheckSigAdd.impl]
     [txscript.v2.scriptNum.TypeAssumptions]
     [FuncUnfold txscript.v2.checkMinimalDataEncoding []
@@ -109,23 +116,26 @@ theorem wpOpcodeCheckSigAdd
     (hmin : m.dstackMinimal = false)
     (hbud : -2 ^ 31 + 50 ≤ s.validationWeight) (hsmall : s.stack.length < 2 ^ 30)
     (hidx : 0 ≤ sint.Z v.txIdx) (hspent : spent.length = tx.body.inputs.val.length)
-    (hprev : ∀ o, spent[(sint.Z v.txIdx).toNat]? = some o →
-      outs[(sint.Z v.txIdx).toNat]? = some (some o))
+    (hag : (sint.Z v.txIdx).toNat < tx.body.inputs.val.length → ∀ o,
+      outs[(sint.Z v.txIdx).toNat]? = some (some o) → spent[(sint.Z v.txIdx).toNat]? = some o)
     (hleaf : toU8 v.tapLeafHash.arr = leaf.bytes)
     (hP : ∀ pk, ops.schnorrPubKeyParses pk =
       (_root_.BtcLean.Secp256k1.parseXOnly pk).isSome)
     (hS : ops.schnorrSignatureParses = _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses)
     (hT : ∀ h pos, ops.tapscriptSighash h pos =
-      (_root_.BtcLean.Script.Sighash.taproot spent tx (sint.Z v.txIdx).toNat h
-        (if v.annex = slice.nil then Option.none else some (toU8 v.annexBytes))
-        (some { tapleafHash := leaf, codeSeparatorPosition := pos })).map (·.bytes))
+      if TxscriptSighash.TapReady v.hashCache outs tx.body.inputs.val.length
+          (sint.Z v.txIdx).toNat h then
+        (_root_.BtcLean.Script.Sighash.taproot spent tx (sint.Z v.txIdx).toNat h
+          (if v.annex = slice.nil then Option.none else some (toU8 v.annexBytes))
+          (some { tapleafHash := leaf, codeSeparatorPosition := pos })).map (·.bytes)
+      else Option.none)
     (hV : ∀ pk sig hash, ops.schnorrVerify pk sig hash =
       _root_.BtcLean.Secp256k1.Schnorr.verify pk hash sig) :
     {{ (ownMode vm m ∗ ownDStack vm m s.stack ∗ ownTapBudget m s.validationWeight ∗
         tapField go!"codeSepPos" m.taprootCtx ↦ tapCodeSepPos s.codeSeparator ∗
         ownSigView vm m v ∗ TxscriptSighash.ownMsgTx (engineField go!"tx" vm) tx ∗
         TxscriptSighash.ownPrevOuts v.prevOuts outs ∗
-        TxscriptSighash.sigHashesV1 v.hashCache tx.body spent ∗
+        (⌜v.hashCache = null⌝ ∨ TxscriptSighash.sigHashesV1 v.hashCache tx.body spent) ∗
         ownSigGlobals GF D.ecdsaErr D.le D.errIdx ∗
         ownTapGlobals GF T.errType T.errSingle T.stag : IProp GF) }}
       (App (App (App (Val #(functions txscript.v2.opcodeCheckSigAdd [])) (Val #opp)) (Val #dataSl))
@@ -377,11 +387,11 @@ theorem wpOpcodeCheckSigAdd
     have hpk' := newBaseTapscript_ok_pk hr
     subst hpk'
     wp_auto
-    wp_apply wpVerifyTapscriptKind D T C K ops verifier_ptr vr hk3 vm m.taprootCtx hvm so so2
+    wp_apply wpVerifyTapscriptKind_any D T C K ops verifier_ptr vr hk3 vm m.taprootCtx hvm so so2
       (ofU8 (p0 :: pkt))
       ⟨engineField go!"tx" vm, v.txIdx, v.prevOuts, v.sigCache, v.hashCache, v.annex⟩ sig' h
       (tapCodeSepPos csep) v.tapLeafHash leaf hleaf v.annexBytes tx
-      spent outs hidx hspent hprev hT hV $$ [$verifier $Htap $Hpos $Hsh] as ⟨verifier, Htap, Hpos⟩
+      spent outs hidx hspent hag hT hV $$ [$verifier $Htap $Hpos $Hsh] as ⟨verifier, Htap, Hpos⟩
     on_goal 1 => (
       isplitr; iexact Hrep; isplitr; iexact Hpk; isplitr; iexact Hlf; isplitr; iexact Han
       isplitr; iexact Hanb; isplitr; iexact Htx; isplitr; iexact Hpo; isplitr; iexact Hg
@@ -442,6 +452,85 @@ theorem wpOpcodeCheckSigAdd
       simp only [ownDStack, List.map_cons, TxscriptCrypto.ofU8_toU8]
     · iapply ownTapBudget_close m htap b' _ hb' $$ Hb
   · icases Hout with ⟨-, -, %Hf⟩; exact Hf.elim
+
+/-- **`opcodeCheckSigAdd` in a tapscript** (module header). -/
+theorem wpOpcodeCheckSigAdd
+    [FuncUnfold txscript.v2.opcodeCheckSigAdd [] txscript.v2.opcodeCheckSigAdd.impl]
+    [txscript.v2.scriptNum.TypeAssumptions]
+    [FuncUnfold txscript.v2.checkMinimalDataEncoding []
+      txscript.v2.checkMinimalDataEncoding.impl]
+    [FuncUnfold txscript.v2.MakeScriptNum [] txscript.v2.MakeScriptNum.impl]
+    (D : SigDeps GF) (T : TapSigDeps GF D) (C : ScriptCryptoContracts GF)
+    (K : TxscriptSighash.SighashContracts GF) (ops : SigOps)
+    (vm opp : Loc) (dataSl : GoSlice) (m : EngineMode) (s : ExecState) (v : SigView)
+    (tx : _root_.BtcLean.Tx) (spent : List _root_.BtcLean.TxOut)
+    (outs : List (Option _root_.BtcLean.TxOut)) (leaf : _root_.BtcLean.Hash256)
+    (htap : m.taprootCtx ≠ null)
+    (hmin : m.dstackMinimal = false)
+    (hbud : -2 ^ 31 + 50 ≤ s.validationWeight) (hsmall : s.stack.length < 2 ^ 30)
+    (hidx : 0 ≤ sint.Z v.txIdx) (hspent : spent.length = tx.body.inputs.val.length)
+    (hprev : ∀ o, spent[(sint.Z v.txIdx).toNat]? = some o →
+      outs[(sint.Z v.txIdx).toNat]? = some (some o))
+    (hleaf : toU8 v.tapLeafHash.arr = leaf.bytes)
+    (hP : ∀ pk, ops.schnorrPubKeyParses pk =
+      (_root_.BtcLean.Secp256k1.parseXOnly pk).isSome)
+    (hS : ops.schnorrSignatureParses = _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses)
+    (hT : ∀ h pos, ops.tapscriptSighash h pos =
+      (_root_.BtcLean.Script.Sighash.taproot spent tx (sint.Z v.txIdx).toNat h
+        (if v.annex = slice.nil then Option.none else some (toU8 v.annexBytes))
+        (some { tapleafHash := leaf, codeSeparatorPosition := pos })).map (·.bytes))
+    (hV : ∀ pk sig hash, ops.schnorrVerify pk sig hash =
+      _root_.BtcLean.Secp256k1.Schnorr.verify pk hash sig) :
+    {{ (ownMode vm m ∗ ownDStack vm m s.stack ∗ ownTapBudget m s.validationWeight ∗
+        tapField go!"codeSepPos" m.taprootCtx ↦ tapCodeSepPos s.codeSeparator ∗
+        ownSigView vm m v ∗ TxscriptSighash.ownMsgTx (engineField go!"tx" vm) tx ∗
+        TxscriptSighash.ownPrevOuts v.prevOuts outs ∗
+        TxscriptSighash.sigHashesV1 v.hashCache tx.body spent ∗
+        ownSigGlobals GF D.ecdsaErr D.le D.errIdx ∗
+        ownTapGlobals GF T.errType T.errSingle T.stag : IProp GF) }}
+      (App (App (App (Val #(functions txscript.v2.opcodeCheckSigAdd [])) (Val #opp)) (Val #dataSl))
+        (Val #vm))
+    {{ (err : GoInterface), RET #err; ownMode vm m ∗
+        tapField go!"codeSepPos" m.taprootCtx ↦ tapCodeSepPos s.codeSeparator ∗
+        TapModelPost vm m (checkSigAdd ops
+          { flags := m.flags, dstackMinimal := m.dstackMinimal, witnessProgramNil := false,
+            witnessV0Active := false, taprootActive := true, script := toU8 v.scriptBytes } s)
+          err }} := by
+  iintro %Φ ⟨Hm, Hd, Hbud, Hpos, #Hview, #Htx, #Hpo, #Hsh, #Hg, #Htg⟩ HΦ
+  ihave %Hshnn : ⌜v.hashCache ≠ null⌝ $$ []
+  · unfold TxscriptSighash.sigHashesV1; icases Hsh with ⟨%h, -⟩; ipureintro; exact h
+  have hag : (sint.Z v.txIdx).toNat < tx.body.inputs.val.length → ∀ o,
+      outs[(sint.Z v.txIdx).toNat]? = some (some o) → spent[(sint.Z v.txIdx).toNat]? = some o := by
+    intro hi o ho
+    obtain ⟨so, hso⟩ : ∃ so, spent[(sint.Z v.txIdx).toNat]? = some so :=
+      ⟨_, List.getElem?_eq_getElem (by omega)⟩
+    rw [hprev so hso] at ho
+    cases ho
+    exact hso
+  have hR' : ∀ h, TxscriptSighash.TapReady v.hashCache outs tx.body.inputs.val.length
+      (sint.Z v.txIdx).toNat h := by
+    intro h
+    by_cases hi : (sint.Z v.txIdx).toNat < tx.body.inputs.val.length
+    · obtain ⟨so, hso⟩ : ∃ so, spent[(sint.Z v.txIdx).toNat]? = some so :=
+        ⟨_, List.getElem?_eq_getElem (by omega)⟩
+      exact Or.inr (Or.inr ⟨fun _ => Hshnn, fun _ => ⟨so, hprev so hso⟩⟩)
+    · exact Or.inr (Or.inl (by omega))
+  iapply (wpOpcodeCheckSigAdd_any D T C K ops vm opp dataSl m s v tx spent outs leaf htap hmin hbud
+    hsmall hidx hspent hag hleaf hP hS
+    (fun h pos => by simp only [hR' h, ↓reduceIte]; exact hT h pos)
+    hV) $$ [Hm Hd Hbud Hpos Hsh]
+  · isplitl [Hm]; iexact Hm
+    isplitl [Hd]; iexact Hd
+    isplitl [Hbud]; iexact Hbud
+    isplitl [Hpos]; iexact Hpos
+    isplitr; iexact Hview
+    isplitr; iexact Htx
+    isplitr; iexact Hpo
+    isplitr; iright; iexact Hsh
+    isplitr; iexact Hg
+    iexact Htg
+  iexact HΦ
+
 
 end
 

@@ -24,8 +24,17 @@ import Txscript.Sighash.TaprootOpts
   entry per input, and `prevOuts` holds the signed input's spent output at
   the index.
 
+  The fork returns the script error `ErrMissingPrevOut` (code `81`) where the
+  hash type reads the cache and `sigHashes` is `nil`, or reads `prevOuts[idx]`
+  (`SIGHASH_ANYONECANPAY`) and the entry is missing or `nil`.
+  `wpCalcTaprootSignatureHashRaw_any` drops the two last preconditions: the
+  cache may be `nil` and the entries need not be resolved. Where what the
+  hash type reads is present, or an earlier check fails (`TapReady`), the
+  post is the one above; otherwise the error is `ErrMissingPrevOut`.
+
   Checked claims:
-  * `wpCalcTaprootSignatureHashRaw`: as above.
+  * `wpCalcTaprootSignatureHashRaw_any`: as just stated.
+  * `wpCalcTaprootSignatureHashRaw`: as above, a corollary.
 -/
 
 set_option linter.unusedSectionVars false
@@ -55,6 +64,19 @@ def taprootError [GooseExts] (body : TxBody) (index : Nat) (hashType : UInt8)
   if Script.Sighash.Taproot.isValidHashType hashType = false then errType
   else if body.inputs.val.length ≤ index then errIndex
   else errSingle
+
+/-- **What `calcTaprootSignatureHashRaw` reads is present**, or an earlier
+check fails: the hash type is invalid, or the index names no input, or the
+cache `sh` is not `nil` when the hash type reads it (not
+`SIGHASH_ANYONECANPAY`, or neither `SIGHASH_NONE` nor `SIGHASH_SINGLE`) and
+the signed input's previous output is resolved under
+`SIGHASH_ANYONECANPAY`. -/
+def TapReady (sh : Loc) (outs : List (Option TxOut)) (n idx : Nat) (ht : UInt8) : Prop :=
+  Script.Sighash.Taproot.isValidHashType ht = false ∨ n ≤ idx ∨
+    (((Script.Sighash.Taproot.anyoneCanPay ht = false ∨
+        (Script.Sighash.Taproot.isNone ht || Script.Sighash.Taproot.isSingle ht) = false) →
+        sh ≠ null) ∧
+      (Script.Sighash.Taproot.anyoneCanPay ht = true → ∃ o, outs[idx]? = some (some o)))
 
 /-- Every 32-bit word below 256 is `BitVec.ofNat 32` of its value. -/
 theorem w32_eq_ofNat (h : BitVec 32) : h = BitVec.ofNat 32 h.toNat := by
@@ -137,15 +159,20 @@ variable [txscript.v2.taprootSigHashOptions.TypeAssumptions]
 variable [txscript.v2.sigHashExtFlag.TypeAssumptions]
 variable [txscript.v2.TaprootSigHashOption.TypeAssumptions]
 variable [hash.Hash.TypeAssumptions]
+variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
+variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]
 
-/-- With a cache holding the BIP341 sub-hashes of `tx` and `spent`, a
-represented transaction, previous outputs holding the signed input's spent
-output, option closures `fs` (each with its update), the initialized package
-variables, a non-negative index, a hash type below 256 and one spent output
-per input, `calcTaprootSignatureHashRaw` returns the bytes of the Lean
-`Sighash.taproot` (with the annex and extension the options describe) and
-`nil` where that is defined, and otherwise the error `taprootError` names. -/
-theorem wpCalcTaprootSignatureHashRaw
+open Classical in
+/-- With a cache `sh` that is `nil` or holds the BIP341 sub-hashes of `tx` and
+`spent`, a represented transaction, previous-output entries whose resolved
+entry at the index (when it names an input) is the spent output, option
+closures `fs`, the initialized package variables, a non-negative index, a
+hash type below 256 and one spent output per input:
+where `TapReady` holds, `calcTaprootSignatureHashRaw` returns the bytes of the
+Lean `Sighash.taproot` and `nil` where that is defined, and otherwise the
+error `taprootError` names; where it fails, it returns the script error
+`ErrMissingPrevOut`. -/
+theorem wpCalcTaprootSignatureHashRaw_any
     [FuncUnfold txscript.v2.calcTaprootSignatureHashRaw []
       txscript.v2.calcTaprootSignatureHashRaw.impl]
     [FuncUnfold txscript.v2.defaultTaprootSighashOptions []
@@ -160,8 +187,9 @@ theorem wpCalcTaprootSignatureHashRaw
     (stag : GoSlice)
     (hidx : 0 ≤ sint.Z idx) (hht : hType.toNat < 256)
     (hspent : spent.length = tx.body.inputs.val.length)
-    (hprev : ∀ o, spent[(sint.Z idx).toNat]? = some o → outs[(sint.Z idx).toNat]? = some (some o)) :
-    {{ (sigHashesV1 sh tx.body spent ∗ ownMsgTx m tx ∗ ownPrevOuts sl outs ∗
+    (hag : (sint.Z idx).toNat < tx.body.inputs.val.length → ∀ o,
+      outs[(sint.Z idx).toNat]? = some (some o) → spent[(sint.Z idx).toNat]? = some o) :
+    {{ ((⌜sh = null⌝ ∨ sigHashesV1 sh tx.body spent) ∗ ownMsgTx m tx ∗ ownPrevOuts sl outs ∗
         optsl ↦*□ fs.map Prod.fst ∗ ([∗list] f ∈ fs, tapOptSpec f.1 f.2) ∗
         globalAddr encoding.binary.LittleEndian ↦□ le ∗
         globalAddr txscript.v2.errInvalidTaprootSigHashType ↦□ errType ∗
@@ -171,12 +199,16 @@ theorem wpCalcTaprootSignatureHashRaw
       (App (App (App (App (App (App (Val #(functions txscript.v2.calcTaprootSignatureHashRaw []))
         (Val #sh)) (Val #hType)) (Val #m)) (Val #idx)) (Val #sl)) (Val #optsl))
     {{ (r : GoSlice) (err : GoInterface), RET (PairV #r #err);
-        match Script.Sighash.taproot spent tx (sint.Z idx).toNat (UInt8.ofNat hType.toNat)
-            (applyTapOpts fs).annex (applyTapOpts fs).ext with
-        | some h => ⌜err = interface.nil⌝ ∗ r ↦* ofU8 h.bytes
-        | none => ⌜err = taprootError tx.body (sint.Z idx).toNat (UInt8.ofNat hType.toNat)
-            errType errIndex errSingle⌝ }} := by
-  wp_start as ⟨Hsh, Htx, Hprev, #Hopts, Hfs, #Hle, #HeT, #HeI, #HeS, #Htag, #Htags⟩
+        if TapReady sh outs tx.body.inputs.val.length (sint.Z idx).toNat
+            (UInt8.ofNat hType.toNat) then
+          match Script.Sighash.taproot spent tx (sint.Z idx).toNat (UInt8.ofNat hType.toNat)
+              (applyTapOpts fs).annex (applyTapOpts fs).ext with
+          | some h => ⌜err = interface.nil⌝ ∗ r ↦* ofU8 h.bytes
+          | none => ⌜err = taprootError tx.body (sint.Z idx).toNat (UInt8.ofNat hType.toNat)
+              errType errIndex errSingle⌝
+        else ⌜∃ d, err = interface.mkOk txscript.v2.Error.ty
+          #(txscript.v2.Error.mk (W64 81) d)⌝ }} := by
+  wp_start as ⟨#Hsh, Htx, Hprev, #Hopts, Hfs, #Hle, #HeT, #HeI, #HeS, #Htag, #Htags⟩
   wp_auto
   wp_apply wpDefaultTaprootSighashOptions as %o Ho
   ihave %Hfslen := ownSlice_len $$ Hopts
@@ -235,6 +267,9 @@ theorem wpCalcTaprootSignatureHashRaw
     rw [hvalid]
     wp_auto
     iapply HΦ
+    have hR : TapReady sh outs tx.body.inputs.val.length (sint.Z idx).toNat
+      (UInt8.ofNat hType.toNat) := Or.inl hvalid
+    simp only [hR, ↓reduceIte]
     rw [Script.Sighash.Taproot.taproot_eq_none_of_isValidHashType_eq_false _ _ _ _ _ hvalid]
     ipureintro
     simp [taprootError, ht, hvalid]
@@ -253,6 +288,10 @@ theorem wpCalcTaprootSignatureHashRaw
     rw [decide_eq_true hlt]
     wp_auto
     iapply HΦ
+    have hR : TapReady sh outs tx.body.inputs.val.length (sint.Z idx).toNat
+        (UInt8.ofNat hType.toNat) :=
+      Or.inr (Or.inl (by omega))
+    simp only [hR, ↓reduceIte]
     rw [Script.Sighash.Taproot.taproot_eq_none_of_length_le_index _ _ _ _ (by omega)]
     ipureintro
     simp [taprootError, ht, hvalid, show tx.body.inputs.val.length ≤ (sint.Z idx).toNat by omega]
@@ -284,35 +323,55 @@ theorem wpCalcTaprootSignatureHashRaw
     have := single31_iff_aux hType.toNat hht hvalid; rwa [← w32_eq_ofNat] at this
   have hbyte : W8 (uint.Z hType) = ht.toBitVec := by
     have := byte_eq_aux hType.toNat hht; rwa [← w32_eq_ofNat] at this
-  unfold sigHashesV1
-  icases Hsh with ⟨%tap, #Htap, %Htapv⟩
-  ihave ⟨#T0, #T1, #T2, #T3, #T4⟩ := TaprootSigHashMidState_fields _ tap _ $$ Htap
   have hl : ∀ (l : List UInt8), l.length = 32 → (ofU8 l).length < 2 ^ 63 := by
     intro l hl; simp [ofU8, hl]
-  ihave #T0s := slice_array_dq (GF := GF) _ 32 _ DFrac.discard
-    (by rw [Htapv.1]; exact hl _ (Sha256.sha256_length _)) $$ T0
-  ihave #T1s := slice_array_dq (GF := GF) _ 32 _ DFrac.discard
-    (by rw [Htapv.2.1]; exact hl _ (Sha256.sha256_length _)) $$ T1
-  ihave #T2s := slice_array_dq (GF := GF) _ 32 _ DFrac.discard
-    (by rw [Htapv.2.2.1]; exact hl _ (Sha256.sha256_length _)) $$ T2
-  ihave #T3s := slice_array_dq (GF := GF) _ 32 _ DFrac.discard
-    (by rw [Htapv.2.2.2.2]; exact hl _ (Sha256.sha256_length _)) $$ T3
-  ihave #T4s := slice_array_dq (GF := GF) _ 32 _ DFrac.discard
-    (by rw [Htapv.2.2.2.1]; exact hl _ (Sha256.sha256_length _)) $$ T4
   rw [hacpEq]
   generalize hB0 : ([] ++ [W8 0] ++ [W8 (uint.Z hType)] ++
     ofU8 (Codec.encode (UInt32.ofBitVec v.Version')) ++
     ofU8 (Codec.encode (UInt32.ofBitVec v.LockTime'))) = B0
   let inputs := Script.Sighash.inputCommitments tx.body
   generalize hacp : Script.Sighash.Taproot.anyoneCanPay ht = acp
-  wp_join (iprop(ownBuffer GF sigMsg_ptr (B0 ++ ofU8
+  wp_join (Q := fun v => iprop((⌜v = executeVal⌝ ∗ «$res0_ptr» ↦ slice.nil ∗
+      «$res1_ptr» ↦ (interface.nil : GoInterface) ∗ ownBuffer GF sigMsg_ptr (B0 ++ ofU8
       (if acp then []
        else Script.Sighash.Taproot.shaPrevouts inputs ++ Script.Sighash.Taproot.shaAmounts spent ++
          Script.Sighash.Taproot.shaScriptPubKeys spent ++
-         Script.Sighash.Taproot.shaSequences inputs)))) at (if: _ then _ else _)
-    with [Hbuf] as Hbuf
+         Script.Sighash.Taproot.shaSequences inputs)) ∗ ⌜acp = false → sh ≠ null⌝) ∨
+      (⌜v = returnVal #()⌝ ∗ «$res0_ptr» ↦ slice.nil ∗
+        (∃ d : GoString, «$res1_ptr» ↦
+          (interface.mkOk txscript.v2.Error.ty #(txscript.v2.Error.mk (W64 81) d))) ∗
+        ⌜¬ TapReady sh outs tx.body.inputs.val.length (sint.Z idx).toNat
+          (UInt8.ofNat hType.toNat)⌝))) at (if: _ then _ else _)
+    with [Hbuf «$res0» «$res1»]
   · cases acp
     · simp only [Bool.not_false]
+      wp_auto
+      icases Hsh with (%hn | Hv1)
+      · rw [decide_eq_true hn]
+        wp_auto
+        simp only [txscript.v2.ErrMissingPrevOut]
+        wp_apply wpScriptError
+        iright
+        isplitr
+        · try (ipureintro; first | rfl | trivial)
+        iframe
+        ipureintro
+        rintro (h | h | ⟨h1, -⟩)
+        · exact absurd (hvalid.symm.trans h) (by decide)
+        · omega
+        · exact h1 (Or.inl hacp) hn
+      unfold sigHashesV1
+      icases Hv1 with ⟨%Hshnn, %tap, #Htap, %Htapv⟩
+      ihave ⟨#T0, #T1, -, #T3, #T4⟩ := TaprootSigHashMidState_fields _ tap _ $$ Htap
+      ihave #T0s := slice_array_dq (GF := GF) _ 32 _ DFrac.discard
+        (by rw [Htapv.1]; exact hl _ (Sha256.sha256_length _)) $$ T0
+      ihave #T1s := slice_array_dq (GF := GF) _ 32 _ DFrac.discard
+        (by rw [Htapv.2.1]; exact hl _ (Sha256.sha256_length _)) $$ T1
+      ihave #T3s := slice_array_dq (GF := GF) _ 32 _ DFrac.discard
+        (by rw [Htapv.2.2.2.2]; exact hl _ (Sha256.sha256_length _)) $$ T3
+      ihave #T4s := slice_array_dq (GF := GF) _ 32 _ DFrac.discard
+        (by rw [Htapv.2.2.2.1]; exact hl _ (Sha256.sha256_length _)) $$ T4
+      rw [decide_eq_false Hshnn]
       wp_auto
       rw [slice_full_array]
       wp_apply (K.bufferWrite sigMsg_ptr _ _ DFrac.discard _) $$ [Hbuf] as ⟨Hbuf, -⟩
@@ -335,23 +394,46 @@ theorem wpCalcTaprootSignatureHashRaw
         rw [Htapv.1, Htapv.2.1, Htapv.2.2.2.1, Htapv.2.2.2.2]
         simp [inputs, ofU8, List.map_append, List.append_assoc]
       rw [e]
+      ileft
       wp_join_done
+      iframe
+      ipureintro; intro _; exact Hshnn
     · simp only [Bool.not_true]
       wp_auto
       rw [ite_eq_left trivial, show ofU8 [] = ([] : List w8) from rfl, List.append_nil]
+      ileft
       wp_join_done
+      iframe
+      ipureintro; intro h; cases h
+  iintro HQ
+  icases HQ with (⟨%Hv, «$res0», «$res1», Hbuf, %Hc1⟩ | ⟨%Hv, «$res0», ⟨%d, «$res1»⟩, %Hnr⟩)
+  rotate_left
+  · subst Hv
+    wp_auto
+    iapply HΦ
+    simp only [Hnr, ↓reduceIte]
+    ipureintro
+    exact ⟨d, rfl⟩
+  subst Hv
+  try wp_auto
   simp only [txscript.v2.SigHashSingle, txscript.v2.SigHashNone]
   rw [hsingleEq]
   generalize hB1 : B0 ++ ofU8 (if acp = true then [] else
     Script.Sighash.Taproot.shaPrevouts inputs ++ Script.Sighash.Taproot.shaAmounts spent ++
       Script.Sighash.Taproot.shaScriptPubKeys spent ++
       Script.Sighash.Taproot.shaSequences inputs) = B1
-  ihave #T2s' := T2s
   generalize hsg : Script.Sighash.Taproot.isSingle ht = sg
   generalize hnn : Script.Sighash.Taproot.isNone ht = nn
-  wp_join (iprop(ownBuffer GF sigMsg_ptr (B1 ++ ofU8
-      (if nn || sg then [] else Script.Sighash.Taproot.shaOutputs tx.body.outputs.val))))
-    at (if: _ then _ else _) with [Hbuf] as Hbuf
+  wp_join (Q := fun v => iprop((⌜v = executeVal⌝ ∗ «$res0_ptr» ↦ slice.nil ∗
+      «$res1_ptr» ↦ (interface.nil : GoInterface) ∗ ownBuffer GF sigMsg_ptr (B1 ++ ofU8
+      (if nn || sg then [] else Script.Sighash.Taproot.shaOutputs tx.body.outputs.val)) ∗
+      ⌜(nn || sg) = false → sh ≠ null⌝) ∨
+      (⌜v = returnVal #()⌝ ∗ «$res0_ptr» ↦ slice.nil ∗
+        (∃ d : GoString, «$res1_ptr» ↦
+          (interface.mkOk txscript.v2.Error.ty #(txscript.v2.Error.mk (W64 81) d))) ∗
+        ⌜¬ TapReady sh outs tx.body.inputs.val.length (sint.Z idx).toNat
+          (UInt8.ofNat hType.toNat)⌝)))
+    at (if: _ then _ else _) with [Hbuf «$res0» «$res1»]
   · cases sg
     · simp only [Bool.not_false]
       wp_auto
@@ -359,19 +441,61 @@ theorem wpCalcTaprootSignatureHashRaw
       cases nn
       · simp only [Bool.not_false]
         wp_auto
+        icases Hsh with (%hn | Hv1)
+        · rw [decide_eq_true hn]
+          wp_auto
+          simp only [txscript.v2.ErrMissingPrevOut]
+          wp_apply wpScriptError
+          iright
+          isplitr
+          · try (ipureintro; first | rfl | trivial)
+          iframe
+          ipureintro
+          rintro (h | h | ⟨h1, -⟩)
+          · exact absurd (hvalid.symm.trans h) (by decide)
+          · omega
+          · exact h1 (Or.inr (show (Script.Sighash.Taproot.isNone ht ||
+              Script.Sighash.Taproot.isSingle ht) = false by rw [hnn, hsg])) hn
+        unfold sigHashesV1
+        icases Hv1 with ⟨%Hshnn, %tap, #Htap, %Htapv⟩
+        ihave ⟨-, -, #T2, -, -⟩ := TaprootSigHashMidState_fields _ tap _ $$ Htap
+        ihave #T2s := slice_array_dq (GF := GF) _ 32 _ DFrac.discard
+          (by rw [Htapv.2.2.1]; exact hl _ (Sha256.sha256_length _)) $$ T2
+        rw [decide_eq_false Hshnn]
+        wp_auto
         rw [slice_full_array]
         wp_apply (K.bufferWrite sigMsg_ptr _ _ DFrac.discard _) $$ [Hbuf] as ⟨Hbuf, -⟩
-        · iframe; iexact T2s'
+        · iframe; iexact T2s
         rw [Htapv.2.2.1]
+        ileft
         wp_join_done
+        iframe
+        ipureintro; intro _; exact Hshnn
       · simp only [Bool.not_true]
         wp_auto
         rw [ite_eq_left (by simp), show ofU8 [] = ([] : List w8) from rfl, List.append_nil]
+        ileft
         wp_join_done
+        iframe
+        ipureintro; intro h; simp at h
     · simp only [Bool.not_true]
       wp_auto
       rw [ite_eq_left (by simp), show ofU8 [] = ([] : List w8) from rfl, List.append_nil]
+      ileft
       wp_join_done
+      iframe
+      ipureintro; intro h; simp at h
+  iintro HQ
+  icases HQ with (⟨%Hv, «$res0», «$res1», Hbuf, %Hc2⟩ | ⟨%Hv, «$res0», ⟨%d, «$res1»⟩, %Hnr⟩)
+  rotate_left
+  · subst Hv
+    wp_auto
+    iapply HΦ
+    simp only [Hnr, ↓reduceIte]
+    ipureintro
+    exact ⟨d, rfl⟩
+  subst Hv
+  try wp_auto
   have hk : (sint.Z idx).toNat < ins.length := by have := Hrel.2.2.1; omega
   obtain ⟨p, hp⟩ : ∃ p, ins[(sint.Z idx).toNat]? = some p :=
     ⟨_, List.getElem?_eq_getElem hk⟩
@@ -428,22 +552,23 @@ theorem wpCalcTaprootSignatureHashRaw
   unfold ownPrevOuts
   icases Hprev with ⟨%ps, #Hps, %Hpslen, #Hpouts⟩
   ihave %Hplen := ownSlice_len $$ Hps
-  have hq' : (sint.Z idx).toNat < ps.length := by
-    rw [Hpslen]; exact (List.getElem?_eq_some_iff.mp (hprev so hso)).1
-  obtain ⟨q, hq⟩ : ∃ q, ps[(sint.Z idx).toNat]? = some q := ⟨_, List.getElem?_eq_getElem hq'⟩
-  ihave #Hq := BigSepL.bigSepL_lookup (Φ := fun _ x => (prevOutEntry (GF := GF) x.1 x.2))
-    (i := (sint.Z idx).toNat) (x := (q, some so))
-    (by simp [List.getElem?_zip_eq_some, hq, hprev so hso]) $$ Hpouts
-  simp only [prevOutEntry]
   imod (typedPointsto_dfractional _ _).dfractional_persist _ $$ input with #input
   generalize hB2 : B1 ++ ofU8 (if (nn || sg) = true then [] else
     Script.Sighash.Taproot.shaOutputs tx.body.outputs.val) ++ [st] = B2
-  wp_join (iprop(ownBuffer GF sigMsg_ptr (B2 ++ ofU8 (if acp then
+  wp_join (Q := fun v => iprop((⌜v = executeVal⌝ ∗ «$res0_ptr» ↦ slice.nil ∗
+      «$res1_ptr» ↦ (interface.nil : GoInterface) ∗
+      ownBuffer GF sigMsg_ptr (B2 ++ ofU8 (if acp then
       Codec.encode inp.prevout ++ Codec.encode so.value ++ Codec.encode so.scriptPubKey ++
         Codec.encode inp.sequence
       else Codec.encode (UInt32.ofNat (sint.Z idx).toNat))) ∗
-      ∃ e : GoInterface, err_ptr ↦ e))
-    at (if: _ then _ else _) with [Hbuf err] as ⟨Hbuf, %e, err⟩
+      (∃ e : GoInterface, err_ptr ↦ e) ∗
+      ⌜acp = true → ∃ o, outs[(sint.Z idx).toNat]? = some (some o)⌝) ∨
+      (⌜v = returnVal #()⌝ ∗ «$res0_ptr» ↦ slice.nil ∗
+        (∃ d : GoString, «$res1_ptr» ↦
+          (interface.mkOk txscript.v2.Error.ty #(txscript.v2.Error.mk (W64 81) d))) ∗
+        ⌜¬ TapReady sh outs tx.body.inputs.val.length (sint.Z idx).toNat
+          (UInt8.ofNat hType.toNat)⌝)))
+    at (if: _ then _ else _) with [Hbuf err «$res0» «$res1»]
   · cases acp
     · wp_auto
       wp_apply (K.binaryWrite ⟨go.GoType.PointerType bytes.Buffer.ty, #sigMsg_ptr⟩
@@ -451,13 +576,81 @@ theorem wpCalcTaprootSignatureHashRaw
         as Hbuf
       · iframe Hw Hbuf
       rw [ite_eq_right (by simp), uint32_ofBitVec_W32 _ hidx]
+      ileft
       wp_join_done
+      iframe
+      ipureintro; intro h; cases h
     · wp_auto
       wp_apply (wpWriteOutPoint K ⟨go.GoType.PointerType bytes.Buffer.ty, #sigMsg_ptr⟩
         (ownBuffer GF sigMsg_ptr) _ (W32 0) (W32 0) _ vi.PreviousOutPoint' inp.prevout
         DFrac.discard Hvi.1) $$ [Hbuf] as ⟨Hbuf, -⟩
       · iframe Hw Hbuf; iexact Hprevf
-      have hsl : sint.Z idx < sint.Z sl.len := by word
+      have hnr : ¬ (∃ o, outs[(sint.Z idx).toNat]? = some (some o)) →
+          ¬ TapReady sh outs tx.body.inputs.val.length (sint.Z idx).toNat
+            (UInt8.ofNat hType.toNat) := by
+        intro hno
+        rintro (h | h | ⟨-, h2⟩)
+        · exact absurd (hvalid.symm.trans h) (by decide)
+        · omega
+        · exact hno (h2 hacp)
+      by_cases hsl0 : sint.Z sl.len ≤ sint.Z idx
+      · -- No entry at the index: the guard returns `ErrMissingPrevOut`.
+        rw [decide_eq_true hsl0]
+        wp_auto
+        simp only [txscript.v2.ErrMissingPrevOut]
+        wp_apply wpScriptError
+        iright
+        isplitr
+        · try (ipureintro; first | rfl | trivial)
+        iframe
+        ipureintro
+        apply hnr
+        rintro ⟨o, ho⟩
+        have := (List.getElem?_eq_some_iff.mp ho).1
+        rw [← Hpslen] at this
+        word
+      have hsl : sint.Z idx < sint.Z sl.len := by omega
+      have hq' : (sint.Z idx).toNat < ps.length := by word
+      obtain ⟨q, hq⟩ : ∃ q, ps[(sint.Z idx).toNat]? = some q := ⟨_, List.getElem?_eq_getElem hq'⟩
+      obtain ⟨eo, heo⟩ : ∃ eo, outs[(sint.Z idx).toNat]? = some eo :=
+        ⟨_, List.getElem?_eq_getElem (by omega)⟩
+      rw [decide_eq_false (show ¬ sint.Z sl.len ≤ sint.Z idx by omega)]
+      wp_auto
+      rw [ite_eq_left (show 0 ≤ sint.Z idx ∧ sint.Z idx < sint.Z sl.len from ⟨hidx, hsl⟩)]
+      wp_apply wp_load_slice_index sl (sint.Z idx) ps DFrac.discard q hidx $$ [] as -
+      · iframe Hps; ipureintro; exact hq
+      rcases eo with _ | so'
+      · -- An unresolved entry: the guard returns `ErrMissingPrevOut`.
+        ihave #Hq := BigSepL.bigSepL_lookup (Φ := fun _ x => (prevOutEntry (GF := GF) x.1 x.2))
+          (i := (sint.Z idx).toNat) (x := (q, none))
+          (by simp [List.getElem?_zip_eq_some, hq, heo]) $$ Hpouts
+        simp only [prevOutEntry]
+        icases Hq with %Hqn
+        rw [decide_eq_true Hqn]
+        wp_auto
+        simp only [txscript.v2.ErrMissingPrevOut]
+        wp_apply wpScriptError
+        iright
+        isplitr
+        · try (ipureintro; first | rfl | trivial)
+        iframe
+        ipureintro
+        apply hnr
+        rintro ⟨o, ho⟩
+        rw [heo] at ho; cases ho
+      have hso' : so = so' := by
+        have := hag hin so' heo
+        rw [hso] at this
+        exact Option.some.inj this
+      subst hso'
+      ihave #Hq := BigSepL.bigSepL_lookup (Φ := fun _ x => (prevOutEntry (GF := GF) x.1 x.2))
+        (i := (sint.Z idx).toNat) (x := (q, some so))
+        (by simp [List.getElem?_zip_eq_some, hq, heo]) $$ Hpouts
+      ihave %Hqn := prevOutEntry_nil_iff q (some so) $$ Hq
+      have Hqnn : q ≠ null := fun h => Option.some_ne_none so (Hqn.mp h)
+      simp only [prevOutEntry]
+      rw [decide_eq_false Hqnn]
+      wp_auto
       rw [ite_eq_left (show 0 ≤ sint.Z idx ∧ sint.Z idx < sint.Z sl.len from ⟨hidx, hsl⟩)]
       wp_apply wp_load_slice_index sl (sint.Z idx) ps DFrac.discard q hidx $$ [] as -
       · iframe Hps; ipureintro; exact hq
@@ -476,7 +669,28 @@ theorem wpCalcTaprootSignatureHashRaw
         rw [Hvi.2, encode_txOut]
         simp [ofU8, List.map_append, List.append_assoc]
       rw [show ({ toBitVec := vi.Sequence' } : UInt32) = UInt32.ofBitVec vi.Sequence' from rfl, e3]
+      ileft
       wp_join_done
+      iframe
+      ipureintro; intro _; exact ⟨so, heo⟩
+  iintro HQ
+  icases HQ with (⟨%Hv, «$res0», «$res1», Hbuf, ⟨%e, err⟩, %Hc3⟩ |
+    ⟨%Hv, «$res0», ⟨%d, «$res1»⟩, %Hnr⟩)
+  rotate_left
+  · subst Hv
+    wp_auto
+    iapply HΦ
+    simp only [Hnr, ↓reduceIte]
+    ipureintro
+    exact ⟨d, rfl⟩
+  subst Hv
+  try wp_auto
+  have hReady : TapReady sh outs tx.body.inputs.val.length (sint.Z idx).toNat
+      (UInt8.ofNat hType.toNat) := by
+    refine Or.inr (Or.inr ⟨fun h => ?_, fun h => Hc3 (hacp.symm.trans h)⟩)
+    rcases h with h | h
+    · exact Hc1 (hacp.symm.trans h)
+    · exact Hc2 (by rw [← hnn, ← hsg]; exact h)
   generalize hB3 : B2 ++ ofU8 (if acp = true then
       Codec.encode inp.prevout ++ Codec.encode so.value ++ Codec.encode so.scriptPubKey ++
         Codec.encode inp.sequence
@@ -509,6 +723,7 @@ theorem wpCalcTaprootSignatureHashRaw
     rw [decide_eq_true hge]
     wp_auto
     iapply HΦ
+    simp only [hReady, ↓reduceIte]
     rw [Script.Sighash.Taproot.taproot_eq_none_of_single_of_length_le _ _ _ hsg hle]
     ipureintro
     simp [taprootError, ht, hvalid, show ¬ tx.body.inputs.val.length ≤ (sint.Z idx).toNat by omega]
@@ -521,7 +736,7 @@ theorem wpCalcTaprootSignatureHashRaw
       rw [ite_eq_right (by simp), show ofU8 [] = ([] : List w8) from rfl, List.append_nil]
       wp_join_done
     · have hout : (sint.Z idx).toNat < tx.body.outputs.val.length := by
-        simp only [true_and, not_le] at herr; exact herr
+        simp only [_root_.true_and, not_le] at herr; exact herr
       wp_auto
       have hlt' : ¬ sint.Z v.TxOut'.len ≤ sint.Z idx := by have := Hrel.2.2.2; word
       rw [decide_eq_false hlt']
@@ -579,11 +794,12 @@ theorem wpCalcTaprootSignatureHashRaw
     (by simp [ofU8, Btcd.ScriptCrypto.taggedHashBytes, Sha256.sha256_length]) $$ Hph
   rw [slice_full_array]
   iapply HΦ
+  simp only [hReady, ↓reduceIte]
   have hdef : Script.Sighash.Taproot.MessageDefined tx.body spent (sint.Z idx).toNat ht := by
     refine ⟨hvalid, hspent, fun hs => ?_⟩
     rw [hsg] at hs
     subst hs
-    simp only [true_and, not_le] at herr
+    simp only [_root_.true_and, not_le] at herr
     exact herr
   have hinput : (Script.Sighash.inputCommitments tx.body)[(sint.Z idx).toNat]? =
       some (inp.prevout, inp.sequence) := by
@@ -632,6 +848,72 @@ theorem wpCalcTaprootSignatureHashRaw
   rw [← hmsg, Btcd.ScriptCrypto.taggedHash_eq_taggedHashBytes,
     show "TapSighash".toUTF8.toList = toU8 (ofU8 tapSighashTag) by rw [toU8_ofU8]; rfl]
   iexact Hr
+
+/-- With a cache holding the BIP341 sub-hashes of `tx` and `spent`, a
+represented transaction, previous outputs holding the signed input's spent
+output, option closures `fs` (each with its update), the initialized package
+variables, a non-negative index, a hash type below 256 and one spent output
+per input, `calcTaprootSignatureHashRaw` returns the bytes of the Lean
+`Sighash.taproot` (with the annex and extension the options describe) and
+`nil` where that is defined, and otherwise the error `taprootError` names. -/
+theorem wpCalcTaprootSignatureHashRaw
+    [FuncUnfold txscript.v2.calcTaprootSignatureHashRaw []
+      txscript.v2.calcTaprootSignatureHashRaw.impl]
+    [FuncUnfold txscript.v2.defaultTaprootSighashOptions []
+      txscript.v2.defaultTaprootSighashOptions.impl]
+    [FuncUnfold txscript.v2.isValidTaprootSigHash [] txscript.v2.isValidTaprootSigHash.impl]
+    [FuncUnfold wire.v2.WriteTxOut [] wire.v2.WriteTxOut.impl]
+    [FuncUnfold wire.v2.WriteOutPoint [] wire.v2.WriteOutPoint.impl]
+    (C : ScriptCryptoContracts GF) (K : SighashContracts GF) (sh : Loc) (hType : w32)
+    (m : Loc) (tx : Tx) (idx : w64) (sl : GoSlice) (outs : List (Option TxOut))
+    (spent : List TxOut) (optsl : GoSlice) (fs : List (GoFunc × (TapOpts → TapOpts)))
+    (le : encoding.binary.littleEndian) (errType errIndex errSingle : GoInterface)
+    (stag : GoSlice)
+    (hidx : 0 ≤ sint.Z idx) (hht : hType.toNat < 256)
+    (hspent : spent.length = tx.body.inputs.val.length)
+    (hprev : ∀ o, spent[(sint.Z idx).toNat]? = some o → outs[(sint.Z idx).toNat]? = some (some o)) :
+    {{ (sigHashesV1 sh tx.body spent ∗ ownMsgTx m tx ∗ ownPrevOuts sl outs ∗
+        optsl ↦*□ fs.map Prod.fst ∗ ([∗list] f ∈ fs, tapOptSpec f.1 f.2) ∗
+        globalAddr encoding.binary.LittleEndian ↦□ le ∗
+        globalAddr txscript.v2.errInvalidTaprootSigHashType ↦□ errType ∗
+        globalAddr txscript.v2.errSigHashInputIndex ↦□ errIndex ∗
+        globalAddr txscript.v2.errSigHashSingleNoOutput ↦□ errSingle ∗
+        globalAddr chainhash.v2.TagTapSighash ↦□ stag ∗ stag ↦*□ ofU8 tapSighashTag : IProp GF) }}
+      (App (App (App (App (App (App (Val #(functions txscript.v2.calcTaprootSignatureHashRaw []))
+        (Val #sh)) (Val #hType)) (Val #m)) (Val #idx)) (Val #sl)) (Val #optsl))
+    {{ (r : GoSlice) (err : GoInterface), RET (PairV #r #err);
+        match Script.Sighash.taproot spent tx (sint.Z idx).toNat (UInt8.ofNat hType.toNat)
+            (applyTapOpts fs).annex (applyTapOpts fs).ext with
+        | some h => ⌜err = interface.nil⌝ ∗ r ↦* ofU8 h.bytes
+        | none => ⌜err = taprootError tx.body (sint.Z idx).toNat (UInt8.ofNat hType.toNat)
+            errType errIndex errSingle⌝ }} := by
+  iintro %Φ ⟨#Hsh, Hrest⟩ HΦ
+  ihave %Hshnn : ⌜sh ≠ null⌝ $$ []
+  · unfold sigHashesV1; icases Hsh with ⟨%h, -⟩; ipureintro; exact h
+  have hag : (sint.Z idx).toNat < tx.body.inputs.val.length → ∀ o,
+      outs[(sint.Z idx).toNat]? = some (some o) → spent[(sint.Z idx).toNat]? = some o := by
+    intro hi o ho
+    obtain ⟨so, hso⟩ : ∃ so, spent[(sint.Z idx).toNat]? = some so :=
+      ⟨_, List.getElem?_eq_getElem (by omega)⟩
+    rw [hprev so hso] at ho
+    cases ho
+    exact hso
+  iapply (wpCalcTaprootSignatureHashRaw_any C K sh hType m tx idx sl outs spent optsl fs le
+    errType errIndex errSingle stag hidx hht hspent hag) $$ [Hrest]
+  · isplitl []
+    · iright; iexact Hsh
+    iexact Hrest
+  have hR : TapReady sh outs tx.body.inputs.val.length (sint.Z idx).toNat
+      (UInt8.ofNat hType.toNat) := by
+    by_cases hi : (sint.Z idx).toNat < tx.body.inputs.val.length
+    · obtain ⟨so, hso⟩ : ∃ so, spent[(sint.Z idx).toNat]? = some so :=
+        ⟨_, List.getElem?_eq_getElem (by omega)⟩
+      exact Or.inr (Or.inr ⟨fun _ => Hshnn, fun _ => ⟨so, hprev so hso⟩⟩)
+    · exact Or.inr (Or.inl (by omega))
+  simp only [hR, ↓reduceIte]
+  inext
+  iintro %r %err Hpost
+  iapply HΦ $$ Hpost
 
 end
 end

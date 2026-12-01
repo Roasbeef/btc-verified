@@ -1,5 +1,6 @@
 import Txscript.Engine.Sig.Go.CheckSigLegacy
 import Txscript.Engine.Sig.Go.VerifySegwitV0
+import TxscriptScriptNum
 
 /-!
   # `opcodeCheckSig` in a witness v0 script returns the Go-order model
@@ -20,15 +21,27 @@ import Txscript.Engine.Sig.Go.VerifySegwitV0
   `newBaseSegwitSigVerifier`, then `Verify` of a verifier of kind `2`
   (`wpVerifyWitnessV0`).
 
-  The triple assumes:
+  Before `Verify`, the fork checks that the cache `verifySegwitV0` reads can
+  be built: with no hash cache, when `newTxSigHashes(&vm.tx, vm.prevOuts)`
+  returns `nil` (a previous output it reads is unresolved), the handler
+  returns the script error `ErrMissingPrevOut` (code `81`).
+
+  `wpOpcodeCheckSigWitnessV0_any` assumes:
   * the hash cache is `nil` or built for the represented transaction and
-    spent outputs (`ownHashCache`), the previous outputs are fully resolved,
-    and some input counts as version 0 (`hasV0Inputs`);
+    spent outputs (`ownHashCache`), and with no cache the previous-output
+    entries are one per input and agree with the spent outputs; they need
+    not be resolved;
+  * some input counts as version 0 (`hasV0Inputs`);
   * the script code `vm.subScript()` is not a P2WPKH program, so that
     `witnessScriptCode` leaves it unchanged.
 
+  It returns the Go-order model's outcome, or, with no hash cache and an
+  unresolved previous output that `newTxSigHashes` reads, `ErrMissingPrevOut`.
+  `wpOpcodeCheckSigWitnessV0` is the corollary for fully resolved previous
+  outputs when the cache is `nil`, where only the model's outcome remains.
+
   Checked claims:
-  * `wpOpcodeCheckSigWitnessV0`.
+  * `wpOpcodeCheckSigWitnessV0_any`, `wpOpcodeCheckSigWitnessV0`.
 -/
 
 set_option linter.unusedSectionVars false
@@ -94,13 +107,17 @@ variable [FuncUnfold txscript.v2.calcHashPrevOuts [] txscript.v2.calcHashPrevOut
 variable [FuncUnfold txscript.v2.calcHashSequence [] txscript.v2.calcHashSequence.impl]
 variable [FuncUnfold txscript.v2.calcHashOutputs [] txscript.v2.calcHashOutputs.impl]
 variable [FuncUnfold txscript.v2.calcHashInputAmounts [] txscript.v2.calcHashInputAmounts.impl]
+variable [FuncUnfold txscript.v2.prevOutsResolved [] txscript.v2.prevOutsResolved.impl]
 variable [FuncUnfold txscript.v2.calcHashInputScripts [] txscript.v2.calcHashInputScripts.impl]
 variable [FuncUnfold chainhash.v2.HashH [] chainhash.v2.HashH.impl]
 
 local notation "engineField" => structFieldRef txscript.v2.Engine
 
-/-- **`opcodeCheckSig` in a witness v0 script** (module header). -/
-theorem wpOpcodeCheckSigWitnessV0
+/-- **`opcodeCheckSig` in a witness v0 script, with previous outputs that may
+be unresolved** (module header): the Go-order model's outcome, or, with no
+hash cache and a previous output `newTxSigHashes` reads unresolved, the
+script error `ErrMissingPrevOut` and some data stack. -/
+theorem wpOpcodeCheckSigWitnessV0_any
     [FuncUnfold txscript.v2.opcodeCheckSig [] txscript.v2.opcodeCheckSig.impl]
     [FuncUnfold bytes.Equal [] bytes.Equal.impl] (D : SigDeps GF) (C : ScriptCryptoContracts GF)
     (K : SighashContracts GF) (ops : SigOps)
@@ -114,7 +131,8 @@ theorem wpOpcodeCheckSigWitnessV0
     (hp2wpkh : isP2WPKHProgram (v.scriptBytes.drop (SigEnv.lastCodeSep s)) = false)
     (hidx : 0 ≤ sint.Z v.txIdx) (hidx2 : (sint.Z v.txIdx).toNat < tx.body.inputs.val.length)
     (outs : List (Option _root_.BtcLean.TxOut))
-    (houts : v.hashCache = null → outs = allPrevOuts spent)
+    (hent : v.hashCache = null → outs.length = tx.body.inputs.val.length ∧
+      ∀ (i : Nat) (o : _root_.BtcLean.TxOut), outs[i]? = some (some o) → spent[i]? = some o)
     (hspent : spent.length = tx.body.inputs.val.length)
     (hv0 : hasV0Inputs tx.body spent = true)
     (hsmall : s.stack.length < 2 ^ 30)
@@ -134,10 +152,13 @@ theorem wpOpcodeCheckSigWitnessV0
         (Val #vm))
     {{ (err : GoInterface), RET #err; ownMode vm m ∗ engineField go!"lastCodeSep" vm ↦ lcs ∗
         engineField go!"scripts" vm ↦ v.scripts ∗
-        ModelPost vm m (checkSig ops
+        (ModelPost vm m (checkSig ops
           { flags := m.flags, dstackMinimal := m.dstackMinimal, witnessProgramNil := false,
             witnessV0Active := true, taprootActive := false, script := toU8 v.scriptBytes } s)
-          err }} := by
+          err ∨
+        (⌜v.hashCache = null ∧ ¬ TxscriptSighash.SigHashesBuildable tx.body spent outs ∧
+            ∃ d, err = interface.mkOk txscript.v2.Error.ty #(txscript.v2.Error.mk (W64 81) d)⌝ ∗
+          ∃ st, ownDStack vm m st)) }} := by
   wp_start as ⟨Hm, Hd, Hlcs, #Hview, Hscripts, #Htx, #Hprev, #Hcache, #Hg⟩
   set env : SigEnv := ⟨m.flags, m.dstackMinimal, false, true, false, toU8 v.scriptBytes⟩
     with henv
@@ -162,6 +183,7 @@ theorem wpOpcodeCheckSigWitnessV0
     iapply HΦ
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
+    ileft
     simp only [popByteArray, bind, Except.bind, ModelPost]
     isplitr
     · ipureintro; exact scriptErrorValue_ne_nil _ _
@@ -181,6 +203,7 @@ theorem wpOpcodeCheckSigWitnessV0
     iapply HΦ
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
+    ileft
     simp only [popByteArray, bind, Except.bind, ModelPost]
     isplitr
     · ipureintro; exact scriptErrorValue_ne_nil _ _
@@ -212,6 +235,7 @@ theorem wpOpcodeCheckSigWitnessV0
     iapply HΦ
     ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
     iframe
+    ileft
     simp only [eT, eW, eF, Bool.not_false, Bool.true_and, List.length_nil, Nat.lt_one_iff,
       decide_true, ↓reduceIte, checkPubKeyEncoding_of_policyOffMinimal hpol, ModelPost, pushBool,
       pushByteArray]
@@ -267,6 +291,7 @@ theorem wpOpcodeCheckSigWitnessV0
         iapply HΦ
         ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
         iframe
+        ileft
         simp only [SigError.isScriptError, ↓reduceIte, ModelPost]
         isplitr
         · ipureintro; exact scriptErrorValue_ne_nil _ _
@@ -287,6 +312,7 @@ theorem wpOpcodeCheckSigWitnessV0
         iapply HΦ
         ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
         iframe
+        ileft
         simp only [SigError.isScriptError, Bool.false_eq_true, ↓reduceIte, ModelPost, pushBool,
           pushByteArray]
         isplitr
@@ -296,9 +322,71 @@ theorem wpOpcodeCheckSigWitnessV0
       icases Hpost with ⟨%Herr, %Hk, #Hrep⟩
       subst Herr
       dsimp only
+      ihave #Hle : (globalAddr encoding.binary.LittleEndian ↦□ D.le : IProp GF) $$ []
+      · unfold ownSigGlobals; icases Hg with ⟨-, -, #H, -⟩; iexact H
+      wp_auto
+      wp_join (Q := fun r => iprop(
+          (⌜r = executeVal⌝ ∗ vm_ptr ↦ vm ∗ «$res0_ptr» ↦ (interface.nil : GoInterface) ∗
+            ⌜BuildsCache v.hashCache tx.body spent outs⌝) ∨
+          (⌜r = returnVal #()⌝ ∗ vm_ptr ↦ vm ∗
+            (∃ d : GoString, «$res0_ptr» ↦
+              (interface.mkOk txscript.v2.Error.ty #(txscript.v2.Error.mk (W64 81) d))) ∗
+            ⌜v.hashCache = null ∧ ¬ TxscriptSighash.SigHashesBuildable tx.body spent outs⌝)))
+        at (if: _ then _ else _) with [vm «$res0»]
+      · by_cases hhcn : v.hashCache = null
+        · obtain ⟨hl, hag⟩ := hent hhcn
+          rw [decide_eq_true hhcn]
+          wp_auto
+          wp_apply (TxscriptSighash.wpNewTxSigHashes_entries C K _ tx D.le v.prevOuts spent outs
+            hspent hl hag) $$ [] as %sh0 Hpost0
+          · isplitr; iexact Htx; isplitr; iexact Hprev; iexact Hle
+          icases Hpost0 with (%Hn | ⟨#Hsh0, %Hb⟩)
+          · rw [decide_eq_true Hn.1]
+            wp_auto
+            simp only [txscript.v2.ErrMissingPrevOut]
+            wp_apply wpScriptError
+            iright
+            isplitr
+            · ipureintro; first | rfl | trivial
+            iframe
+            ipureintro
+            exact ⟨hhcn, Hn.2⟩
+          · ihave %Hsh0n : ⌜sh0 ≠ null⌝ $$ []
+            · unfold TxscriptSighash.ownTxSigHashes; icases Hsh0 with ⟨%h, -⟩; ipureintro; exact h
+            rw [decide_eq_false Hsh0n]
+            wp_auto
+            ileft
+            isplitr
+            · ipureintro; first | rfl | trivial
+            iframe
+            ipureintro
+            intro _; exact ⟨hl, hag, Hb⟩
+        · rw [decide_eq_false hhcn]
+          wp_auto
+          ileft
+          isplitr
+          · ipureintro; first | rfl | trivial
+          iframe
+          ipureintro
+          intro h; exact absurd h hhcn
+      iintro HQ
+      icases HQ with (⟨%Hv, vm, «$res0», %HB⟩ | ⟨%Hv, vm, ⟨%d, «$res0»⟩, %Hmiss⟩)
+      rotate_left
+      · subst Hv
+        wp_auto
+        iapply HΦ
+        ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
+        iframe
+        iright
+        isplitr
+        · ipureintro; exact ⟨Hmiss.1, Hmiss.2, d, rfl⟩
+        iexists _
+        iframe
+      subst Hv
+      wp_auto
       wp_apply wpVerifyWitnessV0 D C K verifier_ptr vr Hk vm so so2 h (ofU8 pk)
         (ofU8 (b0 :: sigt)).dropLast (v.scriptBytes.drop (sint.Z lcs).toNat) tx spent v.txIdx
-        v.inputAmount v.sigCache v.hashCache v.prevOuts outs houts hspent hv0 hidx hidx2
+        v.inputAmount v.sigCache v.hashCache v.prevOuts outs HB hspent hv0 hidx hidx2
         $$ [$verifier] as verifier
       on_goal 1 => (
         isplitr; iexact Hrep; isplitr; iexact Hpk; isplitr; iexact Htx; isplitr; iexact HtxIdx
@@ -348,6 +436,7 @@ theorem wpOpcodeCheckSigWitnessV0
         iapply HΦ
         ispecialize Hmc $$ Hf Hwp Hwv Htap Hsi
         iframe
+        ileft
         have hcsc' : env.hasFlag flagConstScriptCode = false := hpol _ (by decide)
         have hnf' : env.hasFlag flagNullFail = false := hpol _ (by decide)
         simp only [finishCheckSig, SigVerifier.verify, hvalid, hvalid2, hcsc', hnf', eT,
@@ -356,6 +445,58 @@ theorem wpOpcodeCheckSigWitnessV0
         isplitr
         · ipureintro; trivial
         · iExactEq Hd; rw [boolBytes_eq_ofU8]; rfl)
+
+/-- **`opcodeCheckSig` in a witness v0 script** (module header): with fully
+resolved previous outputs when the hash cache is `nil`, the Go-order model's
+outcome. -/
+theorem wpOpcodeCheckSigWitnessV0
+    [FuncUnfold txscript.v2.opcodeCheckSig [] txscript.v2.opcodeCheckSig.impl]
+    [FuncUnfold bytes.Equal [] bytes.Equal.impl] (D : SigDeps GF) (C : ScriptCryptoContracts GF)
+    (K : SighashContracts GF) (ops : SigOps)
+    (vm opp : Loc) (dataSl : GoSlice) (m : EngineMode) (s : ExecState) (v : SigView)
+    (tx : _root_.BtcLean.Tx) (spent : List _root_.BtcLean.TxOut) (lcs : w64)
+    (htap : m.taprootCtx = null) (hprog : m.witnessProgram ≠ slice.nil)
+    (hwv : m.witnessVersion = W64 0)
+    (hpol : PolicyOffMinimal m.flags) (hsi : 0 ≤ sint.Z m.scriptIdx)
+    (hlcs : sint.Z lcs = (SigEnv.lastCodeSep s : Int))
+    (hlcs2 : SigEnv.lastCodeSep s ≤ v.scriptBytes.length)
+    (hp2wpkh : isP2WPKHProgram (v.scriptBytes.drop (SigEnv.lastCodeSep s)) = false)
+    (hidx : 0 ≤ sint.Z v.txIdx) (hidx2 : (sint.Z v.txIdx).toNat < tx.body.inputs.val.length)
+    (outs : List (Option _root_.BtcLean.TxOut))
+    (houts : v.hashCache = null → outs = allPrevOuts spent)
+    (hspent : spent.length = tx.body.inputs.val.length)
+    (hv0 : hasV0Inputs tx.body spent = true)
+    (hsmall : s.stack.length < 2 ^ 30)
+    (hP : ∀ pk, ops.ecdsaPubKeyParses pk = (_root_.BtcLean.Secp256k1.parseSec1 pk).isSome)
+    (hS : ops.ecdsaSignatureParses = laxSignatureParses)
+    (hV : ∀ pk sig hash, ops.ecdsaVerify pk sig hash =
+      _root_.BtcLean.Secp256k1.Ecdsa.verifyEncoded false pk sig hash)
+    (hW : ∀ code ht, ops.witnessV0Sighash code ht =
+      some (_root_.BtcLean.Script.Sighash.witnessV0 code (UInt64.ofBitVec v.inputAmount) tx
+        (sint.Z v.txIdx).toNat ht).bytes) :
+    {{ (ownMode vm m ∗ ownDStack vm m s.stack ∗ engineField go!"lastCodeSep" vm ↦ lcs ∗
+        ownSigView vm m v ∗ engineField go!"scripts" vm ↦ v.scripts ∗
+        TxscriptSighash.ownMsgTx (engineField go!"tx" vm) tx ∗
+        ownPrevOuts v.prevOuts outs ∗ ownHashCache v.hashCache tx spent ∗
+        ownSigGlobals GF D.ecdsaErr D.le D.errIdx : IProp GF) }}
+      (App (App (App (Val #(functions txscript.v2.opcodeCheckSig [])) (Val #opp)) (Val #dataSl))
+        (Val #vm))
+    {{ (err : GoInterface), RET #err; ownMode vm m ∗ engineField go!"lastCodeSep" vm ↦ lcs ∗
+        engineField go!"scripts" vm ↦ v.scripts ∗
+        ModelPost vm m (checkSig ops
+          { flags := m.flags, dstackMinimal := m.dstackMinimal, witnessProgramNil := false,
+            witnessV0Active := true, taprootActive := false, script := toU8 v.scriptBytes } s)
+          err }} := by
+  iintro %Φ Hpre HΦ
+  have hb := buildsCache_of_allPrevOuts (body := tx.body) hspent houts
+  iapply (wpOpcodeCheckSigWitnessV0_any D C K ops vm opp dataSl m s v tx spent lcs htap hprog
+    hwv hpol hsi hlcs hlcs2 hp2wpkh hidx hidx2 outs
+    (fun h => ⟨(hb h).1, (hb h).2.1⟩) hspent hv0 hsmall hP hS hV hW) $$ [$Hpre]
+  inext
+  iintro %err ⟨H1, H2, H3, Hpost⟩
+  icases Hpost with (Hpost | ⟨%Hmiss, -⟩)
+  · iapply HΦ; iframe
+  · exact absurd (hb Hmiss.1).2.2 Hmiss.2.1
 
 end
 

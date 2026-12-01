@@ -112,6 +112,7 @@ variable [FuncUnfold txscript.v2.calcHashPrevOuts [] txscript.v2.calcHashPrevOut
 variable [FuncUnfold txscript.v2.calcHashSequence [] txscript.v2.calcHashSequence.impl]
 variable [FuncUnfold txscript.v2.calcHashOutputs [] txscript.v2.calcHashOutputs.impl]
 variable [FuncUnfold txscript.v2.calcHashInputAmounts [] txscript.v2.calcHashInputAmounts.impl]
+variable [FuncUnfold txscript.v2.prevOutsResolved [] txscript.v2.prevOutsResolved.impl]
 variable [FuncUnfold txscript.v2.calcHashInputScripts [] txscript.v2.calcHashInputScripts.impl]
 variable [FuncUnfold chainhash.v2.HashH [] chainhash.v2.HashH.impl]
 
@@ -122,6 +123,7 @@ attribute [-instance] go.SliceSemantics.composite_literal_slice
 
 -- The handler is one Go function with four loops, proved in one Iris proof.
 set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 4096 in
 /-- **`opcodeCheckMultiSig` in a witness v0 script.** With no taproot context
 and a version 0 witness program, under `PolicyOff`, with the last code
 separator inside the running script and the script code from it on not a
@@ -872,9 +874,11 @@ theorem wpOpcodeCheckMultiSigWitnessV0
         sigHashes_ptr ↦ sh ∗ vm_ptr ↦ vm ∗ ownTxSigHashes sh tx spent))
       with [sigHashes vm] as ⟨%sh, sigHashes, vm, #Hsh⟩
     · wp_apply (TxscriptSighash.wpNewTxSigHashes C K _ tx D.le v.prevOuts spent hspent) $$ []
-        as %sh ⟨#Hsh, -⟩
+        as %sh ⟨#Hsh, %Hshnn⟩
       · rw [← houts (by simpa using Hif)]
         isplitr; iexact Htx; isplitr; iexact Hprev; iexact Hle
+      rw [decide_eq_false Hshnn]
+      wp_auto
       wp_join_done
       iexists sh
       iframe

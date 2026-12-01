@@ -86,7 +86,7 @@ dependency package, `Base` (names, type descriptors, constants), one module of
 function bodies per Go file, and `Types` (structures and per-type
 assumptions); `TxscriptGoose.lean` is the umbrella. [Snapshot](TxscriptGoose.lean) · [Left out](TxscriptGoose/Dropped.txt)
 
-The snapshot is of the fork at `730d3af`: about 26.9K lines, 251 txscript
+The snapshot is of the fork at `713a2a4`: about 27.0K lines, 251 txscript
 function bodies and 20 modules, with 38 declarations dropped by the generator
 and listed in `Dropped.txt`. Besides the spend-path files, the generator
 translates the `standard.go`, `pkscript.go`, `consensus.go` and `taproot.go`
@@ -139,7 +139,7 @@ no build was run for this documentation change.
   `VerifyNegSInvariant` and `DoubleHashHContract` no longer exist.
 * `getStack`, `wire.VarIntSerializeSize`, the null-outpoint test of
   `newTxSigHashes` and `LockTimeThreshold` are proved from the snapshot at
-  `730d3af` (`getStackContract_holds`, `varIntSerializeSizeContract_holds`,
+  `713a2a4` (`getStackContract_holds`, `varIntSerializeSizeContract_holds`,
   `wpNewTxSigHashes` through `bytes.Equal`, and the translated constant); the
   hypotheses `HashEqualsSemantics`, the threshold value, `GetStackContract`
   and `VarIntSerializeSizeContract` are no longer assumed by the top-level
@@ -184,7 +184,7 @@ no build was run for this documentation change.
 ## The Go-source statement
 
 `newEngine_execute_any` ([`Engine/Loop/ExecWitnessTop.lean`](Txscript/Engine/Loop/ExecWitnessTop.lean))
-states, for the fork at `730d3af`, that for a spend meeting the assumptions
+states, for the fork at `713a2a4`, that for a spend meeting the assumptions
 below, `NewEngine` either returns a non-nil error and the Lean rule
 `verifyScript` fails the spend, or returns `nil` and an engine on which
 `vm.Execute()` returns `nil` exactly when `verifyScript` accepts it. The spend
@@ -245,7 +245,17 @@ a field of the structure `ExecHyps`
   represented transaction and spent outputs (`ownHashCache`); `inputAmount`
   equal to the spent amount. With a recorded witness program, the hash cache
   is passed or every previous output resolves through the fetcher, and the
-  signed input's resolves. `SpendKinds`: for a version 0 program some input
+  signed input's resolves. This assumption is used for the agreement with
+  the rule. Since fork commit `713a2a4` the signature paths check each read of
+  a previous output or of the sighash cache and return the script error
+  `ErrMissingPrevOut` instead of reading what is missing; at those read sites
+  the triples hold without it (`wpNewTxSigHashes_entries`,
+  `wpCalcTaprootSignatureHashRaw_any`, `wpOpcodeCheckSigWitnessV0_any`, the
+  tapscript `wpOpcodeCheckSigTapscript_any`, `wpOpcodeCheckSigAdd_any` and
+  `wpOpcodeCheckSigAdd_minimal_any`, and the key path's
+  `wpVerifyTaprootKeySpend_any`). The witness v0 multisig handler, the loop
+  and the two top-level theorems still take it whole. `SpendKinds`: for a
+  version 0 program some input
   counts as version 0, and for an unwrapped 32-byte version 1 program some
   input counts as version 1.
 * **Flag conditions.** `PolicyOff`: the fourteen policy bits of the flag word
@@ -284,6 +294,12 @@ Not proved:
   not model. With the bit on, the top-level statement is accept-only
   (`Exec.Minimal.newEngine_execute_any`), and nothing characterises the
   spends btcd rejects beyond the rule's rejections.
+* **Unresolved previous outputs at the engine level.** The signature handlers
+  except witness v0 `OP_CHECKMULTISIG(VERIFY)`, and the key path, have triples
+  without the resolution assumption; the loop and the top-level theorems
+  (`newEngine_execute_any` and `Exec.Minimal.newEngine_execute_any`) still
+  carry it in their loop state, so they assume it for safety as well as for
+  the agreement.
 * **Policy bits other than MINIMALDATA, and the witness bit without P2SH.**
   The theorems assume them clear; see the
   [flag table](Txscript/Engine/Loop/README.md#flag-words-beyond-policyoff).

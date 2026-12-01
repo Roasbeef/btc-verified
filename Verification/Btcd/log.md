@@ -892,3 +892,45 @@ WITNESS set and P2SH clear, `NewEngine` returns a non-`nil` error.
 
 **Open.** SIGPUSHONLY and the handler-level bits; every bit but MINIMALDATA
 also needs the loop's policy field generalised.
+
+## 2026-12-01 — Unresolved previous outputs on the signature paths, at `713a2a4`
+
+**Fork commit.** `713a2a4` adds the script error code `ErrMissingPrevOut`
+(`81`, before `numErrorCodes`) and checks, where the signature paths read a
+previous output or the sighash cache built from them, that it is present:
+`newTxSigHashes` returns `nil` instead of reading an unresolved entry (a
+non-coinbase-shaped input's in its scan, or any input's when some input
+spends a Taproot output); the witness v0 `OP_CHECKSIG` and
+`OP_CHECKMULTISIG` paths return `ErrMissingPrevOut` where the cache they
+build is `nil`; `calcTaprootSignatureHashRaw` returns it where the hash type
+reads a `nil` cache or an unresolved `prevOuts[idx]`, and the Taproot key
+path and tapscript opcodes report it as a failed signature. Every execution
+that returned before returns the same value. Go: `go build ./...` and each
+of the package's 147 test functions pass (`missingprevout_test.go` adds
+three); `go test .` as one process was stopped for lack of memory on the
+shared machine, at the parent commit as well.
+
+**Snapshot.** Regenerated at `713a2a4`: about 27.0K lines, 251 txscript
+function bodies, 20 modules, 38 declarations dropped.
+
+**Proved.** An unresolved previous-output entry is the `nil` pointer in
+`ownPrevOuts` (`prevOutEntry`), and `ownTxSigHashes`/`sigHashesV1` record a
+non-`nil` cache. Without the resolution precondition:
+`wpNewTxSigHashes_entries` (`newTxSigHashes` returns `nil` exactly when
+`SigHashesBuildable` fails), `wpCalcTaprootSignatureHashRaw_any` (the old
+post where `TapReady` holds, `ErrMissingPrevOut` otherwise),
+`wpOpcodeCheckSigWitnessV0_any` (the model's outcome or
+`ErrMissingPrevOut`), `wpVerifyTapscript_any`, `wpVerifyTapscriptKind_any`,
+`wpOpcodeCheckSigTapscript_any`, `wpOpcodeCheckSigAdd_any`,
+`wpOpcodeCheckSigAdd_minimal_any` (for a `SigOps` whose tapscript sighash is
+undefined where `TapReady` fails), `wpTaprootSigVerifierVerify_any` and
+`wpVerifyTaprootKeySpend_any` (accept-only: `nil` only when the key-path
+check accepts). The theorems without `_any` are their corollaries, except
+`wpVerifyTapscriptKind` and `wpVerifyTaprootKeySpend`, which keep their
+proofs. The witness v0 multisig handlers take the new guard as not taken
+under their existing precondition.
+
+**Open.** The witness v0 multisig handler without resolution (the guard
+returns from inside the key walk, so its loop invariant needs a return
+case), and the loops: both `newEngine_execute_any` statements still carry
+readiness in `StageRel.ready`, so they assume resolution for safety too.

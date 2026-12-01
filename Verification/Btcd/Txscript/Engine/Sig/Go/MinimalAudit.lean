@@ -31,6 +31,7 @@ run_cmd do
       ``Perennial.TxscriptEngine.Sig.HandlerRefinesStrict.toSig,
       ``Perennial.TxscriptEngine.Sig.CheckSigAddCover.toMinimal,
       ``Perennial.TxscriptEngine.Sig.wpOpcodeCheckSigAdd_minimal,
+      ``Perennial.TxscriptEngine.Sig.wpOpcodeCheckSigAdd_minimal_any,
       ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckSigAdd_minimal,
       ``Perennial.TxscriptEngine.Sig.refines_opcodeCheckSigAdd_strict,
       ``Perennial.TxscriptEngine.Sig.LegacySigCover.toMinimal,

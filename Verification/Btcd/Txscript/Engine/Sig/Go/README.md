@@ -66,11 +66,18 @@ Checked claims:
   is ECDSA over the BIP143 sighash of `witnessScriptCode` of the script code
   at the engine's input amount, with match flag `false` (`segwitResult`),
   whether `vm.hashCache` is set (`ownHashCache`) or built by
-  `newTxSigHashes`; assumes some input counts as version 0.
+  `newTxSigHashes`; assumes some input counts as version 0 and, with no cache,
+  entries that build it (`BuildsCache`; `buildsCache_of_allPrevOuts` for fully
+  resolved ones).
 * `wpOpcodeCheckSigWitnessV0`: with a version 0 witness program and no
   taproot context, under `PolicyOffMinimal`, `opcodeCheckSig` returns nil exactly
   when the Go-order model succeeds, with its stack; assumes the script code
   is not a P2WPKH program.
+* `wpOpcodeCheckSigWitnessV0_any`: the same without the resolution of the
+  previous outputs: with no hash cache and a previous output `newTxSigHashes`
+  reads unresolved, the handler returns the script error `ErrMissingPrevOut`
+  (code `81`, fork commit `713a2a4`) and otherwise the Go-order model's
+  outcome; `wpOpcodeCheckSigWitnessV0` is its corollary.
 * `refines_opcodeCheckSig_witnessV0`, `refines_opcodeCheckSigVerify_witnessV0`:
   `SigHandlerRefines` on `0xac` and `0xad` under `WitnessV0SigCover` (no
   taproot context, a version 0 program, `scriptIdx` the witness script's,
@@ -122,6 +129,16 @@ Checked claims:
 
 `TapSigDeps` (hypotheses): the values of `errInvalidTaprootSigHashType`, `errSigHashSingleNoOutput` and `chainhash.TagTapSighash` (and the tag's bytes) with their read-only points-to facts, and these two errors and `errSigHashInputIndex` non-nil. `TapSigRep` (hypotheses, with a taproot context): the extras hold the cache `newTxSigHashes` builds for the represented transaction and spent outputs (`ownTxSigHashes`), and they record that some input of the represented spend spends a version 1 output (`hasV1Inputs`). `OP_CHECKSIGADD` is proved with MINIMALDATA off.
 
+`wpVerifyTapscript_any`, `wpVerifyTapscriptKind_any`,
+`wpOpcodeCheckSigTapscript_any`, `wpOpcodeCheckSigAdd_any` (and
+`wpOpcodeCheckSigAdd_minimal_any` below) drop the cache and resolution
+preconditions: the cache may be `nil` and `prevOuts` need not hold the
+signed input's spent output. They hold for a `SigOps` whose tapscript sighash
+is the Lean one where `TapReady` holds for the hash type and undefined where
+it fails; that is where the fork's sighash returns `ErrMissingPrevOut` (fork
+commit `713a2a4`), the verifier reports an invalid signature, and the
+handler a non-nil error. The theorems without `_any` are their corollaries.
+
 Why it matters: these close the opcode-handler layer of the engine refinement for the tapscript signature opcodes, on which Taproot script-path validation rests.
 
 ## Multisig opcodes in legacy scripts
@@ -153,7 +170,7 @@ Why it matters: with these, `OP_CHECKSIG(VERIFY)` and `OP_CHECKMULTISIG(VERIFY)`
 
 Checked claims:
 
-* `wpOpcodeCheckMultiSigWitnessV0`: with a version 0 witness program and no taproot context, under `PolicyOff`, `opcodeCheckMultiSig` returns nil exactly when the Go-order model succeeds, with its data stack and operation count. The proof follows the legacy one with the same loop invariants; the signature-removal loop is skipped, and in each round that reaches the sighash the two hash cache branches (`vm.hashCache`, or `newTxSigHashes`) are joined on `ownTxSigHashes` before `calcWitnessSignatureHashRaw`. It assumes, besides the legacy triple's hypotheses, a hash cache that is `nil` or built for the represented transaction and spent outputs, some input counting as version 0, and a script code that is not a P2WPKH program.
+* `wpOpcodeCheckMultiSigWitnessV0`: with a version 0 witness program and no taproot context, under `PolicyOff`, `opcodeCheckMultiSig` returns nil exactly when the Go-order model succeeds, with its data stack and operation count. The proof follows the legacy one with the same loop invariants; the signature-removal loop is skipped, and in each round that reaches the sighash the two hash cache branches (`vm.hashCache`, or `newTxSigHashes`) are joined on `ownTxSigHashes` before `calcWitnessSignatureHashRaw`. It assumes, besides the legacy triple's hypotheses, a hash cache that is `nil` or built for the represented transaction and spent outputs, some input counting as version 0, and a script code that is not a P2WPKH program. Since fork commit `713a2a4` the handler returns `ErrMissingPrevOut` where the cache it builds is `nil`; the triple's resolution precondition rules that branch out, and no form without it is proved for this handler.
 * `witnessV0Env_facts`: in a witness v0 frame the witness v0 `SigEnv` agrees with the rule's signature version and MINIMALDATA is clear.
 * `refines_opcodeCheckMultiSig_witnessV0`, `refines_opcodeCheckMultiSigVerify_witnessV0`: `SigHandlerRefines` on `0xae` and `0xaf` under `WitnessV0SigCover`, with the precondition `MultiSigWitnessV0Pre` (`WitnessV0SigPre` and an operation count below `2 ^ 62`), given `SigDeps`, `ScriptCryptoContracts`, `SighashContracts`, a `SigRep` and a `HashCacheRep`.
 * `wpOpcodeCheckMultiSig_tapscript`, `refines_opcodeCheckMultiSig_tapscript`, `refines_opcodeCheckMultiSigVerify_tapscript`: with a taproot context the Go handlers return a non-nil error (`ErrTapscriptCheckMultisig`) and the rule fails (BIP342 disables both opcodes); `HandlerRefines` on `0xae` and `0xaf` with no hypotheses beyond the cover.

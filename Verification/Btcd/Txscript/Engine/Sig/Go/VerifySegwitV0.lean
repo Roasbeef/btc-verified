@@ -21,7 +21,14 @@ import Txscript.Sighash.NewTxSigHashes
 
   The result is `segwitResult`: ECDSA over the BIP143 sighash, and `false`.
 
+  With no hash cache, the triples ask for `BuildsCache`: one previous-output
+  entry per input, agreeing with the spent outputs, and every previous output
+  `newTxSigHashes` reads resolved (`SigHashesBuildable`). Fully resolved
+  entries meet it (`buildsCache_of_allPrevOuts`); `opcodeCheckSig` checks it
+  before calling `Verify` and returns `ErrMissingPrevOut` otherwise.
+
   Checked claims:
+  * `buildsCache_of_allPrevOuts`: fully resolved entries build the cache.
   * `wpVerifySegwitV0`, `wpVerifyWitnessV0`.
 -/
 
@@ -81,6 +88,7 @@ variable [FuncUnfold txscript.v2.calcHashPrevOuts [] txscript.v2.calcHashPrevOut
 variable [FuncUnfold txscript.v2.calcHashSequence [] txscript.v2.calcHashSequence.impl]
 variable [FuncUnfold txscript.v2.calcHashOutputs [] txscript.v2.calcHashOutputs.impl]
 variable [FuncUnfold txscript.v2.calcHashInputAmounts [] txscript.v2.calcHashInputAmounts.impl]
+variable [FuncUnfold txscript.v2.prevOutsResolved [] txscript.v2.prevOutsResolved.impl]
 variable [FuncUnfold txscript.v2.calcHashInputScripts [] txscript.v2.calcHashInputScripts.impl]
 variable [FuncUnfold chainhash.v2.HashH [] chainhash.v2.HashH.impl]
 
@@ -92,6 +100,26 @@ noncomputable def ownHashCache (hc : Loc) (tx : _root_.BtcLean.Tx)
     (spent : List _root_.BtcLean.TxOut) : IProp GF :=
   iprop(if hc = null then True else ownTxSigHashes hc tx spent)
 
+/-- With no hash cache (`hc = null`), the previous-output entries `outs` are
+one per input, agree with the spent outputs, and resolve every previous
+output `newTxSigHashes` reads. -/
+def BuildsCache [GooseExts] (hc : Loc) (body : _root_.BtcLean.TxBody)
+    (spent : List _root_.BtcLean.TxOut) (outs : List (Option _root_.BtcLean.TxOut)) : Prop :=
+  hc = null → outs.length = body.inputs.val.length ∧
+    (∀ (i : Nat) (o : _root_.BtcLean.TxOut), outs[i]? = some (some o) → spent[i]? = some o) ∧
+    TxscriptSighash.SigHashesBuildable body spent outs
+
+/-- Fully resolved entries, one per input, build the cache. -/
+theorem buildsCache_of_allPrevOuts [GooseExts] {hc : Loc} {body : _root_.BtcLean.TxBody}
+    {spent : List _root_.BtcLean.TxOut} {outs : List (Option _root_.BtcLean.TxOut)}
+    (hspent : spent.length = body.inputs.val.length)
+    (houts : hc = null → outs = allPrevOuts spent) : BuildsCache hc body spent outs := by
+  intro h
+  rw [houts h]
+  exact ⟨by rw [allPrevOuts, List.length_map, hspent],
+    fun i o h => by simpa [allPrevOuts] using h,
+    TxscriptSighash.sigHashesBuildable_allPrevOuts _ _ hspent⟩
+
 /-- `ownHashCache` is persistent. -/
 instance ownHashCache_persistent (hc : Loc) (tx : _root_.BtcLean.Tx)
     (spent : List _root_.BtcLean.TxOut) : Persistent (ownHashCache (GF := GF) hc tx spent) := by
@@ -101,15 +129,15 @@ instance ownHashCache_persistent (hc : Loc) (tx : _root_.BtcLean.Tx)
 /-- `b.verifySegwitV0()` on a represented base verifier, with a hash cache
 that is `nil` or built for the represented transaction and spent outputs (one
 per input, some input counting as version 0), previous-output entries that
-are all resolved when the cache is `nil`, and an input index naming an input,
-returns `segwitResult` of the engine's input amount. -/
+build the cache when it is `nil` (`BuildsCache`), and an input index naming an
+input, returns `segwitResult` of the engine's input amount. -/
 theorem wpVerifySegwitV0
     [FuncUnfold bytes.Equal [] bytes.Equal.impl] (D : SigDeps GF) (C : ScriptCryptoContracts GF)
     (K : SighashContracts GF) (bp : Loc) (b : txscript.v2.baseSigVerifier)
     (vm : Loc) (pkSl sigSl : GoSlice) (ht : UInt32) (pk sig sub : List w8)
     (tx : _root_.BtcLean.Tx) (spent : List _root_.BtcLean.TxOut) (idx amt : w64)
     (sc hc : Loc) (po : GoSlice) (outs : List (Option _root_.BtcLean.TxOut))
-    (houts : hc = null → outs = allPrevOuts spent)
+    (houts : BuildsCache hc tx.body spent outs)
     (hspent : spent.length = tx.body.inputs.val.length)
     (hv0 : hasV0Inputs tx.body spent = true)
     (hidx : 0 ≤ sint.Z idx) (hidx2 : (sint.Z idx).toNat < tx.body.inputs.val.length) :
@@ -135,10 +163,12 @@ theorem wpVerifySegwitV0
   wp_join (iprop(∃ sh : Loc, sigHashes_ptr ↦ sh ∗ s_ptr ↦ bp ∗ bp ↦ b ∗
       ownTxSigHashes sh tx spent))
     with [sigHashes s Hb] as ⟨%sh, sigHashes, s, Hb, #Hsh⟩
-  · wp_apply (TxscriptSighash.wpNewTxSigHashes C K _ tx D.le po spent hspent) $$ []
-      as %sh ⟨#Hsh, -⟩
-    · rw [← houts (by simpa using Hif)]
-      isplitr; iexact Htx; isplitr; iexact Hprev; iexact Hle
+  · obtain ⟨hl, hag, hb⟩ := houts (by simpa using Hif)
+    wp_apply (TxscriptSighash.wpNewTxSigHashes_entries C K _ tx D.le po spent outs hspent hl hag)
+      $$ [] as %sh Hpost
+    · isplitr; iexact Htx; isplitr; iexact Hprev; iexact Hle
+    icases Hpost with (%Hn | ⟨#Hsh, -⟩)
+    · exact absurd hb Hn.2
     wp_join_done
     iexists sh
     iframe
@@ -185,7 +215,7 @@ theorem wpVerifyWitnessV0 [txscript.v2.sigVerifier.TypeAssumptions]
     (vm : Loc) (pkSl sigSl : GoSlice) (ht : UInt32) (pk sig sub : List w8)
     (tx : _root_.BtcLean.Tx) (spent : List _root_.BtcLean.TxOut) (idx amt : w64)
     (sc hc : Loc) (po : GoSlice) (outs : List (Option _root_.BtcLean.TxOut))
-    (houts : hc = null → outs = allPrevOuts spent)
+    (houts : BuildsCache hc tx.body spent outs)
     (hspent : spent.length = tx.body.inputs.val.length)
     (hv0 : hasV0Inputs tx.body spent = true)
     (hidx : 0 ≤ sint.Z idx) (hidx2 : (sint.Z idx).toNat < tx.body.inputs.val.length) :

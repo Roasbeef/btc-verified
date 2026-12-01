@@ -95,8 +95,8 @@ import BtcLean.Script.Sighash.Taproot
   (`fetchPrevOuts`), or only the entry of the input being verified
   (`fetchInputPrevOut`, the others `nil`), or the slice is `nil`.
   `ownPrevOuts sl outs` covers all three: `sl` has one entry per element of
-  `outs : List (Option TxOut)`, and each `some out` entry is an `ownTxOut`
-  pointer. `allPrevOuts spent` is the fully resolved list and
+  `outs : List (Option TxOut)`, each `some out` entry is an `ownTxOut`
+  pointer and each `none` entry is `nil`. `allPrevOuts spent` is the fully resolved list and
   `onePrevOut n idx out` the list with only entry `idx` resolved.
 
   Checked claims:
@@ -215,10 +215,10 @@ def ownMsgTx (m : Loc) (tx : _root_.BtcLean.Tx) : IProp GF :=
     [∗list] x ∈ outs.zip tx.body.outputs.val, ownTxOut x.1 x.2)
 
 /-- One entry of the previous outputs: a represented output if resolved,
-nothing otherwise. -/
+the `nil` pointer otherwise. -/
 def prevOutEntry (p : Loc) : Option _root_.BtcLean.TxOut → IProp GF
   | some out => ownTxOut p out
-  | none => iprop(True)
+  | none => iprop(⌜p = null⌝)
 
 instance prevOutEntry_persistent (p : Loc) (o : Option _root_.BtcLean.TxOut) :
     Persistent (prevOutEntry (GF := GF) p o) := by
@@ -228,7 +228,7 @@ instance prevOutEntry_persistent (p : Loc) (o : Option _root_.BtcLean.TxOut) :
 
 /-- The Go slice `sl` of `*TxOut` holds the previous outputs `outs`, read-only:
 one entry per element, a represented output wherever the element is
-`some`. -/
+`some` and `nil` wherever it is `none`. -/
 def ownPrevOuts (sl : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) : IProp GF :=
   iprop(∃ ps : List Loc, sl ↦*□ ps ∗ ⌜ps.length = outs.length⌝ ∗
     [∗list] x ∈ ps.zip outs, prevOutEntry x.1 x.2)
@@ -265,6 +265,42 @@ instance ownMsgTx_persistent (m : Loc) (tx : _root_.BtcLean.Tx) :
 instance ownPrevOuts_persistent (sl : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) :
     Persistent (ownPrevOuts (GF := GF) sl outs) := by
   unfold ownPrevOuts; infer_instance
+
+/-- A previous-output entry's pointer is `nil` exactly when the entry is
+unresolved. -/
+theorem prevOutEntry_nil_iff (p : Loc) (o : Option _root_.BtcLean.TxOut) :
+    prevOutEntry (GF := GF) p o ⊢ ⌜p = null ↔ o = none⌝ := by
+  cases o with
+  | none => unfold prevOutEntry; iintro %h; ipureintro; simp [h]
+  | some out =>
+    unfold prevOutEntry ownTxOut txOutAt
+    iintro ⟨%v, Hp, -⟩
+    ihave %h := typedPointsto_not_null _ _ _ $$ Hp
+    ipureintro; simp [h]
+
+/-- The pointers of previous-output entries are `nil` exactly at the
+unresolved entries. -/
+theorem prevOutEntries_nil_iff (ps : List Loc) (outs : List (Option _root_.BtcLean.TxOut)) :
+    ([∗list] x ∈ ps.zip outs, prevOutEntry (GF := GF) x.1 x.2) ⊢
+      ⌜∀ (i : Nat) p o, ps[i]? = some p → outs[i]? = some o → (p = null ↔ o = none)⌝ := by
+  induction ps generalizing outs with
+  | nil => iintro -; ipureintro; intro i p o h; simp at h
+  | cons p ps ih =>
+    cases outs with
+    | nil => iintro -; ipureintro; intro i q o _ h; simp at h
+    | cons o outs =>
+      simp only [List.zip_cons_cons]
+      iintro H
+      ihave ⟨H0, Hr⟩ := BigSepL.bigSepL_cons.1 $$ H
+      ihave %h0 := prevOutEntry_nil_iff p o $$ H0
+      ihave %hr := ih outs $$ Hr
+      ipureintro
+      intro i q e hq he
+      cases i with
+      | zero =>
+        simp only [List.getElem?_cons_zero, Option.some.injEq] at hq he
+        subst hq he; exact h0
+      | succ i => exact hr i q e (by simpa using hq) (by simpa using he)
 
 end
 end

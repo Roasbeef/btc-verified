@@ -26,6 +26,11 @@ import Txscript.Engine.Sig.Go.TapscriptVerify
 
   Checked claims:
   * `wpTaprootSigVerifierVerify`: `Verify()` returns `keySpendResult`.
+  * `wpTaprootSigVerifierVerify_any`: with a cache that may be `nil` and
+    previous outputs that need not be resolved, `Verify()` returns
+    `keySpendResult` where `TapReady` holds and the invalid result where it
+    fails (the fork's sighash returns `ErrMissingPrevOut` there, fork commit
+    `713a2a4`); `wpTaprootSigVerifierVerify` is its corollary.
 -/
 
 set_option linter.unusedSectionVars false
@@ -68,6 +73,8 @@ variable [txscript.v2.taprootSigHashOptions.TypeAssumptions]
 variable [txscript.v2.sigHashExtFlag.TypeAssumptions]
 variable [txscript.v2.TaprootSigHashOption.TypeAssumptions]
 variable [hash.Hash.TypeAssumptions]
+variable [txscript.v2.ErrorCode.TypeAssumptions] [txscript.v2.Error.TypeAssumptions]
+variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]
 variable [txscript.v2.taprootSigVerifier.TypeAssumptions]
 variable [txscript.v2.verifyResult.TypeAssumptions]
 variable [FuncUnfold txscript.v2.verifySigCheck [] txscript.v2.verifySigCheck.impl]
@@ -83,11 +90,15 @@ variable [FuncUnfold wire.v2.WriteVarBytes [] wire.v2.WriteVarBytes.impl]
 variable [FuncUnfold chainhash.v2.HashB [] chainhash.v2.HashB.impl]
 
 attribute [-instance] go.SliceSemantics.composite_literal_slice in
+open Classical in
 /-- `t.Verify()` on a key-path verifier represented by `TapRep` returns
 `keySpendResult` of the represented transaction, its spent outputs, the input
 index, the hash type, the verifier's annex (absent for a nil slice), the key
-and the signature, and gives the verifier back. -/
-theorem wpTaprootSigVerifierVerify
+and the signature, and gives the verifier back.
+With a cache that may be `nil` and previous outputs that need not be resolved
+(`TapReady` may fail), the result is the zero result where `TapReady`
+fails. -/
+theorem wpTaprootSigVerifierVerify_any
     (D : SigDeps GF) (T : TapSigDeps GF D) (C : ScriptCryptoContracts GF)
     (K : TxscriptSighash.SighashContracts GF)
     (tp : Loc) (t : txscript.v2.taprootSigVerifier)
@@ -96,19 +107,23 @@ theorem wpTaprootSigVerifierVerify
     (tx : _root_.BtcLean.Tx) (spent : List _root_.BtcLean.TxOut)
     (outs : List (Option _root_.BtcLean.TxOut))
     (hidx : 0 ≤ sint.Z c.idx) (hspent : spent.length = tx.body.inputs.val.length)
-    (hprev : ∀ o, spent[(sint.Z c.idx).toNat]? = some o →
-      outs[(sint.Z c.idx).toNat]? = some (some o)) :
+    (hag : (sint.Z c.idx).toNat < tx.body.inputs.val.length → ∀ o,
+      outs[(sint.Z c.idx).toNat]? = some (some o) → spent[(sint.Z c.idx).toNat]? = some o) :
     {{ (tp ↦ t ∗ TapRep pkSl sigSl c t sig ht ∗ pkSl ↦*□ pk ∗
-        c.annex ↦*□ annexBytes ∗ TxscriptSighash.sigHashesV1 c.hashCache tx.body spent ∗
+        c.annex ↦*□ annexBytes ∗ (⌜c.hashCache = null⌝ ∨
+          TxscriptSighash.sigHashesV1 c.hashCache tx.body spent) ∗
         TxscriptSighash.ownMsgTx c.tx tx ∗ TxscriptSighash.ownPrevOuts c.prevOuts outs ∗
         ownSigGlobals GF D.ecdsaErr D.le D.errIdx ∗
         ownTapGlobals GF T.errType T.errSingle T.stag : IProp GF) }}
       (App (Val (tp @!! go.GoType.PointerType txscript.v2.taprootSigVerifier.ty @!!
         go!"Verify")) (Val #()))
-    {{ RET #(goVerifyResult (keySpendResult spent tx (sint.Z c.idx).toNat ht
-          (if c.annex = slice.nil then Option.none else some (toU8 annexBytes)) (toU8 pk) sig));
+    {{ RET #(goVerifyResult (if TxscriptSighash.TapReady c.hashCache outs tx.body.inputs.val.length
+            (sint.Z c.idx).toNat ht then
+          keySpendResult spent tx (sint.Z c.idx).toNat ht
+          (if c.annex = slice.nil then Option.none else some (toU8 annexBytes)) (toU8 pk) sig
+        else ⟨false, false⟩));
         tp ↦ t }} := by
-  wp_start as ⟨Ht, #Hrep, #Hpk, #Hanb, Hsh, #Htx, #Hpo, #Hg, #Htg⟩
+  wp_start as ⟨Ht, #Hrep, #Hpk, #Hanb, #Hsh, #Htx, #Hpo, #Hg, #Htg⟩
   unfold TapRep
   icases Hrep with ⟨%Hr, #Hsb⟩
   obtain ⟨hpkf, hfs, hht, htx, hidx', hpo, hsc, hhc, han⟩ := Hr
@@ -164,11 +179,13 @@ theorem wpTaprootSigVerifierVerify
   unfold ownSigGlobals ownTapGlobals
   icases Hg with ⟨-, -, #Hle, #HeI⟩
   icases Htg with ⟨#HeT, #HeS, #Htag, #Htags⟩
-  wp_apply TxscriptSighash.wpCalcTaprootSignatureHashRaw C K c.hashCache
+  wp_apply TxscriptSighash.wpCalcTaprootSignatureHashRaw_any C K c.hashCache
     ht.toUInt32.toBitVec c.tx tx c.idx
     c.prevOuts outs spent osl fs D.le T.errType D.errIdx T.errSingle T.stag hidx
-    (by simpa using ht.toNat_lt) hspent hprev $$ [Hsh Hfs] as %r %err Hres
+    (by simpa using ht.toNat_lt) hspent hag $$ [Hsh Hfs] as %r %err Hres
   · iframe
+    isplitr
+    · iexact Hsh
     isplitr
     · iexact Htx
     isplitr
@@ -187,6 +204,18 @@ theorem wpTaprootSigVerifierVerify
     · iexact Htag
     iexact Htags
   simp only [BitVec.toNat_ofFin, UInt8.ofNat_toNat, Hfa]
+  by_cases hR : TxscriptSighash.TapReady c.hashCache outs tx.body.inputs.val.length
+      (sint.Z c.idx).toNat ht
+  swap
+  · simp only [hR, ↓reduceIte]
+    icases Hres with %He
+    obtain ⟨d, rfl⟩ := He
+    simp only [interface.mkOk]
+    wp_auto
+    rw [show (zero_val txscript.v2.verifyResult) = goVerifyResult ⟨false, false⟩ from rfl]
+    iapply HΦ
+    iframe
+  simp only [hR, ↓reduceIte]
   unfold keySpendResult
   rcases hres : _root_.BtcLean.Script.Sighash.taproot spent tx (sint.Z c.idx).toNat ht
     (if c.annex = slice.nil then Option.none else some (toU8 annexBytes)) Option.none with _ | h
@@ -222,6 +251,59 @@ theorem wpTaprootSigVerifierVerify
     simp only [goVerifyResult, TxscriptCrypto.toU8_ofU8]
     iapply HΦ
     iframe
+
+/-- `t.Verify()` on a key-path verifier represented by `TapRep` returns
+`keySpendResult` of the represented transaction, its spent outputs, the input
+index, the hash type, the verifier's annex (absent for a nil slice), the key
+and the signature, and gives the verifier back. -/
+theorem wpTaprootSigVerifierVerify
+    (D : SigDeps GF) (T : TapSigDeps GF D) (C : ScriptCryptoContracts GF)
+    (K : TxscriptSighash.SighashContracts GF)
+    (tp : Loc) (t : txscript.v2.taprootSigVerifier)
+    (pkSl sigSl : GoSlice) (pk : List w8) (c : TapCtx) (sig : List UInt8) (ht : UInt8)
+    (annexBytes : List w8)
+    (tx : _root_.BtcLean.Tx) (spent : List _root_.BtcLean.TxOut)
+    (outs : List (Option _root_.BtcLean.TxOut))
+    (hidx : 0 ≤ sint.Z c.idx) (hspent : spent.length = tx.body.inputs.val.length)
+    (hprev : ∀ o, spent[(sint.Z c.idx).toNat]? = some o →
+      outs[(sint.Z c.idx).toNat]? = some (some o)) :
+    {{ (tp ↦ t ∗ TapRep pkSl sigSl c t sig ht ∗ pkSl ↦*□ pk ∗
+        c.annex ↦*□ annexBytes ∗ TxscriptSighash.sigHashesV1 c.hashCache tx.body spent ∗
+        TxscriptSighash.ownMsgTx c.tx tx ∗ TxscriptSighash.ownPrevOuts c.prevOuts outs ∗
+        ownSigGlobals GF D.ecdsaErr D.le D.errIdx ∗
+        ownTapGlobals GF T.errType T.errSingle T.stag : IProp GF) }}
+      (App (Val (tp @!! go.GoType.PointerType txscript.v2.taprootSigVerifier.ty @!!
+        go!"Verify")) (Val #()))
+    {{ RET #(goVerifyResult (keySpendResult spent tx (sint.Z c.idx).toNat ht
+          (if c.annex = slice.nil then Option.none else some (toU8 annexBytes)) (toU8 pk) sig));
+        tp ↦ t }} := by
+  iintro %Φ ⟨Ht, #Hrep, #Hpk, #Hanb, #Hsh, #Htx, #Hpo, #Hg, #Htg⟩ HΦ
+  ihave %Hshnn : ⌜c.hashCache ≠ null⌝ $$ []
+  · unfold TxscriptSighash.sigHashesV1; icases Hsh with ⟨%h, -⟩; ipureintro; exact h
+  have hag : (sint.Z c.idx).toNat < tx.body.inputs.val.length → ∀ o,
+      outs[(sint.Z c.idx).toNat]? = some (some o) → spent[(sint.Z c.idx).toNat]? = some o := by
+    intro hi o ho
+    obtain ⟨so, hso⟩ : ∃ so, spent[(sint.Z c.idx).toNat]? = some so :=
+      ⟨_, List.getElem?_eq_getElem (by omega)⟩
+    rw [hprev so hso] at ho
+    cases ho
+    exact hso
+  have hR : TxscriptSighash.TapReady c.hashCache outs tx.body.inputs.val.length
+      (sint.Z c.idx).toNat ht := by
+    by_cases hi : (sint.Z c.idx).toNat < tx.body.inputs.val.length
+    · obtain ⟨so, hso⟩ : ∃ so, spent[(sint.Z c.idx).toNat]? = some so :=
+        ⟨_, List.getElem?_eq_getElem (by omega)⟩
+      exact Or.inr (Or.inr ⟨fun _ => Hshnn, fun _ => ⟨so, hprev so hso⟩⟩)
+    · exact Or.inr (Or.inl (by omega))
+  iapply (wpTaprootSigVerifierVerify_any D T C K tp t pkSl sigSl pk c sig ht annexBytes tx
+    spent outs hidx hspent hag) $$ [Ht]
+  · isplitl [Ht]; iexact Ht
+    isplitr; iexact Hrep; isplitr; iexact Hpk; isplitr; iexact Hanb
+    isplitr; iright; iexact Hsh
+    isplitr; iexact Htx; isplitr; iexact Hpo; isplitr; iexact Hg; iexact Htg
+  simp only [hR, ↓reduceIte]
+  iexact HΦ
+
 
 end
 end TxscriptTaproot

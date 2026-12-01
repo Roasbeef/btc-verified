@@ -323,6 +323,17 @@ resolved, a built hash cache with some version 1 input under the key path's
 inputs, and the witness script's index in the witness stage.
 
 The readiness assumptions are now carried by the loop state (next section).
+Since fork commit `713a2a4` the signature paths return `ErrMissingPrevOut`
+where a previous output or the sighash cache they read is missing; the
+triples without readiness are `wpOpcodeCheckSigWitnessV0_any`,
+`wpOpcodeCheckSigTapscript_any`, `wpOpcodeCheckSigAdd_any`,
+`wpOpcodeCheckSigAdd_minimal_any` ([`../Sig/Go/`](../Sig/Go/README.md)) and
+`wpVerifyTaprootKeySpend_any` ([`../Setup/`](../Setup/README.md)). Both loops
+keep the readiness facts: without them a signature opcode may return an
+error where the rule accepts, which the exact loop does not allow; the
+accept-only loop (`Exec.Minimal`) would allow it, but its loop state still
+records readiness (`StageRel.ready`) and its handler table takes the
+handler theorems with readiness.
 
 ## Witness scripts in the loop, and the statement for every spend
 

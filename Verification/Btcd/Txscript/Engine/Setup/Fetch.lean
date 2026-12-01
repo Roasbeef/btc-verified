@@ -250,7 +250,7 @@ theorem wpFetchPrevOuts_nil
 theorem fetchedEntry_prevOutEntry (p : Loc) (o : Option _root_.BtcLean.TxOut) :
     fetchedEntry (GF := GF) p o ⊢ prevOutEntry p o := by
   cases o with
-  | none => unfold fetchedEntry prevOutEntry; iintro -; itrivial
+  | none => unfold fetchedEntry prevOutEntry; iintro %h; ipureintro; exact h
   | some out => unfold fetchedEntry prevOutEntry; iintro ⟨-, H⟩; iexact H
 
 /-- Fetched entries are previous-output entries (`ownPrevOuts`). -/

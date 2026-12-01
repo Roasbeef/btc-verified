@@ -62,6 +62,11 @@ Checked claims:
   assumes what `wpVerifyTapscript` assumes (`sigHashesV1`, a non-negative
   index, one spent output per input, `prevOuts` holding the signed input's
   spent output).
+  `wpTaprootSigVerifierVerify_any` drops the last two: with a cache that may
+  be `nil` and entries that need not be resolved, it returns
+  `keySpendResult` where `TapReady` holds and the invalid result where it
+  fails (the fork's sighash returns `ErrMissingPrevOut` there, fork commit
+  `713a2a4`).
 
 `TaprootVerifyContracts` (`Contracts.lean`, hypotheses, no axioms) states:
 `bytes.Compare` returns Perennial's `compareResult` (proved in
