@@ -746,6 +746,17 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms LeanScript.TapTree.leaves_balanced
 #assert_axioms LeanScript.TapTree.balanced_isSome
 #assert_axioms LeanScript.TapOutput.leaves_ofBranches
+#assert_axioms LeanScript.Policy.eval_of_satisfyBranch
+#assert_axioms LeanScript.Policy.satisfyBranch_isSome
+#assert_axioms LeanScript.Policy.branch_of_verifyTaproot
+#assert_axioms LeanScript.Policy.verifyTaproot_of_satisfyBranch
+#assert_axioms LeanScript.TapOutput.branch_or_collision_of_verifyScript
+#assert_axioms LeanScript.TapOutput.branch_of_verifyScript
+#assert_axioms LeanScript.TapOutput.verifyScript_of_satisfyLeaf
+#assert_axioms LeanScript.TapOutput.satisfyLeaf_isSome
+#assert_axioms LeanScript.InputPlan.sound_ofLeaf
+#assert_axioms LeanScript.InputPlan.sound_ofBranch
+#assert_axioms LeanScript.InputPlan.witness_ofBranch_isSome
 #assert_axioms LeanScript.sigOk_of_signer
 #assert_axioms LeanScript.signed_of_signer
 #assert_axioms LeanScript.holds_of_verifyTaproot

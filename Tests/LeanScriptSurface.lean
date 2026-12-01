@@ -4,14 +4,16 @@ import BtcLean.Script.Spend
 /-!
   # LeanScript's surface syntax
 
-  Checks that the surface syntax elaborates to exactly the core terms:
+  Checks that the surface syntax elaborates to exactly the core terms, and
+  that the generated plans work:
 
   * requirement lists (`requires a, b, c`) are the nested `andThen` with
     `verify` inserted where a hand-written term has it;
   * `policy` definitions are the hand-written `orIf` terms of
     `LeanScript/Examples/`;
   * `taproot` definitions build the outputs `TapOutput` describes by hand,
-    with one leaf per branch.
+    with one leaf per branch;
+  * the branch plans spend through the chosen branch.
 
   Every example in the book's chapters on the surface syntax is copied
   from this file.
@@ -136,5 +138,49 @@ taproot vaultOut (cold hot recovery : List UInt8) (delay : Nat) where
 #guard ((vaultOut k₁ k₂ k₃ 144).map TapOutput.internalKey) == some k₁
 #guard ((vaultOut k₁ k₂ k₃ 144).map fun d => d.leaves.map LeafSpec.script) ==
   some [(vault k₁ k₂ 144).compile, (Policy.pk k₃).compile]
+
+/-! ## Branch satisfiers and branch plans -/
+
+/-- An x-only key from a small secret. -/
+def key (sk : Nat) : List UInt8 := Bip340.publicKey sk
+
+/-- The signing oracle holding the secrets `sks`. -/
+def oracle (sks : List Nat) : Signer := fun k msg =>
+  match sks.find? (fun sk => key sk == k) with
+  | some sk => Bip340.sign sk msg (List.replicate 32 0)
+  | none => none
+
+/-- A preimage. -/
+def secret : List UInt8 := List.replicate 32 0x5a
+
+/-- The HTLC output of the tests: unspendable key path, two leaves. -/
+def theOut : Option (TapOutput stockExec) :=
+  htlcOut (Sha256.sha256 secret) (key 31) (key 32) 800000
+
+/-- The outpoint spent. -/
+def theOutpoint : OutPoint := ⟨0, 0⟩
+
+/-- A P2WPKH payout of 90,000 satoshis. -/
+def payout : TxOut := ⟨90000, ⟨⟨[0x00, 0x14] ++ List.replicate 20 0x22, by decide⟩⟩⟩
+
+/-- Spend the HTLC output through one branch, with the given signers,
+secrets and lock time, and check the assembled input with every consensus
+flag. -/
+def spendBy (br : htlcOut.Branch) (sks : List Nat) (secrets : List (List UInt8))
+    (lockTime : UInt32) : Option Bool := do
+  let d ← theOut
+  let plan ← htlcOut.plan (Sha256.sha256 secret) (key 31) (key 32) 800000 br theOutpoint
+    0xfffffffe 100000 (oracle sks) secrets
+  let tx ← assemble 2 lockTime [plan] [payout]
+  let out ← d.txOut 100000
+  pure (spendVerdict
+    (verifyScript Flags.all ⟨[out], 0, tx⟩ [] out.scriptPubKey.code.val (tx.inputWitness 0)))
+
+#guard spendBy .claim [31] [secret] 0 == some true
+#guard spendBy .claim [31] [] 0 == none
+#guard spendBy .refund [32] [] 800000 == some true
+#guard spendBy .refund [32] [] 799999 == none
+-- The recipient's signature does not open the refund leaf.
+#guard spendBy .refund [31] [secret] 800000 == none
 
 end Tests.LeanScriptSurface
