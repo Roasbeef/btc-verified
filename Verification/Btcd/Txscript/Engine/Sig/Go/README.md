@@ -16,8 +16,7 @@ handler refinements.
 | `VerifyBase.lean` | `verifySigCheck` (ECDSA), `checkSignature`, `baseSigVerifier.verifySig`, `baseSigVerifier.Verify`, `sigVerifier.Verify` (kind base). |
 | `CheckSigLegacy.lean` | `opcodeCheckSig` in a legacy script returns `Sig.checkSig`. |
 | `RefinesCheckSig.lean` | `SigHandlerRefines`; `OP_CHECKSIG`, `OP_CHECKSIGVERIFY` in legacy scripts. |
-| `DepsProved.lean` | `SigDeps.removeSignature` and `SigDeps.calcSignatureHash` statements from their proved triples; legacy `Verify` from them. |
-| `CheckSigLegacyProved.lean`, `RefinesCheckSigLegacyProved.lean` | The legacy handler and its refinements with those two triples; `RemovalFits`, `LegacyProvedPre`. |
+| `DepsProved.lean` | `SigDeps.removeSignature` and `SigDeps.calcSignatureHash` from their proved triples (`RemoveSignatureSpec`, `CalcSignatureHashSpec`). |
 | `VerifySegwitV0.lean` | `baseSigVerifier.verifySegwitV0`, `sigVerifier.Verify` (kind witness v0); `ownHashCache`. |
 | `CheckSigWitnessV0.lean` | `opcodeCheckSig` in a witness v0 script returns `Sig.checkSig`. |
 | `HashCacheRep.lean` | `HashCacheRep`: the extras hold the hash cache `vm.hashCache`. |
@@ -39,27 +38,27 @@ Checked claims:
   under `PolicyOffMinimal`, `opcodeCheckSig` returns nil exactly when the Go-order
   model succeeds, with its stack.
 * `refines_opcodeCheckSig_legacy`, `refines_opcodeCheckSigVerify_legacy`:
-  `SigHandlerRefines` (the template plus the precondition `CodeSepInScript`)
-  on `0xac` and `0xad` under `LegacySigCover` (no taproot context, no witness
-  program, `PolicyOff`, the running script is the context's, `scriptIdx ≥ 0`),
-  given `SigDeps`, `ScriptCryptoContracts` and a `SigRep` of the extras.
+  `SigHandlerRefines` (the template plus the precondition `LegacySigPre`:
+  `CodeSepInScript` and `LegacyCodeFits`, stack elements of at most `0xffff`
+  bytes and a script code from `lastCodeSep` on that is shorter than
+  `2 ^ 31` bytes and tokenizes) on `0xac` and `0xad` under `LegacySigCover`
+  (no taproot context, no witness program, `PolicyOff`, the running script is
+  the context's, `scriptIdx ≥ 0`), given `SigDeps`, `ScriptCryptoContracts`
+  and a `SigRep` of the extras. `LegacyCodeFits.removal`: it gives
+  `RemovalFits` (`removalFits_of_tokenize`) for the signature, which
+  `wpOpcodeCheckSigLegacy` and `wpVerifyBase` take.
 * `wpRemoveSignatureRO`, `wpCalcSignatureHashRO`: the statements of the
-  `SigDeps` fields `removeSignature` and `calcSignatureHash`, proved from
+  `SigDeps` fields `removeSignature` and `calcSignatureHash`
+  (`RemoveSignatureSpec`, `CalcSignatureHashSpec`), proved from
   `wpRemoveSignature` and `wpCalcSignatureHash`. They assume what those
   triples assume: `BytesEqualContract` and a signature shorter than
   `2 ^ 63 - 5` bytes; the `SighashContracts`, the `LittleEndian` specs, the
   opcode table and the `LittleEndian` variable, and a script code that
-  tokenizes to its end with fewer than `2 ^ 31` bytes.
-* `wpBaseVerifyProved`, `wpVerifyBaseProved`: `Verify` of a legacy verifier
-  with those two triples in place of the fields, assuming the script code after
-  signature removal tokenizes and is shorter than `2 ^ 31` bytes.
-* `wpOpcodeCheckSigLegacyProved`, `refines_opcodeCheckSig_legacyProved`,
-  `refines_opcodeCheckSigVerify_legacyProved`: the legacy handler triple and
-  refinements with `removeSignature` and `calcSignatureHash` from their
-  triples. They add the byte-equality, sighash and `LittleEndian` contracts,
-  the opcode table (`⊢ isOpcodeTable tbl`), and the state precondition
-  `LegacyProvedPre`: `CodeSepInScript`, and a non-empty signature second on
-  the stack satisfies `RemovalFits` with the script code from `lastCodeSep` on
+  tokenizes to its end with fewer than `2 ^ 31` bytes. The two fields
+  carry the size and tokenization conditions; `removeSignatureSpec_of` and
+  `calcSignatureHashSpec_of` discharge them from `BytesEqualContract`, the
+  sighash contracts and the opcode table and `LittleEndian` variable as
+  persistent facts, which `ExecHyps` derives from its globals.
   (shorter than `2 ^ 63 - 5` bytes; the code after removal tokenizes and is
   shorter than `2 ^ 31` bytes).
 * `wpVerifySegwitV0`, `wpVerifyWitnessV0`: `Verify` of a witness v0 verifier
@@ -89,13 +88,14 @@ Checked claims:
 
 `SigDeps` (all hypotheses, no axioms): the values of `errECDSAParse` (non-nil),
 `binary.LittleEndian` and `errSigHashInputIndex` and the package variables'
-read-only points-to facts; `removeSignature` (= Lean `removeSignature`);
-`calcSignatureHash` (= `Sighash.legacy`); `checkSignature` returns the
+read-only points-to facts; `removeSignature` (= Lean `removeSignature`, for a
+signature shorter than `2 ^ 63 - 5` bytes);
+`calcSignatureHash` (= `Sighash.legacy`, for a script code that tokenizes
+with fewer than `2 ^ 31` bytes); `checkSignature` returns the
 Boolean `verifySigCheck` returns (cache transparency); `errors.As` on a script `Error`
 (true) and on `errECDSAParse` (false). `DepsProved.lean` proves the
-`removeSignature` and `calcSignatureHash` statements under the preconditions
-of their triples, and the `…legacyProved` theorems use those in place of the
-fields.
+`removeSignature` and `calcSignatureHash` statements, so only the signature
+cache's method remains a hypothesis of the top-level theorems.
 The `errors.As` and `checkSignature` fields are fields of `SigDeps` that
 `StdErrorsAs.lean` and `StdCheckSignature.lean` prove the statements of
 (below): the no-match case needs `errECDSAParse` to be an `errors.New` value,
@@ -313,7 +313,7 @@ Checked claims:
   of the full one or a non-`nil` error; a cache that is `nil` or built for a
   spend with a version 1 input is `nil` or holds the BIP341 sub-hashes. These handlers pop byte arrays
   and never read the MINIMALDATA bit; `wpOpcodeCheckSigLegacy`,
-  `wpOpcodeCheckSigLegacyProved`, `wpOpcodeCheckSigWitnessV0`,
+  `wpOpcodeCheckSigWitnessV0`,
   `wpOpcodeCheckSigTapscript` and the model theorem `checkSig_agrees` now
   assume `PolicyOffMinimal`, which `PolicyOff` implies.
 

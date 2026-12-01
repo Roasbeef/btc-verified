@@ -11,9 +11,13 @@ import Txscript.Engine.Sig.Go.CheckSigLegacy
   the rule's verdict and state).
 
   The statement is `HandlerRefines` with one more argument, a precondition on
-  the Lean state (`SigHandlerRefines`): `lastCodeSep` lies inside the running
-  script (`vm.subScript()` slices it). The extras are read through a
-  `SigRep`, the dependencies through `SigDeps`.
+  the Lean state (`SigHandlerRefines`), here `LegacySigPre`: `lastCodeSep`
+  lies inside the running script (`vm.subScript()` slices it), and
+  `LegacyCodeFits`: the stack elements have at most `0xffff` bytes and the
+  script code is shorter than `2 ^ 31` bytes and tokenizes to its end, which
+  the proved `removeSignature` and `calcSignatureHash` triples need
+  (`RemovalFits`). The extras are read through a `SigRep`, the dependencies
+  through `SigDeps`.
 
   The cover (`LegacySigCover`): the mode has no taproot context and no witness
   program, the flag word is policy-free, the running script `scripts[scriptIdx]`
@@ -22,7 +26,9 @@ import Txscript.Engine.Sig.Go.CheckSigLegacy
   Checked claims:
   * `checkSig_legacy_frame`: in a legacy script the model changes only the
     data stack.
-  * `refines_opcodeCheckSig_legacy`.
+  * `LegacyCodeFits.removal`: `LegacyCodeFits` gives `RemovalFits` for a
+    non-empty signature second on the stack.
+  * `refines_opcodeCheckSig_legacy`, `refines_opcodeCheckSigVerify_legacy`.
 -/
 
 set_option linter.unusedSectionVars false
@@ -152,6 +158,33 @@ def CodeSepInScript (S : SigRep X) (F : EngineFrame I.State X.State) (_ctx : Con
     (s : ExecState) : Prop :=
   SigEnv.lastCodeSep s ≤ (S.view F.extra).scriptBytes.length
 
+/-- What signature removal and the legacy sighash need of a legacy state:
+every stack element has at most `0xffff` bytes, and the script code (the
+running script from `lastCodeSep` on) is shorter than `2 ^ 31` bytes and
+tokenizes to its end. -/
+def LegacyCodeFits (S : SigRep X) (F : EngineFrame I.State X.State) (_ctx : Context)
+    (s : ExecState) : Prop :=
+  (∀ x ∈ s.stack, x.length ≤ 0xffff) ∧
+    ((toU8 (S.view F.extra).scriptBytes).drop (SigEnv.lastCodeSep s)).length < 2 ^ 31 ∧
+    (_root_.BtcLean.Script.Token.tokenize
+      ((toU8 (S.view F.extra).scriptBytes).drop (SigEnv.lastCodeSep s))).isSome
+
+/-- The state precondition of the legacy `OP_CHECKSIG(VERIFY)` handlers:
+`CodeSepInScript` and `LegacyCodeFits`. -/
+def LegacySigPre (S : SigRep X) (F : EngineFrame I.State X.State) (ctx : Context)
+    (s : ExecState) : Prop :=
+  CodeSepInScript I S F ctx s ∧ LegacyCodeFits I S F ctx s
+
+/-- Under `LegacyCodeFits`, a non-empty signature second on the stack fits
+`RemovalFits` with the script code. -/
+theorem LegacyCodeFits.removal {S : SigRep X} {F : EngineFrame I.State X.State}
+    {ctx : Context} {s : ExecState} (h : LegacyCodeFits I S F ctx s) :
+    ∀ (pk sig : List UInt8) (rest : List (List UInt8)), s.stack = pk :: sig :: rest →
+      sig ≠ [] →
+        RemovalFits ((toU8 (S.view F.extra).scriptBytes).drop (SigEnv.lastCodeSep s)) sig := by
+  intro pk sig rest hst _
+  exact removalFits_of_tokenize h.2.2 h.2.1 (h.1 sig (by rw [hst]; simp))
+
 omit [GooseSemantics] [GooseInterp] [GoGlobalContext] [go.Semantics] in
 /-- A legacy mode's Lean signature version is `base`. -/
 theorem sigVersion_legacy {m : EngineMode} (ht : m.taprootCtx = null)
@@ -212,9 +245,9 @@ crypto contracts (module header). -/
 theorem refines_opcodeCheckSig_legacy
     [FuncUnfold txscript.v2.opcodeCheckSig [] txscript.v2.opcodeCheckSig.impl]
     (D : SigDeps GF) (C : ScriptCryptoContracts GF) (S : SigRep X) :
-    SigHandlerRefines I X (LegacySigCover I S) (CodeSepInScript I S) txscript.v2.opcodeCheckSig
+    SigHandlerRefines I X (LegacySigCover I S) (LegacySigPre I S) txscript.v2.opcodeCheckSig
       (· = W8 0xac) := by
-  intro vm opp dataSl F ctx s value name data hcov hcs hv hpre
+  intro vm opp dataSl F ctx s value name data hcov ⟨hcs, hfits⟩ hv hpre
   subst hv
   have hexecuting := runOpcode_of_not_conditional hpre.reachable (by decide)
   rw [runOpcode_of_executing hexecuting,
@@ -243,7 +276,7 @@ theorem refines_opcodeCheckSig_legacy
     (S.view F.extra) (S.tx F.extra) lcs hcov.taproot hcov.noWitness hcov.policy.toMinimal
     hcov.scriptIdx
     Hlcsv hcs (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
-    (by have := hpre.small; omega) (fun _ => rfl) rfl (fun _ _ _ => rfl)
+    (by have := hpre.small; omega) hfits.removal (fun _ => rfl) rfl (fun _ _ _ => rfl)
     (fun code ht => by rw [hidxZ, ← hscTx]; rfl) $$ [$Hm $Hd $Hlcs $Hscr]
     as %err ⟨Hm, Hlcs, Hscr, Hpost⟩
   on_goal 1 => (isplitr; iexact Hview; isplitr; iexact Htx; iexact Hg)
@@ -313,9 +346,9 @@ theorem refines_opcodeCheckSigVerify_legacy
     [FuncUnfold txscript.v2.asBool [] txscript.v2.asBool.impl]
     [txscript.v2.opcode.TypeAssumptions]
     (D : SigDeps GF) (C : ScriptCryptoContracts GF) (S : SigRep X) :
-    SigHandlerRefines I X (LegacySigCover I S) (CodeSepInScript I S)
+    SigHandlerRefines I X (LegacySigCover I S) (LegacySigPre I S)
       txscript.v2.opcodeCheckSigVerify (· = W8 0xad) := by
-  intro vm opp dataSl F ctx s value name data hcov hcs hv hpre
+  intro vm opp dataSl F ctx s value name data hcov ⟨hcs, hfits⟩ hv hpre
   subst hv
   have hexecuting := runOpcode_of_not_conditional hpre.reachable (by decide)
   rw [runOpcode_of_executing hexecuting,
@@ -345,7 +378,7 @@ theorem refines_opcodeCheckSigVerify_legacy
     (S.view F.extra) (S.tx F.extra) lcs hcov.taproot hcov.noWitness hcov.policy.toMinimal
     hcov.scriptIdx
     Hlcsv hcs (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
-    (by have := hpre.small; omega) (fun _ => rfl) rfl (fun _ _ _ => rfl)
+    (by have := hpre.small; omega) hfits.removal (fun _ => rfl) rfl (fun _ _ _ => rfl)
     (fun code ht => by rw [hidxZ, ← hscTx]; rfl) $$ [$Hm $Hd $Hlcs $Hscr]
     as %err ⟨Hm, Hlcs, Hscr, Hpost⟩
   on_goal 1 => (isplitr; iexact Hview; isplitr; iexact Htx; iexact Hg)

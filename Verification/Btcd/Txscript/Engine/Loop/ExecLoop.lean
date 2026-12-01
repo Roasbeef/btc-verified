@@ -107,13 +107,20 @@ theorem refines_step_loop (le16 : LittleEndianUint16Spec (GF := GF))
   unfold LoopState
   icases HL with ⟨%F, %ctx, %s, %stage, %BL, %stInit, %wInit, He, Hres, %hf⟩
   have hnext : F.tok.next.1 = true := next_of_loop F.tok hf.notFailed hf.pending hf.remTok
+  icases (ownEngine_unfold (tokenizerRep GF) (extrasRep GF sc) vm F ctx s).1 $$ He with
+    ⟨Hm, Hds, Has, Hc, Hn, Hcs, Hb, Ht, Hx, %Hrel⟩
+  ihave He : ownEngine (tokenizerRep GF) (extrasRep GF sc) vm F ctx s $$
+      [Hm Hds Has Hc Hn Hcs Hb Ht Hx]
+  · iapply (ownEngine_unfold (tokenizerRep GF) (extrasRep GF sc) vm F ctx s).2
+    iframe
+    ipureintro; exact Hrel
   cases hd : (F.tok.next.2.failed || decide (F.tok.next.2.script.length ≤ F.tok.next.2.offset))
   · iapply (refines_step_mid le16 le32 P sc hnw T vm tbl F ctx s stage BL stInit wInit hf hnext
       hd) $$ [$He $Hres]
     iexact HΦ
   · iapply (refines_step_end le16 le32 hgs P sc hnw vm tbl F ctx s stage BL stInit wInit hf hnext
       (refines_dispatchOpcode_table T _) (execCover_loop hf)
-      (fun s1 hc => dispatchCover_legacy P sc F ctx s stage BL stInit wInit hf hnw hnext
+      (fun s1 hc => dispatchCover_legacy P sc F ctx s stage BL stInit wInit hf hnw Hrel hnext
         (scriptIdx_nonneg hf) s1 hc) hd) $$ [$He $Hres]
     iexact HΦ
 

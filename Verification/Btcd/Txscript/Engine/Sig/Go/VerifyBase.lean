@@ -14,7 +14,8 @@ import Txscript.Engine.Sig.Go.Deps
     (`SigDeps.checkSignature`);
   * `baseSigVerifier.Verify()` removes the signature from the script code
     (`SigDeps.removeSignature`), computes the legacy sighash
-    (`SigDeps.calcSignatureHash`) and verifies;
+    (`SigDeps.calcSignatureHash`) and verifies; both specifications carry size
+    and tokenization conditions, which `wpBaseVerify` takes as hypotheses;
   * `sigVerifier.Verify()` dispatches on the kind.
 
   The result is the transcription's `SigVerifier.verify` of the `base`
@@ -160,7 +161,9 @@ noncomputable def baseResult (pk sig full sub : List w8) (tx : _root_.BtcLean.Tx
       (_root_.BtcLean.Script.Sighash.legacy rs.1 tx idx ht).bytes)
 
 /-- `b.Verify()` on a represented base verifier returns `baseResult` for the
-represented transaction and an input index naming one of its inputs. -/
+represented transaction and an input index naming one of its inputs, for a
+full signature shorter than `2 ^ 63 - 5` bytes and a script code that, after
+signature removal, tokenizes to its end with fewer than `2 ^ 31` bytes. -/
 theorem wpBaseVerify [txscript.v2.baseSigVerifier.TypeAssumptions]
     [txscript.v2.SigHashType.TypeAssumptions] [txscript.v2.Engine.TypeAssumptions]
     [txscript.v2.verifyResult.TypeAssumptions]
@@ -168,6 +171,10 @@ theorem wpBaseVerify [txscript.v2.baseSigVerifier.TypeAssumptions]
     (D : SigDeps GF) (C : ScriptCryptoContracts GF) (bp : Loc) (b : txscript.v2.baseSigVerifier)
     (vm : Loc) (pkSl sigSl : GoSlice) (ht : UInt32) (pk sig full sub : List w8)
     (tx : _root_.BtcLean.Tx) (idx : w64) (sc : Loc)
+    (hfull : full.length + 5 < 2 ^ 63)
+    (hlen : (Sig.removeSignature (toU8 sub) (toU8 full)).1.length < 2 ^ 31)
+    (htok : (_root_.BtcLean.Script.Token.tokenize
+      (Sig.removeSignature (toU8 sub) (toU8 full)).1).isSome)
     (hidx : 0 ≤ sint.Z idx) (hidx2 : (sint.Z idx).toNat < tx.body.inputs.val.length) :
     {{ (bp ↦ b ∗ BaseRep vm pkSl sigSl b ht sig sub ∗ pkSl ↦*□ pk ∗ sigSl ↦*□ full ∗
         TxscriptSighash.ownMsgTx (structFieldRef txscript.v2.Engine go!"tx" vm) tx ∗
@@ -182,18 +189,22 @@ theorem wpBaseVerify [txscript.v2.baseSigVerifier.TypeAssumptions]
   obtain ⟨hvm, hpk, hfs, hht⟩ := Hf
   wp_auto
   rw [hfs]
-  wp_apply D.removeSignature b.subScript' sigSl sub full as %r %m ⟨#Hr, -⟩
+  wp_apply D.removeSignature b.subScript' sigSl sub full hfull as %r %m ⟨#Hr, -⟩
   on_goal 1 => (isplitr; iexact Hsub; iexact Hfull)
   rw [hvm, hht]
   wp_auto
-  wp_apply D.calcSignatureHash r _ (ht.toBitVec) _ tx idx hidx hidx2 as %h #Hh
-  on_goal 1 => (isplitr; iexact Hr; iexact Htx)
-  wp_auto
-  have hlen : (ofU8 (_root_.BtcLean.Script.Sighash.legacy
+  wp_apply D.calcSignatureHash r (ofU8 (Sig.removeSignature (toU8 sub) (toU8 full)).1)
+    (ht.toBitVec) _ tx idx (by simpa [TxscriptCrypto.ofU8] using hlen)
+    (by rw [TxscriptCrypto.toU8_ofU8]; exact htok) hidx hidx2 as %h #Hh
+  on_goal 1 => (
+    isplitr
+    · iExactEq Hr; rfl
+    iexact Htx)
+  have hlen32 : (ofU8 (_root_.BtcLean.Script.Sighash.legacy
       (toU8 (ofU8 (Sig.removeSignature (toU8 sub) (toU8 full)).1)) tx (sint.Z idx).toNat
       (UInt32.ofBitVec ht.toBitVec)).bytes).length = 32 := by
     simp
-  wp_apply wpBaseVerifySig D C bp b sc h pk sig _ hlen $$ [$Hb]
+  wp_apply wpBaseVerifySig D C bp b sc h pk sig _ hlen32 $$ [$Hb]
   on_goal 1 => (
     rw [hvm, hpk]
     isplitr; iexact Hsc; isplitr; iexact Hpk; isplitr; iexact Hsig; isplitr
@@ -207,7 +218,8 @@ theorem wpBaseVerify [txscript.v2.baseSigVerifier.TypeAssumptions]
   rfl
 
 /-- `v.Verify()` on a verifier of kind `sigVerifierBase` returns the legacy
-verifier's `baseResult`. -/
+verifier's `baseResult`, under the size and tokenization hypotheses of
+`wpBaseVerify`. -/
 theorem wpVerifyBase [txscript.v2.baseSigVerifier.TypeAssumptions]
     [txscript.v2.SigHashType.TypeAssumptions] [txscript.v2.Engine.TypeAssumptions]
     [txscript.v2.verifyResult.TypeAssumptions] [txscript.v2.sigVerifier.TypeAssumptions]
@@ -217,6 +229,10 @@ theorem wpVerifyBase [txscript.v2.baseSigVerifier.TypeAssumptions]
     (hk : v.kind' = W8 1)
     (vm : Loc) (pkSl sigSl : GoSlice) (ht : UInt32) (pk sig full sub : List w8)
     (tx : _root_.BtcLean.Tx) (idx : w64) (sc : Loc)
+    (hfull : full.length + 5 < 2 ^ 63)
+    (hlen : (Sig.removeSignature (toU8 sub) (toU8 full)).1.length < 2 ^ 31)
+    (htok : (_root_.BtcLean.Script.Token.tokenize
+      (Sig.removeSignature (toU8 sub) (toU8 full)).1).isSome)
     (hidx : 0 ≤ sint.Z idx) (hidx2 : (sint.Z idx).toNat < tx.body.inputs.val.length) :
     {{ (l ↦ v ∗ BaseRep vm pkSl sigSl v.base' ht sig sub ∗ pkSl ↦*□ pk ∗ sigSl ↦*□ full ∗
         TxscriptSighash.ownMsgTx (structFieldRef txscript.v2.Engine go!"tx" vm) tx ∗
@@ -230,8 +246,8 @@ theorem wpVerifyBase [txscript.v2.baseSigVerifier.TypeAssumptions]
   rw [hk]
   wp_auto
   icases sigVerifier_base_acc l v $$ Hl with ⟨Hb, Hclose⟩
-  wp_apply wpBaseVerify D C _ v.base' vm pkSl sigSl ht pk sig full sub tx idx sc hidx hidx2 $$ [$Hb]
-    as Hb
+  wp_apply wpBaseVerify D C _ v.base' vm pkSl sigSl ht pk sig full sub tx idx sc hfull hlen htok
+    hidx hidx2 $$ [$Hb] as Hb
   on_goal 1 => (
     isplitr; iexact Hrep; isplitr; iexact Hpk; isplitr; iexact Hfull; isplitr; iexact Htx
     isplitr; iexact Hidx; isplitr; iexact Hsc; iexact Hg)

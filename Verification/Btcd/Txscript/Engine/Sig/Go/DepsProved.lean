@@ -5,14 +5,13 @@ import Txscript.Sighash.LegacyHash
 /-!
   # Two `SigDeps` fields from the proved triples
 
-  `SigDeps` (`Deps.lean`) takes `removeSignature` and `calcSignatureHash` as
-  hypotheses. Both now have proved triples: `wpRemoveSignature`
+  `SigDeps` (`Deps.lean`) states `removeSignature` and `calcSignatureHash` as
+  `RemoveSignatureSpec` and `CalcSignatureHashSpec`, with the side conditions
+  of their proved triples: `wpRemoveSignature`
   (`FindAndDelete/Delete.lean`) and `wpCalcSignatureHash`
-  (`Sighash/LegacyHash.lean`). Their statements carry preconditions the
-  `SigDeps` fields do not, so this module derives each field's statement in
-  the shape `SigDeps` uses (a read-only result) under those preconditions,
-  and re-proves the legacy verifier's `Verify` from them, so that only the
-  remaining `SigDeps` fields are used there.
+  (`Sighash/LegacyHash.lean`). This module derives each statement in the
+  shape `SigDeps` uses (a read-only result), so both fields are discharged
+  by proof.
 
   * `wpRemoveSignatureRO`: the `SigDeps.removeSignature` statement, given
     the byte-equality contract `BytesEqualContract` and a signature of length
@@ -26,20 +25,16 @@ import Txscript.Sighash.LegacyHash
     `LittleEndian` specs, the opcode table (`isOpcodeTable`), the initialized
     `LittleEndian` variable in the precondition, and a script code that
     tokenizes to its end with fewer than `2 ^ 31` bytes.
-  * `wpBaseVerifyProved`, `wpVerifyBaseProved`: `wpBaseVerify` and
-    `wpVerifyBase` with those two triples in place of the fields; the script
-    code passed to `calcSignatureHash` is the subscript after signature
-    removal, so the tokenization and length assumptions are stated for it.
+  * `removeSignatureSpec_of`, `calcSignatureHashSpec_of`: the two `SigDeps`
+    fields, the second from the opcode table and the `LittleEndian` variable
+    given as persistent facts (which `ExecHyps.globals` provides).
 
-  `errors.As` (`SigDeps.errorsAsScript`, `SigDeps.errorsAsEcdsa`) stays a
-  hypothesis here: Perennial's `errors.As.spec` asks for the `errors` package
-  to be initialized (`isPkgInit`), which the fields' preconditions do not
-  hold, and the no-match case needs the value of `errECDSAParse` to be a
-  known `errors.New` error, which `SigDeps` does not state.
+  The other proved fields, `errors.As` and `checkSignature`, are in
+  `StdErrorsAs.lean` and `StdCheckSignature.lean`.
 
   Checked claims:
   * `wpRemoveSignatureRO`, `wpCalcSignatureHashRO`.
-  * `wpBaseVerifyProved`, `wpVerifyBaseProved`.
+  * `removeSignatureSpec_of`, `calcSignatureHashSpec_of`.
 -/
 
 set_option linter.unusedSectionVars false
@@ -152,129 +147,42 @@ theorem wpCalcSignatureHashRO
   iapply HΦ
   iexact Hr
 
-variable [txscript.v2.SegwitSigHashMidstate.TypeAssumptions]
-variable [txscript.v2.TaprootSigHashMidState.TypeAssumptions]
-variable [txscript.v2.TxSigHashes.TypeAssumptions]
-variable [txscript.v2.sigCheck.TypeAssumptions] [txscript.v2.sigCheckKind.TypeAssumptions]
-variable [scriptcrypto.laxSignature.TypeAssumptions]
-variable [FuncUnfold scriptcrypto.parseDERLax [] scriptcrypto.parseDERLax.impl]
-variable [FuncUnfold scriptcrypto.ScalarBelowOrder [] scriptcrypto.ScalarBelowOrder.impl]
-variable [FuncUnfold scriptcrypto.ScalarInRange [] scriptcrypto.ScalarInRange.impl]
-variable [FuncUnfold scriptcrypto.normalizeS [] scriptcrypto.normalizeS.impl]
-variable [FuncUnfold scriptcrypto.ECDSAVerify [] scriptcrypto.ECDSAVerify.impl]
-variable [txscript.v2.baseSigVerifier.TypeAssumptions] [txscript.v2.Engine.TypeAssumptions]
-variable [txscript.v2.verifyResult.TypeAssumptions]
-variable [FuncUnfold txscript.v2.verifySigCheck [] txscript.v2.verifySigCheck.impl]
-variable [FuncUnfold txscript.v2.removeSignature [] txscript.v2.removeSignature.impl]
-variable [FuncUnfold txscript.v2.findAndDelete [] txscript.v2.findAndDelete.impl]
-variable [FuncUnfold txscript.v2.scriptOpEnd [] txscript.v2.scriptOpEnd.impl]
-variable [FuncUnfold txscript.v2.pushEncoding [] txscript.v2.pushEncoding.impl]
-variable [FuncUnfold txscript.v2.calcSignatureHash [] txscript.v2.calcSignatureHash.impl]
-variable [FuncUnfold txscript.v2.shallowCopyTx [] txscript.v2.shallowCopyTx.impl]
-variable [FuncUnfold txscript.v2.removeOpcodeRaw [] txscript.v2.removeOpcodeRaw.impl]
-variable [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]
-variable [FuncUnfold txscript.v2.MakeScriptTokenizer [] txscript.v2.MakeScriptTokenizer.impl]
+/-- `RemoveSignatureSpec` holds, given the byte-equality contract
+(`wpRemoveSignatureRO`). -/
+theorem removeSignatureSpec_of
+    [FuncUnfold txscript.v2.removeSignature [] txscript.v2.removeSignature.impl]
+    [FuncUnfold txscript.v2.findAndDelete [] txscript.v2.findAndDelete.impl]
+    [FuncUnfold txscript.v2.scriptOpEnd [] txscript.v2.scriptOpEnd.impl]
+    [FuncUnfold txscript.v2.pushEncoding [] txscript.v2.pushEncoding.impl]
+    (beq : BytesEqualContract (GF := GF)) : RemoveSignatureSpec GF :=
+  fun sub sig code s hs => wpRemoveSignatureRO beq sub sig code s hs
 
-local notation "engineField" => structFieldRef txscript.v2.Engine
-
-/-- `b.Verify()` on a represented base verifier returns `baseResult`, as in
-`wpBaseVerify`, with `removeSignature` and `calcSignatureHash` taken from
-their proved triples: given the byte-equality, sighash and `LittleEndian`
-contracts and the opcode table, for a full signature shorter than
-`2 ^ 63 - 5` bytes and a script code that, after signature removal, tokenizes
-to its end with fewer than `2 ^ 31` bytes. -/
-theorem wpBaseVerifyProved
-    (D : SigDeps GF) (C : ScriptCryptoContracts GF) (beq : BytesEqualContract (GF := GF))
+/-- `CalcSignatureHashSpec` holds, given the sighash contracts, the two
+`LittleEndian` specs, the opcode table and the `LittleEndian` variable, each
+as a persistent fact (`wpCalcSignatureHashRO`). -/
+theorem calcSignatureHashSpec_of
+    [FuncUnfold txscript.v2.calcSignatureHash [] txscript.v2.calcSignatureHash.impl]
+    [FuncUnfold txscript.v2.shallowCopyTx [] txscript.v2.shallowCopyTx.impl]
+    [FuncUnfold txscript.v2.removeOpcodeRaw [] txscript.v2.removeOpcodeRaw.impl]
+    [FuncUnfold txscript.v2.scriptError [] txscript.v2.scriptError.impl]
+    [FuncUnfold txscript.v2.MakeScriptTokenizer [] txscript.v2.MakeScriptTokenizer.impl]
+    [txscript.v2.SegwitSigHashMidstate.TypeAssumptions]
+    [txscript.v2.TaprootSigHashMidState.TypeAssumptions]
+    [txscript.v2.TxSigHashes.TypeAssumptions]
     (K : SighashContracts GF) (le16 : LittleEndianUint16Spec (GF := GF))
     (le32 : LittleEndianUint32Spec (GF := GF)) (tbl : Loc)
-    (bp : Loc) (b : txscript.v2.baseSigVerifier)
-    (vm : Loc) (pkSl sigSl : GoSlice) (ht : UInt32) (pk sig full sub : List w8)
-    (tx : _root_.BtcLean.Tx) (idx : w64) (sc : Loc)
-    (hfull : full.length + 5 < 2 ^ 63)
-    (hlen : (Sig.removeSignature (toU8 sub) (toU8 full)).1.length < 2 ^ 31)
-    (htok : (_root_.BtcLean.Script.Token.tokenize
-      (Sig.removeSignature (toU8 sub) (toU8 full)).1).isSome)
-    (hidx : 0 ≤ sint.Z idx) (hidx2 : (sint.Z idx).toNat < tx.body.inputs.val.length) :
-    {{ (bp ↦ b ∗ BaseRep vm pkSl sigSl b ht sig sub ∗ pkSl ↦*□ pk ∗ sigSl ↦*□ full ∗
-        ownMsgTx (engineField go!"tx" vm) tx ∗
-        engineField go!"txIdx" vm ↦□ idx ∗ engineField go!"sigCache" vm ↦□ sc ∗
-        isOpcodeTable tbl ∗ ownSigGlobals GF D.ecdsaErr D.le D.errIdx : IProp GF) }}
-      (App (Val (bp @!! go.GoType.PointerType txscript.v2.baseSigVerifier.ty @!! go!"Verify"))
-        (Val #()))
-    {{ RET #(baseResult pk sig full sub tx (sint.Z idx).toNat ht); bp ↦ b }} := by
-  wp_start as ⟨Hb, #Hrep, #Hpk, #Hfull, #Htx, #Hidx, #Hsc, #Htbl, #Hg⟩
-  ihave #Hg' := Hg
-  unfold BaseRep
-  icases Hrep with ⟨%Hf, #Hsig, #Hsub⟩
-  obtain ⟨hvm, hpk, hfs, hht⟩ := Hf
-  wp_auto
-  rw [hfs]
-  wp_apply wpRemoveSignatureRO beq b.subScript' sigSl sub full hfull as %r %m ⟨#Hr, -⟩
-  on_goal 1 => (isplitr; iexact Hsub; iexact Hfull)
-  rw [hvm, hht]
-  wp_auto
-  unfold ownSigGlobals
-  icases Hg' with ⟨-, -, #Hle, -⟩
-  wp_apply wpCalcSignatureHashRO K le16 le32 tbl D.le r
-    (ofU8 (Sig.removeSignature (toU8 sub) (toU8 full)).1)
-    (by simpa [TxscriptCrypto.ofU8] using hlen)
-    (by rw [TxscriptCrypto.toU8_ofU8]; exact htok) (ht.toBitVec) _ tx idx hidx hidx2
+    (Htbl : ⊢ isOpcodeTable (GF := GF) tbl) (le : encoding.binary.littleEndian)
+    (Hle : ⊢ (globalAddr encoding.binary.LittleEndian ↦□ le : IProp GF)) :
+    CalcSignatureHashSpec GF := by
+  intro sub code ht txl tx idx hlen htok hidx hin
+  iintro %Φ ⟨#Hc, #Htx⟩ HΦ
+  ihave #Ht := Htbl
+  ihave #Hl := Hle
+  wp_apply (wpCalcSignatureHashRO K le16 le32 tbl le sub code hlen htok ht txl tx idx hidx hin)
     as %h #Hh
-  on_goal 1 => (
-    isplitr
-    · iExactEq Hr; rfl
-    isplitr; iexact Htx; isplitr; iexact Htbl; iexact Hle)
-  have hlen32 : (ofU8 (_root_.BtcLean.Script.Sighash.legacy
-      (toU8 (ofU8 (Sig.removeSignature (toU8 sub) (toU8 full)).1)) tx (sint.Z idx).toNat
-      (UInt32.ofBitVec ht.toBitVec)).bytes).length = 32 := by
-    simp
-  wp_apply wpBaseVerifySig D C bp b sc h pk sig _ hlen32 $$ [$Hb]
-  on_goal 1 => (
-    rw [hvm, hpk]
-    isplitr; iexact Hsc; isplitr; iexact Hpk; isplitr; iexact Hsig; isplitr
-    · iExactEq Hh; rfl
-    unfold ownSigGlobals; iexact Hg)
-  iintro Hb
-  wp_auto
-  ispecialize HΦ $$ Hb
-  iExactEq HΦ
-  simp only [TxscriptCrypto.toU8_ofU8]
-  rfl
-
-/-- `v.Verify()` on a verifier of kind `sigVerifierBase` returns the legacy
-verifier's `baseResult`, under the hypotheses of `wpBaseVerifyProved`. -/
-theorem wpVerifyBaseProved [txscript.v2.sigVerifier.TypeAssumptions]
-    [txscript.v2.sigVerifierKind.TypeAssumptions] [txscript.v2.taprootSigVerifier.TypeAssumptions]
-    (D : SigDeps GF) (C : ScriptCryptoContracts GF) (beq : BytesEqualContract (GF := GF))
-    (K : SighashContracts GF) (le16 : LittleEndianUint16Spec (GF := GF))
-    (le32 : LittleEndianUint32Spec (GF := GF)) (tbl : Loc)
-    (l : Loc) (v : txscript.v2.sigVerifier) (hk : v.kind' = W8 1)
-    (vm : Loc) (pkSl sigSl : GoSlice) (ht : UInt32) (pk sig full sub : List w8)
-    (tx : _root_.BtcLean.Tx) (idx : w64) (sc : Loc)
-    (hfull : full.length + 5 < 2 ^ 63)
-    (hlen : (Sig.removeSignature (toU8 sub) (toU8 full)).1.length < 2 ^ 31)
-    (htok : (_root_.BtcLean.Script.Token.tokenize
-      (Sig.removeSignature (toU8 sub) (toU8 full)).1).isSome)
-    (hidx : 0 ≤ sint.Z idx) (hidx2 : (sint.Z idx).toNat < tx.body.inputs.val.length) :
-    {{ (l ↦ v ∗ BaseRep vm pkSl sigSl v.base' ht sig sub ∗ pkSl ↦*□ pk ∗ sigSl ↦*□ full ∗
-        ownMsgTx (engineField go!"tx" vm) tx ∗
-        engineField go!"txIdx" vm ↦□ idx ∗ engineField go!"sigCache" vm ↦□ sc ∗
-        isOpcodeTable tbl ∗ ownSigGlobals GF D.ecdsaErr D.le D.errIdx : IProp GF) }}
-      (App (Val (l @!! go.GoType.PointerType txscript.v2.sigVerifier.ty @!! go!"Verify"))
-        (Val #()))
-    {{ RET #(baseResult pk sig full sub tx (sint.Z idx).toNat ht); l ↦ v }} := by
-  wp_start as ⟨Hl, #Hrep, #Hpk, #Hfull, #Htx, #Hidx, #Hsc, #Htbl, #Hg⟩
-  wp_auto
-  rw [hk]
-  wp_auto
-  icases sigVerifier_base_acc l v $$ Hl with ⟨Hb, Hclose⟩
-  wp_apply wpBaseVerifyProved D C beq K le16 le32 tbl _ v.base' vm pkSl sigSl ht pk sig full sub
-    tx idx sc hfull hlen htok hidx hidx2 $$ [$Hb] as Hb
-  on_goal 1 => (
-    isplitr; iexact Hrep; isplitr; iexact Hpk; isplitr; iexact Hfull; isplitr; iexact Htx
-    isplitr; iexact Hidx; isplitr; iexact Hsc; isplitr; iexact Htbl; iexact Hg)
+  on_goal 1 => (isplitr; iexact Hc; isplitr; iexact Htx; isplitr; iexact Ht; iexact Hl)
   iapply HΦ
-  iapply Hclose $$ Hb
+  iexact Hh
 
 end
 

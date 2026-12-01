@@ -1,5 +1,6 @@
 import Txscript.Engine.Sig.Go.NewBase
 import Txscript.Sighash.WitnessV0
+import Txscript.Tokenizer.Iterate
 
 /-!
   # The dependencies of the signature-opcode triples
@@ -12,10 +13,16 @@ import Txscript.Sighash.WitnessV0
 
   | Field | Go | Lean |
   | --- | --- | --- |
-  | `removeSignature` | `removeSignature(script, sig)` (`findanddelete.go`) | `Sig.removeSignature` (`findAndDelete` of `pushEncoding`, and whether the length changed) |
-  | `calcSignatureHash` | `calcSignatureHash(script, hashType, &vm.tx, idx)` | `Script.Sighash.legacy` |
+  | `removeSignature` | `removeSignature(script, sig)` (`findanddelete.go`), for a signature shorter than `2 ^ 63 - 5` bytes | `Sig.removeSignature` (`findAndDelete` of `pushEncoding`, and whether the length changed) |
+  | `calcSignatureHash` | `calcSignatureHash(script, hashType, &vm.tx, idx)`, for a script code that tokenizes with fewer than `2 ^ 31` bytes | `Script.Sighash.legacy` |
   | `checkSignature` | `checkSignature(sigCache, c)` | returns the Boolean `verifySigCheck(c)` returns, with or without a cache |
   | `errorsAsScript`, `errorsAsEcdsa` | `errors.As(err, &scriptErr)` | true on a script `Error`, false on `errECDSAParse` |
+
+  The `removeSignature` and `calcSignatureHash` fields carry the side
+  conditions of their proved triples (`RemoveSignatureSpec`,
+  `CalcSignatureHashSpec`), so both are discharged by proof
+  (`removeSignatureSpec_proved`, `calcSignatureHashSpec_of` in
+  `DepsProved.lean`); the legacy handlers establish the conditions.
 
   `calcWitnessSignatureHashRaw` is not a dependency: it is proved
   (`wpCalcWitnessSignatureHashRaw`) given the `SighashContracts`.
@@ -63,6 +70,32 @@ instance ownSigGlobals_persistent (ecdsaErr : GoInterface) (le : encoding.binary
     (errIdx : GoInterface) : Persistent (ownSigGlobals GF ecdsaErr le errIdx) := by
   unfold ownSigGlobals; infer_instance
 
+/-- The specification of `removeSignature(script, sig)` on read-only slices,
+for a signature shorter than `2 ^ 63 - 5` bytes: it returns the script with
+every push of the signature removed, read-only, and whether anything was
+removed. -/
+def RemoveSignatureSpec : Prop :=
+  ∀ (sub sig : GoSlice) (code s : List w8), s.length + 5 < 2 ^ 63 →
+    {{ (sub ↦*□ code ∗ sig ↦*□ s : IProp GF) }}
+      (App (App (Val #(functions txscript.v2.removeSignature [])) (Val #sub)) (Val #sig))
+    {{ (r : GoSlice) (m : Bool), RET (PairV #r #m);
+        r ↦*□ ofU8 (Sig.removeSignature (toU8 code) (toU8 s)).1 ∗
+        ⌜m = (Sig.removeSignature (toU8 code) (toU8 s)).2⌝ }}
+
+/-- The specification of `calcSignatureHash(script, hashType, tx, idx)` on a
+read-only script code that tokenizes to its end with fewer than `2 ^ 31`
+bytes, for an index naming an input of the represented transaction: it
+returns the legacy sighash, read-only. -/
+def CalcSignatureHashSpec : Prop :=
+  ∀ (sub : GoSlice) (code : List w8) (ht : w32) (txl : Loc) (tx : _root_.BtcLean.Tx) (idx : w64),
+    code.length < 2 ^ 31 → (_root_.BtcLean.Script.Token.tokenize (toU8 code)).isSome →
+    0 ≤ sint.Z idx → (sint.Z idx).toNat < tx.body.inputs.val.length →
+    {{ (sub ↦*□ code ∗ TxscriptSighash.ownMsgTx txl tx : IProp GF) }}
+      (App (App (App (App (Val #(functions txscript.v2.calcSignatureHash [])) (Val #sub))
+        (Val #ht)) (Val #txl)) (Val #idx))
+    {{ (h : GoSlice), RET #h; h ↦*□ ofU8 (_root_.BtcLean.Script.Sighash.legacy (toU8 code) tx
+        (sint.Z idx).toNat (UInt32.ofBitVec ht)).bytes }}
+
 /-- **The dependencies of the signature handlers** (module header). -/
 structure SigDeps where
   /-- The value of `errECDSAParse`. -/
@@ -75,24 +108,10 @@ structure SigDeps where
   ecdsaErr_ne_nil : ecdsaErr ≠ interface.nil
   /-- The package variables hold their values (package initialization). -/
   globals : ⊢ ownSigGlobals GF ecdsaErr le errIdx
-  /-- `removeSignature(script, sig)` returns the script with every push of
-  the signature removed, read-only, and whether anything was removed. -/
-  removeSignature : ∀ (sub sig : GoSlice) (code s : List w8),
-    {{ (sub ↦*□ code ∗ sig ↦*□ s : IProp GF) }}
-      (App (App (Val #(functions txscript.v2.removeSignature [])) (Val #sub)) (Val #sig))
-    {{ (r : GoSlice) (m : Bool), RET (PairV #r #m);
-        r ↦*□ ofU8 (Sig.removeSignature (toU8 code) (toU8 s)).1 ∗
-        ⌜m = (Sig.removeSignature (toU8 code) (toU8 s)).2⌝ }}
-  /-- `calcSignatureHash(script, hashType, tx, idx)`, for an index naming an
-  input of the represented transaction, returns the legacy sighash. -/
-  calcSignatureHash : ∀ (sub : GoSlice) (code : List w8) (ht : w32) (txl : Loc)
-    (tx : _root_.BtcLean.Tx) (idx : w64),
-    0 ≤ sint.Z idx → (sint.Z idx).toNat < tx.body.inputs.val.length →
-    {{ (sub ↦*□ code ∗ TxscriptSighash.ownMsgTx txl tx : IProp GF) }}
-      (App (App (App (App (Val #(functions txscript.v2.calcSignatureHash [])) (Val #sub))
-        (Val #ht)) (Val #txl)) (Val #idx))
-    {{ (h : GoSlice), RET #h; h ↦*□ ofU8 (_root_.BtcLean.Script.Sighash.legacy (toU8 code) tx
-        (sint.Z idx).toNat (UInt32.ofBitVec ht)).bytes }}
+  /-- `removeSignature` meets its specification (`RemoveSignatureSpec`). -/
+  removeSignature : RemoveSignatureSpec GF
+  /-- `calcSignatureHash` meets its specification (`CalcSignatureHashSpec`). -/
+  calcSignatureHash : CalcSignatureHashSpec GF
   /-- `errors.As(err, &scriptErr)` on a script `Error` value returns true
   (Perennial's `errors.As.spec`, first-match case). -/
   errorsAsScript : ∀ (code : w64) (d : GoString) (l : Loc) (v : txscript.v2.Error),

@@ -322,8 +322,9 @@ directory handle it.
   models in the legacy, witness v0 and tapscript modes, under the
   preconditions in its [README](Sig/Go/README.md) and findings 18 to 24. The
   state preconditions of those theorems (`CodeSepInScript`, `MultiSigPre`,
-  `LegacyProvedPre`, `WitnessV0SigPre`, `TapBudgetFits`) are derived from
-  `StepInv` and `CodeInv` in `Loop/` (`SigCodePre.lean`, `StepOfInv.lean`).
+  `LegacyCodeFits`, `WitnessV0SigPre`, `TapBudgetFits`) are derived from
+  `StepInv`, `CodeInv` and the loop's element-size invariant in `Loop/`
+  (`SigCodePre.lean`, `StepOfInv.lean`).
 * **Lock-time threshold constant.** `LockTimeThreshold` is the translated
   untyped integer constant `500000000`; `refines_opcodeCheckLockTimeVerify`
   unfolds it, and it is no longer a hypothesis.

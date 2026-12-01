@@ -110,16 +110,25 @@ Checked claims:
   remaining bytes of the script code, at the start and after every
   successful rule step. `tokenize_of_reaches`, `tokenize_findAndDelete`,
   `pushEncoding_token`: such suffixes of a tokenizing script tokenize, and
-  deleting a signature push of at most `0xffff` bytes keeps them tokenizing.
+  deleting a signature push of at most `0xffff` bytes keeps them tokenizing;
+  `tokenize_foldl_findAndDelete`: so does deleting several, one after the
+  other, without lengthening the code (`OP_CHECKMULTISIG`).
   `not_p2wpkhShape_of_reaches`: from the P2WPKH program shape only `OP_0`
   and `OP_DATA_20` are reached.
-* `removalFits_of_tokenize`, `legacyProvedPre_of`,
-  `legacyProvedPre_of_count`, `witnessV0SigPre_of_count`,
-  `multiSigWitnessV0Pre_of_count` (`SigCodePre.lean`): `RemovalFits`,
-  `LegacyProvedPre`, `WitnessV0SigPre` and `MultiSigWitnessV0Pre` from
+* `legacyCodeFits_of`,
+  `legacyCodeFits_of_count`, `witnessV0SigPre_of_count`,
+  `multiSigWitnessV0Pre_of_count` (`SigCodePre.lean`): `LegacyCodeFits`,
+  `WitnessV0SigPre` and `MultiSigWitnessV0Pre` from
   `StepInv`, `CodeInv` for the executing signature opcode, the rule's
   520-byte element bound, and a running script that tokenizes to its end
   and is shorter than `2 ^ 31` bytes.
+* `stateFits_of_facts` (`ExecLoopState.lean`): the initial state of a stage
+  whose context has signature version `base` satisfies the rule's
+  element-size invariant `StateFits` (at most 1,000 elements of at most 520
+  bytes; the scriptPubKey and redeem script start on the scriptSig's final
+  stack, `run_fits`). The loop facts carry it from there
+  (`LoopFacts.fits`, preserved by `step_fits`), and the legacy signature
+  handlers read it through `LegacyCodeFits`.
 
 The covers, as stated:
 
@@ -128,7 +137,7 @@ The covers, as stated:
   for the NOPs, `IfModeAgrees` for `OP_IF`/`OP_NOTIF`, the lock-time covers,
   empty data for `OP_0`, and for the signature opcodes the disjunction over
   script modes of that mode's cover and state precondition (`LegacySigCover`
-  with `CodeSepInScript` or `MultiSigPre`, `WitnessV0SigCover` with
+  with `LegacySigPre` or `MultiSigLegacyPre`, `WitnessV0SigCover` with
   `WitnessV0SigPre` or `MultiSigWitnessV0Pre`, `TapSigCover` or `CheckSigAddCover`
   with `TapBudgetFits`; a taproot context for the multisig handlers; no
   taproot context for `OP_CHECKSIGADD`).
@@ -391,8 +400,8 @@ input index below `2 ^ 63`, some input counting as version 0 for a version 0 pro
 for an unwrapped 32-byte version 1 program, a witness Go size below
 `2 ^ 30 - 50`). `ExecHyps` carries the cryptographic contracts, the parts
 of the sighash and signature contracts that have no proof
-(`SighashResidual`, `removeSignature`, `calcSignatureHash`, the signature
-cache), and the package state as the postcondition of the proved package
+(`SighashResidual` and the signature cache's method; `removeSignature` and
+`calcSignatureHash` are proved, `ExecHyps.deps`), and the package state as the postcondition of the proved package
 initialisation (`globals`, `Init/SpendPath.lean`); it builds the full
 structures from them (`ExecHyps.sighash`, `deps`, `tapDeps`, `taproot`). The assumptions are listed in the
 [proof guide](../../../README.md#the-go-source-statement).

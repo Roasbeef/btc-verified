@@ -24,14 +24,19 @@ import Txscript.Engine.Loop.ExecWitnessTame
     of the tokenizer's remaining bytes from `s`;
   * the spend's engine-order verdict is the stage's continuation of that run;
   * `StepInv`, `CodeInv`, and the tokenizer's position, error flag and
-    length bounds.
+    length bounds;
+  * in a script of signature version `base`, the rule's element-size
+    invariant `StateFits` (at most 1,000 elements of at most 520 bytes),
+    which the legacy signature handlers read (`LegacyCodeFits`).
 
   `EndPost` is what `Step` leaves at the end of a script
   (`ExecStepEnd.lean`): an error with a false verdict, the end of the last
   script with the verdict being `CheckErrorCondition(true)`'s, or the loop
   state of the next stage.
 
-  Checked claims: none; this module fixes predicates.
+  Checked claims:
+  * `stateFits_of_facts`: the initial state of a stage whose context has
+    signature version `base` satisfies `StateFits`.
 -/
 
 set_option linter.unusedSectionVars false
@@ -67,6 +72,50 @@ def StageFacts [GooseExts] (P : SpendParams) (F : EngineFrame TokenizerState Ext
   | .witness => (sint.Z F.mode.scriptIdx).toNat + 1 = BL.length ∧ 0 ≤ sint.Z F.mode.scriptIdx ∧
       sint.Z F.mode.scriptIdx < 4 ∧ ctx.sigVersion ≠ .base ∧
       (F.mode.taprootCtx ≠ null → F.extra.mustSucceed = false)
+
+/-- The initial state of a stage whose context has signature version
+`base` holds at most 1,000 elements of at most 520 bytes: the scriptSig
+starts on the empty stack, and the scriptPubKey and the redeem script start
+on (part of) the scriptSig's final stack, which fits (`run_fits`). -/
+theorem stateFits_of_facts [GooseExts] {P : SpendParams}
+    {F : EngineFrame TokenizerState ExtrasState} {ctx : Context}
+    {BL stInit : List (List UInt8)} {wInit : Int} {stage : Stage}
+    (h : StageFacts P F ctx BL stInit wInit stage) (hb : ctx.sigVersion = .base) :
+    _root_.BtcLean.Script.Interpreter.StateFits (ExecState.initial stInit wInit) := by
+  have hrun : ∀ st0, runScript P.flags P.chk P.sig [] = .ok st0 →
+      _root_.BtcLean.Script.Interpreter.ElementsFit st0 ∧ st0.length ≤ 1000 := by
+    intro st0 hr
+    unfold runScript at hr
+    cases he : run ⟨P.flags, .base, P.chk, P.sig⟩ P.sig (ExecState.initial [] 0) with
+    | error e => rw [he] at hr; cases hr
+    | ok s' =>
+      rw [he] at hr
+      simp only [Except.map, Except.ok.injEq] at hr
+      subst hr
+      obtain ⟨h1, -, h3⟩ := _root_.BtcLean.Script.Interpreter.run_fits
+        (s := ExecState.initial [] 0)
+        ⟨by simp [ExecState.initial, _root_.BtcLean.Script.Interpreter.ElementsFit],
+          by simp [ExecState.initial, _root_.BtcLean.Script.Interpreter.ElementsFit],
+          by simp [ExecState.initial]⟩ he
+      exact ⟨h1, by omega⟩
+  cases stage with
+  | sig =>
+    obtain ⟨-, -, -, -, -, rfl, -⟩ := h
+    exact ⟨by simp [ExecState.initial, _root_.BtcLean.Script.Interpreter.ElementsFit],
+      by simp [ExecState.initial, _root_.BtcLean.Script.Interpreter.ElementsFit],
+      by simp [ExecState.initial]⟩
+  | pk st0 =>
+    obtain ⟨-, -, -, -, rfl, -, hr⟩ := h
+    obtain ⟨h1, h2⟩ := hrun _ hr
+    exact ⟨h1, by simp [ExecState.initial, _root_.BtcLean.Script.Interpreter.ElementsFit],
+      by simpa [ExecState.initial] using h2⟩
+  | redeem st0 =>
+    obtain ⟨-, -, -, ⟨redeem, rest, rfl, -, -, rfl⟩, -, hr⟩ := h
+    obtain ⟨h1, h2⟩ := hrun _ hr
+    exact ⟨h1.of_subset (fun x hx => List.mem_cons_of_mem _ hx),
+      by simp [ExecState.initial, _root_.BtcLean.Script.Interpreter.ElementsFit],
+      by simp only [List.length_cons] at h2; simp [ExecState.initial]; omega⟩
+  | witness => exact absurd hb h.2.2.2.1
 
 /-- The facts every stage keeps (module header). -/
 structure StageRel [GooseExts] (P : SpendParams) (stage : Stage)
@@ -145,6 +194,9 @@ structure LoopFacts [GooseExts] (P : SpendParams) (stage : Stage)
   /-- The bytes left and the script code are whole-token suffixes of the
   script. -/
   codeInv : CodeInv ctx (toU8 F.tok.remaining) s
+  /-- In a script of signature version `base`, the stack and alt stack hold
+  at most 1,000 elements of at most 520 bytes (`StateFits`). -/
+  fits : ctx.sigVersion = .base → _root_.BtcLean.Script.Interpreter.StateFits s
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]

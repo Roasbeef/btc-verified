@@ -104,10 +104,10 @@ run_cmd do
       ``Perennial.TxscriptEngine.pushEncoding_token,
       ``Perennial.TxscriptEngine.reaches_p2wpkhShape,
       ``Perennial.TxscriptEngine.not_p2wpkhShape_of_reaches,
-      ``Perennial.TxscriptEngine.removalFits_of_tokenize,
       ``Perennial.TxscriptEngine.isP2WPKHProgram_false_of_reaches,
-      ``Perennial.TxscriptEngine.legacyProvedPre_of,
-      ``Perennial.TxscriptEngine.legacyProvedPre_of_count,
+      ``Perennial.TxscriptEngine.legacyCodeFits_of,
+      ``Perennial.TxscriptEngine.legacyCodeFits_of_count,
+      ``Perennial.TxscriptEngine.tokenize_foldl_findAndDelete,
       ``Perennial.TxscriptEngine.witnessV0SigPre_of_count,
       ``Perennial.TxscriptEngine.multiSigWitnessV0Pre_of_count] do
     let axioms ← liftCoreM (collectAxioms name)

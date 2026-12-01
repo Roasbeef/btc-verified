@@ -2,6 +2,7 @@ import Txscript.Engine.Sig.Go.VerifyBase
 import Txscript.Engine.Sig.CheckSig
 import Txscript.Engine.Sig.SigRep
 import Txscript.Engine.Compare
+import Txscript.Engine.Loop.CodeReach
 
 /-!
   # `opcodeCheckSig` in a legacy script returns the Go-order model
@@ -22,7 +23,16 @@ import Txscript.Engine.Compare
   `errors.As` split (a parse failure leaves the verdict false), `Verify`, and
   the NULLFAIL test (policy bit, clear).
 
+  `Verify` removes the signature from the script code and hashes what is
+  left with the proved `removeSignature` and `calcSignatureHash` triples
+  (`SigDeps`), so the triple assumes `RemovalFits` for the script code and a
+  non-empty signature on the stack: the signature is shorter than
+  `2 ^ 63 - 5` bytes and the script code after signature removal tokenizes to
+  its end with fewer than `2 ^ 31` bytes. `removalFits_of_tokenize` gives it
+  for a tokenizing script code and a signature of at most `0xffff` bytes.
+
   Checked claims:
+  * `removalFits_of_tokenize`.
   * `wpOpcodeCheckSigLegacy`.
 -/
 
@@ -36,6 +46,27 @@ open _root_.BtcLean.Script (ExecState)
 
 namespace TxscriptEngine
 namespace Sig
+
+/-- What the proved `removeSignature` and `calcSignatureHash` triples need of
+a script code and a signature: the signature is shorter than `2 ^ 63 - 5`
+bytes, and the script code with the signature removed has fewer than
+`2 ^ 31` bytes and tokenizes to its end. -/
+def RemovalFits (code sig : List UInt8) : Prop :=
+  sig.length + 5 < 2 ^ 63 ∧ (Sig.removeSignature code sig).1.length < 2 ^ 31 ∧
+    (_root_.BtcLean.Script.Token.tokenize (Sig.removeSignature code sig).1).isSome
+
+/-- A tokenizing script code shorter than `2 ^ 31` bytes and a signature of
+at most `0xffff` bytes fit `RemovalFits`. -/
+theorem removalFits_of_tokenize {code sig : List UInt8}
+    (htok : (_root_.BtcLean.Script.Token.tokenize code).isSome)
+    (hlen : code.length < 2 ^ 31) (hsig : sig.length ≤ 0xffff) : RemovalFits code sig := by
+  refine ⟨by omega, ?_, ?_⟩
+  · have := _root_.BtcLean.Script.findAndDelete_length_le code
+      (_root_.BtcLean.Script.pushEncoding sig)
+    simp only [Sig.removeSignature]
+    omega
+  · simp only [Sig.removeSignature]
+    exact tokenize_findAndDelete (pushEncoding_token hsig) htok
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
@@ -135,6 +166,8 @@ theorem wpOpcodeCheckSigLegacy
     (hlcs2 : SigEnv.lastCodeSep s ≤ v.scriptBytes.length)
     (hidx : 0 ≤ sint.Z v.txIdx) (hidx2 : (sint.Z v.txIdx).toNat < tx.body.inputs.val.length)
     (hsmall : s.stack.length < 2 ^ 30)
+    (hrm : ∀ (pk sig : List UInt8) (rest : List (List UInt8)), s.stack = pk :: sig :: rest →
+      sig ≠ [] → RemovalFits ((toU8 v.scriptBytes).drop (SigEnv.lastCodeSep s)) sig)
     (hP : ∀ pk, ops.ecdsaPubKeyParses pk = (_root_.BtcLean.Secp256k1.parseSec1 pk).isSome)
     (hS : ops.ecdsaSignatureParses = laxSignatureParses)
     (hV : ∀ pk sig hash, ops.ecdsaVerify pk sig hash =
@@ -162,7 +195,7 @@ theorem wpOpcodeCheckSigLegacy
   have eF : env.flags = m.flags := rfl
   icases ownMode_sigFields vm m $$ Hm with ⟨⟨Hf, Hwp, Hwv, Htap, Hsi⟩, Hmc⟩
   obtain ⟨st, alt, conds, opc, opos, csep, wt⟩ := s
-  simp only at hsmall hlcs hlcs2 ⊢
+  simp only at hsmall hlcs hlcs2 hrm ⊢
   unfold checkSig
   wp_auto
   wp_apply wpPopByteArray (dstackRef vm) m.dstackMinimal (st.map ofU8)
@@ -324,8 +357,18 @@ theorem wpOpcodeCheckSigLegacy
       subst Herr
       dsimp only
       try wp_auto
-      wp_apply wpVerifyBase D C verifier_ptr vr Hk vm so so2 h (ofU8 pk) (ofU8 (b0 :: sigt)).dropLast
-        (ofU8 (b0 :: sigt)) (v.scriptBytes.drop (sint.Z lcs).toNat) tx v.txIdx v.sigCache hidx hidx2
+      obtain ⟨hf1, hf2, hf3⟩ := hrm pk (b0 :: sigt) rest rfl (by simp)
+      have hcode : Sig.removeSignature (toU8 (v.scriptBytes.drop (sint.Z lcs).toNat))
+          (toU8 (ofU8 (b0 :: sigt))) = Sig.removeSignature ((toU8 v.scriptBytes).drop
+            (SigEnv.lastCodeSep ⟨pk :: (b0 :: sigt) :: rest, alt, conds, opc, opos, csep, wt⟩))
+            (b0 :: sigt) := by
+        rw [TxscriptCrypto.toU8_ofU8, hlcs, Int.toNat_natCast]
+        simp only [TxscriptCrypto.toU8, List.map_drop]
+      wp_apply wpVerifyBase D C verifier_ptr vr Hk vm so so2 h
+        (ofU8 pk) (ofU8 (b0 :: sigt)).dropLast (ofU8 (b0 :: sigt))
+        (v.scriptBytes.drop (sint.Z lcs).toNat) tx v.txIdx v.sigCache
+        (by simpa [TxscriptCrypto.ofU8] using hf1) (by rw [hcode]; exact hf2)
+        (by rw [hcode]; exact hf3) hidx hidx2
         $$ [$verifier] as verifier
       on_goal 1 => (
         isplitr; iexact Hrep; isplitr; iexact Hpk; isplitr; iexact Hsig; isplitr; iexact Htx

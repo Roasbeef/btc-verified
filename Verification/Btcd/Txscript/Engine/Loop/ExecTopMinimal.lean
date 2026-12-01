@@ -111,7 +111,8 @@ theorem loopFacts_initial_any [GooseExts] {flags : BitVec 32} {sc : SpendContext
       viewScript := by rw [hfr.scriptBytes, TxscriptCrypto.toU8_ofU8]; rfl
       pending := ?_
       remTok := by rw [hscr]; exact hfirst.1
-      codeInv := by rw [hscr]; exact CodeInv.initial _ rfl }
+      codeInv := by rw [hscr]; exact CodeInv.initial _ rfl
+      fits := fun hb => stateFits_of_facts hfacts hb }
   · rw [newEngineContext_eq]
     by_cases hs : sig = []
     · simp only [firstStage, Setup.firstScript, hs, ↓reduceIte]

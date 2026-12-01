@@ -188,6 +188,10 @@ theorem wpOpcodeCheckMultiSigLegacy
     (hnops : sint.Z nops = (s.opCount : Int)) (hopc : s.opCount < 2 ^ 62)
     (hidx : 0 ≤ sint.Z v.txIdx) (hidx2 : (sint.Z v.txIdx).toNat < tx.body.inputs.val.length)
     (hsmall : s.stack.length < 2 ^ 30)
+    (hfit : ∀ x ∈ s.stack, x.length ≤ 0xffff)
+    (hcl : ((toU8 v.scriptBytes).drop (SigEnv.lastCodeSep s)).length < 2 ^ 31)
+    (hct : (_root_.BtcLean.Script.Token.tokenize
+      ((toU8 v.scriptBytes).drop (SigEnv.lastCodeSep s))).isSome)
     (hP : ∀ pk, ops.ecdsaPubKeyParses pk = (_root_.BtcLean.Secp256k1.parseSec1 pk).isSome)
     (hS : ops.ecdsaSignatureParses = laxSignatureParses)
     (hV : ∀ pk sig hash, ops.ecdsaVerify pk sig hash =
@@ -209,7 +213,15 @@ theorem wpOpcodeCheckMultiSigLegacy
   unfold ownSigView
   icases Hview with ⟨#HtxIdx, #Hamt, #Hpo, #Hsc, #Hhc, #HsList, #Hscript, %Hget, -⟩
   obtain ⟨st, alt, conds, opc, opos, csep, wt⟩ := s
-  simp only at hsmall hlcs hlcs2 hnops hopc ⊢
+  simp only at hsmall hlcs hlcs2 hnops hopc hfit ⊢
+  have htok0 : (_root_.BtcLean.Script.Token.tokenize
+      (toU8 (v.scriptBytes.drop (sint.Z lcs).toNat))).isSome ∧
+      (toU8 (v.scriptBytes.drop (sint.Z lcs).toNat)).length < 2 ^ 31 := by
+    have e : (sint.Z lcs).toNat = SigEnv.lastCodeSep ⟨st, alt, conds, opc, opos, csep, wt⟩ := by
+      rw [hlcs]; simp
+    rw [e]
+    simp only [TxscriptCrypto.toU8, List.map_drop] at hct hcl ⊢
+    exact ⟨hct, hcl⟩
   wp_auto
   rw [htap]
   wp_auto
@@ -401,6 +413,13 @@ theorem wpOpcodeCheckMultiSigLegacy
     iframe
     iExactEq Hd; rfl
   | cons sc tail2 =>
+  have hfit2 : ∀ x ∈ tail2, x.length ≤ 0xffff := by
+    intro x hx
+    apply hfit x
+    apply List.mem_cons_of_mem
+    apply List.mem_of_mem_drop (i := k.toNat)
+    rw [hd1]
+    exact List.mem_cons_of_mem _ hx
   simp only [List.map_cons, TxscriptCrypto.toU8_ofU8]
   icases Hpost with ⟨%Hres, Hd⟩
   simp only [hd1] at hR
@@ -653,7 +672,11 @@ theorem wpOpcodeCheckMultiSigLegacy
     on_goal 1 => (isplitl [Hss]; iexact Hss; ipureintro; rw [Hj.1]; simpa using Hp)
     iintro Hss
     wp_auto
-    wp_apply D.removeSignature cur isl _ (ofU8 sg) $$ [] as %r %mt ⟨#Hr, %Hmt⟩
+    have hsgl : (ofU8 sg).length + 5 < 2 ^ 63 := by
+      have := hfit2 sg (List.mem_of_mem_take (List.mem_of_getElem? hsg))
+      simp only [TxscriptCrypto.ofU8, List.length_map]
+      omega
+    wp_apply D.removeSignature cur isl _ (ofU8 sg) hsgl $$ [] as %r %mt ⟨#Hr, %Hmt⟩
     on_goal 1 => (isplitr; iexact Hcur; iexact Hsig)
     simp only [txscript.v2.ScriptVerifyConstScriptCode]
     wp_apply wpHasFlag vm m.flags (W32 1048576) $$ [$Hf] as Hf
@@ -691,6 +714,18 @@ theorem wpOpcodeCheckMultiSigLegacy
     (fun code sig => _root_.BtcLean.Script.findAndDelete code
       (_root_.BtcLean.Script.pushEncoding sig))
     (toU8 (v.scriptBytes.drop (sint.Z lcs).toNat)) with hcode
+  have hcodeFit : (_root_.BtcLean.Script.Token.tokenize code).isSome ∧
+      code.length ≤ (toU8 (v.scriptBytes.drop (sint.Z lcs).toNat)).length :=
+    tokenize_foldl_findAndDelete (sigs := tail2.take ms.toNat)
+      (fun x hx => hfit2 x (List.mem_of_mem_take hx)) htok0.1
+  have hcodeTok : (_root_.BtcLean.Script.Token.tokenize (toU8 (ofU8 code))).isSome := by
+    rw [TxscriptCrypto.toU8_ofU8]; exact hcodeFit.1
+  have hcodeLen : (ofU8 code).length < 2 ^ 31 := by
+    have h1 := hcodeFit.2
+    have h2 := htok0.2
+    simp only [TxscriptCrypto.ofU8, List.length_map]
+    omega
+  clear hcodeFit
   set M0 := multiSigLoop ops (legacyEnv m v) code (tail.take k.toNat)
     ((tail2.take ms.toNat).map ParsedSigInfo.fresh) 0 ms.toNat (k.toNat + 1) with hM0
   simp only [legacyEnv] at hM0
@@ -970,7 +1005,8 @@ theorem wpOpcodeCheckMultiSigLegacy
       $$ [$Hwp $Hwv] as ⟨Hwp, Hwv⟩
     rw [hv0]
     wp_auto
-    wp_apply D.calcSignatureHash cur (ofU8 code) (W32 (uint.Z glast)) _ tx v.txIdx hidx hidx2
+    wp_apply D.calcSignatureHash cur (ofU8 code) (W32 (uint.Z glast)) _ tx v.txIdx hcodeLen
+      hcodeTok hidx hidx2
       as %h #Hh
     on_goal 1 => (isplitr; iexact Hcur; iexact Htx)
     have hlen : (ofU8 (_root_.BtcLean.Script.Sighash.legacy (toU8 (ofU8 code)) tx

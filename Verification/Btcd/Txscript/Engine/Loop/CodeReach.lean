@@ -42,6 +42,8 @@ import Mathlib.Logic.Relation
     keeps a tokenizing script tokenizing.
   * `pushEncoding_token`: the canonical push of at most `0xffff` bytes is
     one whole token.
+  * `tokenize_foldl_findAndDelete`: removing such pushes one after the other
+    keeps a tokenizing script tokenizing and does not lengthen it.
   * `reaches_p2wpkhShape`, `not_p2wpkhShape_of_reaches`: the statements
     above.
 -/
@@ -285,6 +287,23 @@ theorem pushEncoding_token {data : List UInt8} (hlen : data.length ≤ 0xffff) :
         omega
       simp [Token.read, Token.lengthFieldSize, decodeBitVecLE, decodeByte,
         Token.directPushLength, hv]
+
+/-- Removing the canonical pushes of signatures of at most `0xffff` bytes one
+after the other keeps a tokenizing script tokenizing and does not lengthen
+it. -/
+theorem tokenize_foldl_findAndDelete {sigs : List (List UInt8)}
+    (hs : ∀ x ∈ sigs, x.length ≤ 0xffff) {code : List UInt8}
+    (ht : (Token.tokenize code).isSome) :
+    (Token.tokenize (sigs.foldl (fun c sig => findAndDelete c (pushEncoding sig)) code)).isSome ∧
+      (sigs.foldl (fun c sig => findAndDelete c (pushEncoding sig)) code).length ≤
+        code.length := by
+  induction sigs generalizing code with
+  | nil => exact ⟨ht, le_refl _⟩
+  | cons x xs ih =>
+    simp only [List.foldl_cons]
+    obtain ⟨h1, h2⟩ := ih (fun y hy => hs y (by simp [hy]))
+      (tokenize_findAndDelete (pushEncoding_token (hs x (by simp))) ht)
+    exact ⟨h1, h2.trans (findAndDelete_length_le _ _)⟩
 
 /-- From bytes of the P2WPKH program shape (22 bytes, `0x00` then `0x14`),
 only the bytes themselves, the bytes after `OP_0`, and the empty suffix are

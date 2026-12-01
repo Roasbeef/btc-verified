@@ -220,8 +220,8 @@ theorem refines_step_loop_any (le16 : LittleEndianUint16Spec (GF := GF))
   · by_cases hnw : P.wp = none
     · iapply (refines_step_end le16 le32 hgs P P.sc hnw vm tbl F ctx s stage BL stInit wInit hf
         hnext (refines_dispatchOpcode_table T _) (execCover_loop hf)
-        (fun s1 hc => dispatchCover_legacy P P.sc F ctx s stage BL stInit wInit hf hnw hnext
-          (scriptIdx_nonneg hf) s1 hc) hd) $$ [$He $Hres]
+        (fun s1 hc => dispatchCover_legacy P P.sc F ctx s stage BL stInit wInit hf hnw Hrel
+          hnext (scriptIdx_nonneg hf) s1 hc) hd) $$ [$He $Hres]
       iexact HΦ
     · obtain ⟨⟨pv, pp⟩, hw⟩ := Option.ne_none_iff_exists'.mp hnw
       obtain ⟨hhc, hprev⟩ := hf.rel.ready hnw

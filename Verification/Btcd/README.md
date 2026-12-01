@@ -260,11 +260,16 @@ a field of the structure `ExecHyps`
     legacy hash type is passed as a `uint32` since fork commit `53dda0b`) and `MsgTx.SerializeNoWitness`
     (`Sighash/StdSerialize.lean`, given the free list) are proved
     (`SighashResidual.contracts`).
-  * The residual signature contracts: `removeSignature` and
-    `calcSignatureHash` stated as contracts, and the signature cache's
-    method (`SigCacheMethodContract`). `errors.As` on a script `Error` and
+  * The residual signature contract: the signature cache's method
+    (`SigCacheMethodContract`). `errors.As` on a script `Error` and
     on `errECDSAParse`, and `checkSignature`, are proved
-    (`SigDepsResidual.deps`).
+    (`SigDepsResidual.deps`), and so are `removeSignature` and
+    `calcSignatureHash` (`removeSignatureSpec_of`,
+    `calcSignatureHashSpec_of`): the loop supplies their conditions (a
+    signature of at most 520 bytes, from the rule's element-size invariant
+    `LoopFacts.fits`; a script code that tokenizes with fewer than `2 ^ 31`
+    bytes, from `CodeInv` and `NewEngine`'s parse check) and the opcode
+    table from the globals.
   * Package initialisation, as one field `ExecHyps.globals`: the package
     variables the spend path reads hold what the translated `spendPathInit`
     leaves in them (`Init/SpendPath.lean`, `wpSpendPathInit`: the order

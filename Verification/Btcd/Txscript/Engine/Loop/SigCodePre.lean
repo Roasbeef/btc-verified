@@ -1,6 +1,6 @@
 import Txscript.Engine.Loop.StepOfInv
 import Txscript.Engine.Loop.CodeReach
-import Txscript.Engine.Sig.Go.RefinesCheckSigLegacyProved
+import Txscript.Engine.Sig.Go.RefinesCheckSig
 
 /-!
   # The script-code preconditions of the signature handlers
@@ -9,36 +9,34 @@ import Txscript.Engine.Sig.Go.RefinesCheckSigLegacyProved
   the Lean state, facts about the script code (the running script from the
   byte after the last executed code separator):
 
-  * `RemovalFits code sig` and `LegacyProvedPre` (the proved legacy
-    handlers): the signature is short, and the script code with the
-    signature's canonical push removed is shorter than `2 ^ 31` bytes and
-    tokenizes to its end;
+  * `LegacyCodeFits` (the legacy handlers, for the proved signature removal
+    and legacy sighash): the stack elements are short, and the script code
+    is shorter than `2 ^ 31` bytes and tokenizes to its end;
   * `WitnessV0SigPre` and `MultiSigWitnessV0Pre`: the script code is not of
     the P2WPKH program shape.
 
   This module derives them from rule facts. Removal: when the running script
   tokenizes to its end (which `NewEngine`'s parse check establishes), the
   script code is a whole-token suffix of it (`CodeInv`, `CodeReach.lean`)
-  and so tokenizes, the signature is a stack element of at most 520 bytes
-  (`ElementsFit`, the rule's element-size invariant), and deleting its push,
-  a single token, keeps the code tokenizing. P2WPKH shape: the executing
+  and so tokenizes, and the stack elements have at most 520 bytes
+  (`ElementsFit`, the rule's element-size invariant, which the loop carries
+  in a legacy script, `LoopFacts.fits`); deleting a signature's push, a
+  single token, keeps the code tokenizing (`removalFits_of_tokenize`).
+  P2WPKH shape: the executing
   signature opcode is a token reached from the script code (`CodeInv`), and
   from bytes of the P2WPKH shape only `OP_0` and `OP_DATA_20` are reached.
 
   Checked claims:
-  * `removalFits_of_tokenize`: a tokenizing script code shorter than
-    `2 ^ 31` bytes and a signature of at most `0xffff` bytes fit
-    `RemovalFits`.
-  * `legacyProvedPre_of`: `LegacyProvedPre` from a tokenizing running
+  * `legacyCodeFits_of`: `LegacyCodeFits` from a tokenizing running
     script shorter than `2 ^ 31` bytes, the script code reached from it,
-    fitting stack elements, and the code separator within the script.
+    and fitting stack elements.
   * `isP2WPKHProgram_false_of_reaches`: Go bytes from which an opcode other
     than `OP_0` and `OP_DATA_20` is reached are not a P2WPKH program.
   * `witnessV0SigPre_of_count`, `multiSigWitnessV0Pre_of_count`: under
     `StepInv` and `CodeInv` for the executing token, after counting the
     opcode, the witness v0 preconditions hold of a signature opcode
     (`0xac` … `0xaf`).
-  * `legacyProvedPre_of_count`: likewise for `LegacyProvedPre`.
+  * `legacyCodeFits_of_count`: likewise for `LegacyCodeFits`.
 -/
 
 set_option linter.unusedSectionVars false
@@ -52,17 +50,6 @@ open _root_.BtcLean.Script (Context ExecState Token pushEncoding findAndDelete)
 open _root_.BtcLean.Script.Interpreter (countOpcode ElementsFit)
 
 namespace TxscriptEngine
-
-/-- A tokenizing script code shorter than `2 ^ 31` bytes and a signature of
-at most `0xffff` bytes fit `RemovalFits`. -/
-theorem removalFits_of_tokenize {code sig : List UInt8} (htok : (Token.tokenize code).isSome)
-    (hlen : code.length < 2 ^ 31) (hsig : sig.length ≤ 0xffff) : Sig.RemovalFits code sig := by
-  refine ⟨by omega, ?_, ?_⟩
-  · have := _root_.BtcLean.Script.findAndDelete_length_le code (pushEncoding sig)
-    simp only [Sig.removeSignature]
-    omega
-  · simp only [Sig.removeSignature]
-    exact tokenize_findAndDelete (pushEncoding_token hsig) htok
 
 /-- Go bytes from which an opcode other than `OP_0` and `OP_DATA_20` is
 reached (as Lean bytes) are not a P2WPKH program. -/
@@ -90,44 +77,39 @@ variable [wire.v2.MsgTx.TypeAssumptions]
 
 variable {I : TokenizerRep GF} {X : ExtrasRep GF}
 
-/-- `LegacyProvedPre` holds when the running script (the signature view's,
+/-- `LegacyCodeFits` holds when the running script (the signature view's,
 which is the context's) tokenizes, is shorter than `2 ^ 31` bytes and
-reaches the script code, the code separator lies within it, and the stack
-elements have at most 520 bytes. -/
-theorem legacyProvedPre_of {S : SigRep X} {F : EngineFrame I.State X.State} {ctx : Context}
+reaches the script code, and the stack elements have at most 520 bytes. -/
+theorem legacyCodeFits_of {S : SigRep X} {F : EngineFrame I.State X.State} {ctx : Context}
     {s : ExecState} (hs : toU8 (S.view F.extra).scriptBytes = ctx.script)
-    (hcs : codeSepEnd s ≤ ctx.script.length) (htok : (Token.tokenize ctx.script).isSome)
+    (htok : (Token.tokenize ctx.script).isSome)
     (hreach : Reaches ctx.script (ctx.script.drop (codeSepEnd s)))
     (hfit : ElementsFit s.stack) (hlen : ctx.script.length < 2 ^ 31) :
-    Sig.LegacyProvedPre I S F ctx s := by
-  refine ⟨?_, ?_⟩
-  · unfold Sig.CodeSepInScript
-    rw [← hs, TxscriptCrypto.length_toU8] at hcs
-    exact hcs
-  · intro pk sig rest hst _
-    have hsig : sig.length ≤ 520 := hfit sig (by rw [hst]; simp)
-    change Sig.RemovalFits ((toU8 (S.view F.extra).scriptBytes).drop (codeSepEnd s)) sig
-    rw [hs]
-    refine removalFits_of_tokenize (tokenize_of_reaches htok hreach) ?_ (by omega)
-    simp only [List.length_drop]
+    Sig.LegacyCodeFits I S F ctx s := by
+  refine ⟨fun x hx => by have := hfit x hx; omega, ?_, ?_⟩
+  · change ((toU8 (S.view F.extra).scriptBytes).drop (codeSepEnd s)).length < 2 ^ 31
+    rw [hs, List.length_drop]
     omega
+  · change (Token.tokenize ((toU8 (S.view F.extra).scriptBytes).drop (codeSepEnd s))).isSome
+    rw [hs]
+    exact tokenize_of_reaches htok hreach
 
-/-- Under `StepInv` and `CodeInv` for the executing token, after counting
-the opcode, `LegacyProvedPre` holds when the running script tokenizes, is
-shorter than `2 ^ 31` bytes and is the signature view's, and the stack
-elements have at most 520 bytes. -/
-theorem legacyProvedPre_of_count {S : SigRep X} {F : EngineFrame I.State X.State}
+/-- Under `StepInv` and `CodeInv`, after counting the opcode,
+`LegacyCodeFits` holds when the running script tokenizes, is shorter than
+`2 ^ 31` bytes and is the signature view's, and the stack elements have at
+most 520 bytes. -/
+theorem legacyCodeFits_of_count {S : SigRep X} {F : EngineFrame I.State X.State}
     {ctx : Context} {s s1 : ExecState} {op : UInt8} {rest : List UInt8}
     (hinv : StepInv ctx s) (hci : CodeInv ctx rest s) (hc : countOpcode ctx op s = .ok s1)
     (hs : toU8 (S.view F.extra).scriptBytes = ctx.script)
     (htok : (Token.tokenize ctx.script).isSome) (hfit : ElementsFit s.stack)
-    (hlen : ctx.script.length < 2 ^ 31) : Sig.LegacyProvedPre I S F ctx s1 := by
+    (hlen : ctx.script.length < 2 ^ 31) : Sig.LegacyCodeFits I S F ctx s1 := by
   obtain ⟨hs1, -, -⟩ := countOpcode_fields hc
   have hcse : codeSepEnd s1 = codeSepEnd s := by rw [hs1]; rfl
   have hst : s1.stack = s.stack := by rw [hs1]
-  refine legacyProvedPre_of hs ?_ htok ?_ (hst ▸ hfit) hlen
-  · rw [hcse]; exact hinv.codeSep
-  · rw [hcse]; exact hci.2.1
+  refine legacyCodeFits_of hs htok ?_ (hst ▸ hfit) hlen
+  rw [hcse]
+  exact hci.2.1
 
 /-- Under `StepInv` and `CodeInv` for the executing token `op :: tail`, after
 counting the opcode, a signature opcode (`0xac` … `0xaf`) meets

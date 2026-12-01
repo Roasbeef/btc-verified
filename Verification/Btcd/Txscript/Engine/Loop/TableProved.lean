@@ -39,9 +39,11 @@ import Txscript.Engine.Trivial
 
   The multisig fields in witness v0 scripts and with a taproot context use
   `refines_opcodeCheckMultiSig_witnessV0`, `refines_opcodeCheckMultiSig_tapscript`
-  and their `…Verify…` forms. The legacy `OP_CHECKSIG(VERIFY)` fields use the
-  `SigDeps` forms (`refines_opcodeCheckSig_legacy`), not the
-  `…_legacyProved` forms.
+  and their `…Verify…` forms. The legacy `OP_CHECKSIG(VERIFY)` and
+  `OP_CHECKMULTISIG(VERIFY)` fields take `SigDeps`, whose `removeSignature`
+  and `calcSignatureHash` are the proved triples' statements; their state
+  preconditions `LegacySigPre` and `MultiSigLegacyPre` carry the conditions
+  those triples need (`LegacyCodeFits`).
 
   Checked claims:
   * `handlerTable_of_proved`: the statement above. With

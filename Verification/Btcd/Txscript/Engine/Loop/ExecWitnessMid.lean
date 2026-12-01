@@ -104,7 +104,7 @@ theorem dispatchCover_loop (P : SpendParams) (sc : SpendContext) (hsc : P.sc = s
       (Setup.lastByteOf F.tok.next.2).toNat { F with tok := F.tok.next.2 } ctx s1
       F.tok.next.2.lastData := by
   by_cases hnw : P.wp = none
-  · exact dispatchCover_legacy P sc F ctx s stage BL stInit wInit hf hnw hnext hidx s1 hc
+  · exact dispatchCover_legacy P sc F ctx s stage BL stInit wInit hf hnw hrelF hnext hidx s1 hc
   obtain ⟨⟨v, p⟩, hw⟩ := Option.ne_none_iff_exists'.mp hnw
   have hpol : PolicyOff F.mode.flags := by rw [hf.rel.word]; exact hf.rel.policy
   have hdmin : F.mode.dstackMinimal = false := hf.rel.dmin

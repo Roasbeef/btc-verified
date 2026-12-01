@@ -15,7 +15,8 @@ import Txscript.Engine.FlagsMinimal
   resolved previous output, only for one previous-output entry per spent
   output with a recorded program (`NewEngine` fetches one per input, or
   records only the signed input's in a list of that length). `LoopFacts`,
-  `LoopState` and `EndPost` are restated over this `StageRel`; `StageFacts`,
+  `LoopState` and `EndPost` are restated over this `StageRel` (`LoopFacts`
+  with the element-size field `fits` of `Exec.LoopFacts`); `StageFacts`,
   `SavedRel` and `ownLoopRes` are those of `Exec`. `ownDone` is restated with
   the verdict being the final `CheckErrorCondition`'s decision for
   `cleanMode` of the mode (the CLEANSTACK bit cleared): with the bit set,
@@ -146,6 +147,9 @@ structure LoopFacts [GooseExts] (P : SpendParams) (stage : Stage)
   /-- The bytes left and the script code are whole-token suffixes of the
   script. -/
   codeInv : CodeInv ctx (toU8 F.tok.remaining) s
+  /-- In a script of signature version `base`, the stack and alt stack hold
+  at most 1,000 elements of at most 520 bytes (`StateFits`). -/
+  fits : ctx.sigVersion = .base → _root_.BtcLean.Script.Interpreter.StateFits s
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]

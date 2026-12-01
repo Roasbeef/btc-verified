@@ -15,7 +15,7 @@ import Txscript.Engine.Sig.Go.LegacySigCoverMinimal
   Checked claims:
   * `refines_opcodeCheckSig_legacy_minimal`,
     `refines_opcodeCheckSigVerify_legacy_minimal`: `SigHandlerRefines` on
-    `0xac` and `0xad` under `LegacySigCoverMinimal` and `CodeSepInScript`,
+    `0xac` and `0xad` under `LegacySigCoverMinimal` and `LegacySigPre`,
     given `SigDeps`, `ScriptCryptoContracts` and a `SigRep`.
 -/
 
@@ -77,9 +77,9 @@ of the extras, the dependencies and the crypto contracts (module header). -/
 theorem refines_opcodeCheckSig_legacy_minimal
     [FuncUnfold txscript.v2.opcodeCheckSig [] txscript.v2.opcodeCheckSig.impl]
     (D : SigDeps GF) (C : ScriptCryptoContracts GF) (S : SigRep X) :
-    SigHandlerRefines I X (LegacySigCoverMinimal I S) (CodeSepInScript I S)
+    SigHandlerRefines I X (LegacySigCoverMinimal I S) (LegacySigPre I S)
       txscript.v2.opcodeCheckSig (· = W8 0xac) := by
-  intro vm opp dataSl F ctx s value name data hcov hcs hv hpre
+  intro vm opp dataSl F ctx s value name data hcov ⟨hcs, hfits⟩ hv hpre
   subst hv
   have hexecuting := runOpcode_of_not_conditional hpre.reachable (by decide)
   rw [runOpcode_of_executing hexecuting,
@@ -108,7 +108,7 @@ theorem refines_opcodeCheckSig_legacy_minimal
     (S.view F.extra) (S.tx F.extra) lcs hcov.taproot hcov.noWitness hcov.policy
     hcov.scriptIdx
     Hlcsv hcs (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
-    (by have := hpre.small; omega) (fun _ => rfl) rfl (fun _ _ _ => rfl)
+    (by have := hpre.small; omega) hfits.removal (fun _ => rfl) rfl (fun _ _ _ => rfl)
     (fun code ht => by rw [hidxZ, ← hscTx]; rfl) $$ [$Hm $Hd $Hlcs $Hscr]
     as %err ⟨Hm, Hlcs, Hscr, Hpost⟩
   on_goal 1 => (isplitr; iexact Hview; isplitr; iexact Htx; iexact Hg)
@@ -177,9 +177,9 @@ theorem refines_opcodeCheckSigVerify_legacy_minimal
     [FuncUnfold txscript.v2.asBool [] txscript.v2.asBool.impl]
     [txscript.v2.opcode.TypeAssumptions]
     (D : SigDeps GF) (C : ScriptCryptoContracts GF) (S : SigRep X) :
-    SigHandlerRefines I X (LegacySigCoverMinimal I S) (CodeSepInScript I S)
+    SigHandlerRefines I X (LegacySigCoverMinimal I S) (LegacySigPre I S)
       txscript.v2.opcodeCheckSigVerify (· = W8 0xad) := by
-  intro vm opp dataSl F ctx s value name data hcov hcs hv hpre
+  intro vm opp dataSl F ctx s value name data hcov ⟨hcs, hfits⟩ hv hpre
   subst hv
   have hexecuting := runOpcode_of_not_conditional hpre.reachable (by decide)
   rw [runOpcode_of_executing hexecuting,
@@ -209,7 +209,7 @@ theorem refines_opcodeCheckSigVerify_legacy_minimal
     (S.view F.extra) (S.tx F.extra) lcs hcov.taproot hcov.noWitness hcov.policy
     hcov.scriptIdx
     Hlcsv hcs (by rw [hidxZ]; omega) (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
-    (by have := hpre.small; omega) (fun _ => rfl) rfl (fun _ _ _ => rfl)
+    (by have := hpre.small; omega) hfits.removal (fun _ => rfl) rfl (fun _ _ _ => rfl)
     (fun code ht => by rw [hidxZ, ← hscTx]; rfl) $$ [$Hm $Hd $Hlcs $Hscr]
     as %err ⟨Hm, Hlcs, Hscr, Hpost⟩
   on_goal 1 => (isplitr; iexact Hview; isplitr; iexact Htx; iexact Hg)

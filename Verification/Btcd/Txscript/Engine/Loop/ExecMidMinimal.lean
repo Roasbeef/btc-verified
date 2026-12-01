@@ -164,7 +164,8 @@ theorem loopFacts_step {P : SpendParams} {stage : Stage}
         have h := hf.codeInv
         rw [hrem] at h
         rw [hoff] at hs
-        exact CodeInv.step h hrd hs }
+        exact CodeInv.step h hrd hs
+      fits := fun hb => _root_.BtcLean.Script.Interpreter.step_fits (hf.fits hb) hs }
   · rw [hf.runEq, run_of_next ctx F.tok s hscript hnext, hs]
   · rw [hscript, TxscriptCrypto.length_toU8, ← hscr]
     omega
@@ -188,6 +189,7 @@ theorem dispatchCover_legacy (P : SpendParams) (sc : SpendContext)
     (F : EngineFrame TokenizerState ExtrasState) (ctx : Context) (s : ExecState)
     (stage : Stage) (BL stInit : List (List UInt8)) (wInit : Int)
     (hf : LoopFacts P stage F ctx s BL stInit wInit) (hnw : P.wp = none)
+    (hrelF : FrameRel (tokenizerRep GF) (extrasRep GF sc) F ctx)
     (hnext : F.tok.next.1 = true) (hidx : 0 ≤ sint.Z F.mode.scriptIdx)
     (s1 : ExecState)
     (hc : countOpcode ctx (UInt8.ofBitVec (Setup.lastByteOf F.tok.next.2)) s = .ok s1) :
@@ -207,6 +209,16 @@ theorem dispatchCover_legacy (P : SpendParams) (sc : SpendContext)
   have hms : Sig.MultiSigPre (tokenizerRep GF) (Setup.sigRep sc)
       { F with tok := F.tok.next.2 } ctx s1 :=
     multiSigPre_of_count hf.inv hc hf.viewScript
+  have hsv : ctx.sigVersion = .base := by
+    rw [hrelF.sigVersion]; exact Sig.sigVersion_legacy htap hwpn
+  have hlf : Sig.LegacyCodeFits (tokenizerRep GF) (Setup.sigRep sc)
+      { F with tok := F.tok.next.2 } ctx s1 :=
+    legacyCodeFits_of_count hf.inv hf.codeInv hc hf.viewScript hf.tokenizes (hf.fits hsv).1
+      (by rw [hrelF.script, TxscriptCrypto.length_toU8]; exact hf.short)
+  have hcs' : Sig.LegacySigPre (tokenizerRep GF) (Setup.sigRep sc)
+      { F with tok := F.tok.next.2 } ctx s1 := And.intro hcs hlf
+  have hms' : Sig.MultiSigLegacyPre (tokenizerRep GF) (Setup.sigRep sc)
+      { F with tok := F.tok.next.2 } ctx s1 := And.intro hms hlf
   have hif : IfModeWeak F.mode := fun h => absurd htap h
   unfold DispatchCoverMinimal
   simp only [ite_apply]
@@ -216,8 +228,8 @@ theorem dispatchCover_legacy (P : SpendParams) (sc : SpendContext)
     | exact ⟨trivial, lastData_of_zero F.tok hnext (by
         apply BitVec.eq_of_toNat_eq; simpa using hc)⟩
     | exact hif
-    | exact Or.inl (Or.inl ⟨hleg, hcs⟩)
-    | exact Or.inl (Or.inl ⟨hleg, hms⟩)
+    | exact Or.inl (Or.inl ⟨hleg, hcs'⟩)
+    | exact Or.inl (Or.inl ⟨hleg, hms'⟩)
     | exact Or.inr htap
 
 

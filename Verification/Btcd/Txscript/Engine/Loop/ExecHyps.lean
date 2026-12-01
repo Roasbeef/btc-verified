@@ -1,5 +1,7 @@
 import Txscript.Engine.Loop.ExecLoop
 import Txscript.Engine.Loop.TableProved
+import Txscript.Engine.Sig.Go.DepsProved
+import Txscript.Engine.StdBytesEqual
 import Txscript.Engine.Setup.NewEngineFull
 import Txscript.Init.SigDepsResidual
 import Txscript.Init.SpendPath
@@ -23,10 +25,12 @@ import Txscript.Taproot.StdBytesCompare
     the whole package state `Setup.ownWitnessGlobals` the witness-program
     path reads (`ExecHyps.witnessGlobals`), so the top-level theorems take
     no package state in their preconditions.
-  * `removeSignature`, `calcSignatureHash`, `sigCache`: the signature
-    contracts with no proof. `ExecHyps.sigDeps` and `ExecHyps.deps` build
-    `Sig.SigDepsResidual` and the full `Sig.SigDeps`, with `errors.As` and
-    `checkSignature` proved; `ExecHyps.tapDeps` builds `Sig.TapSigDeps`.
+  * `sigCache`: the signature cache's method, the one signature contract
+    with no proof. `ExecHyps.sigDeps` and `ExecHyps.deps` build
+    `Sig.SigDepsResidual` and the full `Sig.SigDeps`, with `errors.As`,
+    `checkSignature`, `removeSignature` and `calcSignatureHash` proved (the
+    last from the opcode table and the `LittleEndian` variable of
+    `globals`); `ExecHyps.tapDeps` builds `Sig.TapSigDeps`.
   * `crypto`: the cryptographic contracts (`ScriptCryptoContracts`).
   * `sighashStd`: the residual of the sighash contracts
     (`TxscriptSighash.SighashResidual`): the SHA-256 digest object,
@@ -47,6 +51,8 @@ import Txscript.Taproot.StdBytesCompare
   Checked claims:
   * `ExecHyps.opcodeTable`: the globals give `isOpcodeTable` at the address
     of `opcodeArray`.
+  * `ExecHyps.littleEndian`: the globals give the read-only points-to of
+    `binary.LittleEndian`.
   * `ExecHyps.witnessGlobals`: the globals give `Setup.ownWitnessGlobals`
     at that address and the tag slices of `state`, for `taproot`, `deps`
     and `tapDeps`.
@@ -313,24 +319,6 @@ structure ExecHyps where
   /-- The package variables the spend path reads hold what
   `TxscriptInit.spendPathInit` leaves in them (`wpSpendPathInit`). -/
   globals : ⊢ TxscriptInit.SpendPathGlobals GF state
-  /-- `removeSignature` (`Sig.SigDepsResidual.removeSignature`). -/
-  removeSignature : ∀ (sub sig : GoSlice) (code s : List w8),
-    {{ (sub ↦*□ code ∗ sig ↦*□ s : IProp GF) }}
-      (App (App (Val #(functions txscript.v2.removeSignature [])) (Val #sub)) (Val #sig))
-    {{ (r : GoSlice) (m : Bool), RET (PairV #r #m);
-        r ↦*□ TxscriptCrypto.ofU8
-          (Sig.removeSignature (TxscriptCrypto.toU8 code) (TxscriptCrypto.toU8 s)).1 ∗
-        ⌜m = (Sig.removeSignature (TxscriptCrypto.toU8 code) (TxscriptCrypto.toU8 s)).2⌝ }}
-  /-- `calcSignatureHash` (`Sig.SigDepsResidual.calcSignatureHash`). -/
-  calcSignatureHash : ∀ (sub : GoSlice) (code : List w8) (ht : w32) (txl : Loc)
-    (tx : _root_.BtcLean.Tx) (idx : w64),
-    0 ≤ sint.Z idx → (sint.Z idx).toNat < tx.body.inputs.val.length →
-    {{ (sub ↦*□ code ∗ TxscriptSighash.ownMsgTx txl tx : IProp GF) }}
-      (App (App (App (App (Val #(functions txscript.v2.calcSignatureHash [])) (Val #sub))
-        (Val #ht)) (Val #txl)) (Val #idx))
-    {{ (h : GoSlice), RET #h; h ↦*□ TxscriptCrypto.ofU8
-        (_root_.BtcLean.Script.Sighash.legacy (TxscriptCrypto.toU8 code) tx
-          (sint.Z idx).toNat (UInt32.ofBitVec ht)).bytes }}
   /-- The signature cache's method returns what `verifySigCheck` returns. -/
   sigCache : Sig.SigCacheMethodContract (GF := GF)
   /-- The cryptographic primitives' contracts. -/
@@ -352,13 +340,40 @@ noncomputable def ExecHyps.sigDeps (H : ExecHyps GF) : Sig.SigDepsResidual GF wh
   le := zero_val encoding.binary.littleEndian
   errIdx := TxscriptInit.errOf H.state.inputIndex
   globals := H.globals.trans (TxscriptInit.SpendPathGlobals.sig H.state)
-  removeSignature := H.removeSignature
-  calcSignatureHash := H.calcSignatureHash
   sigCache := H.sigCache
 
+/-- The sighash contracts, with the `bytes.Buffer` methods, the
+`standard.go` tests and the `wire/v2` workers proved
+(`TxscriptSighash.SighashResidual.contracts`). -/
+noncomputable abbrev ExecHyps.sighash (H : ExecHyps GF) : TxscriptSighash.SighashContracts GF :=
+  H.sighashStd.contracts (TxscriptInit.SpendPathGlobals.pure_of H.state H.globals).2
+
+/-- **The opcode table from the globals.** `opcodeArrayRef` holds the
+address of `opcodeArray`, which holds the fork's opcode table. -/
+theorem ExecHyps.opcodeTable (H : ExecHyps GF) :
+    ⊢ TxscriptTokenizer.isOpcodeTable (GF := GF) (globalAddr txscript.v2.opcodeArray) :=
+  H.globals.trans (TxscriptInit.SpendPathGlobals.opcodeTable H.state)
+
+/-- The `LittleEndian` variable holds its value (from `ExecHyps.globals`). -/
+theorem ExecHyps.littleEndian (H : ExecHyps GF) :
+    ⊢ (globalAddr encoding.binary.LittleEndian ↦□ H.sigDeps.le : IProp GF) := by
+  iintro
+  ihave #Hg := H.sigDeps.globals
+  unfold Sig.ownSigGlobals
+  icases Hg with ⟨-, -, #Hle, -⟩
+  iexact Hle
+
 /-- The signature handlers' dependencies, with `errors.As` and
-`checkSignature` proved (`Sig.SigDepsResidual.deps`). -/
-noncomputable abbrev ExecHyps.deps (H : ExecHyps GF) : Sig.SigDeps GF := H.sigDeps.deps
+`checkSignature` proved (`Sig.SigDepsResidual.deps`), and `removeSignature`
+and `calcSignatureHash` from their proved triples
+(`Sig.removeSignatureSpec_of`, `Sig.calcSignatureHashSpec_of`), the latter
+with the opcode table and the `LittleEndian` variable from the globals. -/
+noncomputable abbrev ExecHyps.deps (H : ExecHyps GF) : Sig.SigDeps GF :=
+  H.sigDeps.deps (Sig.removeSignatureSpec_of bytesEqualContract_proved)
+    (Sig.calcSignatureHashSpec_of H.sighash
+      (TxscriptTokenizer.littleEndianUint16Spec_of_global H.sigDeps.le H.littleEndian)
+      (TxscriptTokenizer.littleEndianUint32Spec_of_global H.sigDeps.le H.littleEndian)
+      (globalAddr txscript.v2.opcodeArray) H.opcodeTable H.sigDeps.le H.littleEndian)
 
 /-- The tapscript signature dependencies, from `ExecHyps.globals`: the three
 errors are `errors.New` values, so not nil. -/
@@ -371,12 +386,6 @@ noncomputable def ExecHyps.tapDeps (H : ExecHyps GF) : Sig.TapSigDeps GF H.deps 
   errSingle_ne_nil := Sig.errorString_ne_nil _
   errIdx_ne_nil := Sig.errorString_ne_nil _
 
-/-- The sighash contracts, with the `bytes.Buffer` methods, the
-`standard.go` tests and the `wire/v2` workers proved
-(`TxscriptSighash.SighashResidual.contracts`). -/
-noncomputable abbrev ExecHyps.sighash (H : ExecHyps GF) : TxscriptSighash.SighashContracts GF :=
-  H.sighashStd.contracts (TxscriptInit.SpendPathGlobals.pure_of H.state H.globals).2
-
 /-- The Taproot verification contracts, with `bytes.Compare`, the
 control-block constants and the leaf-version byte proved
 (`TxscriptTaproot.TaprootVerifyContracts.ofSnapshotStd`), and the tweak
@@ -386,12 +395,6 @@ noncomputable abbrev ExecHyps.taproot (H : ExecHyps GF) :
   TxscriptTaproot.TaprootVerifyContracts.ofSnapshotStd (TxscriptInit.errOf H.state.tweak)
     (TxscriptInit.errOf H.state.infinity)
     ⟨_, _, _, (TxscriptInit.SpendPathGlobals.pure_of H.state H.globals).1, rfl, rfl⟩
-
-/-- **The opcode table from the globals.** `opcodeArrayRef` holds the
-address of `opcodeArray`, which holds the fork's opcode table. -/
-theorem ExecHyps.opcodeTable (H : ExecHyps GF) :
-    ⊢ TxscriptTokenizer.isOpcodeTable (GF := GF) (globalAddr txscript.v2.opcodeArray) :=
-  H.globals.trans (TxscriptInit.SpendPathGlobals.opcodeTable H.state)
 
 /-- **The package state of the witness-program precondition, from the
 globals.** `Setup.ownWitnessGlobals` at the address of `opcodeArray` and the

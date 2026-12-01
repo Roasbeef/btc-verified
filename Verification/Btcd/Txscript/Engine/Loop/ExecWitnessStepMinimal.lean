@@ -1394,7 +1394,8 @@ theorem refines_step_end_witness (le16 : LittleEndianUint16Spec (GF := GF))
             convert CodeInv.initial ctx' (s := ExecState.initial stI wI) rfl using 1
             all_goals first
               | rfl
-              | (rw [hcs]; exact TxscriptCrypto.toU8_ofU8 script) }
+              | (rw [hcs]; exact TxscriptCrypto.toU8_ofU8 script)
+          fits := fun hb => stateFits_of_facts hN.rel.facts hb }
     · -- past the last script
       unfold ownDoneAt
       icases Hfin with ⟨%m, %scr, %must, %st, %lw, Hm, Hscripts, Hmust, Hds, Hlcs, %Hdf⟩

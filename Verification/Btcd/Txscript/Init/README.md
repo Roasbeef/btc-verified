@@ -77,13 +77,6 @@ Checked claims:
   variables' own initialiser expressions, copied verbatim into the
   translated functions (the opcode table's literal one keyed element per
   statement, below).
-* **`removeSignature` and `calcSignatureHash`.** Their triples are proved
-  (`wpRemoveSignatureRO`, `wpCalcSignatureHashRO`), but under a signature
-  length bound, a script code that tokenizes with fewer than `2 ^ 31` bytes
-  and the opcode table, which the `SigDeps` fields do not carry (the table
-  itself now follows from `ExecHyps.opcodeTable`); the legacy
-  `OP_CHECKSIG` and `OP_CHECKMULTISIG` handlers the loop uses consume the
-  unconditional fields. `SigDepsResidual` keeps them.
 * **The signature cache.** `checkSignature` is proved with a `nil` cache
   (`wpCheckSignature_nil`); the cache's method is declared in `sigcache.go`,
   which the snapshot does not translate, so its behaviour is the hypothesis

@@ -1420,3 +1420,46 @@ conversion of the hash type (`Convert go.uint32 go.any`).
 predicate, `sha256New`, `digestSumNil`, `doubleHashRaw`, `borrow`, `ret`.
 `wpValidateInput_minimal` (`Blockchain/ValidateInputMinimal.lean`) also
 takes no package state in its precondition.
+
+## 2026-12-01 — Signature removal and the legacy sighash proved in the loop
+
+**`SigDeps`.** The fields `removeSignature` and `calcSignatureHash` now
+state the proved triples' statements with their side conditions
+(`RemoveSignatureSpec`: a signature shorter than `2 ^ 63 - 5` bytes;
+`CalcSignatureHashSpec`: a script code that tokenizes to its end with fewer
+than `2 ^ 31` bytes). `removeSignatureSpec_of` and
+`calcSignatureHashSpec_of` (`Sig/Go/DepsProved.lean`) prove them from
+`BytesEqualContract`, the sighash contracts, the `LittleEndian` specs, and
+the opcode table and `LittleEndian` variable as persistent facts.
+`SigDepsResidual` loses both fields; `SigDepsResidual.deps` takes the two
+specifications. `ExecHyps` loses both fields: `ExecHyps.deps` supplies them
+with `bytesEqualContract_proved`, `ExecHyps.sighash`, `ExecHyps.opcodeTable`
+and `ExecHyps.littleEndian` (from `globals`).
+
+**Handlers.** `wpBaseVerify`/`wpVerifyBase` take the size and tokenization
+conditions; `wpOpcodeCheckSigLegacy` takes `RemovalFits` for a non-empty
+signature (the former `…Proved` copies, `CheckSigLegacyProved.lean` and
+`RefinesCheckSigLegacyProved.lean`, are folded in and removed). The legacy
+`OP_CHECKSIG(VERIFY)` refinements (exact and MINIMALDATA-free) take
+`LegacySigPre` (`CodeSepInScript` and `LegacyCodeFits`: stack elements of
+at most `0xffff` bytes, a script code shorter than `2 ^ 31` bytes that
+tokenizes); `LegacyCodeFits.removal` gives `RemovalFits`. The legacy
+multisig triples (`wpOpcodeCheckMultiSigLegacy` and its `_minimal` copy)
+take the same three facts and derive, for the script code left after
+removing every signature in turn, tokenization and the length bound
+(`tokenize_foldl_findAndDelete`, `CodeReach.lean`); their refinements take
+`MultiSigLegacyPre` (`MultiSigPre` and `LegacyCodeFits`). The handler
+tables' legacy fields and `DispatchCover`/`DispatchCoverMinimal` use the new
+preconditions.
+
+**Loop.** `LoopFacts` (exact and `Exec.Minimal`) gains `fits`: in a script
+of signature version `base` the rule's element-size invariant `StateFits`
+holds (at most 1,000 elements of at most 520 bytes). It holds at each stage
+start (`stateFits_of_facts`: the scriptSig starts empty, the scriptPubKey
+and redeem script on the scriptSig's final stack, `run_fits`) and after
+every step (`step_fits`). `dispatchCover_legacy` takes the frame relation
+(for the signature version and the script length) and derives
+`LegacyCodeFits` with `legacyCodeFits_of_count`. The top-level statements
+are unchanged apart from `ExecHyps`, whose fields are now `state`,
+`globals`, `sigCache`, `crypto`, `sighashStd`, `ops`, `schnorrPubKey` and
+`schnorrSig`.

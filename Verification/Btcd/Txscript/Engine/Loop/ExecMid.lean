@@ -2,6 +2,7 @@ import Txscript.Engine.Loop.ExecStepEnd
 import Txscript.Engine.Loop.ExecPos
 import Txscript.Engine.Loop.ExecNextRead
 import Txscript.Engine.Setup.Views
+import Txscript.Engine.Loop.SigCodePre
 
 /-!
   # `Step` inside a script, in the loop state
@@ -286,7 +287,8 @@ theorem loopFacts_step {P : SpendParams} {stage : Stage}
         have h := hf.codeInv
         rw [hrem] at h
         rw [hoff] at hs
-        exact CodeInv.step h hrd hs }
+        exact CodeInv.step h hrd hs
+      fits := fun hb => _root_.BtcLean.Script.Interpreter.step_fits (hf.fits hb) hs }
   · rw [hf.runEq, run_of_next ctx F.tok s hscript hnext, hs]
   · rw [hscript, TxscriptCrypto.length_toU8, ← hscr]
     omega
@@ -310,6 +312,7 @@ theorem dispatchCover_legacy (P : SpendParams) (sc : SpendContext)
     (F : EngineFrame TokenizerState ExtrasState) (ctx : Context) (s : ExecState)
     (stage : Stage) (BL stInit : List (List UInt8)) (wInit : Int)
     (hf : LoopFacts P stage F ctx s BL stInit wInit) (hnw : P.wp = none)
+    (hrelF : FrameRel (tokenizerRep GF) (extrasRep GF sc) F ctx)
     (hnext : F.tok.next.1 = true) (hidx : 0 ≤ sint.Z F.mode.scriptIdx)
     (s1 : ExecState)
     (hc : countOpcode ctx (UInt8.ofBitVec (Setup.lastByteOf F.tok.next.2)) s = .ok s1) :
@@ -330,6 +333,16 @@ theorem dispatchCover_legacy (P : SpendParams) (sc : SpendContext)
   have hms : Sig.MultiSigPre (tokenizerRep GF) (Setup.sigRep sc)
       { F with tok := F.tok.next.2 } ctx s1 :=
     multiSigPre_of_count hf.inv hc hf.viewScript
+  have hsv : ctx.sigVersion = .base := by
+    rw [hrelF.sigVersion]; exact Sig.sigVersion_legacy htap hwpn
+  have hlf : Sig.LegacyCodeFits (tokenizerRep GF) (Setup.sigRep sc)
+      { F with tok := F.tok.next.2 } ctx s1 :=
+    legacyCodeFits_of_count hf.inv hf.codeInv hc hf.viewScript hf.tokenizes (hf.fits hsv).1
+      (by rw [hrelF.script, TxscriptCrypto.length_toU8]; exact hf.short)
+  have hcs' : Sig.LegacySigPre (tokenizerRep GF) (Setup.sigRep sc)
+      { F with tok := F.tok.next.2 } ctx s1 := And.intro hcs hlf
+  have hms' : Sig.MultiSigLegacyPre (tokenizerRep GF) (Setup.sigRep sc)
+      { F with tok := F.tok.next.2 } ctx s1 := And.intro hms hlf
   have hif : IfModeAgrees F.mode := by
     unfold IfModeAgrees MinimalIfStrict
     simp [hwpn, htap]
@@ -344,8 +357,8 @@ theorem dispatchCover_legacy (P : SpendParams) (sc : SpendContext)
     | exact hdmin
     | exact hif
     | exact ⟨fun _ => hpol.discourageUpgradableNops, fun _ => hdmin⟩
-    | exact Or.inl (Or.inl ⟨hleg, hcs⟩)
-    | exact Or.inl (Or.inl ⟨hleg, hms⟩)
+    | exact Or.inl (Or.inl ⟨hleg, hcs'⟩)
+    | exact Or.inl (Or.inl ⟨hleg, hms'⟩)
     | exact Or.inr htap
 
 /-- **`Step` inside a script, in the loop state.** For a spend whose engine
@@ -381,7 +394,8 @@ theorem refines_step_mid (le16 : LittleEndianUint16Spec (GF := GF))
   iapply (refines_step_concrete le16 le32 sc vm F ctx s hnext hf.short
       (refines_dispatchOpcode_table T _) (execCover_loop hf) hf.inv (pos_next_loop hf hnext)
       (posSmall_loop hf hnext)
-      (fun s1 hc => dispatchCover_legacy P sc F ctx s stage BL stInit wInit hf hnw hnext hidx s1 hc)
+      (fun s1 hc => dispatchCover_legacy P sc F ctx s stage BL stInit wInit hf hnw Hrel hnext hidx
+        s1 hc)
       hndone) $$ [$He]
   inext
   iintro %done %err Hpost

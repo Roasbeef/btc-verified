@@ -15,8 +15,11 @@ import Txscript.Engine.Sig.Go.RefinesCheckSig
   state). `refines_opcodeCheckMultiSigVerify_legacy` is the same for
   `OP_CHECKMULTISIGVERIFY` (`0xaf`), followed by `abstractVerify`.
 
-  The state precondition (`MultiSigPre`) is `CodeSepInScript` and an
-  operation count below `2 ^ 62` (the Lean `dispatch` keeps it at most 201).
+  The state precondition (`MultiSigLegacyPre`) is `MultiSigPre`
+  (`CodeSepInScript` and an operation count below `2 ^ 62`; the Lean
+  `dispatch` keeps it at most 201) and `LegacyCodeFits` (stack elements of at
+  most `0xffff` bytes, a script code shorter than `2 ^ 31` bytes that
+  tokenizes), for the proved signature removal and legacy sighash.
   MINIMALDATA, which `checkMultiSig_agrees` needs off on the data stack, is a
   policy bit: `FrameRel.dstackMinimal` and `PolicyOff` clear it.
 
@@ -50,6 +53,13 @@ separator lies inside the running script and the operation count is below
 def MultiSigPre (S : SigRep X) (F : EngineFrame I.State X.State) (ctx : Context)
     (s : ExecState) : Prop :=
   CodeSepInScript I S F ctx s ∧ s.opCount < 2 ^ 62
+
+/-- The state precondition of the legacy `OP_CHECKMULTISIG(VERIFY)`
+handlers: `MultiSigPre`, and `LegacyCodeFits` for the proved signature
+removal and legacy sighash. -/
+def MultiSigLegacyPre (S : SigRep X) (F : EngineFrame I.State X.State) (ctx : Context)
+    (s : ExecState) : Prop :=
+  MultiSigPre I S F ctx s ∧ LegacyCodeFits I S F ctx s
 
 /-- In a legacy frame the legacy `SigEnv` agrees with the rule's signature
 version, and the data stack's minimal flag is clear. -/
@@ -109,9 +119,9 @@ and the crypto contracts (module header). -/
 theorem refines_opcodeCheckMultiSig_legacy
     [FuncUnfold txscript.v2.opcodeCheckMultiSig [] txscript.v2.opcodeCheckMultiSig.impl]
     (D : SigDeps GF) (C : ScriptCryptoContracts GF) (S : SigRep X) :
-    SigHandlerRefines I X (LegacySigCover I S) (MultiSigPre I S)
+    SigHandlerRefines I X (LegacySigCover I S) (MultiSigLegacyPre I S)
       txscript.v2.opcodeCheckMultiSig (· = W8 0xae) := by
-  intro vm opp dataSl F ctx s value name data hcov hms hv hpre
+  intro vm opp dataSl F ctx s value name data hcov ⟨hms, hfits⟩ hv hpre
   subst hv
   have hexecuting := runOpcode_of_not_conditional hpre.reachable (by decide)
   rw [runOpcode_of_executing hexecuting,
@@ -142,7 +152,8 @@ theorem refines_opcodeCheckMultiSig_legacy
     (S.view F.extra) (S.tx F.extra) lcs nops hcov.taproot hcov.noWitness hcov.policy
     hcov.scriptIdx Hlcsv hms.1 Hnv hms.2 (by rw [hidxZ]; omega)
     (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
-    (by have := hpre.small; omega) (fun _ => rfl) rfl (fun _ _ _ => rfl)
+    (by have := hpre.small; omega) hfits.1 hfits.2.1 hfits.2.2 (fun _ => rfl) rfl
+    (fun _ _ _ => rfl)
     (fun code ht => by rw [hidxZ, ← hscTx]; rfl) $$ [$Hm $Hd $Hlcs $Hn $Hscr]
     as %err ⟨Hm, Hlcs, Hscr, Hpost⟩
   on_goal 1 => (isplitr; iexact Hview; isplitr; iexact Htx; iexact Hg)
@@ -207,9 +218,9 @@ theorem refines_opcodeCheckMultiSigVerify_legacy
     [FuncUnfold txscript.v2.asBool [] txscript.v2.asBool.impl]
     [txscript.v2.opcode.TypeAssumptions]
     (D : SigDeps GF) (C : ScriptCryptoContracts GF) (S : SigRep X) :
-    SigHandlerRefines I X (LegacySigCover I S) (MultiSigPre I S)
+    SigHandlerRefines I X (LegacySigCover I S) (MultiSigLegacyPre I S)
       txscript.v2.opcodeCheckMultiSigVerify (· = W8 0xaf) := by
-  intro vm opp dataSl F ctx s value name data hcov hms hv hpre
+  intro vm opp dataSl F ctx s value name data hcov ⟨hms, hfits⟩ hv hpre
   subst hv
   have hexecuting := runOpcode_of_not_conditional hpre.reachable (by decide)
   rw [runOpcode_of_executing hexecuting,
@@ -241,7 +252,8 @@ theorem refines_opcodeCheckMultiSigVerify_legacy
     (S.view F.extra) (S.tx F.extra) lcs nops hcov.taproot hcov.noWitness hcov.policy
     hcov.scriptIdx Hlcsv hms.1 Hnv hms.2 (by rw [hidxZ]; omega)
     (by rw [hidxZ, ← hscTx]; simpa using hidxlt)
-    (by have := hpre.small; omega) (fun _ => rfl) rfl (fun _ _ _ => rfl)
+    (by have := hpre.small; omega) hfits.1 hfits.2.1 hfits.2.2 (fun _ => rfl) rfl
+    (fun _ _ _ => rfl)
     (fun code ht => by rw [hidxZ, ← hscTx]; rfl) $$ [$Hm $Hd $Hlcs $Hn $Hscr]
     as %err ⟨Hm, Hlcs, Hscr, Hpost⟩
   on_goal 1 => (isplitr; iexact Hview; isplitr; iexact Htx; iexact Hg)

@@ -273,7 +273,7 @@ structure HandlerTable : Prop where
   codeSeparator : HandlerRefines I X (fun _ _ => True) txscript.v2.opcodeCodeSeparator
     (· = W8 171)
   /-- `OP_CHECKSIG` in legacy scripts. -/
-  checkSigLegacy : Sig.SigHandlerRefines I X (Sig.LegacySigCover I S) (Sig.CodeSepInScript I S)
+  checkSigLegacy : Sig.SigHandlerRefines I X (Sig.LegacySigCover I S) (Sig.LegacySigPre I S)
     txscript.v2.opcodeCheckSig (· = W8 0xac)
   /-- `OP_CHECKSIG` in witness v0 scripts. -/
   checkSigWitnessV0 : Sig.SigHandlerRefines I X (Sig.WitnessV0SigCover I S)
@@ -283,7 +283,7 @@ structure HandlerTable : Prop where
     txscript.v2.opcodeCheckSig (· = W8 0xac)
   /-- `OP_CHECKSIGVERIFY` in legacy scripts. -/
   checkSigVerifyLegacy : Sig.SigHandlerRefines I X (Sig.LegacySigCover I S)
-    (Sig.CodeSepInScript I S) txscript.v2.opcodeCheckSigVerify (· = W8 0xad)
+    (Sig.LegacySigPre I S) txscript.v2.opcodeCheckSigVerify (· = W8 0xad)
   /-- `OP_CHECKSIGVERIFY` in witness v0 scripts. -/
   checkSigVerifyWitnessV0 : Sig.SigHandlerRefines I X (Sig.WitnessV0SigCover I S)
     (Sig.WitnessV0SigPre I S) txscript.v2.opcodeCheckSigVerify (· = W8 0xad)
@@ -292,7 +292,7 @@ structure HandlerTable : Prop where
     (Sig.TapBudgetFits I) txscript.v2.opcodeCheckSigVerify (· = W8 0xad)
   /-- `OP_CHECKMULTISIG` in legacy scripts. -/
   checkMultiSigLegacy : Sig.SigHandlerRefines I X (Sig.LegacySigCover I S)
-    (Sig.MultiSigPre I S) txscript.v2.opcodeCheckMultiSig (· = W8 0xae)
+    (Sig.MultiSigLegacyPre I S) txscript.v2.opcodeCheckMultiSig (· = W8 0xae)
   /-- `OP_CHECKMULTISIG` in witness v0 scripts. -/
   checkMultiSigWitnessV0 : Sig.SigHandlerRefines I X (Sig.WitnessV0SigCover I S)
     (Sig.MultiSigWitnessV0Pre I S) txscript.v2.opcodeCheckMultiSig (· = W8 0xae)
@@ -301,7 +301,7 @@ structure HandlerTable : Prop where
     txscript.v2.opcodeCheckMultiSig (· = W8 0xae)
   /-- `OP_CHECKMULTISIGVERIFY` in legacy scripts. -/
   checkMultiSigVerifyLegacy : Sig.SigHandlerRefines I X (Sig.LegacySigCover I S)
-    (Sig.MultiSigPre I S) txscript.v2.opcodeCheckMultiSigVerify (· = W8 0xaf)
+    (Sig.MultiSigLegacyPre I S) txscript.v2.opcodeCheckMultiSigVerify (· = W8 0xaf)
   /-- `OP_CHECKMULTISIGVERIFY` in witness v0 scripts. -/
   checkMultiSigVerifyWitnessV0 : Sig.SigHandlerRefines I X (Sig.WitnessV0SigCover I S)
     (Sig.MultiSigWitnessV0Pre I S) txscript.v2.opcodeCheckMultiSigVerify (· = W8 0xaf)
@@ -397,22 +397,22 @@ def DispatchCover (n : Nat) : StepPre I X :=
   else if n = 171 then fun _ _ _ _ => True
   else if n = 172 then
     fun F ctx s _ =>
-      ((Sig.LegacySigCover I S F ctx ∧ Sig.CodeSepInScript I S F ctx s) ∨
+      ((Sig.LegacySigCover I S F ctx ∧ Sig.LegacySigPre I S F ctx s) ∨
         (Sig.WitnessV0SigCover I S F ctx ∧ Sig.WitnessV0SigPre I S F ctx s)) ∨
       (Sig.TapSigCover I S F ctx ∧ Sig.TapBudgetFits I F ctx s)
   else if n = 173 then
     fun F ctx s _ =>
-      ((Sig.LegacySigCover I S F ctx ∧ Sig.CodeSepInScript I S F ctx s) ∨
+      ((Sig.LegacySigCover I S F ctx ∧ Sig.LegacySigPre I S F ctx s) ∨
         (Sig.WitnessV0SigCover I S F ctx ∧ Sig.WitnessV0SigPre I S F ctx s)) ∨
       (Sig.TapSigCover I S F ctx ∧ Sig.TapBudgetFits I F ctx s)
   else if n = 174 then
     fun F ctx s _ =>
-      ((Sig.LegacySigCover I S F ctx ∧ Sig.MultiSigPre I S F ctx s) ∨
+      ((Sig.LegacySigCover I S F ctx ∧ Sig.MultiSigLegacyPre I S F ctx s) ∨
         (Sig.WitnessV0SigCover I S F ctx ∧ Sig.MultiSigWitnessV0Pre I S F ctx s)) ∨
       F.mode.taprootCtx ≠ null
   else if n = 175 then
     fun F ctx s _ =>
-      ((Sig.LegacySigCover I S F ctx ∧ Sig.MultiSigPre I S F ctx s) ∨
+      ((Sig.LegacySigCover I S F ctx ∧ Sig.MultiSigLegacyPre I S F ctx s) ∨
         (Sig.WitnessV0SigCover I S F ctx ∧ Sig.MultiSigWitnessV0Pre I S F ctx s)) ∨
       F.mode.taprootCtx ≠ null
   else if n = 177 then fun F ctx _ _ => CltvCover I X F ctx
