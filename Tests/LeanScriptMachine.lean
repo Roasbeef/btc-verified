@@ -179,6 +179,15 @@ open _root_.LeanScript.Layertree
   (c.run ExtOpcodes.layertree).map (fun r => match r with
     | .ok log => log.map (·.mode) | .error _ => []) ==
     some [CcvMode.checkInput, CcvMode.default]
+-- `JOINK_2` and `UPDATE` (generated, not yet proved): the generators give layertree's bytes.
+#guard encodeTokens (joinKTokens 2 goJoinKey (List.replicate 32 0) (Node.emptyAt 2).hash 2) ==
+  Tests.ExtInterpreter.XCase.bytes Tests.ExtInterpreter.goJoinK2Depth2
+#guard encodeTokens (joinKTokens 4 goJoinKey (List.replicate 32 0) (Node.emptyAt 4).hash 2) ==
+  Tests.ExtInterpreter.XCase.bytes Tests.ExtInterpreter.goJoinK2Depth4
+#guard encodeTokens (updateTokens 2 goJoinKey (Node.emptyAt 2).hash) ==
+  Tests.ExtInterpreter.XCase.bytes Tests.ExtInterpreter.goUpdateDepth2
+#guard encodeTokens (updateTokens 4 goJoinKey (Node.emptyAt 4).hash) ==
+  Tests.ExtInterpreter.XCase.bytes Tests.ExtInterpreter.goUpdateDepth4
 -- Depth 2: the dumped spends' script is the proved leaf's, every case is consistent (tapleaf
 -- hash, tree input's key), and the extended verdict is the expected one.
 #guard [Tests.ExtInterpreter.d2Owner, Tests.ExtInterpreter.d2Evict,
