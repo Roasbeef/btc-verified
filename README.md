@@ -198,7 +198,8 @@ What they assume, in short (the full list, hypothesis by hypothesis, is in
   where they do: an unresolved one makes the fork return an error.
 - **Flags.** The policy-only flag bits are clear; the witness flag comes with
   the P2SH flag. The accept-only form also allows MINIMALDATA, SIGPUSHONLY,
-  DISCOURAGE_UPGRADABLE_NOPS and CLEANSTACK set.
+  DISCOURAGE_UPGRADABLE_NOPS, CLEANSTACK, MINIMALIF and the three
+  witness-program DISCOURAGE bits set.
 - **Size bounds** that consensus-valid data meets.
 - **The Go semantics and the translation.** Perennial's model of Go and Goose
   are trusted.
@@ -216,8 +217,7 @@ first:
 2. Discharge more of the standard-library and package-state assumptions, and
    narrow the size bounds.
 3. Extend the accept-only theorems to the remaining policy flag bits
-   (MINIMALDATA, SIGPUSHONLY, DISCOURAGE_UPGRADABLE_NOPS and CLEANSTACK are
-   done), then
+   (CONST_SCRIPTCODE and the signature-encoding bits remain), then
    to every flag word.
 4. Prove the caller facts for the fork's own block and mempool validation
    paths.

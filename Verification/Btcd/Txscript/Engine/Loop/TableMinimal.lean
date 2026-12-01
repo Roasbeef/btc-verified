@@ -1,5 +1,6 @@
 import Txscript.Engine.Loop.Table
 import Txscript.Engine.Loop.RefinesMinimal
+import Txscript.Engine.IfMinimal
 import Txscript.Engine.Sig.Go.LegacySigCoverMinimal
 import Txscript.Engine.Sig.Go.WitnessV0SigCoverMinimal
 import Txscript.Engine.Sig.Go.CheckSigAddCoverMinimal
@@ -39,9 +40,13 @@ import Txscript.Engine.Sig.Go.TapscriptRefinesMinimal
   flag off return an error with the bit set where the rule's NOP succeeds,
   so their fields are accept-only with no cover.
 
+  MINIMALIF is free too: `opIf` and `notIf` (`refines_opcodeIf_strict`,
+  `refines_opcodeNotIf_strict`) are accept-only under `IfModeWeak` (btcd
+  applies its MINIMALIF test at least where the rule does).
+
   `DispatchCoverMinimal n` is `DispatchCover n` with those covers; no part of
-  it asks for the MINIMALDATA or the DISCOURAGE_UPGRADABLE_NOPS bit to be
-  clear. From the two tables every byte
+  it asks for the MINIMALDATA, DISCOURAGE_UPGRADABLE_NOPS or MINIMALIF bit
+  to be clear. From the two tables every byte
   is accept-only under it: the changed fields directly, the others through
   `ByteRefines.strict`.
 
@@ -85,6 +90,12 @@ structure HandlerTableMinimal : Prop where
   nop : HandlerRefinesStrict I X (fun _ _ => True) txscript.v2.opcodeNop
     (fun v => Opcode.ofByte (UInt8.ofBitVec v) = .nop ∨
       Opcode.ofByte (UInt8.ofBitVec v) = .upgradableNop)
+  /-- `OP_IF`, with MINIMALIF free. -/
+  opIf : HandlerRefinesStrict I X (fun F _ => IfModeWeak F.mode) txscript.v2.opcodeIf
+    (· = W8 0x63)
+  /-- `OP_NOTIF`, with MINIMALIF free. -/
+  notIf : HandlerRefinesStrict I X (fun F _ => IfModeWeak F.mode) txscript.v2.opcodeNotIf
+    (· = W8 0x64)
   /-- `OP_PICK`. -/
   pick : HandlerRefinesStrict I X (fun _ _ => True) txscript.v2.opcodePick
     (· = W8 121)
@@ -206,8 +217,8 @@ def DispatchCoverMinimal (n : Nat) : StepPre I X :=
   else if n = 97 ∨ n = 176 ∨ n = 179 ∨ n = 180 ∨ n = 181 ∨ n = 182 ∨ n = 183 ∨ n = 184 ∨
     n = 185 then
     fun _ _ _ _ => True
-  else if n = 99 then fun F _ _ _ => IfModeAgrees F.mode
-  else if n = 100 then fun F _ _ _ => IfModeAgrees F.mode
+  else if n = 99 then fun F _ _ _ => IfModeWeak F.mode
+  else if n = 100 then fun F _ _ _ => IfModeWeak F.mode
   else if n = 103 then fun _ _ _ _ => True
   else if n = 104 then fun _ _ _ _ => True
   else if n = 105 then fun _ _ _ _ => True
@@ -337,13 +348,11 @@ theorem HandlerTableMinimal.byteRefinesStrict (T : HandlerTable I X S)
   rw [ite_eq_right h, ite_eq_right h]
   by_cases h : n = 99
   · rw [ite_eq_left h, ite_eq_left h]
-    refine ByteRefines.strict ?_
-    exact byteRefines_of_handlerRefines T.opIf (by subst h; exact hv)
+    exact byteRefinesStrict_of_handlerRefinesStrict M.opIf (by subst h; exact hv)
   rw [ite_eq_right h, ite_eq_right h]
   by_cases h : n = 100
   · rw [ite_eq_left h, ite_eq_left h]
-    refine ByteRefines.strict ?_
-    exact byteRefines_of_handlerRefines T.notIf (by subst h; exact hv)
+    exact byteRefinesStrict_of_handlerRefinesStrict M.notIf (by subst h; exact hv)
   rw [ite_eq_right h, ite_eq_right h]
   by_cases h : n = 103
   · rw [ite_eq_left h, ite_eq_left h]

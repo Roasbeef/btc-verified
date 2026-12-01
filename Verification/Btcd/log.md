@@ -1278,3 +1278,26 @@ accepts.
 
 **Kept.** `newEngine_execute_any_minimal_iff` and
 `wpNewEngine_witness_noP2sh_invalid` assume CLEANSTACK clear.
+
+## 2026-12-01 — MINIMALIF and the witness-program DISCOURAGE bits free
+
+**MINIMALIF.** `refines_opcodeIf_strict`, `refines_opcodeNotIf_strict`
+(`IfMinimal.lean`): accept-only refinement of `OP_IF`/`OP_NOTIF` under
+`IfModeWeak` (the tapscript MINIMALIF condition only). The Minimal dispatch
+table uses them for bytes 99 and 100, so the loop no longer reads the
+MINIMALIF policy bit.
+
+**Witness-program DISCOURAGE bits.** `wpVerifyWitnessProgram_other_gen` and
+the taproot `…_gen` theorem take the policy facts only for the exact form;
+the error branches of the three bits (unknown witness version, unknown
+taproot leaf version, OP_SUCCESS) are allowed in the accept-only form.
+`wpVerifyWitnessProgram_any` has no DISCOURAGE hypotheses.
+
+**`PolicyOffMinimal`** now lists LOW_S, NULLFAIL, STRICTENC,
+WITNESS_PUBKEYTYPE, DISCOURAGE_UPGRADEABLE_PUBKEYTYPE and CONST_SCRIPTCODE.
+
+**Open.** CONST_SCRIPTCODE and the signature-encoding bits (STRICTENC,
+LOW_S, NULLFAIL, WITNESS_PUBKEYTYPE, DISCOURAGE_UPGRADEABLE_PUBKEYTYPE):
+the signature handler theorems read them clear, so their accept-only forms
+are not yet stated. `StandardVerifyFlags` sets them, so its corollary waits
+on them.

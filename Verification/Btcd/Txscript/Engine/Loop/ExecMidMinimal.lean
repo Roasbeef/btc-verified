@@ -207,9 +207,7 @@ theorem dispatchCover_legacy (P : SpendParams) (sc : SpendContext)
   have hms : Sig.MultiSigPre (tokenizerRep GF) (Setup.sigRep sc)
       { F with tok := F.tok.next.2 } ctx s1 :=
     multiSigPre_of_count hf.inv hc hf.viewScript
-  have hif : IfModeAgrees F.mode := by
-    unfold IfModeAgrees MinimalIfStrict
-    simp [hwpn, htap]
+  have hif : IfModeWeak F.mode := fun h => absurd htap h
   unfold DispatchCoverMinimal
   simp only [ite_apply]
   repeat' refine ite_intro (fun hc => ?_) (fun hc => ?_)

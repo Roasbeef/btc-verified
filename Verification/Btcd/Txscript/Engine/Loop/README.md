@@ -527,14 +527,15 @@ policy bit.
 | STRICTENC, LOW_S, WITNESS_PUBKEYTYPE | `checkHashTypeEncoding`, `checkSignatureEncoding`, `checkPubKeyEncoding` (`Sig/Encoding.lean` transcribes them) | Assumed clear (`PolicyOffMinimal`) | Accept-only versions of `checkSig_agrees` and the multisig model theorem, then the handler, table and loop. |
 | NULLFAIL | `OP_CHECKSIG(VERIFY)`, `OP_CHECKMULTISIG(VERIFY)` on a failed check with a non-empty signature | Assumed clear | As for STRICTENC: the two model theorems, accept-only. |
 | DISCOURAGE_UPGRADEABLE_PUBKEYTYPE | tapscript key check with an unknown key type (`checkTapscriptPubKeyEncoding`, `sigvalidate.go`; applied to empty signatures too) | Assumed clear | The tapscript `OP_CHECKSIG`/`OP_CHECKSIGADD` models, accept-only. |
-| MINIMALIF | `OP_IF`/`OP_NOTIF` in witness v0 scripts (tapscript's rule is consensus and modelled) | Assumed clear (`IfModeAgrees`) | Accept-only `OP_IF`/`OP_NOTIF` in witness v0 mode. |
-| DISCOURAGE_UPGRADEABLE_WITNESS_PROGRAM, DISCOURAGE_UPGRADEABLE_TAPROOT_VERSION, DISCOURAGE_OP_SUCCESS | `verifyWitnessProgram` (unknown program versions, leaf versions, `OP_SUCCESS` in a base-version leaf) | Assumed clear (`wpWitnessCall`) | An accept-only `verifyWitnessProgram` outcome (an error with no rule failure) and its join. |
+| MINIMALIF | `OP_IF`/`OP_NOTIF` in witness v0 scripts (tapscript's rule is consensus and modelled) | Accept-only, every spend: `refines_opcodeIf_strict`, `refines_opcodeNotIf_strict` under `IfModeWeak`, `HandlerTableMinimal.opIf`/`notIf`; free in `PolicyOffMinimal` | — |
+| DISCOURAGE_UPGRADEABLE_WITNESS_PROGRAM, DISCOURAGE_UPGRADEABLE_TAPROOT_VERSION, DISCOURAGE_OP_SUCCESS | `verifyWitnessProgram` (unknown program versions, leaf versions, `OP_SUCCESS` in a base-version leaf) | Accept-only, every spend: `Setup.wpVerifyWitnessProgram_any` holds for any value of the three bits (`wpVerifyWitnessProgram_other_gen`, `wpVerifyWitnessProgram_taproot_gen` return an error where the outcome succeeds); free in `PolicyOffMinimal` | — |
 | WITNESS without P2SH | `NewEngine` (`ErrInvalidFlags`) | `NewEngine` returns an error for this flag word (`Setup.wpNewEngine_witness_noP2sh_invalid`, under `PolicyOffMinimal`); the top-level theorems assume it absent (`hwb`) | — |
 
 The `Exec.Minimal` loop's policy predicate is `PolicyOffMinimal`, the bits
 the opcode handlers, the witness call and the end-of-script checks read:
-every policy bit but MINIMALDATA, SIGPUSHONLY, DISCOURAGE_UPGRADABLE_NOPS and
-CLEANSTACK. A bit is freed by dropping
+CONST_SCRIPTCODE and the signature-encoding bits (STRICTENC, LOW_S,
+NULLFAIL, WITNESS_PUBKEYTYPE, DISCOURAGE_UPGRADEABLE_PUBKEYTYPE). A bit is
+freed by dropping
 it from `policyFlagsMinimal` (`../FlagsMinimal.lean`) once every theorem that
 read it clear is restated accept-only; the build then names each place that
 still needs it. SIGPUSHONLY is read only by `NewEngine`, whose triple
@@ -552,10 +553,17 @@ loop has no `cleanOff`, and its end-of-script facts (`Between`, `ownDone`,
 `ownDoneAt`) give the verdict as the final check's decision for
 `cleanMode m`, the mode with the bit cleared; `Execute` returning `nil` means
 the check passed with the bit as set, hence with it cleared
-(`checkErrorB_cleanMode`).
+(`checkErrorB_cleanMode`). MINIMALIF is read by `popIfBool`: with the
+bit set btcd applies the minimal-`OP_IF` test in witness v0 scripts too, so
+`OP_IF`/`OP_NOTIF` are accept-only under `IfModeWeak` (the test applies at
+least where the rule's does). The three witness-program DISCOURAGE bits are
+read by `verifyWitnessProgram`, which with one set returns an error where
+its outcome would accept or succeed; `Setup.wpVerifyWitnessProgram_any`
+holds for any value of them.
 
 Each remaining bit was checked against the fork's source to only add
 failures: every read of it returns a script error (or, for CLEANSTACK, a
 `CheckErrorCondition` error) on a path that otherwise continues as with the
 bit clear, and none turns a failure into a success. The cheapest next steps
-are the one-handler bit MINIMALIF and the witness-program DISCOURAGE bits.
+are CONST_SCRIPTCODE (one `executeOpcode` branch and the signature models)
+and the signature-encoding bits.

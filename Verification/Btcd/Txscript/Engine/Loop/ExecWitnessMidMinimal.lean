@@ -132,12 +132,7 @@ theorem dispatchCover_loop (P : SpendParams) (sc : SpendContext) (hsc : P.sc = s
           script := hf.viewScript
           v0Inputs := hv0 v p hw (hwv.symm.trans hver0)
           entries := fun _ => by rw [← hsc]; exact hent }
-      have hif : IfModeAgrees F.mode := by
-        unfold IfModeAgrees MinimalIfStrict
-        simp only [htap, ne_eq, not_true_eq_false, iff_false, not_or, not_and]
-        refine ⟨fun _ h => ?_, fun _ _ h => ?_⟩
-        · rw [hver0] at h; exact absurd h (by decide)
-        · rw [hpol.minimalIf] at h; exact absurd h (by decide)
+      have hif : IfModeWeak F.mode := fun h => absurd htap h
       unfold DispatchCoverMinimal
       simp only [ite_apply]
       repeat' refine ite_intro (fun hc' => ?_) (fun hc' => ?_)
@@ -167,9 +162,7 @@ theorem dispatchCover_loop (P : SpendParams) (sc : SpendContext) (hsc : P.sc = s
       have hbud : Sig.TapBudgetFits (tokenizerRep GF) (X := extrasRep GF sc)
           { F with tok := F.tok.next.2 } ctx s1 :=
         tapBudgetFits_of_count hf.inv hc
-      have hif : IfModeAgrees F.mode := by
-        unfold IfModeAgrees MinimalIfStrict
-        exact ⟨fun _ => htap, fun _ => Or.inl ⟨hwpne, hv1⟩⟩
+      have hif : IfModeWeak F.mode := fun _ => Or.inl ⟨hwpne, hv1⟩
       unfold DispatchCoverMinimal
       simp only [ite_apply]
       repeat' refine ite_intro (fun hc' => ?_) (fun hc' => ?_)

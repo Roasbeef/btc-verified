@@ -37,16 +37,20 @@ import Txscript.Taproot.Commitment
   Checked claims:
   * `wpVerifyWitnessProgram_taproot_gen`: `VerifyWitnessProgramSpecWith`
     holds for an unwrapped 32-byte version 1 program, with the two Taproot
-    DISCOURAGE flags off, for a recorded program, a data stack of fewer than
+    DISCOURAGE flags off when `Exact` holds (with one set the method returns
+    an error where the outcome succeeds), for a recorded program, a data stack of fewer than
     `2 ^ 31` items, the input's own witness (of fewer than `2 ^ 31` elements
     and a Go size below `2 ^ 31 - 50`), given such a key-path triple.
   * `wpVerifyWitnessProgram_taproot`: `VerifyWitnessProgramSpec` holds under
     those assumptions and the key path's index, input and previous output
     facts (`wpVerifyTaprootKeySpend`).
   * `wpVerifyWitnessProgram_taproot_any`: `VerifyWitnessProgramSpecAny` holds
-    with a hash cache that may be `nil` and previous-output entries that need
-    not be resolved (`wpVerifyTaprootKeySpend_any`): a key-path signature the
-    verdict accepts may also give a non-`nil` error.
+    with a hash cache that may be `nil`, previous-output entries that need
+    not be resolved (`wpVerifyTaprootKeySpend_any`) and the two DISCOURAGE
+    bits free: a key-path signature the verdict accepts, an OP_SUCCESSx leaf
+    (DISCOURAGE_OP_SUCCESS) and a leaf of another version
+    (DISCOURAGE_UPGRADEABLE_TAPROOT_VERSION) may also give a non-`nil`
+    error.
 -/
 
 set_option linter.unusedSectionVars false
@@ -185,8 +189,8 @@ theorem wpVerifyWitnessProgram_taproot_gen (C : ScriptCryptoContracts GF)
     (idx : w64) (po : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) (hc sigc : Loc)
     (R : IProp GF) [Persistent R] (kv : List UInt8 → Bool) (Exact : Prop)
     (hv : wv = W64 1) (h32 : prog.length = 32) (hb : b16 = false)
-    (hpolS : hasFlagBit fl flagDiscourageOpSuccess = false)
-    (hpolV : hasFlagBit fl flagDiscourageUpgradeableTaprootVersion = false)
+    (hpolS : Exact → hasFlagBit fl flagDiscourageOpSuccess = false)
+    (hpolV : Exact → hasFlagBit fl flagDiscourageUpgradeableTaprootVersion = false)
     (hwp : wp ≠ slice.nil) (hstk : stack.length < 2 ^ 31) (hwl : wit.length < 2 ^ 31)
     (hsize : goWitnessSize wit + 50 < 2 ^ 31)
     (KS : ∀ (sigSl : GoSlice) (raw : List w8),
@@ -594,24 +598,44 @@ theorem wpVerifyWitnessProgram_taproot_gen (C : ScriptCryptoContracts GF)
               · rw [decide_eq_true hfound, ite_eq_left (show _ ∧ _ from ⟨hlv, hfound⟩)]
                 wp_auto
                 wp_apply wpHasFlag vm fl (W32 262144) $$ [$Hfl] as Hfl
-                rw [show hasFlagBit fl (W32 262144) = false from hpolS]
-                wp_auto
-                iapply HΦ
-                isplitl [Hwp Hwv Hfl Hver Hb16]
-                · iframe; try iexact Hprog
-                ileft
-                unfold witnessPost
-                isplitr
-                · ipureintro; rfl
-                iframe
-                isplitr
-                · ipureintro; exact Htn
-                unfold ownTapAnnex
-                iexists a, ab
-                iframe
-                isplitr
-                · iexact Hab
-                ipureintro; exact hannE
+                cases hS : hasFlagBit fl (W32 262144)
+                · wp_auto
+                  iapply HΦ
+                  isplitl [Hwp Hwv Hfl Hver Hb16]
+                  · iframe; try iexact Hprog
+                  ileft
+                  unfold witnessPost
+                  isplitr
+                  · ipureintro; rfl
+                  iframe
+                  isplitr
+                  · ipureintro; exact Htn
+                  unfold ownTapAnnex
+                  iexists a, ab
+                  iframe
+                  isplitr
+                  · iexact Hab
+                  ipureintro; exact hannE
+                · -- the DISCOURAGE bit set: an error where the outcome succeeds
+                  have hnex : ¬ Exact := fun hx => by
+                    have h2 : hasFlagBit fl (W32 262144) = false := hpolS hx
+                    rw [h2] at hS; cases hS
+                  wp_auto
+                  wp_apply wpScriptError
+                  iapply HΦ
+                  isplitl [Hwp Hwv Hfl Hver Hb16]
+                  · iframe; try iexact Hprog
+                  iright
+                  isplitr
+                  · ipureintro; exact hnex
+                  unfold witnessPost
+                  isplitr
+                  · ipureintro; simp [interface.mkOk]
+                  isplitl [Hss]
+                  · iexists _; iexact Hss
+                  isplitl [Htc]
+                  · iexists _; iexact Htc
+                  iexists _; iexact Hst
               · rw [decide_eq_false hfound, ite_eq_right (fun h => hfound h.2)]
                 wp_auto
                 rw [decide_eq_true (hlvb.mpr hlv), ite_eq_right (not_not.mpr hlv)]
@@ -868,24 +892,44 @@ theorem wpVerifyWitnessProgram_taproot_gen (C : ScriptCryptoContracts GF)
               rw [decide_eq_false (fun h => hlv (hlvb.mp h)), ite_eq_left hlv]
               wp_auto
               wp_apply wpHasFlag vm fl (W32 131072) $$ [$Hfl] as Hfl
-              rw [show hasFlagBit fl (W32 131072) = false from hpolV]
-              wp_auto
-              iapply HΦ
-              isplitl [Hwp Hwv Hfl Hver Hb16]
-              · iframe; try iexact Hprog
-              ileft
-              unfold witnessPost
-              isplitr
-              · ipureintro; rfl
-              iframe
-              isplitr
-              · ipureintro; exact Htn
-              unfold ownTapAnnex
-              iexists a, ab
-              iframe
-              isplitr
-              · iexact Hab
-              ipureintro; exact hannE
+              cases hV : hasFlagBit fl (W32 131072)
+              · wp_auto
+                iapply HΦ
+                isplitl [Hwp Hwv Hfl Hver Hb16]
+                · iframe; try iexact Hprog
+                ileft
+                unfold witnessPost
+                isplitr
+                · ipureintro; rfl
+                iframe
+                isplitr
+                · ipureintro; exact Htn
+                unfold ownTapAnnex
+                iexists a, ab
+                iframe
+                isplitr
+                · iexact Hab
+                ipureintro; exact hannE
+              · -- the DISCOURAGE bit set: an error where the outcome succeeds
+                have hnex : ¬ Exact := fun hx => by
+                    have h2 : hasFlagBit fl (W32 131072) = false := hpolV hx
+                    rw [h2] at hV; cases hV
+                wp_auto
+                wp_apply wpScriptError
+                iapply HΦ
+                isplitl [Hwp Hwv Hfl Hver Hb16]
+                · iframe; try iexact Hprog
+                iright
+                isplitr
+                · ipureintro; exact hnex
+                unfold witnessPost
+                isplitr
+                · ipureintro; simp [interface.mkOk]
+                isplitl [Hss]
+                · iexists _; iexact Hss
+                isplitl [Htc]
+                · iexists _; iexact Htc
+                iexists _; iexact Hst
           · have he : err2 ≠ interface.nil := fun h => htw (Herr2.mp h)
             rw [ite_eq_left htw]
             cases err2 with
@@ -940,7 +984,8 @@ theorem wpVerifyWitnessProgram_taproot (C : ScriptCryptoContracts GF)
     minimal stack tbl stagL stagB tx idx po outs hc sigc
     (TxscriptSighash.sigHashesV1 hc tx.body spent)
     (fun sig => keySpendVerdict W.ops spent tx (sint.Z idx).toNat
-      (_root_.BtcLean.Script.Taproot.annex? wit) (toU8 prog) sig) True hv h32 hb hpolS hpolV
+      (_root_.BtcLean.Script.Taproot.annex? wit) (toU8 prog) sig) True hv h32 hb (fun _ => hpolS)
+    (fun _ => hpolV)
     hwp hstk hwl hsize (fun sigSl raw => by
       iintro %Φ Hpre HΦ
       iapply (wpVerifyTaprootKeySpend D TD C K W.isAnnexed W.extractAnnex W.ops
@@ -982,8 +1027,6 @@ theorem wpVerifyWitnessProgram_taproot_any (C : ScriptCryptoContracts GF)
     (spent : List _root_.BtcLean.TxOut)
     (inp : _root_.BtcLean.TxIn) (w : _root_.BtcLean.WitnessStack)
     (hv : wv = W64 1) (h32 : prog.length = 32) (hb : b16 = false)
-    (hpolS : hasFlagBit fl flagDiscourageOpSuccess = false)
-    (hpolV : hasFlagBit fl flagDiscourageUpgradeableTaprootVersion = false)
     (hwp : wp ≠ slice.nil) (hstk : stack.length < 2 ^ 31) (hwl : wit.length < 2 ^ 31)
     (hsize : goWitnessSize wit + 50 < 2 ^ 31)
     (hidx : 0 ≤ sint.Z idx) (hinp : tx.body.inputs.val[(sint.Z idx).toNat]? = some inp)
@@ -997,7 +1040,8 @@ theorem wpVerifyWitnessProgram_taproot_any (C : ScriptCryptoContracts GF)
       spent)) := by
     unfold TxscriptSighash.sigHashesV1; infer_instance
   exact wpVerifyWitnessProgram_taproot_gen C K T D TD W vm wsl wit wp prog wv fl b16 ss sl
-    minimal stack tbl stagL stagB tx idx po outs hc sigc _ _ False hv h32 hb hpolS hpolV
+    minimal stack tbl stagL stagB tx idx po outs hc sigc _ _ False hv h32 hb (fun h => h.elim)
+    (fun h => h.elim)
     hwp hstk hwl hsize (fun sigSl raw => by
       iintro %Φ Hpre HΦ
       iapply (wpVerifyTaprootKeySpend_any D TD C K W.isAnnexed W.extractAnnex W.ops

@@ -7,9 +7,9 @@ import Txscript.Engine.Sig.Go.TapscriptAny
 
   `native_stack` and `nested_stack` of `ExecWitnessCall.lean` over the
   `StageRel` of the namespace `Exec.Minimal`, with the same proofs, and
-  `wpWitnessCall` with `PolicyOffMinimal` in place of `PolicyOff` (the call
-  reads only the three DISCOURAGE bits of the flag word, which
-  `PolicyOffMinimal` clears) and without the resolution of the signed
+  `wpWitnessCall` for any value of the policy bits (the call reads only the
+  three DISCOURAGE bits of the flag word, which only turn an outcome into an
+  error) and without the resolution of the signed
   input's previous output or a hash cache on the key path: it composes
   `wpVerifyWitnessProgram_any`, so its post is `callPost` or a non-`nil`
   error.
@@ -165,8 +165,8 @@ local notation "engineField" => structFieldRef txscript.v2.Engine
 local notation "tapField" => structFieldRef txscript.v2.taprootExecutionCtx
 
 
-/-- **The call over the engine representation** (module header). With the
-three DISCOURAGE bits clear (`PolicyOffMinimal`), no taproot context, script
+/-- **The call over the engine representation** (module header). For any
+value of the three DISCOURAGE bits, with no taproot context, script
 version 0, a recorded program, a data stack and witness of fewer than
 `2 ^ 31` items, a witness Go size below `2 ^ 31 - 50`, extras consistent
 with the spend `sc` (index below `2 ^ 63`, whose witness is `wit`), and,
@@ -240,7 +240,7 @@ theorem wpWitnessCall (C : ScriptCryptoContracts GF) (K : TxscriptSighash.Sighas
       m.witnessProgramBytes m.witnessVersion m.flags m.bip16 ex.sig.scripts ex.sig.scriptList
       m.dstackMinimal (st.map ofU8) tbl stagL stagB sc.tx ex.sig.txIdx ex.sig.prevOuts
       ex.prevOutEntries ex.sig.hashCache ex.sig.sigCache sc.spentOutputs inp w
-      (hpol _ (by decide)) (hpol _ (by decide)) (hpol _ (by decide)) hwp
+      hwp
       (by simpa using hstk) hwl hsize (by rw [hidxZ]; omega)
       (by rw [hidxZ]; simpa using hinp) (by rw [hidxZ]; simpa using hw) hwit' hsp hag'
   unfold Setup.VerifyWitnessProgramSpecAny Setup.VerifyWitnessProgramSpecWith at spec

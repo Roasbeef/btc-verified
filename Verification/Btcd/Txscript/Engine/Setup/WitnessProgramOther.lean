@@ -19,10 +19,13 @@ import Txscript.Engine.Setup.WitnessProgramV0
   `WitnessProgramDeps`.
 
   Checked claims:
-  * `wpVerifyWitnessProgram_other`: `VerifyWitnessProgramSpec` holds for a
-    version other than 0, outside the unwrapped 32-byte version 1 case, with
-    the DISCOURAGE_UPGRADABLE_WITNESS_PROGRAM flag off, for a recorded
-    program and a data stack of fewer than `2 ^ 31` items.
+  * `wpVerifyWitnessProgram_other_gen`: `VerifyWitnessProgramSpecWith` holds
+    for a version other than 0, outside the unwrapped 32-byte version 1 case,
+    for a recorded program and a data stack of fewer than `2 ^ 31` items,
+    with the DISCOURAGE_UPGRADABLE_WITNESS_PROGRAM flag off when `Exact`
+    holds; with the flag set the method returns an error.
+  * `wpVerifyWitnessProgram_other`: its corollary `VerifyWitnessProgramSpec`
+    with the flag off.
 -/
 
 set_option linter.unusedSectionVars false
@@ -66,24 +69,26 @@ theorem getLast_map_toU8 (stack : List (List w8)) :
   rw [List.getLast?_map]
   cases stack.getLast? <;> rfl
 
+-- The DISCOURAGE error branch adds a goal to each of the four program cases.
+set_option maxHeartbeats 1000000 in
 /-- For a version other than 0, outside the unwrapped 32-byte version 1 case,
 with the DISCOURAGE_UPGRADABLE_WITNESS_PROGRAM flag off, a recorded program
 and a data stack of fewer than `2 ^ 31` items, `VerifyWitnessProgramSpec`
 holds. -/
-theorem wpVerifyWitnessProgram_other
+theorem wpVerifyWitnessProgram_other_gen
     (T : TxscriptTaproot.TaprootVerifyContracts GF) (D : Sig.SigDeps GF)
     (TD : Sig.TapSigDeps GF D) (W : WitnessProgramDeps T)
     (vm : Loc) (wsl : GoSlice) (wit : List (List UInt8)) (wp : GoSlice) (prog : List w8)
     (wv : w64) (fl : w32) (b16 : Bool) (ss : GoSlice) (sl : List GoSlice) (minimal : Bool)
     (stack : List (List w8)) (tbl : Loc) (stagL stagB : GoSlice) (tx : _root_.BtcLean.Tx)
     (idx : w64) (po : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) (hc sigc : Loc)
-    (spent : List _root_.BtcLean.TxOut)
+    (R : IProp GF) [Persistent R] (kv : List UInt8 → Bool) (Exact : Prop)
     (hv : wv ≠ W64 0) (htc : ¬ (wv = W64 1 ∧ prog.length = 32 ∧ b16 = false))
-    (hpol : hasFlagBit fl flagDiscourageUpgradeableWitnessProgram = false)
+    (hpol : Exact → hasFlagBit fl flagDiscourageUpgradeableWitnessProgram = false)
     (hwp : wp ≠ slice.nil) (hstk : stack.length < 2 ^ 31) :
-    VerifyWitnessProgramSpec T D TD W vm wsl wit wp prog wv fl b16 ss sl minimal stack tbl
-      stagL stagB tx idx po outs hc sigc spent := by
-  unfold VerifyWitnessProgramSpec ownWitnessMode ownWitnessGlobals
+    VerifyWitnessProgramSpecWith T D TD vm wsl wit wp prog wv fl b16 ss sl minimal stack tbl
+      stagL stagB tx idx po outs hc sigc R kv Exact := by
+  unfold VerifyWitnessProgramSpecWith ownWitnessMode ownWitnessGlobals
   wp_start as ⟨⟨Hwp, #Hprog, Hwv, Hfl, Hver, Hb16⟩, Hss, #Hsl, Hcap, Htc, Hst, #Hwit,
     ⟨#Htbl, #Hsucc, #HgL, #HtagL, #HgB, #HtagB, #Hte, #Hie, #Hsg, #Htg⟩, #Hks⟩
   ihave %Hpl := ownSlice_len $$ Hprog
@@ -94,8 +99,7 @@ theorem wpVerifyWitnessProgram_other
     · intro h; apply BitVec.eq_of_toNat_eq; simpa using h
     · rintro rfl; rfl
   have hmodel : goWitnessOutcome (hasFlagBit fl flagTaproot) wv.toNat (toU8 prog) b16 wit
-      (stack.map toU8) (fun sig => keySpendVerdict W.ops spent tx (sint.Z idx).toNat
-        (_root_.BtcLean.Script.Taproot.annex? wit) (toU8 prog) sig) =
+      (stack.map toU8) kv =
       match stack.map toU8 with
       | [] => .rejectStack
       | top :: _ =>
@@ -150,7 +154,29 @@ theorem wpVerifyWitnessProgram_other
          try wp_auto)
   all_goals
     try (wp_apply wpHasFlag vm fl (W32 8192) $$ [$Hfl] as Hfl
-         rw [show hasFlagBit fl (W32 8192) = false from hpol]
+         cases hW : hasFlagBit fl (W32 8192)
+         on_goal 2 => (
+           -- DISCOURAGE_UPGRADEABLE_WITNESS_PROGRAM: an error where the outcome
+           -- accepts or rejects
+           have hnex : ¬ Exact := fun hx => by
+             have h2 : hasFlagBit fl (W32 8192) = false := hpol hx
+             rw [h2] at hW; cases hW
+           wp_auto
+           wp_apply wpScriptError
+           iapply HΦ
+           isplitl [Hwp Hwv Hfl Hver Hb16]
+           · iframe; try iexact Hprog
+           iright
+           isplitr
+           · ipureintro; exact hnex
+           unfold witnessPost
+           isplitr
+           · ipureintro; simp [interface.mkOk]
+           isplitl [Hss]
+           · iexists _; iexact Hss
+           isplitl [Htc]
+           · iexists _; iexact Htc
+           iexists _; iexact Hst)
          wp_auto)
     try wp_auto
     wp_apply wpWitnessProgramAcceptStack vm minimal stack hstk $$ [$Hst] as %err Hpost
@@ -247,6 +273,7 @@ theorem wpVerifyWitnessProgram_other
             iapply HΦ
             isplitl [Hwp Hwv Hfl Hver Hb16]
             · iframe; try iexact Hprog
+            ileft
             unfold witnessPost
             isplitr
             · ipureintro; simp [interface.mkOk]
@@ -281,6 +308,7 @@ theorem wpVerifyWitnessProgram_other
           iapply HΦ
           isplitl [Hwp Hwv Hfl Hver Hb16]
           · iframe; try iexact Hprog
+          ileft
           unfold witnessPost
           isplitr
           · ipureintro; rfl
@@ -294,6 +322,7 @@ theorem wpVerifyWitnessProgram_other
         iapply HΦ
         isplitl [Hwp Hwv Hfl Hver Hb16]
         · iframe; try iexact Hprog
+        ileft
         have hw1' : ¬ (wv.toNat = 1 ∧
             520 < ((stack.map toU8).getLast?.getD []).length) := fun h => hw1 (hv1.mp h.1)
         rw [ite_eq_right hw1']
@@ -326,6 +355,7 @@ theorem wpVerifyWitnessProgram_other
         iapply HΦ
         isplitl [Hwp Hwv Hfl Hver Hb16]
         · iframe; try iexact Hprog
+        ileft
         rw [ho]
         unfold witnessPost
         isplitr
@@ -335,6 +365,44 @@ theorem wpVerifyWitnessProgram_other
         isplitl [Htc]
         · iexists _; iexact Htc
         iexists _; iexact Hst
+
+
+/-- For a version other than 0, outside the unwrapped 32-byte version 1 case,
+with the DISCOURAGE_UPGRADABLE_WITNESS_PROGRAM flag off, a recorded program
+and a data stack of fewer than `2 ^ 31` items, `VerifyWitnessProgramSpec`
+holds. -/
+theorem wpVerifyWitnessProgram_other
+    (T : TxscriptTaproot.TaprootVerifyContracts GF) (D : Sig.SigDeps GF)
+    (TD : Sig.TapSigDeps GF D) (W : WitnessProgramDeps T)
+    (vm : Loc) (wsl : GoSlice) (wit : List (List UInt8)) (wp : GoSlice) (prog : List w8)
+    (wv : w64) (fl : w32) (b16 : Bool) (ss : GoSlice) (sl : List GoSlice) (minimal : Bool)
+    (stack : List (List w8)) (tbl : Loc) (stagL stagB : GoSlice) (tx : _root_.BtcLean.Tx)
+    (idx : w64) (po : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) (hc sigc : Loc)
+    (spent : List _root_.BtcLean.TxOut)
+    (hv : wv ≠ W64 0) (htc : ¬ (wv = W64 1 ∧ prog.length = 32 ∧ b16 = false))
+    (hpol : hasFlagBit fl flagDiscourageUpgradeableWitnessProgram = false)
+    (hwp : wp ≠ slice.nil) (hstk : stack.length < 2 ^ 31) :
+    VerifyWitnessProgramSpec T D TD W vm wsl wit wp prog wv fl b16 ss sl minimal stack tbl
+      stagL stagB tx idx po outs hc sigc spent := by
+  have G := wpVerifyWitnessProgram_other_gen T D TD W vm wsl wit wp prog wv fl b16 ss sl
+    minimal stack tbl stagL stagB tx idx po outs hc sigc
+    iprop(True)
+    (fun sig => keySpendVerdict W.ops spent tx (sint.Z idx).toNat
+      (_root_.BtcLean.Script.Taproot.annex? wit) (toU8 prog) sig) True hv htc (fun _ => hpol)
+    hwp hstk
+  have hk : ¬ keyPathInputs prog wv fl b16 := fun h => htc ⟨h.1, h.2.1, h.2.2.1⟩
+  unfold VerifyWitnessProgramSpecWith at G
+  unfold VerifyWitnessProgramSpec
+  rw [ownKeySpendInputs_eq]
+  unfold ownKeySpendInputsWith at G ⊢
+  simp only [hk, ↓reduceIte] at G ⊢
+  iintro %Φ Hpre HΦ
+  iapply G $$ [$Hpre]
+  inext
+  iintro %err ⟨Hm, Hpost⟩
+  icases Hpost with (Hpost | ⟨%Hf, -⟩)
+  · iapply HΦ; iframe
+  · exact absurd trivial Hf
 
 end
 

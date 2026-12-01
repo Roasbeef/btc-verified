@@ -241,6 +241,8 @@ theorem handlerTableMinimal_of_proved (C : ScriptCryptoContracts GF)
     (R : TapSigRep S) :
     HandlerTableMinimal I X S where
   nop := refines_opcodeNop_strict I X
+  opIf := refines_opcodeIf_strict I X
+  notIf := refines_opcodeNotIf_strict I X
   pick := refines_opcodePick_strict I X
   roll := refines_opcodeRoll_strict I X
   oneAdd := refines_opcode1Add_strict I X

@@ -39,7 +39,8 @@ import Txscript.Engine.Setup.WitnessProgramTaproot
   * `wpVerifyWitnessProgram_any`: `VerifyWitnessProgramSpecAny` holds under
     the assumptions above with previous-output entries agreeing with the
     spent outputs where resolved in place of the signed input's resolved
-    entry.
+    entry, and for any value of the three DISCOURAGE bits (each only turns
+    an outcome into an error).
   * `ownKeySpendInputsWith_of_not`, `verifyWitnessProgramSpecAny_of_spec`:
     off the key path the key-path resource is not read.
   * `witnessOutcome_rule`: the outcome is the rule's `verifyWitnessProgram`
@@ -222,7 +223,8 @@ theorem verifyWitnessProgramSpecAny_of_spec (T : TxscriptTaproot.TaprootVerifyCo
   iframe
 
 /-- **The `verifyWitnessProgram` triple with previous outputs that may be
-unresolved.** Under the hypotheses of `wpVerifyWitnessProgram`, with, in
+unresolved and the DISCOURAGE bits free.** Under the hypotheses of
+`wpVerifyWitnessProgram` without the three DISCOURAGE bits clear, with, in
 place of the signed input's resolved previous output, previous-output entries
 agreeing with the spent outputs where resolved,
 `VerifyWitnessProgramSpecAny` holds: on the key path the hash cache may be
@@ -238,9 +240,6 @@ theorem wpVerifyWitnessProgram_any (C : ScriptCryptoContracts GF)
     (idx : w64) (po : GoSlice) (outs : List (Option _root_.BtcLean.TxOut)) (hc sigc : Loc)
     (spent : List _root_.BtcLean.TxOut)
     (inp : _root_.BtcLean.TxIn) (w : _root_.BtcLean.WitnessStack)
-    (hpolW : hasFlagBit fl flagDiscourageUpgradeableWitnessProgram = false)
-    (hpolS : hasFlagBit fl flagDiscourageOpSuccess = false)
-    (hpolV : hasFlagBit fl flagDiscourageUpgradeableTaprootVersion = false)
     (hwp : wp ≠ slice.nil) (hstk : stack.length < 2 ^ 31) (hwl : wit.length < 2 ^ 31)
     (hsize : goWitnessSize wit + 50 < 2 ^ 31)
     (hidx : 0 ≤ sint.Z idx) (hinp : tx.body.inputs.val[(sint.Z idx).toNat]? = some inp)
@@ -258,11 +257,13 @@ theorem wpVerifyWitnessProgram_any (C : ScriptCryptoContracts GF)
   · by_cases htc : wv = W64 1 ∧ prog.length = 32 ∧ b16 = false
     · exact wpVerifyWitnessProgram_taproot_any C K T D TD W vm wsl wit wp prog wv fl b16 ss sl
         minimal stack tbl stagL stagB tx idx po outs hc sigc spent inp w htc.1 htc.2.1 htc.2.2
-        hpolS hpolV hwp hstk hwl hsize hidx hinp hw hwit hspent hag
-    · apply verifyWitnessProgramSpecAny_of_spec
-      · rintro ⟨h1, h2, h3, -⟩; exact htc ⟨h1, h2, h3⟩
-      exact wpVerifyWitnessProgram_other T D TD W vm wsl wit wp prog wv fl b16 ss sl minimal
-        stack tbl stagL stagB tx idx po outs hc sigc spent hv0 htc hpolW hwp hstk
+        hwp hstk hwl hsize hidx hinp hw hwit hspent hag
+    · have : Persistent (iprop(⌜hc = null⌝ ∨ TxscriptSighash.sigHashesV1 (GF := GF) hc tx.body
+          spent)) := by
+        unfold TxscriptSighash.sigHashesV1; infer_instance
+      exact wpVerifyWitnessProgram_other_gen T D TD W vm wsl wit wp prog wv fl b16 ss sl
+        minimal stack tbl stagL stagB tx idx po outs hc sigc _ _ False hv0 htc
+        (fun h => h.elim) hwp hstk
 
 end
 
