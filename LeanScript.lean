@@ -60,6 +60,9 @@ import LeanScript.Machine.Layertree.LeafJoin
 import LeanScript.Machine.Layertree.Level
 import LeanScript.Machine.Layertree.Final
 import LeanScript.Machine.Layertree.ExitLeaf
+import LeanScript.Machine.Layertree.Path
+import LeanScript.Machine.Layertree.Bridge
+import LeanScript.Machine.Layertree.ExitCompiled
 import LeanScript.Examples.Vault
 import LeanScript.Examples.Multisig
 import LeanScript.Examples.Htlc

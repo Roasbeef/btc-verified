@@ -36,6 +36,15 @@ def le32 (x : UInt32) : List UInt8 :=
 
 namespace Leaf
 
+/-- The leaf's keys are x-only keys of 32 bytes, so its record has 116
+bytes and its fields can be read back; and its `evict_after` is none of
+`2 ^ 7`, `2 ^ 15`, `2 ^ 23`, `2 ^ 31`, whose four little-endian bytes are
+the padding of a script number `0x80`, `0x0080`, … that reads as zero. -/
+def WellFormed (l : Leaf) : Prop :=
+  l.exitKey.length = 32 ∧ l.ownerKey.length = 32 ∧ l.evictorKey.length = 32 ∧
+    l.evictAfter.toNat ≠ 2 ^ 7 ∧ l.evictAfter.toNat ≠ 2 ^ 15 ∧ l.evictAfter.toNat ≠ 2 ^ 23 ∧
+    l.evictAfter.toNat ≠ 2 ^ 31
+
 /-- The 116-byte record. -/
 def serialize (l : Leaf) : List UInt8 :=
   BtcLean.Script.Ext.le64 l.amount ++ l.exitKey ++ l.ownerKey ++ l.evictorKey ++

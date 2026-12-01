@@ -16,7 +16,11 @@ import LeanScript.Machine.Layertree.Node
   checked); otherwise output 0 must encode the tree with the position
   emptied.
 
+  The machine's states are well-formed trees (`WellFormed2`: every leaf's
+  keys have 32 bytes), so that a leaf's record determines its fields.
+
   Checked claims:
+  * `wellFormed2_remove`: emptying a position keeps a tree well formed.
   * `exit_conservation`: an exit removes exactly the leaf's amount from the
     tree's value: the next state's value plus the payout is the old value,
     and a terminal exit pays out the whole tree.
@@ -52,21 +56,33 @@ instance instDecidableIsEmpty2 (t : Tree2) : Decidable (isEmpty2 t) :=
 def payout (amount : UInt64) (key : List UInt8) : TxOut :=
   ⟨amount, ⟨⟨(p2trScript key).take (2 ^ 64 - 1), by simp⟩⟩⟩
 
+/-- Every leaf of the tree is well formed (32-byte keys). -/
+def WellFormed2 (t : Tree2) : Prop := ∀ q l, t q = some l → l.WellFormed
+
+/-- Emptying a position keeps a tree well formed. -/
+theorem wellFormed2_remove {t : Tree2} (h : WellFormed2 t) (p : Fin 4) :
+    WellFormed2 (remove t p) := by
+  intro q l hq
+  unfold remove at hq
+  split_ifs at hq
+  exact h q l hq
+
 /-- The dense depth-2 tree with only `EXIT_1` (layertree's taptree
-`{EXIT_1}`), as a machine. -/
+`{EXIT_1}`), as a machine over well-formed trees. -/
 def exitMachine : Machine where
-  State := Tree2
+  State := {t : Tree2 // WellFormed2 t}
   Label := Unit
   Arg _ := Fin 4 × Bool
-  Guard _ t a offer := ∃ l, t a.1 = some l ∧
+  Guard _ t a offer := ∃ l, t.1 a.1 = some l ∧
     (if a.2 then offer.signed l.evictorKey ∧ offer.absolute l.evictAfter.toNat
      else offer.signed l.ownerKey)
-  next _ t a := if isEmpty2 (remove t a.1) then none else some (remove t a.1)
-  outs _ t a := match t a.1 with
+  next _ t a := if isEmpty2 (remove t.1 a.1) then none
+    else some ⟨remove t.1 a.1, wellFormed2_remove t.2 a.1⟩
+  outs _ t a := match t.1 a.1 with
     | some l => [(1, payout l.amount l.exitKey)]
     | none => []
-  value t := UInt64.ofNat (total2 t)
-  commit t := (root2 t).hash
+  value t := UInt64.ofNat (total2 t.1)
+  commit t := (root2 t.1).hash
 
 private theorem slot_remove (t : Tree2) (p q : Fin 4) :
     (Node.ofSlot (remove t p q)).sum + (if q = p then (Node.ofSlot (t q)).sum else 0) =
@@ -97,12 +113,13 @@ theorem total2_remove_le (t : Tree2) (p : Fin 4) : total2 (remove t p) ≤ total
   | some l => have := exit_conservation t p l h; omega
 
 /-- Along the machine's own steps the total only decreases. -/
-theorem reachable_total {t₀ t : Tree2} (h : exitMachine.Reachable t₀ t) : total2 t ≤ total2 t₀ :=
-  Machine.reachable_inv (M := exitMachine) (fun t => total2 t ≤ total2 t₀) le_rfl
+theorem reachable_total {t₀ t : exitMachine.State} (h : exitMachine.Reachable t₀ t) :
+    total2 t.1 ≤ total2 t₀.1 :=
+  Machine.reachable_inv (M := exitMachine) (fun t => total2 t.1 ≤ total2 t₀.1) le_rfl
     (fun s s' hs ⟨_, a, _, _, hn⟩ => by
       simp only [exitMachine] at hn
       split_ifs at hn
       cases hn
-      exact (total2_remove_le s a.1).trans hs) h
+      exact (total2_remove_le s.1 a.1).trans hs) h
 
 end LeanScript.Layertree
