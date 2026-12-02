@@ -20,9 +20,11 @@ import Tests.ScriptSpend.AssetTests
   of tens of kilobytes: the repository's byte-list decoder recurses once per
   byte, which exceeds the interpreter's default stack.
 
-  Pass `--assets-only` to skip the embedded sets, and `--every N --rem R`
-  (run the asset entries whose index is `R` modulo `N`) or `--from K` (start
-  at asset index `K`) to run part of the asset set, e.g. in parallel.
+  Pass `--assets-only` to skip the embedded sets, `--no-assets` to run only
+  them, and `--every N --rem R` (run the asset entries whose index is `R`
+  modulo `N`) or `--from K` (start at asset index `K`) to run part of the
+  asset set, e.g. in parallel. `Tests/ScriptSpend/full-run.sh` does all of
+  this: it fetches the pinned files, builds, and runs the shards in parallel.
 -/
 
 namespace Tests.ScriptSpend.FullRun
@@ -52,6 +54,11 @@ def runTxTests : IO Unit := do
     | (index, kind, .ok false) => IO.println s!"tx_{kind} MISMATCH {index}"
     | (index, kind, .error e) => IO.println s!"tx_{kind} TEST ERROR {index}: {e}"
   IO.println s!"tx tests: {txRows.length} rows, {selected.length} selected, {agree} agree"
+  -- Core's test skips a row exactly when `CheckTransaction` fails (`BADTX`).
+  let rejected := txRows.filter fun r => txRowCheckTransaction r == .ok false
+  let badtx := txRows.filter fun r => (txRowExclusion r).isSome
+  IO.println s!"CheckTransaction: {rejected.length} rows rejected by the stateless rules, \
+    {badtx.length} marked BADTX, same rows: {rejected.map (·.2.1) == badtx.map (·.2.1)}"
 
 /-- Run asset entries and print disagreements. -/
 def runAssets (every rem start : Nat) : IO Unit := do
@@ -83,10 +90,12 @@ def argValue (args : List String) (flag : String) : Option Nat :=
 end Tests.ScriptSpend.FullRun
 
 open Tests.ScriptSpend.FullRun in
-/-- Run everything, or only the asset entries with `--assets-only`. -/
+/-- Run everything, only the asset entries with `--assets-only`, or only the
+embedded sets with `--no-assets`. -/
 def main (args : List String) : IO Unit := do
   if !args.contains "--assets-only" then
     runScriptTests
     runTxTests
-  runAssets ((argValue args "--every").getD 1) ((argValue args "--rem").getD 0)
-    ((argValue args "--from").getD 0)
+  if !args.contains "--no-assets" then
+    runAssets ((argValue args "--every").getD 1) ((argValue args "--rem").getD 0)
+      ((argValue args "--from").getD 0)

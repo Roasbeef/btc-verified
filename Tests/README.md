@@ -40,3 +40,15 @@ run.
 `bip341_wallet_vectors.json` at `v28.0` is byte-identical to BIP341's
 `wallet-test-vectors.json` (same SHA-256), which is the file `Tests/Taproot.lean`
 was first generated from.
+
+## The full `script_assets_test.json` run
+
+`Tests/ScriptSpend/full-run.sh [SHARDS]` (default 12) reproduces the full run
+from a clean checkout with one command. It fetches the four pinned source
+files (`curl`, falling back to `gh api`), has `Tests/ScriptSpend/generate.py`
+verify their hashes and write `Tests/fixtures/script_assets_test.tsv`, builds
+`Tests.ScriptSpend.FullRun`, then runs the embedded sets once and the 2,244
+asset entries in parallel shards (entry index modulo the shard count), with
+logs in `$LOGDIR` (a fresh temporary directory by default). It exits 0 only
+if no check disagrees with Core and all 2,244 entries ran. Single-threaded it
+takes about 1.5 hours; a shard count near the core count divides that.
