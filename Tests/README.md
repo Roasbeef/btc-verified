@@ -208,11 +208,11 @@ the others finish. Results are logged in
 [`Verification/Btcd/log.md`](../Verification/Btcd/log.md).
 
 Historical mainnet spends run through the same entry point.
-`Tests/ScriptSpend/mainnet_spends.py` holds a list of 16 real spends
+`Tests/ScriptSpend/mainnet_spends.py` holds a list of 17 real spends
 that hit rules the vectors cover only synthetically (a pre-BIP66
 signature that is not strict DER, hash type 0x00, legacy
 `SIGHASH_SINGLE` and its out-of-range "hash of one" form, a hybrid-encoded
-public key, `OP_CODESEPARATOR` executed in a scriptSig, a CHECKSIG of an
+public key, `OP_CODESEPARATOR` executed in a scriptSig and in a P2WSH witness script, a CHECKSIG of an
 empty signature in a nonstandard scriptPubKey, bare, P2SH and P2WSH
 multisig, Taproot key and script paths). It fetches each spending transaction and every transaction it
 spends from out of an esplora instance, checks each against its txid,
@@ -233,7 +233,7 @@ that differs; the heights were read from two independent explorers
 (blockstream.info and mempool.space), which agreed on every height and block
 hash. It then runs the entries through `FullRun.lean` itself and
 exits non-zero unless the run reports the expected totals, which are written
-as literals in the script: 17 entries and 18 checks, all agreeing. A run from
+as literals in the script: 18 entries and 19 checks, all agreeing. A run from
 an empty cache exited 0 on December 2, 2026.
 
     python3 -I Tests/ScriptSpend/mainnet_spends.py
@@ -244,7 +244,7 @@ Spends added for the three kinds that issue 20 listed as not yet found:
 | --- | --- | --- | --- |
 | Hybrid-encoded public key | yes | `71d5c755efc891cd9273e4e889358d5f897f1e0e0e01dca7549c51d707f9fe49` (0), P2SH 1-of-2 whose second key is 65 bytes with prefix `07`; the signature verifies under it | 329,370 |
 | `SIGHASH_SINGLE`, input index past the last output | yes, three | `315ac7d4c26d69668129cc352851d9389b4a6868f1509c6c8b66bead11e2619f` (1), `5df1375ffe61ac35ca178ebb0cab9ea26dedbd0e96005dfcee7e379fa513232f` (1), `ded7ff51d89a4e1ec48162aee5a96447214d93dfb3837946af2301a28f65dbea` (1); each has 2 inputs and 1 output and a hash-type-3 signature on input 1 | 247,939; 290,329; 290,333 |
-| Spend of a scriptPubKey that contains `OP_CODESEPARATOR` | no | none added | |
+| Spend of a legacy scriptPubKey that contains `OP_CODESEPARATOR` | no | none added (the segwit v0 witness-script case below is a different corner) | |
 
 The hybrid key was found through rust-bitcoin issue 2333, and the first
 `SIGHASH_SINGLE` spend through bitcointalk topic 260595 and the
@@ -259,6 +259,15 @@ A fourth addition is a different corner: `4d932e00d5e20e31211136651f1665309a1190
 (`<hash> OP_NOP2 OP_DROP`) with a scriptSig whose script begins with
 `OP_CODESEPARATOR`, so a code separator is executed in a scriptSig. That is not
 the missing kind, which is a code separator in the spent scriptPubKey.
+
+A fifth is `aa73b4816285c47069c989753a756c0afe24924a7140fd4456d8c1459e3bc8b7`
+(input 0, height 978,456), supplied by the user: a P2WSH spend whose 2,205-byte
+witness script contains 10 `OP_CODESEPARATOR`s between 41 signature checks (40
+`CHECKSIGVERIFY` and one `CHECKSIG`), with `OP_SIZE` checks forcing short
+signatures and 52 witness items. Each signature commits (BIP143) to the script
+code after the last executed code separator. This is `OP_CODESEPARATOR` executed
+in a segwit v0 witness script, a different corner from the still-missing
+legacy scriptPubKey that contains `OP_CODESEPARATOR`.
 
 ### The corner with no mainnet example
 

@@ -308,7 +308,7 @@ and its last run was on December 2, 2026
 ([record](../../Tests/README.md#the-full-script_assets_testjson-run)). Beyond the
 fixed files, fresh dumps of Core's `feature_taproot.py` agree too: on
 2026-12-02, 5,435 of 5,435 checks over 2,751 entries under each of three
-new seeds, and sixteen historical mainnet spends verify under their heights'
+new seeds, and seventeen historical mainnet spends verify under their heights'
 flags ([differential runs](../../Tests/README.md#differential-runs-against-bitcoin-core)).
 
 Why it matters: this is the independent rule. A proof about an

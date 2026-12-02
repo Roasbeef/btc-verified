@@ -111,6 +111,17 @@ SPENDS = [
      "OP_CODESEPARATOR executed in the scriptSig (BIP 17 era 2-of-3 multisig)"),
     ("4d932e00d5e20e31211136651f1665309a11908e438bb4c30799154d26812491", 1, 164676,
      "OP_CODESEPARATOR executed in the scriptSig (BIP 17 era 3-of-3 multisig)"),
+    # A P2WSH spend whose 2,205-byte witness script holds 10 OP_CODESEPARATORs
+    # between 41 signature checks (40 CHECKSIGVERIFY and 1 CHECKSIG), with
+    # OP_SIZE checks forcing short signatures (the witness items are 58 to 60
+    # bytes long, plus one of 72 bytes and ten of 1 byte); the witness has 52
+    # items. Each signature commits (BIP143) to the script code after the
+    # last executed code separator. This is OP_CODESEPARATOR executed in a
+    # segwit v0 witness script, not in a legacy scriptPubKey. Supplied by the
+    # user; height and block hash read from blockstream.info and mempool.space.
+    ("aa73b4816285c47069c989753a756c0afe24924a7140fd4456d8c1459e3bc8b7", 0, 978456,
+     "OP_CODESEPARATOR executed in a P2WSH witness script (BIP143 script code), "
+     "41 signature checks"),
 ]
 
 # (txid, input index, flags, why the recorded spend must fail under them).
@@ -268,8 +279,8 @@ def entry(txid, index, flag_text, comment, side):
 # each failing spend the check under its own flags plus the one under every
 # flag (`runAssetRow` in `AssetTests.lean`; `final` is false in `generate.py`'s
 # `asset_line` rows and none of the `FAILS` flag sets is the full set).
-EXPECTED_ENTRIES = 17
-EXPECTED_CHECKS = 18
+EXPECTED_ENTRIES = 18
+EXPECTED_CHECKS = 19
 assert EXPECTED_ENTRIES == len(SPENDS) + len(FAILS)
 assert EXPECTED_CHECKS == len(SPENDS) + 2 * len(FAILS)
 
