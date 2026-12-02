@@ -473,7 +473,7 @@ structure ScriptCryptoContracts [GooseExts] [GooseSemantics] [GooseInterp] [GoGl
   secpEcdsa : TxscriptSecp.SecpEcdsaHyps GF
   /-- What `scriptcrypto.SchnorrPubKeyParse`, `SchnorrSignatureParse` and `SchnorrVerify` are
   proved from beside `secpEcdsa` and the tagged hash (`Secp/Schnorr.lean`): btcec's schnorr
-  code, the further field, scalar and `fmt` contracts, `SchnorrFacts` and package state. -/
+  code, the further field, scalar and `fmt` contracts, and package state. -/
   secpSchnorr : TxscriptSecp.SecpSchnorrHyps GF
   /-- What `scriptcrypto.TaprootOutputKey` and `taprootOutputKeyFromTweak` are proved from
   beside `secpEcdsa`, `secpSchnorr` and the tagged hash (`Secp/Taproot.lean`): the
@@ -508,7 +508,7 @@ structure ScriptCryptoResidual [GooseExts] [GooseSemantics] [GooseInterp] [GoGlo
   secpEcdsa : TxscriptSecp.SecpEcdsaHyps GF
   /-- What `scriptcrypto.SchnorrPubKeyParse`, `SchnorrSignatureParse` and `SchnorrVerify` are
   proved from beside `secpEcdsa` and the tagged hash (`Secp/Schnorr.lean`): btcec's schnorr
-  code, the further field, scalar and `fmt` contracts, `SchnorrFacts` and package state. -/
+  code, the further field, scalar and `fmt` contracts, and package state. -/
   secpSchnorr : TxscriptSecp.SecpSchnorrHyps GF
   /-- What the two taproot output-key functions are proved from (as
   `ScriptCryptoContracts.secpTaproot`). -/

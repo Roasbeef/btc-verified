@@ -13,9 +13,10 @@ import Lean
   Checks the transitive axiom dependencies of the secp256k1 protocol proofs
   and their pure lemmas against the repository's allowlist: `propext`,
   `Classical.choice`, `Quot.sound`. The field, scalar and group contracts,
-  the key parser contract, package state, the code assumptions and the
-  cofactor fact of `SchnorrFacts` are hypotheses in each theorem's type (`SecpEcdsaHyps`,
-  `SecpSchnorrHyps`, `SecpTaprootHyps`), never axioms.
+  the key parser contract, package state and the code assumptions are
+  hypotheses in each theorem's type (`SecpEcdsaHyps`, `SecpSchnorrHyps`,
+  `SecpTaprootHyps`), never axioms. The cofactor fact `SchnorrFacts` is a
+  theorem (`schnorrFacts`).
 -/
 
 open Lean Elab Command in
@@ -57,6 +58,7 @@ run_cmd do
       ``Perennial.TxscriptSecp.wpSchnorrVerifyLeaf,
       ``Perennial.TxscriptSecp.verify_eq_core,
       ``Perennial.TxscriptSecp.schnorrCore_eq,
+      ``Perennial.TxscriptSecp.schnorrFacts,
       ``Perennial.TxscriptSecp.schnorrPubKeyParseContract_of,
       ``Perennial.TxscriptSecp.schnorrSignatureParseContract_of,
       ``Perennial.TxscriptSecp.schnorrVerifyContract_of,

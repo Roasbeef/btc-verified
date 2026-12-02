@@ -1,4 +1,5 @@
 import Txscript.Crypto.Secp.Arith
+import BtcLean.Crypto.Secp256k1.Cofactor
 
 /-!
   # Further contracts for the Schnorr and taproot leaves
@@ -16,12 +17,13 @@ import Txscript.Crypto.Secp.Arith
   The typed points-to of secp256k1/v4's schnorr `Error` (two fields) is
   stated here, as Goose's `proofgen` states it for the other structs.
 
-  `SchnorrFacts` holds the one fact about the numbers that the proofs use and
-  `BtcLean` does not prove: multiplying a point on the curve by `n` gives the
-  point at infinity (the curve has cofactor 1; issue 21). From it,
-  `Point.smul_groupOrder_sub` gives that `(n - e)⋅P` is the negation of
-  `e⋅P`, and `fieldPrime_prime` gives that `p` is prime (so `a^(p-2)` inverts
-  a unit); both are proved in `BtcLean`.
+  `SchnorrFacts` is the fact about the group that the proofs use:
+  multiplying a point on the curve by `n` gives the point at infinity (the
+  curve has cofactor 1; issue 21). `schnorrFacts` proves it from
+  `BtcLean.Secp256k1.Point.smul_groupOrder_of_onCurve`, so it is no longer
+  assumed. From it, `Point.smul_groupOrder_sub` gives that `(n - e)⋅P` is the
+  negation of `e⋅P`, and `fieldPrime_prime` gives that `p` is prime (so
+  `a^(p-2)` inverts a unit); both are proved in `BtcLean`.
 -/
 
 namespace Perennial
@@ -168,12 +170,16 @@ structure SecpSchnorrArith [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalC
   /-- `fmt.Sprintf` returns a string. -/
   sprintf : SprintfContract GF
 
-/-- The one fact about the group that the Schnorr proofs assume: every point
-on the curve has order dividing `n` (the curve has cofactor 1). It is not
-proved in `BtcLean`; see issue 21. -/
+/-- The fact about the group that the Schnorr proofs use: every point on the
+curve has order dividing `n` (the curve has cofactor 1). `schnorrFacts` proves
+it. -/
 structure SchnorrFacts : Prop where
   /-- For a point on the curve, `n⋅P = O`. -/
   smul_order : ∀ {P : Point}, P.OnCurve → Point.smul groupOrder P = Point.infinity
+
+/-- `SchnorrFacts` holds: multiplying any point on the curve by `n` gives the
+point at infinity (`BtcLean.Secp256k1.Point.smul_groupOrder_of_onCurve`). -/
+theorem schnorrFacts : SchnorrFacts := ⟨fun hP => Point.smul_groupOrder_of_onCurve hP⟩
 
 /-- `p` is prime (`BtcLean.Secp256k1.fieldPrime_prime`). -/
 theorem SchnorrFacts.prime (_ : SchnorrFacts) : Nat.Prime fieldPrime :=

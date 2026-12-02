@@ -274,10 +274,10 @@ a field of the structure `ExecHyps`
   key parser as `parseSec1`, the package
   variable `orderAsFieldVal`), `SecpSchnorrHyps` (btcec's
   schnorr code under `SchnorrPubKeyParse`, `SchnorrSignatureParse` and
-  `SchnorrVerify`, further field, scalar and `fmt` contracts, `SchnorrFacts`:
-  `n⋅P = O` on the curve (issue 21; primality of `p` and closure of `add` are
-  proved), and three package
-  variables) and `SecpTaprootHyps` (the bodies of `TaprootOutputKey`,
+  `SchnorrVerify`, further field, scalar and `fmt` contracts, and three package
+  variables; no fact about the curve is assumed, since primality of `p`,
+  closure of `add` and the cofactor fact `n⋅P = O` (issue 21) are proved in
+  `BtcLean`) and `SecpTaprootHyps` (the bodies of `TaprootOutputKey`,
   `taprootOutputKeyFromTweak`, `TapTweakHash`, `TaggedHash` and btcec's and
   secp256k1/v4's `NewPublicKey`, and the package variable `TagTapTweak`), from which the seven contracts are proved
   ([secp256k1 leaves](Txscript/Crypto/Secp/README.md)); and

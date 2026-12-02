@@ -240,15 +240,18 @@ the type assumptions of btcec's schnorr `Signature`, the schnorr `Error` and
 ([SchnorrArith.lean](SchnorrArith.lean)): `FieldVal.Mul` (in place),
 `AddInt`, `Inverse` (`a^(p-2)`), `PutBytesUnchecked`, `SetByteSlice`,
 `ModNScalar.Negate`, `fmt.Errorf` (a non-nil error) and
-`fmt.Sprintf` (a string); `SchnorrFacts`: `n⋅P = O` for every `P` on the
-curve (cofactor 1, [issue 21](https://github.com/Roasbeef/btclean/issues/21)),
-the one assumption about the numbers left. `p` prime is
-`fieldPrime_prime`, and `((n - e) mod n)⋅P = -(e⋅P)` for `P` on the curve and
-`e < n` follows from `n⋅P = O` by `Point.smul_groupOrder_sub`
-(`SchnorrFacts.prime`, `SchnorrFacts.smul_neg`); package state:
+`fmt.Sprintf` (a string); package state:
 `scriptcrypto.groupOrder` holds the bytes of `n`,
 `scriptcrypto.errSchnorrSTooBig` holds a value, and
 `chainhash.TagBIP0340Challenge` holds the bytes of `"BIP0340/challenge"`.
+`SchnorrFacts`, `n⋅P = O` for every `P` on the curve (cofactor 1,
+[issue 21](https://github.com/Roasbeef/btclean/issues/21)), is no longer
+assumed: `schnorrFacts` ([SchnorrArith.lean](SchnorrArith.lean)) proves it
+from `Point.smul_groupOrder_of_onCurve` in `BtcLean/Crypto/Secp256k1/`, and
+`SecpSchnorrHyps.facts` is that theorem. `p` prime is `fieldPrime_prime`,
+and `((n - e) mod n)⋅P = -(e⋅P)` for `P` on the curve and `e < n` follows
+from `n⋅P = O` by `Point.smul_groupOrder_sub` (`SchnorrFacts.prime`,
+`SchnorrFacts.smul_neg`). The Schnorr proofs assume no fact about the curve.
 
 **Protocol layer, Taproot.** `TaprootOutputKey` and
 `taprootOutputKeyFromTweak` are proved

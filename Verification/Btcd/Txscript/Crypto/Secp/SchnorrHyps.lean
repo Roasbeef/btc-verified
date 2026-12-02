@@ -18,10 +18,12 @@ import Txscript.Crypto.Secp.SchnorrArith
     btcec's schnorr `Signature`, secp256k1/v4's schnorr `Error` and
     `ErrorKind`, and `chainhash.Hash`, as Goose translates them;
   * the further field, scalar and `fmt` contracts (`SecpSchnorrArith`);
-  * `SchnorrFacts`: `n⋅P = O` for every point on the curve (issue 21);
   * package state: `scriptcrypto.groupOrder` holds the bytes of `n`,
     `scriptcrypto.errSchnorrSTooBig` holds some value, and
-    `chainhash.TagBIP0340Challenge` holds the bytes of `"BIP0340/challenge"`.
+    `chainhash.TagBIP0340Challenge` holds the bytes of `"BIP0340/challenge"`;
+  * `SchnorrFacts`, no longer a field: `n⋅P = O` for every point on the
+    curve, and `schnorrFacts` proves it from
+    `Point.smul_groupOrder_of_onCurve` (issue 21).
 -/
 
 namespace Perennial
@@ -83,8 +85,6 @@ structure SecpSchnorrHyps [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalCo
   [isOnCurve_unfold : FuncUnfold secp256k1.v4.isOnCurve [] secp256k1.v4.isOnCurve.impl]
   /-- The further field, scalar and `fmt` operations. -/
   arith : SecpSchnorrArith GF
-  /-- `n⋅P = O` for every point on the curve. -/
-  facts : SchnorrFacts
   /-- The package variable `scriptcrypto.groupOrder` holds the bytes of `n`. -/
   groupOrder : ⊢ (globalAddr scriptcrypto.groupOrder ↦□
     (array.mk 32 (ofU8 groupOrderBytes) : GoArray w8 32) : IProp GF)
@@ -96,6 +96,12 @@ structure SecpSchnorrHyps [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalCo
   challengeTag : ∃ stag : GoSlice,
     ⊢ (globalAddr github_com.btcsuite.btcd.chainhash.v2.TagBIP0340Challenge ↦□ stag ∗
       stag ↦*□ ofU8 "BIP0340/challenge".toUTF8.toList : IProp GF)
+
+/-- `n⋅P = O` for every point on the curve: proved in `BtcLean`, not assumed. -/
+theorem SecpSchnorrHyps.facts [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+    {hlc : HasLC} {GF : BundledGFunctors} [HeapGS hlc GF] [go.Semantics]
+    (_ : SecpSchnorrHyps GF) : SchnorrFacts :=
+  schnorrFacts
 
 end TxscriptSecp
 end Perennial
