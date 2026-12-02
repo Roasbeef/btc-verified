@@ -1615,3 +1615,29 @@ The fork commit is unchanged (`53dda0b`).
 without `ripemd160Tables`; `ExecHyps` takes it as `cryptoStd`, and
 `ExecHyps.crypto` builds the full structure with the tables from
 `globals`. The top-level statements no longer assume the tables.
+
+## 2026-12-01: the goroutine validator
+
+**Snapshot.** `generate_blockchain.py` now translates the goroutine
+validator (`txValidator`, `sendResult`, `validateHandler`, `Validate`,
+`newTxValidator`), `ValidateTransactionScripts`, and `btcutil.Tx.Hash`,
+`HasWitness` and `btcutil.Block`, from the same fork commit `53dda0b`.
+`checkBlockScripts` is dropped (it logs through `btclog`). `Validate` calls
+`runtime.NumCPU`, which Perennial's `runtime` translation leaves out: the
+generator's EXTERNAL list names it in `BlockchainGoose/External.lean`
+without a body, and the theorem takes `NumCPUSpec`.
+
+**Proof.** `Blockchain/Validator.lean`: `wpTxValidatorValidate` proves, in
+Perennial's concurrent separation logic, that `Validate(items)` returns
+`nil` exactly when every item's `validateInput` returns `nil`, for any
+number of handler goroutines. The item and result channels are bag
+channels (`isChanBag`), the quit channel a broadcast channel; the main
+loop's `select` sends on a `nil` channel once every item is sent
+(`wp_select_blocking_nil`). Each item carries an exclusive ghost token of
+its index, which the handler returns with its result; the main loop holds
+the tokens of the unsent items and of the received results, so after
+`len(items)` results, all `nil`, the received indices are all of them
+(`all_mem_of_nodup`). Later credits for the channel invariants are carried
+in the loop invariants. `ValidatorTx.lean`: `wpValidateItemsConcurrent`
+instantiates it with `wpValidateInput`. Partial correctness only.
+

@@ -4,6 +4,8 @@ import Blockchain.ValidateInputStandard
 import Blockchain.Flags
 import Blockchain.HashCache
 import Blockchain.FlagWord
+import Blockchain.Validator
+import Blockchain.ValidatorTx
 import Lean
 
 /-!
@@ -14,8 +16,9 @@ import Lean
   `Classical.choice`, `Quot.sound`, plus the natively checked `bv_decide`
   certificates that the repository's `Codec` laws record. The outpoint key
   contract (`OutPointKeyContract`), the error builders (`ErrorBuilders`), the
-  type facts of `UtxoViewpoint` (`UtxoViewpointFacts`) and the callee
-  hypotheses of `ExecHyps` are hypotheses of the theorems, never axioms.
+  type facts of `UtxoViewpoint` (`UtxoViewpointFacts`), the callee
+  hypotheses of `ExecHyps` and `runtime.NumCPU` (`NumCPUSpec`) are
+  hypotheses of the theorems, never axioms.
 -/
 
 open Lean Elab Command in
@@ -69,7 +72,18 @@ run_cmd do
       ``Perennial.BlockchainCheck.itemIndices_facts,
       ``Perennial.BlockchainCheck.wpValidateTxInputs,
       ``Perennial.BlockchainCheck.wpValidateTxInputs_minimal,
-      ``Perennial.BlockchainCheck.wpValidateTxInputs_standard] do
+      ``Perennial.BlockchainCheck.wpValidateTxInputs_standard,
+      ``Perennial.BlockchainCheck.all_mem_of_nodup,
+      ``Perennial.BlockchainCheck.alloc_tokens_aux,
+      ``Perennial.BlockchainCheck.alloc_tokens,
+      ``Perennial.BlockchainCheck.toks_split,
+      ``Perennial.BlockchainCheck.tok_not_mem,
+      ``Perennial.BlockchainCheck.wpSendResult,
+      ``Perennial.BlockchainCheck.wpValidateHandler,
+      ``Perennial.BlockchainCheck.wpNewTxValidator,
+      ``Perennial.BlockchainCheck.wpTxValidatorValidate,
+      ``Perennial.BlockchainCheck.wpValidateItemsConcurrent,
+      ``Perennial.BlockchainCheck.txValidator_typed_pointsto] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax =>
       !allowed.contains ax && !(ax.toString.splitOn "_native.bv_decide.ax").length > 1

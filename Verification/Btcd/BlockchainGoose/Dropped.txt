@@ -6,6 +6,7 @@ github_com.btcsuite.btcd.btcutil.v2: WIF.TypeAssumptions (needs github_com.btcsu
 github_com.btcsuite.btcd.btcutil.v2: attribute [instance] WIF.TypeAssumptions.type_repr (needs github_com.btcsuite.btcd.btcutil.v2.WIF.TypeAssumptions.isUnderlying)
 github_com.btcsuite.btcd.btcutil.v2: Assumptions (needs crypto.ecdsa.Assumptions)
 github_com.btcsuite.btcd.btcutil.v2: attribute [instance] Assumptions.AmountUnit_instance (needs github_com.btcsuite.btcd.btcutil.v2.Assumptions.AmountUnit_instance)
+github_com.btcsuite.btcd.blockchain: checkBlockScripts.impl (needs github_com.btcsuite.btclog.Logger.ty)
 github_com.btcsuite.btcd.blockchain: info' (needs pkg_id.container.list)
 github_com.btcsuite.btcd.blockchain: initialize' (needs container.list.initialize')
 github_com.btcsuite.btcd.blockchain: BlockChain.TypeAssumptions (needs container.list.List'.ty)

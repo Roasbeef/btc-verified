@@ -190,6 +190,9 @@ no build was run for this documentation change.
   the engine theorem's caller facts from the work item and the view: the
   index and input, the spent outputs, the fetcher contract and its agreement,
   the amount and script, resolution, and the non-null outpoint.
+  `wpTxValidatorValidate` proves the goroutine validator `txValidator.Validate`
+  (goroutines and channels, in Perennial's concurrent logic) against the
+  per-item check.
 * Standard-library and package-state facts proved from the translated bodies:
   `bytes.Equal`, `bytes.Compare`, `bytes.Buffer.Write`, `WriteByte` and
   `Bytes`, `binary.LittleEndian.Uint16` and `Uint32`, `errors.As` on the two
@@ -439,7 +442,8 @@ the engine the `TxscriptGoose` snapshot translates, and the theorems about
 the work item, the utxo view types and accessors, `validateInput` and its
 error builders, the item builder `txValidateItems`, the sequential checks
 `validateItems` and `validateTxInputs`, the flag word `blockScriptFlags`,
-and `btcutil.Tx.MsgTx`. It imports `TxscriptGoose` for the engine, `wire`
+the goroutine validator `txValidator` and `ValidateTransactionScripts`, and
+`btcutil.Tx` with its accessors. It imports `TxscriptGoose` for the engine, `wire`
 and `chainhash`. `check.sh` with a fork checkout regenerates and
 compares both snapshots. [Generator](generate_blockchain.py) · [Proofs](Blockchain/README.md)
 

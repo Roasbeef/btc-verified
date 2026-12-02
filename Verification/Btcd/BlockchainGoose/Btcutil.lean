@@ -1,5 +1,7 @@
 import Perennial.Golang.Defn
 import TxscriptGoose
+import BlockchainGoose.External
+import Perennial.Code.io
 
 /-!
   # Goose snapshot: `github_com.btcsuite.btcd.btcutil.v2` (Btcutil)
@@ -58,8 +60,6 @@ opaque AmountUnit.underlying [GooseExts] [GoGlobalContext] : go.GoType
 opaque Amount.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque OutOfRangeError.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque Block.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque WIF.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
@@ -137,6 +137,157 @@ noncomputable def NewWIF [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def DecodeWIF [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/btcsuite/btcd/btcutil/v2.DecodeWIF"
 
+/-- MsgBlock returns the underlying wire.MsgBlock for the Block.
+
+    go: block.go:45:17 -/
+noncomputable def Block.MsgBlock.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "b"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgBlock.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgBlock.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Block.ty)))) (Var "b"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgBlock.ty)))) (App (Val (GoInstruction (StructFieldRef Block.ty go!"msgBlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Block.ty)))) (Var "b"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgBlock.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgBlock.ty)))) (Var "$res0"))))))
+
+/-- Hash returns the block identifier hash for the Block.  This is equivalent to
+    calling BlockHash on the underlying wire.MsgBlock, however it caches the
+    result so subsequent calls are more efficient.
+
+    go: block.go:96:17 -/
+noncomputable def Block.Hash.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "b"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Block.ty)))) (Var "b"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgBlock.ty) go!"BlockHash"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgBlock.ty)))) (App (Val (GoInstruction (StructFieldRef Block.ty go!"msgBlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Block.ty)))) (Var "b"))))) (Val #()))
+  (Let "hash" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Var "hash")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Var "hash")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef Block.ty go!"blockHash"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Block.ty)))) (Var "b"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty))) (Pair (Var "hash") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)))) (App (Val (GoInstruction (StructFieldRef Block.ty go!"blockHash"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Block.ty)))) (Var "b")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)))) (App (Val (GoInstruction (StructFieldRef Block.ty go!"blockHash"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Block.ty)))) (Var "b"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)))) (Var "$res0"))))))
+
+/-- Transactions returns a slice of wrapped transactions (btcutil.Tx) for all
+    transactions in the Block.  This is nearly equivalent to accessing the raw
+    transactions (wire.MsgTx) in the underlying wire.MsgBlock, however it
+    instead provides easy access to wrapped versions (btcutil.Tx) of them.
+
+    go: block.go:144:17 -/
+noncomputable def Block.Transactions.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "b"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType Tx.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.PointerType Tx.ty))))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Block.ty)))) (Var "b"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (Val #(W64 80)) (Let "$a0" (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgTx.ty))))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgBlock.ty go!"Transactions"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgBlock.ty)))) (App (Val (GoInstruction (StructFieldRef Block.ty go!"msgBlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Block.ty)))) (Var "b"))))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgTx.ty))]))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.btcsuite.btcd.wire.v2.VarIntSerializeSize []))) (Val #())) (Var "$a0")))))
+  (Let "offset" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Tx.ty))))) (App (Val (GoInstruction (StructFieldRef Block.ty go!"transactions"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Block.ty)))) (Var "b"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType Tx.ty))))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef Block.ty go!"txnsGenerated"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Block.ty)))) (Var "b"))) (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Tx.ty))))) (App (Val (GoInstruction (StructFieldRef Block.ty go!"transactions"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Block.ty)))) (Var "b"))))
+  (Let "tx" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Tx.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Tx.ty)))) (Val #())))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val (slice.forRange (go.GoType.PointerType Tx.ty))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Tx.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "tx")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Tx.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgTx.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgTx.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgTx.ty))))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgBlock.ty go!"Transactions"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgBlock.ty)))) (App (Val (GoInstruction (StructFieldRef Block.ty go!"msgBlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Block.ty)))) (Var "b")))))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
+  (App (App (Val (GoInstruction (FuncResolve NewTx []))) (Val #())) (Var "$a0")))
+  (Let "newTx" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Tx.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Tx.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgTx.ty) go!"SerializeSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgTx.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgTx.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgTx.ty))))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgBlock.ty go!"Transactions"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgBlock.ty)))) (App (Val (GoInstruction (StructFieldRef Block.ty go!"msgBlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Block.ty)))) (Var "b")))))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))) (Val #()))
+  (Let "size" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "newTx"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Tx.ty)))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType Tx.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Tx.ty))))) (App (Val (GoInstruction (StructFieldRef Block.ty go!"transactions"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Block.ty)))) (Var "b")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (Var "$r0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Block.ty go!"serializedBlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Block.ty)))) (Var "b"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "offset") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "offset")) (App (Val (GoInstruction (GoLoad go.int))) (Var "size")))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Block.ty go!"serializedBlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Block.ty)))) (Var "b"))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoLoad go.int))) (Var "offset"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "offset")) (App (Val (GoInstruction (GoLoad go.int))) (Var "size")))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Tx.ty) go!"setBytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "newTx"))) (Var "$a0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "size") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Tx.ty) go!"SetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "newTx"))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Tx.ty)))) (Pair (Var "newTx") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$key")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Tx.ty)))) (Pair (Var "tx") (Var "$value"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "offset") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Tx.ty))))) (App (Val (GoInstruction (StructFieldRef Block.ty go!"transactions"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Block.ty)))) (Var "b"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType Tx.ty))]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType (go.GoType.PointerType Tx.ty))]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgTx.ty))))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgBlock.ty go!"Transactions"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgBlock.ty)))) (App (Val (GoInstruction (StructFieldRef Block.ty go!"msgBlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Block.ty)))) (Var "b"))))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgTx.ty))]))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType Tx.ty))))) (Pair (App (Val (GoInstruction (StructFieldRef Block.ty go!"transactions"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Block.ty)))) (Var "b"))) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Block.ty go!"txnsGenerated"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Block.ty)))) (Var "b"))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Tx.ty))))) (App (Val (GoInstruction (StructFieldRef Block.ty go!"transactions"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Block.ty)))) (Var "b"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType Tx.ty))))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Tx.ty))))) (Var "$res0"))))))
+
 /-- MsgTx returns the underlying wire.MsgTx for the transaction.
 
     go: tx.go:35:14 -/
@@ -153,6 +304,195 @@ noncomputable def Tx.MsgTx.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgTx.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgTx.ty)))) (Var "$res0"))))))
+
+/-- Hash returns the hash of the transaction.  This is equivalent to calling
+    TxHash on the underlying wire.MsgTx, however it caches the result so
+    subsequent calls are more efficient.  If the Tx has the raw bytes of the tx
+    cached, it will use that and skip serialization.
+
+    go: tx.go:44:14 -/
+noncomputable def Tx.Hash.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "t"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Tx.ty)))) (Var "t"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "hash" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Var "hash")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Var "hash")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef Tx.ty go!"txHash"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "t"))) (Var "$r0"))))))))
+  (If (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Tx.ty) go!"HasWitness"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "t"))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgTx.ty) go!"SerializeSizeStripped"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgTx.ty)))) (App (Val (GoInstruction (StructFieldRef Tx.ty go!"msgTx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "t"))))) (Val #()))
+  (Let "baseSize" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType go.byte)]))) (Val #())) (Val #(W64 0))) (App (Val (GoInstruction (GoLoad go.int))) (Var "baseSize")))
+  (Let "nonWitnessBytes" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(W64 4))
+  (Let "offset" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "nonWitnessBytes"))
+  (Let "$a1" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Tx.ty go!"rawBytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "t"))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (GoLoad go.int))) (Var "offset")))))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "nonWitnessBytes"))
+  (Let "$a1" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Tx.ty go!"rawBytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "t"))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoLoad go.int))) (Var "offset"))) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "offset")) (App (Val (GoInstruction (GoLoad go.int))) (Var "baseSize")))) (Val #(W64 8)))))))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "nonWitnessBytes"))
+  (Let "$a1" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Tx.ty go!"rawBytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "t"))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Tx.ty go!"rawBytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "t"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (Val #(W64 4))))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$s")))))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Lam "w"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "w" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.Writer.ty))) (Var "w"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "nonWitnessBytes"))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.io.Writer.ty go!"Write"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "w"))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.DoubleHashRaw []))) (Val #())) (Var "$a0")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty))) (Pair (Var "hash") (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "nonWitnessBytes") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "nonWitnessBytes") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "offset") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "offset")) (Val #(W64 2))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "nonWitnessBytes") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "offset") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "nonWitnessBytes") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "baseSize") (Var "$r0")))))))
+  (Let "$r0" (Let "$a0" (Lam "w"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "w" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.Writer.ty))) (Var "w"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Tx.ty go!"rawBytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "t"))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.io.Writer.ty go!"Write"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "w"))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.DoubleHashRaw []))) (Val #())) (Var "$a0")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty))) (Pair (Var "hash") (Var "$r0"))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Tx.ty go!"rawBytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "t")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil)))))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgTx.ty) go!"TxHash"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgTx.ty)))) (App (Val (GoInstruction (StructFieldRef Tx.ty go!"msgTx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "t"))))) (Val #()))
+  (Let "hash" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Var "hash")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Var "hash")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef Tx.ty go!"txHash"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "t"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty))) (Pair (Var "hash") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)))) (App (Val (GoInstruction (StructFieldRef Tx.ty go!"txHash"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "t")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)))) (App (Val (GoInstruction (StructFieldRef Tx.ty go!"txHash"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "t"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)))) (Var "$res0"))))))
+
+/-- HasWitness returns false if none of the inputs within the transaction
+    contain witness data, true false otherwise. This equivalent to calling
+    HasWitness on the underlying wire.MsgTx, however it caches the result so
+    subsequent calls are more efficient.
+
+    go: tx.go:138:14 -/
+noncomputable def Tx.HasWitness.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "t"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Tx.ty)))) (Var "t"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgTx.ty) go!"HasWitness"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgTx.ty)))) (App (Val (GoInstruction (StructFieldRef Tx.ty go!"msgTx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "t"))))) (Val #()))
+  (Let "hasWitness" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Var "hasWitness")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.bool))) (Var "hasWitness"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType go.bool)))) (Pair (App (Val (GoInstruction (StructFieldRef Tx.ty go!"txHasWitness"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "t"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "hasWitness") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType go.bool)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType go.bool)))) (App (Val (GoInstruction (StructFieldRef Tx.ty go!"txHasWitness"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "t")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType go.bool)))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType go.bool)))) (App (Val (GoInstruction (StructFieldRef Tx.ty go!"txHasWitness"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "t")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -225,28 +565,82 @@ attribute [instance] OutOfRangeError.TypeAssumptions.type_repr
   OutOfRangeError.TypeAssumptions.method_set
   OutOfRangeError.TypeAssumptions.ptr_method_set
 
-opaque Block.nonempty_type : NonemptyType.{0}
+structure Block [GooseExts] where
+  mk ::
+  msgBlock' : Loc
+  serializedBlock' : GoSlice
+  serializedBlockNoWitness' : GoSlice
+  blockHash' : Loc
+  blockHeight' : w32
+  transactions' : GoSlice
+  txnsGenerated' : Bool
 
-def Block : Type := Block.nonempty_type.type
+noncomputable instance Block.zero_val [GooseExts] : ZeroVal Block :=
+  ⟨Block.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
-instance Block.nonempty : Nonempty Block := Block.nonempty_type.property
+@[reducible] noncomputable def Block.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"msgBlock" (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgBlock.ty)),
+(go.field_decl.FieldDecl go!"serializedBlock" (go.GoType.SliceType go.byte)),
+(go.field_decl.FieldDecl go!"serializedBlockNoWitness" (go.GoType.SliceType go.byte)),
+(go.field_decl.FieldDecl go!"blockHash" (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)),
+(go.field_decl.FieldDecl go!"blockHeight" go.int32),
+(go.field_decl.FieldDecl go!"transactions" (go.GoType.SliceType (go.GoType.PointerType Tx.ty))),
+(go.field_decl.FieldDecl go!"txnsGenerated" go.bool)]
 
-opaque Block.zero_val : ZeroVal Block := ⟨Classical.ofNonempty⟩
+@[irreducible] noncomputable def Block.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  Block.fieldsUnsealed
 
-attribute [instance] Block.zero_val
+noncomputable instance equals_unfold_Block [GooseExts] [GoGlobalContext] :
+    EqualsUnfold Block.fields Block.fieldsUnsealed :=
+  ⟨by unfold Block.fields; rfl⟩
+
+@[reducible] noncomputable def Block.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType Block.fields)
 
 class Block.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying Block.underlying Block
   underlying : go.UnderlyingDirectedEq Block.ty Block.underlying
-  isUnderlying : go.IsUnderlying Block.underlying Block.underlying
+  get_msgBlock : ∀ (x : Block), go.IsGoStepPureDetTagged under (StructFieldGet Block.underlying go!"msgBlock") #x (Val #(x.msgBlock'))
+  set_msgBlock : ∀ (x : Block) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet Block.underlying go!"msgBlock") (PairV #x #y) (Val #(({ x with msgBlock' := y } : Block)))
+  get_serializedBlock : ∀ (x : Block), go.IsGoStepPureDetTagged under (StructFieldGet Block.underlying go!"serializedBlock") #x (Val #(x.serializedBlock'))
+  set_serializedBlock : ∀ (x : Block) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet Block.underlying go!"serializedBlock") (PairV #x #y) (Val #(({ x with serializedBlock' := y } : Block)))
+  get_serializedBlockNoWitness : ∀ (x : Block), go.IsGoStepPureDetTagged under (StructFieldGet Block.underlying go!"serializedBlockNoWitness") #x (Val #(x.serializedBlockNoWitness'))
+  set_serializedBlockNoWitness : ∀ (x : Block) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet Block.underlying go!"serializedBlockNoWitness") (PairV #x #y) (Val #(({ x with serializedBlockNoWitness' := y } : Block)))
+  get_blockHash : ∀ (x : Block), go.IsGoStepPureDetTagged under (StructFieldGet Block.underlying go!"blockHash") #x (Val #(x.blockHash'))
+  set_blockHash : ∀ (x : Block) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet Block.underlying go!"blockHash") (PairV #x #y) (Val #(({ x with blockHash' := y } : Block)))
+  get_blockHeight : ∀ (x : Block), go.IsGoStepPureDetTagged under (StructFieldGet Block.underlying go!"blockHeight") #x (Val #(x.blockHeight'))
+  set_blockHeight : ∀ (x : Block) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet Block.underlying go!"blockHeight") (PairV #x #y) (Val #(({ x with blockHeight' := y } : Block)))
+  get_transactions : ∀ (x : Block), go.IsGoStepPureDetTagged under (StructFieldGet Block.underlying go!"transactions") #x (Val #(x.transactions'))
+  set_transactions : ∀ (x : Block) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet Block.underlying go!"transactions") (PairV #x #y) (Val #(({ x with transactions' := y } : Block)))
+  get_txnsGenerated : ∀ (x : Block), go.IsGoStepPureDetTagged under (StructFieldGet Block.underlying go!"txnsGenerated") #x (Val #(x.txnsGenerated'))
+  set_txnsGenerated : ∀ (x : Block) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet Block.underlying go!"txnsGenerated") (PairV #x #y) (Val #(({ x with txnsGenerated' := y } : Block)))
   method_set : go.MethodSetIs Block.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Block.ty) [(go!"Bytes", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"BytesNoWitness", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"Hash", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)]))), (go!"Height", (some (go.signature.Signature [] false [go.int32]))), (go!"MsgBlock", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgBlock.ty)]))), (go!"SetHeight", (some (go.signature.Signature [go.int32] false []))), (go!"Transactions", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType Tx.ty))]))), (go!"Tx", (some (go.signature.Signature [go.int] false [(go.GoType.PointerType Tx.ty), go.error]))), (go!"TxHash", (some (go.signature.Signature [go.int] false [(go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty), go.error]))), (go!"TxLoc", (some (go.signature.Signature [] false [(go.GoType.SliceType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.TxLoc.ty), go.error])))]
+  ptr_Hash_unfold : MethodUnfold (go.GoType.PointerType Block.ty) go!"Hash" Block.Hash.impl
+  ptr_MsgBlock_unfold : MethodUnfold (go.GoType.PointerType Block.ty) go!"MsgBlock" Block.MsgBlock.impl
+  ptr_Transactions_unfold : MethodUnfold (go.GoType.PointerType Block.ty) go!"Transactions" Block.Transactions.impl
 
 attribute [instance] Block.TypeAssumptions.type_repr
   Block.TypeAssumptions.underlying
-  Block.TypeAssumptions.isUnderlying
+  Block.TypeAssumptions.get_msgBlock
+  Block.TypeAssumptions.set_msgBlock
+  Block.TypeAssumptions.get_serializedBlock
+  Block.TypeAssumptions.set_serializedBlock
+  Block.TypeAssumptions.get_serializedBlockNoWitness
+  Block.TypeAssumptions.set_serializedBlockNoWitness
+  Block.TypeAssumptions.get_blockHash
+  Block.TypeAssumptions.set_blockHash
+  Block.TypeAssumptions.get_blockHeight
+  Block.TypeAssumptions.set_blockHeight
+  Block.TypeAssumptions.get_transactions
+  Block.TypeAssumptions.set_transactions
+  Block.TypeAssumptions.get_txnsGenerated
+  Block.TypeAssumptions.set_txnsGenerated
   Block.TypeAssumptions.method_set
   Block.TypeAssumptions.ptr_method_set
+  Block.TypeAssumptions.ptr_Hash_unfold
+  Block.TypeAssumptions.ptr_MsgBlock_unfold
+  Block.TypeAssumptions.ptr_Transactions_unfold
 
 structure Tx [GooseExts] where
   mk ::
@@ -295,6 +689,8 @@ class Tx.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSeman
   set_rawBytes : ∀ (x : Tx) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet Tx.underlying go!"rawBytes") (PairV #x #y) (Val #(({ x with rawBytes' := y } : Tx)))
   method_set : go.MethodSetIs Tx.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Tx.ty) [(go!"HasWitness", (some (go.signature.Signature [] false [go.bool]))), (go!"Hash", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)]))), (go!"Index", (some (go.signature.Signature [] false [go.int]))), (go!"MsgTx", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgTx.ty)]))), (go!"SetIndex", (some (go.signature.Signature [go.int] false []))), (go!"WitnessHash", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.chainhash.v2.Hash.ty)]))), (go!"github.com/btcsuite/btcd/btcutil/v2.setBytes", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [])))]
+  ptr_HasWitness_unfold : MethodUnfold (go.GoType.PointerType Tx.ty) go!"HasWitness" Tx.HasWitness.impl
+  ptr_Hash_unfold : MethodUnfold (go.GoType.PointerType Tx.ty) go!"Hash" Tx.Hash.impl
   ptr_MsgTx_unfold : MethodUnfold (go.GoType.PointerType Tx.ty) go!"MsgTx" Tx.MsgTx.impl
 
 attribute [instance] Tx.TypeAssumptions.type_repr
@@ -313,6 +709,8 @@ attribute [instance] Tx.TypeAssumptions.type_repr
   Tx.TypeAssumptions.set_rawBytes
   Tx.TypeAssumptions.method_set
   Tx.TypeAssumptions.ptr_method_set
+  Tx.TypeAssumptions.ptr_HasWitness_unfold
+  Tx.TypeAssumptions.ptr_Hash_unfold
   Tx.TypeAssumptions.ptr_MsgTx_unfold
 
 opaque WIF.nonempty_type : NonemptyType.{0}

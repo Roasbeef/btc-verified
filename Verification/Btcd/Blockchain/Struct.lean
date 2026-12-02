@@ -24,6 +24,9 @@ import Perennial.Golang.Theory
   Checked claims:
   * `txValidateItem_fields`, `UtxoViewpoint_fields`, `UtxoEntry_fields`,
     `Tx_fields`: a struct points-to is its fields' points-tos.
+
+  The same instances are stated for the goroutine validator `*txValidator`,
+  whose methods read its channel and configuration fields.
 -/
 
 set_option linter.unusedSectionVars false
@@ -388,6 +391,96 @@ theorem Tx_fields (l : Loc) (v : btcutil.v2.Tx) (dq : DFrac) :
   iframe
 
 end Tx
+
+section txValidator
+variable [blockchain.txValidator.TypeAssumptions] [txscript.v2.ScriptFlags.TypeAssumptions]
+
+/-- Points-to of a `txValidator`: one points-to per field (Goose `proofgen`). -/
+noncomputable instance txValidator_typed_pointsto :
+    TypedPointsto (GF := GF) blockchain.txValidator where
+  typedPointstoDef l v dq := iprop(
+    "validateChan" ∷ typedPointsto (structFieldRef blockchain.txValidator go!"validateChan" l) v.validateChan' dq ∗
+    "quitChan" ∷ typedPointsto (structFieldRef blockchain.txValidator go!"quitChan" l) v.quitChan' dq ∗
+    "resultChan" ∷ typedPointsto (structFieldRef blockchain.txValidator go!"resultChan" l) v.resultChan' dq ∗
+    "utxoView" ∷ typedPointsto (structFieldRef blockchain.txValidator go!"utxoView" l) v.utxoView' dq ∗
+    "flags" ∷ typedPointsto (structFieldRef blockchain.txValidator go!"flags" l) v.flags' dq ∗
+    "sigCache" ∷ typedPointsto (structFieldRef blockchain.txValidator go!"sigCache" l) v.sigCache' dq ∗
+    "hashCache" ∷ typedPointsto (structFieldRef blockchain.txValidator go!"hashCache" l) v.hashCache' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+/-- A `txValidator` value is typed by its underlying struct type (Goose `proofgen`). -/
+noncomputable instance txValidator_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) blockchain.txValidator
+      blockchain.txValidator.underlying := by
+  solve_into_val_typed_struct
+
+/-- Loading field `validateChan` through a `txValidator` points-to (Goose `proofgen`). -/
+noncomputable instance txValidator_access_load_validateChan (l : Loc) (v : blockchain.txValidator)
+    (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef blockchain.txValidator go!"validateChan" l) v.validateChan' dq)
+      (typedPointsto (structFieldRef blockchain.txValidator go!"validateChan" l) v.validateChan' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) := by
+  solve_pointsto_access_struct
+
+/-- Loading field `quitChan` through a `txValidator` points-to (Goose `proofgen`). -/
+noncomputable instance txValidator_access_load_quitChan (l : Loc) (v : blockchain.txValidator)
+    (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef blockchain.txValidator go!"quitChan" l) v.quitChan' dq)
+      (typedPointsto (structFieldRef blockchain.txValidator go!"quitChan" l) v.quitChan' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) := by
+  solve_pointsto_access_struct
+
+/-- Loading field `resultChan` through a `txValidator` points-to (Goose `proofgen`). -/
+noncomputable instance txValidator_access_load_resultChan (l : Loc) (v : blockchain.txValidator)
+    (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef blockchain.txValidator go!"resultChan" l) v.resultChan' dq)
+      (typedPointsto (structFieldRef blockchain.txValidator go!"resultChan" l) v.resultChan' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) := by
+  solve_pointsto_access_struct
+
+/-- Loading field `utxoView` through a `txValidator` points-to (Goose `proofgen`). -/
+noncomputable instance txValidator_access_load_utxoView (l : Loc) (v : blockchain.txValidator)
+    (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef blockchain.txValidator go!"utxoView" l) v.utxoView' dq)
+      (typedPointsto (structFieldRef blockchain.txValidator go!"utxoView" l) v.utxoView' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) := by
+  solve_pointsto_access_struct
+
+/-- Loading field `flags` through a `txValidator` points-to (Goose `proofgen`). -/
+noncomputable instance txValidator_access_load_flags (l : Loc) (v : blockchain.txValidator)
+    (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef blockchain.txValidator go!"flags" l) v.flags' dq)
+      (typedPointsto (structFieldRef blockchain.txValidator go!"flags" l) v.flags' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) := by
+  solve_pointsto_access_struct
+
+/-- Loading field `sigCache` through a `txValidator` points-to (Goose `proofgen`). -/
+noncomputable instance txValidator_access_load_sigCache (l : Loc) (v : blockchain.txValidator)
+    (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef blockchain.txValidator go!"sigCache" l) v.sigCache' dq)
+      (typedPointsto (structFieldRef blockchain.txValidator go!"sigCache" l) v.sigCache' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) := by
+  solve_pointsto_access_struct
+
+/-- Loading field `hashCache` through a `txValidator` points-to (Goose `proofgen`). -/
+noncomputable instance txValidator_access_load_hashCache (l : Loc) (v : blockchain.txValidator)
+    (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef blockchain.txValidator go!"hashCache" l) v.hashCache' dq)
+      (typedPointsto (structFieldRef blockchain.txValidator go!"hashCache" l) v.hashCache' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) := by
+  solve_pointsto_access_struct
+
+end txValidator
 
 end
 

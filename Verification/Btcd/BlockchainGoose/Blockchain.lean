@@ -1,5 +1,6 @@
 import Perennial.Golang.Defn
 import TxscriptGoose
+import BlockchainGoose.External
 import BlockchainGoose.Btcutil
 import Perennial.Code.fmt
 import Perennial.Code.sync
@@ -314,8 +315,6 @@ opaque Notification.underlying [GooseExts] [GoGlobalContext] : go.GoType
 opaque BehaviorFlags.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque rollingMerkleTreeStore.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque txValidator.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque ThresholdState.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
@@ -1192,6 +1191,28 @@ noncomputable def ruleError.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore RuleError.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad RuleError.ty))) (Var "$res0"))))))
 
+/-- sendResult sends the result of a script pair validation on the internal
+    result channel while respecting the quit channel.  This allows orderly
+    shutdown when the validation process is aborted early due to a validation
+    error in one of the other goroutines.
+
+    go: scriptval.go:43:23 -/
+noncomputable def txValidator.sendResult.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "v"
+  (Lam "result"
+  (Seq (App (Val exceptionDo)
+  (Let "v" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType txValidator.ty)))) (Var "v"))
+  (Let "result" (App (Val (GoInstruction (GoAlloc go.error))) (Var "result"))
+  (Let "$ch0" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv go.error)))) (App (Val (GoInstruction (StructFieldRef txValidator.ty go!"resultChan"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType txValidator.ty)))) (Var "v"))))
+  (Let "$v0" (App (Val (GoInstruction (GoLoad go.error))) (Var "result"))
+  (Let "$ch1" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef txValidator.ty go!"quitChan"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType txValidator.ty)))) (Var "v"))))
+  (App (Val (GoInstruction SelectStmt)) (SelectStmtClauses none [(CommClause (SendCase go.error (Var "$ch0") (Var "$v0")) (App (Val doExecute)
+  (Val #()))),
+  (CommClause (RecvCase (go.GoType.StructType []) (Var "$ch1")) (Lam "$recvVal"
+  (App (Val doExecute)
+  (Val #()))))]))))))))
+  (Val #()))))
+
 /-- missingInputError returns the rule error for a work item whose referenced
     output is not in the utxo view.
 
@@ -1529,6 +1550,282 @@ noncomputable def validateTxInputs.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))))
+
+/-- validateHandler consumes items to validate from the internal validate channel
+    and returns the result of the validation on the internal result channel. It
+    must be run as a goroutine.
+
+    go: scriptval.go:175:23 -/
+noncomputable def txValidator.validateHandler.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "v"
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "v" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType txValidator.ty)))) (Var "v"))
+  (App (App (App (Val doFor) (Lam BAnon
+  (Val #true))) (Lam BAnon
+  (App (App (Val catchLabel) (Val #(go!"out"))) (Let "$ch0" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType txValidateItem.ty))))) (App (Val (GoInstruction (StructFieldRef txValidator.ty go!"validateChan"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType txValidator.ty)))) (Var "v"))))
+  (Let "$ch1" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef txValidator.ty go!"quitChan"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType txValidator.ty)))) (Var "v"))))
+  (App (Val (GoInstruction SelectStmt)) (SelectStmtClauses none [(CommClause (RecvCase (go.GoType.PointerType txValidateItem.ty) (Var "$ch0")) (Lam "$recvVal"
+  (Let "$r0" (Fst (Var "$recvVal"))
+  (Let "txVI" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType txValidateItem.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType txValidateItem.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType txValidateItem.ty)))) (Var "txVI"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType UtxoViewpoint.ty)))) (App (Val (GoInstruction (StructFieldRef txValidator.ty go!"utxoView"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType txValidator.ty)))) (Var "v"))))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.ScriptFlags.ty))) (App (Val (GoInstruction (StructFieldRef txValidator.ty go!"flags"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType txValidator.ty)))) (Var "v"))))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.SigCache.ty)))) (App (Val (GoInstruction (StructFieldRef txValidator.ty go!"sigCache"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType txValidator.ty)))) (Var "v"))))
+  (App (App (App (App (App (Val (GoInstruction (FuncResolve validateInput []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (App (Val doBreakTo) (Val #(go!"out")))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType txValidator.ty) go!"sendResult"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType txValidator.ty)))) (Var "v"))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType txValidateItem.ty)))) (Pair (Var "txVI") (Var "$r0"))))))))),
+  (CommClause (RecvCase (go.GoType.StructType []) (Var "$ch1")) (Lam "$recvVal"
+  (App (Val doBreakTo) (Val #(go!"out")))))])))))))
+  (Lam BAnon
+  (Val #())))))
+  (Val #()))))
+
+/-- Validate validates the scripts for all of the passed transaction inputs using
+    multiple goroutines.
+
+    go: scriptval.go:194:23 -/
+noncomputable def txValidator.Validate.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "v"
+  (Lam "items"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "v" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType txValidator.ty)))) (Var "v"))
+  (Let "items" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType txValidateItem.ty))))) (Var "items"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoMul go.int))) (Pair (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.runtime.NumCPU []))) (Val #())) (Val #())) (Val #(W64 3))))
+  (Let "maxGoRoutines" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType txValidateItem.ty))))) (Var "items"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType txValidateItem.ty))]))) (Val #())) (Var "$a0")))
+  (Let "numInputs" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(W64 0))
+  (Let "currentItem" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(W64 0))
+  (Let "processedItems" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef txValidator.ty go!"quitChan"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType txValidator.ty)))) (Var "v"))))
+  (App (App (Val (GoInstruction (FuncResolve go.close [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))]))) (Val #())) (Var "$a0")))))))
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "processedItems")) (App (Val (GoInstruction (GoLoad go.int))) (Var "numInputs")))))) (Lam BAnon
+  (Let "validateChan" (App (Val (GoInstruction (GoAlloc (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType txValidateItem.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType txValidateItem.ty))))) (Val #())))
+  (Let "item" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType txValidateItem.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType txValidateItem.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$ch0" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType txValidateItem.ty))))) (Var "validateChan"))
+  (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType txValidateItem.ty)))) (Var "item"))
+  (Let "$ch1" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv go.error)))) (App (Val (GoInstruction (StructFieldRef txValidator.ty go!"resultChan"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType txValidator.ty)))) (Var "v"))))
+  (App (Val (GoInstruction SelectStmt)) (SelectStmtClauses none [(CommClause (SendCase (go.GoType.PointerType txValidateItem.ty) (Var "$ch0") (Var "$v0")) (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "currentItem") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "currentItem")) (Val #(W64 1)))))))),
+  (CommClause (RecvCase go.error (Var "$ch1")) (Lam "$recvVal"
+  (Let "$r0" (Fst (Var "$recvVal"))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef txValidator.ty go!"quitChan"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType txValidator.ty)))) (Var "v"))))
+  (App (App (Val (GoInstruction (FuncResolve go.close [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))]))) (Val #())) (Var "$a0")))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "processedItems") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "processedItems")) (Val #(W64 1))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))])))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "currentItem")) (App (Val (GoInstruction (GoLoad go.int))) (Var "numInputs")))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType txValidateItem.ty))))) (App (Val (GoInstruction (StructFieldRef txValidator.ty go!"validateChan"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType txValidator.ty)))) (Var "v"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType txValidateItem.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType txValidateItem.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType txValidateItem.ty))))) (Var "items")) (App (Val (GoInstruction (GoLoad go.int))) (Var "currentItem")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType txValidateItem.ty)))) (Pair (Var "item") (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType txValidateItem.ty))))) (Pair (Var "validateChan") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))))
+  (Lam BAnon
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "processedItems") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "currentItem") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "numInputs") (Var "$r0")))))))))
+  (Let "$r0" (Val #(W64 0))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (App (Val (GoInstruction (GoLoad go.int))) (Var "maxGoRoutines")))))) (Lam BAnon
+  (Let "$go" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType txValidator.ty) go!"validateHandler"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType txValidator.ty)))) (Var "v")))
+  (App (Val doExecute)
+  (Fork
+  (App (Var "$go") (Val #())))))))
+  (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "maxGoRoutines")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType txValidateItem.ty))))) (Var "items"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType txValidateItem.ty))]))) (Val #())) (Var "$a0"))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType txValidateItem.ty))))) (Var "items"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType txValidateItem.ty))]))) (Val #())) (Var "$a0")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "maxGoRoutines") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "maxGoRoutines")) (Val #(W64 0)))))
+  (Let "$r0" (Val #(W64 1))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "maxGoRoutines") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "maxGoRoutines") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType txValidateItem.ty))))) (Var "items"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType txValidateItem.ty))]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
+/-- newTxValidator returns a new instance of txValidator to be used for
+    validating transaction scripts asynchronously.
+
+    go: scriptval.go:252:6 -/
+noncomputable def newTxValidator.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "utxoView"
+  (Lam "flags"
+  (Lam "sigCache"
+  (Lam "hashCache"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType txValidator.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType txValidator.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "hashCache" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.HashCache.ty)))) (Var "hashCache"))
+  (Let "sigCache" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.SigCache.ty)))) (Var "sigCache"))
+  (Let "flags" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.ScriptFlags.ty))) (Var "flags"))
+  (Let "utxoView" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType UtxoViewpoint.ty)))) (Var "utxoView"))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc txValidator.ty))) (Let "$v0" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType txValidateItem.ty))]))) (Val #())) (Val #()))
+  (Let "$v1" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))]))) (Val #())) (Val #()))
+  (Let "$v2" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.ChannelType go.ChanDir.sendrecv go.error)]))) (Val #())) (Val #()))
+  (Let "$v3" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType UtxoViewpoint.ty)))) (Var "utxoView"))
+  (Let "$v4" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.SigCache.ty)))) (Var "sigCache"))
+  (Let "$v5" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.HashCache.ty)))) (Var "hashCache"))
+  (Let "$v6" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.ScriptFlags.ty))) (Var "flags"))
+  (App (Val (GoInstruction (CompositeLiteral txValidator.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"validateChan")) (ElementExpression (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType txValidateItem.ty)) (Var "$v0"))), (KeyedElement (some (KeyField go!"quitChan")) (ElementExpression (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType [])) (Var "$v1"))), (KeyedElement (some (KeyField go!"resultChan")) (ElementExpression (go.GoType.ChannelType go.ChanDir.sendrecv go.error) (Var "$v2"))), (KeyedElement (some (KeyField go!"utxoView")) (ElementExpression (go.GoType.PointerType UtxoViewpoint.ty) (Var "$v3"))), (KeyedElement (some (KeyField go!"sigCache")) (ElementExpression (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.SigCache.ty) (Var "$v4"))), (KeyedElement (some (KeyField go!"hashCache")) (ElementExpression (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.HashCache.ty) (Var "$v5"))), (KeyedElement (some (KeyField go!"flags")) (ElementExpression _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.ScriptFlags.ty (Var "$v6")))]))))))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType txValidator.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType txValidator.ty)))) (Var "$res0"))))))))
+
+/-- ValidateTransactionScripts validates the scripts for the passed transaction
+    using multiple goroutines.
+
+    go: scriptval.go:267:6 -/
+noncomputable def ValidateTransactionScripts.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "tx"
+  (Lam "utxoView"
+  (Lam "flags"
+  (Lam "sigCache"
+  (Lam "hashCache"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "hashCache" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.HashCache.ty)))) (Var "hashCache"))
+  (Let "sigCache" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.SigCache.ty)))) (Var "sigCache"))
+  (Let "flags" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.ScriptFlags.ty))) (Var "flags"))
+  (Let "utxoView" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType UtxoViewpoint.ty)))) (Var "utxoView"))
+  (Let "tx" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.btcutil.v2.Tx.ty)))) (Var "tx"))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.ScriptFlags.ty))) (Pair (App (Val (GoInstruction (GoOp GoAnd _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.ScriptFlags.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.ScriptFlags.ty))) (Var "flags")) (Val #(W32 4096)))) (Val #(W32 4096))))
+  (Let "segwitActive" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "cachedHashes" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.TxSigHashes.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.TxSigHashes.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.btcutil.v2.Tx.ty)))) (Var "tx"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.TxSigHashes.ty)))) (Var "cachedHashes"))
+  (App (App (App (Val (GoInstruction (FuncResolve txValidateItems []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "txValItems" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType txValidateItem.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.PointerType txValidateItem.ty))))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType UtxoViewpoint.ty)))) (Var "utxoView"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.ScriptFlags.ty))) (Var "flags"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.SigCache.ty)))) (Var "sigCache"))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.HashCache.ty)))) (Var "hashCache"))
+  (App (App (App (App (App (Val (GoInstruction (FuncResolve newTxValidator []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (Let "validator" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType txValidator.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType txValidator.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType txValidateItem.ty))))) (Var "txValItems"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType txValidator.ty) go!"Validate"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType txValidator.ty)))) (Var "validator"))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType txValidator.ty)))) (Pair (Var "validator") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType txValidateItem.ty))))) (Pair (Var "txValItems") (Var "$r0")))))))))
+  (If (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "segwitActive")) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgTx.ty) go!"HasWitness"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.btcutil.v2.Tx.ty) go!"MsgTx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.btcutil.v2.Tx.ty)))) (Var "tx"))) (Val #()))) (Val #())) (Val #false))
+  (Let "__p" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.btcutil.v2.Tx.ty) go!"Hash"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.btcutil.v2.Tx.ty)))) (Var "tx"))) (Val #()))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.HashCache.ty) go!"GetSigHashes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.HashCache.ty)))) (Var "hashCache"))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Var "$r1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.TxSigHashes.ty)))) (Pair (Var "cachedHashes") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (If (If (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "segwitActive")) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.wire.v2.MsgTx.ty) go!"HasWitness"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.btcutil.v2.Tx.ty) go!"MsgTx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.btcutil.v2.Tx.ty)))) (Var "tx"))) (Val #()))) (Val #())) (Val #false)) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.btcutil.v2.Tx.ty) go!"Hash"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.btcutil.v2.Tx.ty)))) (Var "tx"))) (Val #()))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.HashCache.ty) go!"ContainsHashes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.HashCache.ty)))) (Var "hashCache"))) (Var "$a0")))) (Val #false))
+  (App (Val doExecute)
+  (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.btcutil.v2.Tx.ty) go!"MsgTx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.btcutil.v2.Tx.ty)))) (Var "tx"))) (Val #()))
+  (Let "$a1" (App (Val (GoInstruction (Convert (go.GoType.PointerType UtxoViewpoint.ty) _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.PrevOutputFetcher.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType UtxoViewpoint.ty)))) (Var "utxoView")))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.HashCache.ty) go!"AddSigHashes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.HashCache.ty)))) (Var "hashCache"))) (Var "$a0")) (Var "$a1")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "segwitActive") (Var "$r0")))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))))
 
 /-- Amount returns the amount of the output.
@@ -2433,28 +2730,82 @@ attribute [instance] txValidateItem.TypeAssumptions.type_repr
   txValidateItem.TypeAssumptions.method_set
   txValidateItem.TypeAssumptions.ptr_method_set
 
-opaque txValidator.nonempty_type : NonemptyType.{0}
+structure txValidator [GooseExts] where
+  mk ::
+  validateChan' : GoChan
+  quitChan' : GoChan
+  resultChan' : GoChan
+  utxoView' : Loc
+  flags' : _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.ScriptFlags
+  sigCache' : Loc
+  hashCache' : Loc
 
-def txValidator : Type := txValidator.nonempty_type.type
+noncomputable instance txValidator.zero_val [GooseExts] : ZeroVal txValidator :=
+  ⟨txValidator.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
-instance txValidator.nonempty : Nonempty txValidator := txValidator.nonempty_type.property
+@[reducible] noncomputable def txValidator.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"validateChan" (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType txValidateItem.ty))),
+(go.field_decl.FieldDecl go!"quitChan" (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))),
+(go.field_decl.FieldDecl go!"resultChan" (go.GoType.ChannelType go.ChanDir.sendrecv go.error)),
+(go.field_decl.FieldDecl go!"utxoView" (go.GoType.PointerType UtxoViewpoint.ty)),
+(go.field_decl.FieldDecl go!"flags" _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.ScriptFlags.ty),
+(go.field_decl.FieldDecl go!"sigCache" (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.SigCache.ty)),
+(go.field_decl.FieldDecl go!"hashCache" (go.GoType.PointerType _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.HashCache.ty))]
 
-opaque txValidator.zero_val : ZeroVal txValidator := ⟨Classical.ofNonempty⟩
+@[irreducible] noncomputable def txValidator.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  txValidator.fieldsUnsealed
 
-attribute [instance] txValidator.zero_val
+noncomputable instance equals_unfold_txValidator [GooseExts] [GoGlobalContext] :
+    EqualsUnfold txValidator.fields txValidator.fieldsUnsealed :=
+  ⟨by unfold txValidator.fields; rfl⟩
+
+@[reducible] noncomputable def txValidator.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType txValidator.fields)
 
 class txValidator.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying txValidator.underlying txValidator
   underlying : go.UnderlyingDirectedEq txValidator.ty txValidator.underlying
-  isUnderlying : go.IsUnderlying txValidator.underlying txValidator.underlying
+  get_validateChan : ∀ (x : txValidator), go.IsGoStepPureDetTagged under (StructFieldGet txValidator.underlying go!"validateChan") #x (Val #(x.validateChan'))
+  set_validateChan : ∀ (x : txValidator) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet txValidator.underlying go!"validateChan") (PairV #x #y) (Val #(({ x with validateChan' := y } : txValidator)))
+  get_quitChan : ∀ (x : txValidator), go.IsGoStepPureDetTagged under (StructFieldGet txValidator.underlying go!"quitChan") #x (Val #(x.quitChan'))
+  set_quitChan : ∀ (x : txValidator) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet txValidator.underlying go!"quitChan") (PairV #x #y) (Val #(({ x with quitChan' := y } : txValidator)))
+  get_resultChan : ∀ (x : txValidator), go.IsGoStepPureDetTagged under (StructFieldGet txValidator.underlying go!"resultChan") #x (Val #(x.resultChan'))
+  set_resultChan : ∀ (x : txValidator) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet txValidator.underlying go!"resultChan") (PairV #x #y) (Val #(({ x with resultChan' := y } : txValidator)))
+  get_utxoView : ∀ (x : txValidator), go.IsGoStepPureDetTagged under (StructFieldGet txValidator.underlying go!"utxoView") #x (Val #(x.utxoView'))
+  set_utxoView : ∀ (x : txValidator) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet txValidator.underlying go!"utxoView") (PairV #x #y) (Val #(({ x with utxoView' := y } : txValidator)))
+  get_flags : ∀ (x : txValidator), go.IsGoStepPureDetTagged under (StructFieldGet txValidator.underlying go!"flags") #x (Val #(x.flags'))
+  set_flags : ∀ (x : txValidator) (y : _root_.Perennial.github_com.btcsuite.btcd.txscript.v2.ScriptFlags), go.IsGoStepPureDetTagged under (StructFieldSet txValidator.underlying go!"flags") (PairV #x #y) (Val #(({ x with flags' := y } : txValidator)))
+  get_sigCache : ∀ (x : txValidator), go.IsGoStepPureDetTagged under (StructFieldGet txValidator.underlying go!"sigCache") #x (Val #(x.sigCache'))
+  set_sigCache : ∀ (x : txValidator) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet txValidator.underlying go!"sigCache") (PairV #x #y) (Val #(({ x with sigCache' := y } : txValidator)))
+  get_hashCache : ∀ (x : txValidator), go.IsGoStepPureDetTagged under (StructFieldGet txValidator.underlying go!"hashCache") #x (Val #(x.hashCache'))
+  set_hashCache : ∀ (x : txValidator) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet txValidator.underlying go!"hashCache") (PairV #x #y) (Val #(({ x with hashCache' := y } : txValidator)))
   method_set : go.MethodSetIs txValidator.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType txValidator.ty) [(go!"Validate", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.PointerType txValidateItem.ty))] false [go.error]))), (go!"github.com/btcsuite/btcd/blockchain.sendResult", (some (go.signature.Signature [go.error] false []))), (go!"github.com/btcsuite/btcd/blockchain.validateHandler", (some (go.signature.Signature [] false [])))]
+  ptr_Validate_unfold : MethodUnfold (go.GoType.PointerType txValidator.ty) go!"Validate" txValidator.Validate.impl
+  ptr_sendResult_unfold : MethodUnfold (go.GoType.PointerType txValidator.ty) go!"sendResult" txValidator.sendResult.impl
+  ptr_validateHandler_unfold : MethodUnfold (go.GoType.PointerType txValidator.ty) go!"validateHandler" txValidator.validateHandler.impl
 
 attribute [instance] txValidator.TypeAssumptions.type_repr
   txValidator.TypeAssumptions.underlying
-  txValidator.TypeAssumptions.isUnderlying
+  txValidator.TypeAssumptions.get_validateChan
+  txValidator.TypeAssumptions.set_validateChan
+  txValidator.TypeAssumptions.get_quitChan
+  txValidator.TypeAssumptions.set_quitChan
+  txValidator.TypeAssumptions.get_resultChan
+  txValidator.TypeAssumptions.set_resultChan
+  txValidator.TypeAssumptions.get_utxoView
+  txValidator.TypeAssumptions.set_utxoView
+  txValidator.TypeAssumptions.get_flags
+  txValidator.TypeAssumptions.set_flags
+  txValidator.TypeAssumptions.get_sigCache
+  txValidator.TypeAssumptions.set_sigCache
+  txValidator.TypeAssumptions.get_hashCache
+  txValidator.TypeAssumptions.set_hashCache
   txValidator.TypeAssumptions.method_set
   txValidator.TypeAssumptions.ptr_method_set
+  txValidator.TypeAssumptions.ptr_Validate_unfold
+  txValidator.TypeAssumptions.ptr_sendResult_unfold
+  txValidator.TypeAssumptions.ptr_validateHandler_unfold
 
 opaque ThresholdState.nonempty_type : NonemptyType.{0}
 
