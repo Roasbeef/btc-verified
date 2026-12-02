@@ -204,8 +204,22 @@ Checked claims:
 - `Interpreter.run_skipped` and `Interpreter.run_zero_if_endIf`: an
   unexecuted branch over ordinary opcodes changes nothing, and
   `OP_0 OP_IF … OP_ENDIF` skips its body.
-- `Interpreter.eval_congr_checker`: two checkers that answer every question
-  alike give the same result.
+- `eval_congr_queries`, `evalState_congr_queries` and `evalQueries_congr`:
+  `evalQueries` lists, in order, the checker calls a run makes (a `Query`:
+  ECDSA signature, key, script code and signature version; Schnorr
+  signature, key and code-separator position; a lock time; a sequence).
+  Two checkers that answer alike every query the run asks the first give
+  the same result and are asked the same queries; they may differ on every
+  other question. The per-layer forms are `checkSignature_congr`,
+  `matchSignatures_congr`, `checkMultiSig_congr`, `execute_congr`,
+  `step_congr` and `run_congr`. `Interpreter.eval_congr_checker`, agreement
+  on every question, is the corollary.
+- `verifyLegacy_congr_queries`, `verifyLegacyStacks_congr_queries` and
+  `executeWitnessScript_congr_queries`: the same for the two spend steps
+  that take a checker, the scriptSig-then-scriptPubKey rule and one witness
+  script. `verifyScript` and `scriptCheck` are not covered: they build
+  their checkers from the `SpendContext` and check the Taproot key path
+  outside any checker.
 - `Interpreter.matchSignatures_eq_ok_true_iff`: when no signature encoding
   check aborts it, the `OP_CHECKMULTISIG` walk succeeds exactly when the
   signatures verify, one for one and in order, under some subsequence of
@@ -378,8 +392,9 @@ prove accept-only statements, be strengthened to exact statements under any
 flag word.
 [Flags](Interpreter/VerifyFlags.lean) · [Interpreter rules](Interpreter/PolicyStep.lean) · [Spend rules](Spend/PolicyVerifyScript.lean) · [Proofs](Spend/SoftFork.lean) · [Vectors](../../Tests/ScriptSpend.lean) · [Cases](../../Tests/ScriptPolicy.lean) · [Bitcoin Core v28.0 flags](https://github.com/bitcoin/bitcoin/blob/v28.0/src/script/interpreter.h#L45-L149)
 
-What remains: `eval_congr_checker` needs agreement on every
-query rather than those asked; `toNat_ofNat_opcodePosition` bounds the
+What remains: the query-level congruence (`eval_congr_queries`) stops at
+the spend steps that take a checker; `verifyScript` itself has no
+query-level form yet. `toNat_ofNat_opcodePosition` bounds the
 opcode position by the script length (so it cannot wrap for any script
 shorter than `2 ^ 32` bytes) but no theorem yet ties the Taproot input index
 to the transaction size limit. The Lean-rule residuals are tracked in
