@@ -137,7 +137,7 @@ theorem opCsfs_eq {s : XState} {pk msg sig : List UInt8} {rest : List (List UInt
         .ok { s with core := { s.core with
           stack := [1] :: rest
           validationWeight := s.core.validationWeight - 50 } }
-      else .error (scriptError .schnorrSignature) := by
+      else .error (scriptError .schnorrSig) := by
   have hkne : pk.isEmpty = false := by
     cases pk with
     | nil => simp at hpk

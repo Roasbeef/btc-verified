@@ -237,11 +237,16 @@ def lockChecker : SignatureChecker :=
 /-! ## Signature opcodes -/
 
 /-- An ECDSA checker that accepts exactly when the signature equals the key,
-and a Schnorr checker that accepts 64-byte signatures. -/
+and a Schnorr checker that accepts 64-byte signatures and reports every other
+length as a size error. -/
 def equalityChecker : SignatureChecker :=
   { SignatureChecker.rejectAll with
     checkEcdsa := fun sig pubkey _ _ => sig == pubkey
-    checkSchnorr := fun sig _ _ => sig.length == 64 }
+    checkSchnorr := fun sig _ _ => if sig.length == 64 then .ok () else .error .schnorrSigSize }
+
+/-- A checker whose Schnorr check fails with the given error. -/
+def schnorrFailChecker (e : ScriptError) : SignatureChecker :=
+  { SignatureChecker.rejectAll with checkSchnorr := fun _ _ _ => .error e }
 
 #guard okWith (ev "1 1 CHECKSIG" (checker := equalityChecker) (flags := .none)) [[1]]
 #guard okWith (ev "1 2 CHECKSIG" (checker := equalityChecker) (flags := .none)) [[]]
@@ -314,9 +319,14 @@ def xOnlyKey : List UInt8 := List.replicate 32 2
 -- A non-empty signature costs 50 units of budget.
 #guard failsWith (evBytes [0xac] [xOnlyKey, schnorrSig] (sigVersion := .tapscript)
   (checker := equalityChecker) (weight := 49)) .tapscriptValidationWeight
--- An invalid non-empty signature aborts; an empty one pushes false.
+-- An invalid non-empty signature aborts with the checker's error; an empty
+-- one pushes false.
 #guard failsWith (evBytes [0xac] [xOnlyKey, [1]] (sigVersion := .tapscript)
-  (checker := equalityChecker) (weight := 50)) .schnorrSignature
+  (checker := equalityChecker) (weight := 50)) .schnorrSigSize
+#guard failsWith (evBytes [0xac] [xOnlyKey, schnorrSig] (sigVersion := .tapscript)
+  (checker := schnorrFailChecker .schnorrSigHashType) (weight := 50)) .schnorrSigHashType
+#guard failsWith (evBytes [0xba] [xOnlyKey, [5], schnorrSig] (sigVersion := .tapscript)
+  (checker := schnorrFailChecker .schnorrSig) (weight := 50)) .schnorrSig
 #guard okWith (evBytes [0xac] [xOnlyKey, []] (sigVersion := .tapscript)) [[]]
 -- An empty key aborts; an unknown key type succeeds for a non-empty signature.
 #guard failsWith (evBytes [0xac] [[], []] (sigVersion := .tapscript)) .pubkeyType

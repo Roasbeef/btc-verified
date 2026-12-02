@@ -142,7 +142,8 @@ theorem join_refinesD {mr key : List UInt8} (hk : key.length = 32) {t : Nat → 
     rw [rootD_set_path t hp]
     exact foldPath_eqv _ _ ⟨rfl, rfl⟩ (forall₂_eqv _ _ hF (pathOf_bits_posW t ws).symm)
   obtain ⟨hsne, -, -, hsch⟩ := hsig
-  refine .inl ⟨(⟨posW ws, hp⟩, ⟨nh, m⟩), ⟨⟨sig, by simp, hsne, hsch hk⟩, g1.symm, hnh, hm⟩, ?_⟩
+  refine .inl ⟨(⟨posW ws, hp⟩, ⟨nh, m⟩),
+    ⟨⟨sig, by simp, hsne, Env.tapscript_sigOk_eq_true.mpr (hsch hk)⟩, g1.symm, hnh, hm⟩, ?_⟩
   intro s' hs'
   simp only [joinNext, hnh, ↓reduceDIte, nextTree] at hs'
   split_ifs at hs' with hemp
@@ -208,7 +209,7 @@ theorem join_complete_machineD {mr key : List UInt8} (hk : key.length = 32) {t :
   have hsne : sig ≠ [] := by rintro rfl; simp at hlen
   have hchk : (ctx.signatureChecker none
       (some (tapleafHash tapscriptLeafVersion (joinScriptD d 0 key)))).checkSchnorr sig key
-        0xFFFFFFFF = true := sigOk_of_signer hh hlen hver
+        0xFFFFFFFF = .ok () := Env.tapscript_sigOk_eq_true.mp (sigOk_of_signer hh hlen hver)
   have hWsh : ∀ w ∈ W, w.1.length = 32 ∧ w.2.1.length ≤ 1 := by
     intro w hw
     simp only [hWdef, pathWitness, pathOf, List.mem_map] at hw

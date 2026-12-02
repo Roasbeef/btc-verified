@@ -477,7 +477,7 @@ at weight `w`, with no executed `OP_CODESEPARATOR`: a non-empty signature,
 signature (other key lengths are BIP342's unknown key types). -/
 def SigPasses (ctx : Context) (sig key : List UInt8) (w : Int) : Prop :=
   sig ≠ [] ∧ 0 ≤ w - 50 ∧ key ≠ [] ∧
-    (key.length = 32 → ctx.checker.checkSchnorr sig key 0xFFFFFFFF = true)
+    (key.length = 32 → ctx.checker.checkSchnorr sig key 0xFFFFFFFF = .ok ())
 
 /-- `OP_CHECKLOCKTIMEVERIFY` passes on top element `x`: unless BIP65 is off,
 `x` reads as a non-negative number of at most five bytes that the

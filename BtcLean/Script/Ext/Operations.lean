@@ -107,7 +107,7 @@ def opCsfs (s : XState) : Except ExtError XState :=
     if success && decide (weight < 0) then .error (scriptError .tapscriptValidationWeight)
     else if pk.isEmpty then .error (scriptError .pubkeyType)
     else if pk.length = 32 && success && !Schnorr.verify pk msg sig then
-      .error (scriptError .schnorrSignature)
+      .error (scriptError .schnorrSig)
     else .ok { s with core := { s.core with stack := encodeBool success :: rest,
                                              validationWeight := weight } }
   | _ => .error (scriptError .invalidStackOperation)

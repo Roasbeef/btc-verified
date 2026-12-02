@@ -409,6 +409,8 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcLean.Script.SpendContext.checkSchnorrSignature_eq_ok_iff
 #assert_axioms BtcLean.Script.SpendContext.checkSchnorrSignature_eq_of_body_eq
 #assert_axioms BtcLean.Script.SpendContext.signatureChecker_eq_of_body_eq
+#assert_axioms BtcLean.Script.SpendContext.checkSchnorrSignature_error
+#assert_axioms BtcLean.Script.SpendContext.signatureChecker_checkSchnorr
 #assert_axioms BtcLean.Script.SpendContext.checkLockTime_final
 #assert_axioms BtcLean.Script.SpendContext.checkSequence_version_lt
 #assert_axioms BtcLean.Script.scriptCheck_of_length_ne
@@ -914,6 +916,7 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms LeanScript.xstep_shuffle
 #assert_axioms LeanScript.xstep_numEqualVerify
 #assert_axioms LeanScript.checkSig_verify_eq
+#assert_axioms LeanScript.Env.tapscript_sigOk_eq_true
 #assert_axioms LeanScript.xstep_active
 #assert_axioms LeanScript.xstep_ccv_nums_eq_ok
 #assert_axioms LeanScript.xstep_txInputAmount

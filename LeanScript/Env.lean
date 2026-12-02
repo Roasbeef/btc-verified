@@ -22,6 +22,8 @@ import LeanScript.Backend
   Checked claims:
   * `Env.selects_tapscript`: under MINIMALIF only `[0x01]` and the empty
     string select a branch.
+  * `Env.tapscript_sigOk_eq_true`: the tapscript answers accept a signature
+    exactly when the checker's Schnorr check succeeds.
 -/
 
 namespace LeanScript
@@ -56,10 +58,18 @@ def selects (env : Env) (sel : List UInt8) : Option Bool :=
 /-- The tapscript answers of a signature checker: Schnorr verification with
 no executed `OP_CODESEPARATOR`, the lock-time checks, and MINIMALIF. -/
 def tapscript (checker : SignatureChecker) : Env where
-  sigOk sig key := checker.checkSchnorr sig key 0xFFFFFFFF
+  sigOk sig key := (checker.checkSchnorr sig key 0xFFFFFFFF).isOk
   lockTimeOk := checker.checkLockTime
   sequenceOk := checker.checkSequence
   backend := .tapscript
+
+/-- The tapscript answers accept a signature exactly when the checker's
+Schnorr check, with no executed `OP_CODESEPARATOR`, returns `.ok ()`. -/
+theorem tapscript_sigOk_eq_true {checker : SignatureChecker} {sig key : List UInt8} :
+    (tapscript checker).sigOk sig key = true ↔
+      checker.checkSchnorr sig key 0xFFFFFFFF = .ok () := by
+  simp only [tapscript]
+  rcases checker.checkSchnorr sig key 0xFFFFFFFF with _ | ⟨⟩ <;> simp [Except.toBool]
 
 /-- Every accepted signature is between 50 and 520 bytes: it pays for its
 50 units of tapscript validation weight with its own witness bytes, and it

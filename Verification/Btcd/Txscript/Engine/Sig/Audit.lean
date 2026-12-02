@@ -36,6 +36,7 @@ run_cmd do
       ``Perennial.TxscriptEngine.Sig.verifyEncoded_eq_and_parses,
       ``Perennial.TxscriptEngine.Sig.sigLink_ofSpend,
       ``Perennial.TxscriptEngine.Sig.sigLink_ofSpend_of_ne_tapscript,
+      ``Perennial.TxscriptEngine.Sig.parseTaprootSigAndPubKey_zero_hashType,
       ``Perennial.TxscriptEngine.Sig.checkSig_core,
       ``Perennial.TxscriptEngine.Sig.checkSig_agrees,
       ``Perennial.TxscriptEngine.Sig.removeSignatures_eq_foldl,

@@ -9,7 +9,8 @@ import BtcLean.Script.Interpreter.SignatureEncoding
   `OP_CHECKSIG`, `OP_CHECKSIGVERIFY`, `OP_CHECKSIGADD`, `OP_CHECKMULTISIG` and
   `OP_CHECKMULTISIGVERIFY` (`src/script/interpreter.cpp:320-404, 1058-1214`,
   v28.0). The interpreter decides which failures abort the script and asks
-  the `SignatureChecker` only the yes/no questions.
+  the `SignatureChecker` the yes/no questions, and for a failed Schnorr
+  check which of Core's three Schnorr error codes it is.
 
   Legacy and witness v0 (`EvalChecksigPreTapscript`): a non-empty signature
   that is not strict DER aborts under DERSIG; otherwise a failed check pushes
@@ -22,9 +23,10 @@ import BtcLean.Script.Interpreter.SignatureEncoding
   Tapscript (`EvalChecksigTapscript`, BIP342): a non-empty signature spends 50
   units of the validation-weight budget and aborts when the budget goes
   negative; an empty key aborts; a 32-byte key with a non-empty signature
-  aborts unless the Schnorr check passes; any other key type is an unknown
-  key type, which succeeds exactly when the signature is non-empty (its
-  DISCOURAGE flag is policy). An empty signature pushes false.
+  aborts, with the error the checker reports, unless the Schnorr check
+  passes; any other key type is an unknown key type, which succeeds exactly
+  when the signature is non-empty (its DISCOURAGE flag is policy). An empty
+  signature pushes false.
 
   `OP_CHECKMULTISIG` reads up to 20 keys and as many signatures, adds the key
   count to the opcode count, then walks keys and signatures from the top
@@ -78,10 +80,9 @@ def checkSignature (ctx : Context) (s : ExecState) (sig pubkey : List UInt8) :
     if success && decide (weight < 0) then .error .tapscriptValidationWeight else
     let s := { s with validationWeight := weight }
     if pubkey.isEmpty then .error .pubkeyType else
-    if pubkey.length = 32 && success &&
-        !ctx.checker.checkSchnorr sig pubkey (codeSeparatorPosition s) then
-      .error .schnorrSignature
-    else .ok (success, s)
+    if pubkey.length = 32 && success then
+      ctx.checker.checkSchnorr sig pubkey (codeSeparatorPosition s)
+    .ok (success, s)
 
 /-- `OP_CHECKSIG` (`verify = false`) and `OP_CHECKSIGVERIFY`
 (`verify = true`) on `(sig pubkey -- bool)` (`interpreter.cpp:1058-1081`). -/

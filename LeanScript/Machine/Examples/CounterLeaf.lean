@@ -65,7 +65,7 @@ def CounterAccepts (key : List UInt8) (ctx : SpendContext) (annex : Option (List
     stack = [sig, x] ∧ sig ≠ [] ∧ sig.length ≤ 520 ∧ x.length ≤ 520 ∧ 50 ≤ weight ∧
     (ctx.signatureChecker annex
       (some (tapleafHash tapscriptLeafVersion (counterScript key)))).checkSchnorr sig key
-        0xFFFFFFFF = true ∧
+        0xFFFFFFFF = .ok () ∧
     ScriptNum.read false 4 x = some n ∧
     ctx.spentOutputs[ctx.index]? = some coin ∧
     ccvSpk x merkleRoot = some coin.scriptPubKey.code.val ∧
@@ -140,8 +140,12 @@ theorem counter_sound {key : List UInt8} (hk : key.length = 32) {flags : Flags}
   rcases stack with _ | ⟨sig, rest⟩
   · simp [checkSig, xadv, XState.initial, ExecState.initial, xfinish] at h₂
   rw [checkSig_verify_eq rfl rfl rfl hk] at h₂
-  split_ifs at h₂ with hsig hw hsch
+  split_ifs at h₂ with hsig hw
   all_goals first | (simp at h₂; done) | skip
+  split at h₂
+  rotate_left
+  · simp at h₂
+  rename_i hsch
   rw [xfinish_ok_eq_ok_iff] at h₂
   obtain ⟨-, rfl⟩ := h₂
   have hrun := hrun rfl
@@ -258,7 +262,7 @@ theorem counter_complete {key : List UInt8} (hk : key.length = 32) {flags : Flag
   refine xrun_step_ok (by
     rw [xstep_checkSigVerify rfl rfl, checkSig_verify_eq rfl rfl rfl hk]
     dsimp only [xadv, XState.initial, ExecState.initial]
-    simp only [hsig, ite_false, show ¬ weight - 50 < 0 by omega, hsch, ite_true]
+    simp only [hsig, ite_false, show ¬ weight - 50 < 0 by omega, hsch]
     exact (xfinish_ok_eq_ok_iff _ _ _).mpr ⟨by simp, rfl⟩) rfl ?_
   dsimp only
   -- OP_DUP -1 0 -1 -1

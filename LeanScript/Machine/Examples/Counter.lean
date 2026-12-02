@@ -151,7 +151,8 @@ def counter : Compiled ExtOpcodes.layertree (counterMachine key) where
     by_cases hx : x = counterCommit s
     · subst hx
       obtain ⟨rfl, hlt⟩ := read_counterCommit hn
-      refine .inl ⟨(), ⟨⟨sig, by simp, hsig, hsch⟩, hlt⟩, fun s' hs' => ?_,
+      refine .inl ⟨(), ⟨⟨sig, by simp, hsig, Env.tapscript_sigOk_eq_true.mpr hsch⟩, hlt⟩,
+        fun s' hs' => ?_,
         by simp [counterMachine], fun _ h => by cases h⟩
       simp only [counterMachine] at hs'
       cases hs'
@@ -177,7 +178,8 @@ def counter : Compiled ExtOpcodes.layertree (counterMachine key) where
       simp only [weightOf, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, hlen] at this
       omega
     refine ⟨sig, counterCommit s, (s.1 : Int) + 1, coin, out, rfl, hne, by omega, by omega,
-      by omega, sigOk_of_signer hh hlen hver, read_counterCommit_of_lt hlt, hcoin, hspk, hout,
+      by omega, Env.tapscript_sigOk_eq_true.mp (sigOk_of_signer hh hlen hver),
+      read_counterCommit_of_lt hlt, hcoin, hspk, hout,
       ?_, ?_, rfl⟩
     · simp only [counterMachine, counterCommit] at hspkOut
       rw [← hspkOut]

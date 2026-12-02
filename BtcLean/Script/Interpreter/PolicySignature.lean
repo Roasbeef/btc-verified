@@ -93,10 +93,9 @@ def checkSignatureWith (p : PolicyFlags) (ctx : Context) (s : ExecState)
     if success && decide (weight < 0) then .error .tapscriptValidationWeight else
     let s := { s with validationWeight := weight }
     if pubkey.isEmpty then .error .pubkeyType else
-    if pubkey.length = 32 && success &&
-        !ctx.checker.checkSchnorr sig pubkey (codeSeparatorPosition s) then
-      .error .schnorrSignature
-    else if p.discourageUpgradablePubkeyType && pubkey.length != 32 then
+    if pubkey.length = 32 && success then
+      ctx.checker.checkSchnorr sig pubkey (codeSeparatorPosition s)
+    if p.discourageUpgradablePubkeyType && pubkey.length != 32 then
       .error .discourageUpgradablePubkeyType
     else .ok (success, s)
 

@@ -75,7 +75,8 @@ def acheckSig (ctx : Context) (weight : Int) (sig key : List UInt8) : Option (Bo
   let w := if success then weight - 50 else weight
   if success && decide (w < 0) then none
   else if key.isEmpty then none
-  else if key.length = 32 && success && !ctx.checker.checkSchnorr sig key 0xFFFFFFFF then none
+  else if key.length = 32 && success && !(ctx.checker.checkSchnorr sig key 0xFFFFFFFF).isOk then
+    none
   else some (success, w)
 
 /-- `OP_PICK` / `OP_ROLL` on the abstract stack. -/
@@ -297,7 +298,7 @@ theorem execute_abs {ctx : Context} (hv : ctx.sigVersion = .tapscript) {op : Opc
           · simp [h0, hw, hk]
           · by_cases hl : key.length = 32
             · cases hc : ctx.checker.checkSchnorr sig key 0xFFFFFFFF <;> cases verify <;>
-                simp [h0, hw, hk, hl, hc, CoreOf]
+                simp [h0, hw, hk, hl, hc, CoreOf, Except.toBool]
             · cases verify <;> simp [h0, hw, hk, hl, CoreOf]
   case checkLockTimeVerify =>
     simp only [aexecute, execute, checkLockTimeVerify]

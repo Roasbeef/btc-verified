@@ -70,10 +70,8 @@ theorem sigOk_of_signer {ctx : SpendContext} {script key sig : List UInt8} {h : 
   have hok : ctx.checkSchnorrSignature none (some (leafExtension script)) sig key = .ok () := by
     rw [SpendContext.checkSchnorrSignature_eq_ok_iff]
     exact ⟨0, sig, h, by simp [SpendContext.schnorrHashType, hlen], hh, hver⟩
-  change (match ctx.checkSchnorrSignature none (some (leafExtension script)) sig key with
-    | .ok () => true
-    | .error _ => false) = true
-  rw [hok]
+  rw [leafEnv, Env.tapscript_sigOk_eq_true, SpendContext.signatureChecker_checkSchnorr]
+  exact congrArg (Except.mapError SpendContext.schnorrScriptError) hok
 
 /-- If the oracle's signature for a key on the leaf's signature hash is 64
 bytes and verifies, the signed material's offer counts the key as

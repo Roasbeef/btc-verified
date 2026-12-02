@@ -530,16 +530,17 @@ theorem readNumber_encode {n : Int} (h : |n| < 2 ^ 31) :
 
 /-- A tapscript signature check with no executed `OP_CODESEPARATOR` on a
 32-byte key: an empty signature is a miss; a non-empty one costs 50 weight,
-fails when the budget goes negative, and otherwise fails unless the Schnorr
-check (at position `0xFFFFFFFF`) passes. -/
+fails when the budget goes negative, and otherwise fails with the error the
+Schnorr check (at position `0xFFFFFFFF`) reports, or is a hit when that check
+passes. -/
 theorem checkSignature_tapscript {ctx : Context} {s : ExecState} {sig key : List UInt8}
     (hv : ctx.sigVersion = .tapscript) (hcs : s.codeSeparator = none) (hkey : key.length = 32) :
     checkSignature ctx s sig key =
       if sig = [] then .ok (false, s)
       else if s.validationWeight - 50 < 0 then .error .tapscriptValidationWeight
-      else if ctx.checker.checkSchnorr sig key 0xFFFFFFFF then
-        .ok (true, { s with validationWeight := s.validationWeight - 50 })
-      else .error .schnorrSignature := by
+      else match ctx.checker.checkSchnorr sig key 0xFFFFFFFF with
+        | .ok () => .ok (true, { s with validationWeight := s.validationWeight - 50 })
+        | .error e => .error e := by
   have hkne : key.isEmpty = false := by
     cases key with
     | nil => simp at hkey

@@ -1,4 +1,5 @@
 import BtcLean.Script.Interpreter.SigVersion
+import BtcLean.Script.Interpreter.ScriptError
 
 /-!
   # The signature checker interface
@@ -12,8 +13,10 @@ import BtcLean.Script.Interpreter.SigVersion
   The interpreter keeps every rule that decides whether a failure *aborts*
   the script rather than pushing false: BIP66 strict DER under DERSIG, the
   tapscript empty-key, unknown-key-type and budget rules, and the negative
-  and disabled-bit lock-time rules. The checker answers only the remaining
-  yes/no questions.
+  and disabled-bit lock-time rules. The checker answers the remaining
+  yes/no questions, except the Schnorr check: as Core's
+  `CheckSchnorrSignature` sets `serror` when it fails, the checker reports
+  which of the three Schnorr error codes a failure has.
 -/
 
 namespace BtcLean.Script
@@ -34,9 +37,12 @@ structure SignatureChecker where
   non-empty signature and a 32-byte key in tapscript, given the opcode
   position of the last executed `OP_CODESEPARATOR` (`0xFFFFFFFF` if none).
   The tapleaf hash and annex are fixed per spend and belong to the checker.
-  A false answer aborts the script, as BIP342 requires for non-empty invalid
-  signatures. -/
-  checkSchnorr : (sig pubkey : List UInt8) → (codeSeparatorPosition : UInt32) → Bool
+  The answer is `.ok ()` for a valid signature, or the error Core's check
+  sets: `schnorrSigSize`, `schnorrSigHashType` or `schnorrSig`. An error
+  aborts the script with that error, as BIP342 requires for non-empty
+  invalid signatures. -/
+  checkSchnorr : (sig pubkey : List UInt8) → (codeSeparatorPosition : UInt32) →
+    Except ScriptError Unit
   /-- `CheckLockTime` (`interpreter.cpp:1701-1735`), asked only for a
   non-negative operand below `2 ^ 39`. -/
   checkLockTime : Int → Bool
@@ -45,8 +51,9 @@ structure SignatureChecker where
   clear. -/
   checkSequence : Int → Bool
 
-/-- The checker that accepts no signature and no lock time. -/
+/-- The checker that accepts no signature and no lock time; it reports every
+Schnorr signature as one that does not verify. -/
 def SignatureChecker.rejectAll : SignatureChecker :=
-  ⟨fun _ _ _ _ => false, fun _ _ _ => false, fun _ => false, fun _ => false⟩
+  ⟨fun _ _ _ _ => false, fun _ _ _ => .error .schnorrSig, fun _ => false, fun _ => false⟩
 
 end BtcLean.Script

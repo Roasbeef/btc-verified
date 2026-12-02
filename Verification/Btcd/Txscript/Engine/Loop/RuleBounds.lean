@@ -233,7 +233,8 @@ theorem checkSignature_fields {ctx : Context} {s s₁ : ExecState} {sig pubkey :
     obtain ⟨-, rfl⟩ := h
     exact ⟨rfl, Or.inl rfl⟩
   · dsimp only at h
-    split_ifs at h with h1 h2 h3 <;> cases h
+    split_ifs at h with h1 h2 h3 h4 <;> (try simp only [bind, Except.bind] at h) <;>
+      (try split at h) <;> cases h
     all_goals
       refine ⟨rfl, ?_⟩
       first

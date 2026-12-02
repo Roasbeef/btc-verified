@@ -8,8 +8,9 @@
   constructors up to `tapscriptCheckMultiSig` are the errors `EvalScript`
   can raise with every policy flag off (the consensus interpreter `eval`
   raises only these); the ones after it are raised only under a policy flag
-  (`evalWith`). Two constructors stand for Core codes whose distinction
-  lives in a layer the interpreter does not own, as their doc-strings say.
+  (`evalWith`). The three Schnorr constructors are the codes Core's
+  `CheckSchnorrSignature` sets; the interpreter passes on whichever one its
+  signature checker reports.
 -/
 
 namespace BtcLean.Script
@@ -85,11 +86,17 @@ inductive ScriptError where
   also a legacy or witness v0 key that is neither 33 bytes starting `02`/`03`
   nor 65 bytes starting `04` (`SCRIPT_ERR_PUBKEYTYPE`). -/
   | pubkeyType
-  /-- A non-empty tapscript signature that fails for a 32-byte key. Core
-  distinguishes size, hash-type and verification failures
-  (`SCRIPT_ERR_SCHNORR_SIG_SIZE`, `SCRIPT_ERR_SCHNORR_SIG_HASHTYPE`,
-  `SCRIPT_ERR_SCHNORR_SIG`); those are the signature checker's to decide. -/
-  | schnorrSignature
+  /-- A non-empty tapscript signature for a 32-byte key that is neither 64
+  nor 65 bytes (`SCRIPT_ERR_SCHNORR_SIG_SIZE`). The signature checker
+  reports it. -/
+  | schnorrSigSize
+  /-- A non-empty tapscript signature for a 32-byte key with an explicit
+  `0x00` hash type, or a hash type for which BIP341 defines no message
+  (`SCRIPT_ERR_SCHNORR_SIG_HASHTYPE`). The signature checker reports it. -/
+  | schnorrSigHashType
+  /-- A non-empty tapscript signature for a 32-byte key that does not verify
+  (`SCRIPT_ERR_SCHNORR_SIG`). The signature checker reports it. -/
+  | schnorrSig
   /-- The tapscript signature-operation budget went negative
   (`SCRIPT_ERR_TAPSCRIPT_VALIDATION_WEIGHT`). -/
   | tapscriptValidationWeight

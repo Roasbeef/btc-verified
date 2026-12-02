@@ -99,7 +99,7 @@ def Accepts (sp : ScalarSpec) (ctx : SpendContext) (annex : Option (List UInt8))
     stack = [sig, x] ∧ sig ≠ [] ∧ sig.length ≤ 520 ∧ x.length ≤ 520 ∧ 50 ≤ weight ∧
     (ctx.signatureChecker annex
       (some (tapleafHash tapscriptLeafVersion sp.script))).checkSchnorr sig sp.key
-        0xFFFFFFFF = true ∧
+        0xFFFFFFFF = .ok () ∧
     (∀ t, sp.lock = some t → ctx.checkLockTime t = true) ∧
     ScriptNum.read false 4 x = some n ∧
     ctx.spentOutputs[ctx.index]? = some coin ∧

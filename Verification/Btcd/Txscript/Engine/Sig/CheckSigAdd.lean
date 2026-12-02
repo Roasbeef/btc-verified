@@ -113,23 +113,29 @@ theorem checkSigAdd_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : Ex
               · have hsch := hlink.schnorr htap sig pk
                   (_root_.BtcLean.Script.Interpreter.codeSeparatorPosition
                     ⟨pk :: num :: sig :: rest, a, c, o, p, cs, w - 50⟩) hs h32
-                simp only [h32, ↓reduceIte, decide_true, Bool.true_and, hsch, SigOps.schnorrOutcome]
-                cases hpar : parseTaprootSigAndPubKey ops pk sig with
-                | error e => simp [Agrees, bind, Except.bind]
-                | ok r =>
-                  obtain ⟨body, ht⟩ := r
-                  have hpos : SigEnv.codeSepPos ⟨rest, a, c, o, p, cs, w - 50⟩ =
-                      _root_.BtcLean.Script.Interpreter.codeSeparatorPosition
-                        ⟨pk :: num :: sig :: rest, a, c, o, p, cs, w - 50⟩ := rfl
-                  cases hT : ops.tapscriptSighash ht
-                      (_root_.BtcLean.Script.Interpreter.codeSeparatorPosition
-                        ⟨pk :: num :: sig :: rest, a, c, o, p, cs, w - 50⟩) with
-                  | none =>
-                    simp [SigVerifier.verify, hpos, hT, Agrees, bind, Except.bind]
-                  | some hh =>
-                    cases hV : ops.schnorrVerify pk body hh <;>
-                      simp [SigVerifier.verify, hpos, hT, hV, Agrees, bind, Except.bind, pushInt,
-                        pushByteArray]
+                simp only [h32, ↓reduceIte, decide_true, Bool.true_and]
+                -- Only whether the rule's Schnorr check succeeds is compared.
+                rcases hc : ctx.checker.checkSchnorr sig pk
+                    (_root_.BtcLean.Script.Interpreter.codeSeparatorPosition
+                      ⟨pk :: num :: sig :: rest, a, c, o, p, cs, w - 50⟩) with e | ⟨⟩ <;>
+                  simp only [hc, Except.isOk, Except.toBool, SigOps.schnorrOutcome] at hsch ⊢
+                all_goals
+                  cases hpar : parseTaprootSigAndPubKey ops pk sig with
+                  | error e => simp [hpar, Agrees, bind, Except.bind] at hsch ⊢
+                  | ok r =>
+                    obtain ⟨body, ht⟩ := r
+                    have hpos : SigEnv.codeSepPos ⟨rest, a, c, o, p, cs, w - 50⟩ =
+                        _root_.BtcLean.Script.Interpreter.codeSeparatorPosition
+                          ⟨pk :: num :: sig :: rest, a, c, o, p, cs, w - 50⟩ := rfl
+                    cases hT : ops.tapscriptSighash ht
+                        (_root_.BtcLean.Script.Interpreter.codeSeparatorPosition
+                          ⟨pk :: num :: sig :: rest, a, c, o, p, cs, w - 50⟩) with
+                    | none =>
+                      simp [SigVerifier.verify, hpar, hpos, hT, Agrees, bind, Except.bind] at hsch ⊢
+                    | some hh =>
+                      cases hV : ops.schnorrVerify pk body hh <;>
+                        simp [SigVerifier.verify, hpar, hpos, hT, hV, Agrees, bind, Except.bind,
+                          pushInt, pushByteArray] at hsch ⊢
               · simp [h32, hdisc', SigVerifier.verify, Agrees, pushInt,
                   pushByteArray]
   · have h3 : env.taprootActive = false := by

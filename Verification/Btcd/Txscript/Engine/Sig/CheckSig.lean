@@ -255,26 +255,31 @@ theorem checkSig_core (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecSta
           · have hsch := hlink.schnorr rfl sig pk
               (_root_.BtcLean.Script.Interpreter.codeSeparatorPosition
                 ⟨pk :: sig :: rest, a, c, o, p, cs, w - 50⟩) hs h32
-            simp only [h32, ↓reduceIte, decide_true, Bool.true_and, hsch, SigOps.schnorrOutcome]
-            cases hpar : parseTaprootSigAndPubKey ops pk sig with
-            | error e => simp [Agrees, Except.map, bind, Except.bind]
-            | ok r =>
-              obtain ⟨body, ht⟩ := r
-              have hpos : SigEnv.codeSepPos ⟨rest, a, c, o, p, cs, w - 50⟩ =
-                  _root_.BtcLean.Script.Interpreter.codeSeparatorPosition
-                    ⟨pk :: sig :: rest, a, c, o, p, cs, w - 50⟩ := rfl
-              cases hT : ops.tapscriptSighash ht
-                  (_root_.BtcLean.Script.Interpreter.codeSeparatorPosition
-                    ⟨pk :: sig :: rest, a, c, o, p, cs, w - 50⟩) with
-              | none =>
-                simp [finishCheckSig, finishValid, SigVerifier.verify, hpos, hT, hsl, h3, Agrees,
-                  Except.map,
-                  bind, Except.bind]
-              | some hh =>
-                cases hV : ops.schnorrVerify pk body hh <;>
-                  simp [finishCheckSig, finishValid, SigVerifier.verify, hpos, hT, hV, hsl, h3,
-                    hnf', Agrees, Except.map, bind, Except.bind, pushBool, pushByteArray,
-                    encodeBool]
+            simp only [h32, ↓reduceIte, decide_true, Bool.true_and]
+            -- Only whether the rule's Schnorr check succeeds is compared.
+            rcases hc : ctx.checker.checkSchnorr sig pk
+                (_root_.BtcLean.Script.Interpreter.codeSeparatorPosition
+                  ⟨pk :: sig :: rest, a, c, o, p, cs, w - 50⟩) with e | ⟨⟩ <;>
+              simp only [hc, Except.isOk, Except.toBool, SigOps.schnorrOutcome] at hsch ⊢
+            all_goals
+              cases hpar : parseTaprootSigAndPubKey ops pk sig with
+              | error e => simp [hpar, Agrees, Except.map, bind, Except.bind] at hsch ⊢
+              | ok r =>
+                obtain ⟨body, ht⟩ := r
+                have hpos : SigEnv.codeSepPos ⟨rest, a, c, o, p, cs, w - 50⟩ =
+                    _root_.BtcLean.Script.Interpreter.codeSeparatorPosition
+                      ⟨pk :: sig :: rest, a, c, o, p, cs, w - 50⟩ := rfl
+                cases hT : ops.tapscriptSighash ht
+                    (_root_.BtcLean.Script.Interpreter.codeSeparatorPosition
+                      ⟨pk :: sig :: rest, a, c, o, p, cs, w - 50⟩) with
+                | none =>
+                  simp [finishCheckSig, finishValid, SigVerifier.verify, hpar, hpos, hT, hsl, h3,
+                    Agrees, Except.map, bind, Except.bind] at hsch ⊢
+                | some hh =>
+                  cases hV : ops.schnorrVerify pk body hh <;>
+                    simp [finishCheckSig, finishValid, SigVerifier.verify, hpar, hpos, hT, hV, hsl,
+                      h3, hnf', Agrees, Except.map, bind, Except.bind, pushBool, pushByteArray,
+                      encodeBool] at hsch ⊢
           · simp [h32, finishCheckSig, finishValid, SigVerifier.verify, hnf', Agrees, Except.map,
               bind, Except.bind, pushBool, pushByteArray, encodeBool]
 

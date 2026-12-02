@@ -81,7 +81,7 @@ theorem add_run_complete {ctx : Context} (hctx : TapContext ctx) {key : List UIn
     rw [runTokens_singleton, h₂]
   · have h50 := (henv _ _ hok).1
     have hne : sig ≠ [] := by rintro rfl; simp at h50
-    have hok' : ctx.checker.checkSchnorr sig key 0xFFFFFFFF = true := hok
+    have hok' := Env.tapscript_sigOk_eq_true.mp hok
     have h₂ : step ctx (opToken 0xba) 0 s₁ =
         .ok { s₁ with stack := ScriptNum.encode ((c + 1 : Nat) : Int) :: rest,
                       validationWeight := s.validationWeight - 50,
@@ -147,13 +147,14 @@ theorem add_run_sound {ctx : Context} (hctx : TapContext ctx) {key : List UInt8}
         by rw [hw₁]; omega⟩
     · by_cases hw : s.validationWeight - 50 < 0
       · simp [hsig, hw₁, hw] at hx₂
-      · cases hok : ctx.checker.checkSchnorr sig key 0xFFFFFFFF
+      · rcases hok : ctx.checker.checkSchnorr sig key 0xFFFFFFFF with _ | ⟨⟩
         · simp [hsig, hw₁, hw, hok] at hx₂
         · simp only [hsig, ite_false, hw₁, hw, hok, ite_true, Except.ok.injEq] at hx₂
           subst hx₂
           have : sigHit (Env.tapscript ctx.checker) sig key = true :=
-            sigHit_eq_true.mpr ⟨hsig, hok⟩
-          refine ⟨sig, rest, rfl, .inr (.inl hok), ?_, ⟨rfl, rfl, rfl, rfl⟩, by simp only; omega⟩
+            sigHit_eq_true.mpr ⟨hsig, Env.tapscript_sigOk_eq_true.mpr hok⟩
+          refine ⟨sig, rest, rfl, .inr (.inl (Env.tapscript_sigOk_eq_true.mpr hok)), ?_,
+            ⟨rfl, rfl, rfl, rfl⟩, by simp only; omega⟩
           simp [this]
   · cases hx₂
 

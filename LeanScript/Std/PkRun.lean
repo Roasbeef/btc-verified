@@ -62,7 +62,7 @@ theorem pk_run_complete {ctx : Context} (hctx : TapContext ctx) {key : List UInt
     have hne : sig ≠ [] := by
       rintro rfl; have := (henv _ _ hok).1; simp at this
     have h50 := (henv _ _ hok).1
-    have hok' : ctx.checker.checkSchnorr sig key 0xFFFFFFFF = true := hok
+    have hok' := Env.tapscript_sigOk_eq_true.mp hok
     have h₂ : step ctx (opToken 0xac) 0 s₁ =
         .ok { s₁ with stack := [1] :: rest, validationWeight := s.validationWeight - 50,
                       opcodePosition := s₁.opcodePosition + 1 } := by
@@ -120,14 +120,15 @@ theorem pk_run_sound {ctx : Context} (hctx : TapContext ctx) {key : List UInt8}
         by rw [hw₁]; omega⟩
     · by_cases hw : s.validationWeight - 50 < 0
       · simp [hsig, hw₁, hw, bind, Except.bind] at hx₂
-      · cases hok : ctx.checker.checkSchnorr sig key 0xFFFFFFFF
+      · rcases hok : ctx.checker.checkSchnorr sig key 0xFFFFFFFF with _ | ⟨⟩
         · simp [hsig, hw₁, hw, hok, bind, Except.bind] at hx₂
         · simp only [hsig, ite_false, hw₁, hw, hok, ite_true, bind, Except.bind,
             Bool.false_eq_true, Except.ok.injEq] at hx₂
           subst hx₂
-          refine ⟨sig, rest, hst, .inr (.inl hok), ?_, ⟨rfl, rfl, rfl, rfl⟩, by simp only; omega⟩
+          refine ⟨sig, rest, hst, .inr (.inl (Env.tapscript_sigOk_eq_true.mpr hok)), ?_,
+            ⟨rfl, rfl, rfl, rfl⟩, by simp only; omega⟩
           have : sigHit (Env.tapscript ctx.checker) sig key = true :=
-            sigHit_eq_true.mpr ⟨hsig, hok⟩
+            sigHit_eq_true.mpr ⟨hsig, Env.tapscript_sigOk_eq_true.mpr hok⟩
           simp [this, encodeBool]
   · cases hx₂
 

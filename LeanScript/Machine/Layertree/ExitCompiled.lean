@@ -249,11 +249,11 @@ theorem exit_refines {t : Tree2} (hwf : WellFormed2 t) {flags : Flags} {ctx : Sp
     · -- the guard
       rcases hauth with ⟨rfl, hcltv, ⟨hsne, -, -, hsch⟩, hlen, -, -, hpad⟩ | ⟨rfl, hsne, -, -, hsch⟩
       · simp only [decide_true, ↓reduceIte]
-        refine ⟨⟨sig, by simp, hsne, hsch hevk⟩, ?_⟩
+        refine ⟨⟨sig, by simp, hsne, Env.tapscript_sigOk_eq_true.mpr (hsch hevk)⟩, ?_⟩
         exact lockTime_of_cltv hwfl hpre hcltv hlen hpad
       · simp only [show ([] : List UInt8) ≠ [1] by simp, decide_false, Bool.false_eq_true,
           ↓reduceIte]
-        exact ⟨sig, by simp, hsne, hsch hok⟩
+        exact ⟨sig, by simp, hsne, Env.tapscript_sigOk_eq_true.mpr (hsch hok)⟩
     · intro s' hs'
       rcases hnext s' hs' with h | h
       · exact h
@@ -330,7 +330,7 @@ theorem exit_complete_machine {t : Tree2} (hwf : WellFormed2 t) {a : Fin 4 × Bo
   have hsne : sig ≠ [] := by rintro rfl; simp at hlen
   have hchk : (ctx.signatureChecker none
       (some (tapleafHash tapscriptLeafVersion exitScript2))).checkSchnorr sig (exitKey l ev)
-        0xFFFFFFFF = true := sigOk_of_signer hh hlen hver
+        0xFFFFFFFF = .ok () := Env.tapscript_sigOk_eq_true.mp (sigOk_of_signer hh hlen hver)
   refine ⟨⟨fun x hx => ?_, fun x hx => ?_⟩, ?_⟩
   · have : x = (sibLow t p).hash := by simpa [exitStack, levelItems, padItems] using hx.symm
     rw [this]; exact sibLow_hash_length t p

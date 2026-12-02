@@ -49,8 +49,11 @@ import BtcLean.Crypto.Secp256k1.Schnorr
 
   `SpendContext.signatureChecker` packages the four answers for one script
   execution, given the per-spend extras tapscript needs: the annex and the
-  tapleaf hash. Without a tapleaf hash (outside tapscript) the Schnorr
-  answer is `false`; the interpreter never asks for it there.
+  tapleaf hash. Its Schnorr answer is `checkSchnorrSignature`'s, with the
+  failure named by the interpreter's error of the same Core code
+  (`SCHNORR_SIG_SIZE`, `SCHNORR_SIG_HASHTYPE` or `SCHNORR_SIG`). Without a
+  tapleaf hash (outside tapscript) the Schnorr answer is a `schnorrSig`
+  failure; the interpreter never asks for it there.
 
   Checked claims:
   * `checkEcdsa_nil`: an empty ECDSA signature never verifies.
@@ -64,6 +67,11 @@ import BtcLean.Crypto.Secp256k1.Schnorr
     exactly when its hash-type rule gives a hash type and a 64-byte body, the
     Taproot signature hash for that hash type is defined, and `Schnorr.verify`
     accepts the body on it.
+  * `checkSchnorrSignature_error`: every failure of the Schnorr check is
+    one of the three Schnorr codes.
+  * `signatureChecker_checkSchnorr`: in tapscript the checker's Schnorr
+    answer is `checkSchnorrSignature` under the leaf's extension, with the
+    failure under the same Core name.
   * `checkLockTime_final`: a final input sequence fails every lock-time
     check.
   * `checkSequence_version_lt`: a transaction version below 2 fails every
@@ -264,6 +272,23 @@ theorem checkSequence_version_lt {ctx : SpendContext} (hversion : ctx.tx.body.ve
 
 /-! ## The checker -/
 
+/-- The interpreter's name for a failure of `checkSchnorrSignature`: the
+three Schnorr codes keep their Core name. `checkSchnorrSignature` returns no
+other error; the remaining spend errors map to `schnorrSig`. -/
+def schnorrScriptError : SpendError → ScriptError
+  | .schnorrSigSize => .schnorrSigSize
+  | .schnorrSigHashType => .schnorrSigHashType
+  | _ => .schnorrSig
+
+/-- Every error `checkSchnorrSignature` returns is one of the three Schnorr
+codes. -/
+theorem checkSchnorrSignature_error (ctx : SpendContext) (annex : Option (List UInt8))
+    (ext : Option Sighash.ScriptPathExtension) (sig pubkey : List UInt8) {e : SpendError}
+    (h : ctx.checkSchnorrSignature annex ext sig pubkey = .error e) :
+    e = .schnorrSigSize ∨ e = .schnorrSigHashType ∨ e = .schnorrSig := by
+  unfold checkSchnorrSignature verifySchnorrWith at h
+  split_ifs at h <;> (try split at h) <;> (try split_ifs at h) <;> cases h <;> simp
+
 /-- The signature checker for one script execution of this spend, given the
 input's annex and, in tapscript, the executing leaf's tapleaf hash. -/
 def signatureChecker (ctx : SpendContext) (annex : Option (List UInt8))
@@ -271,15 +296,23 @@ def signatureChecker (ctx : SpendContext) (annex : Option (List UInt8))
   checkEcdsa := ctx.checkEcdsa
   checkSchnorr sig pubkey codeSeparatorPosition :=
     match tapleafHash with
-    | none => false
+    | none => .error .schnorrSig
     | some leaf =>
-      match ctx.checkSchnorrSignature annex
+      (ctx.checkSchnorrSignature annex
           (some { tapleafHash := leaf, codeSeparatorPosition := codeSeparatorPosition })
-          sig pubkey with
-      | .ok () => true
-      | .error _ => false
+          sig pubkey).mapError schnorrScriptError
   checkLockTime := ctx.checkLockTime
   checkSequence := ctx.checkSequence
+
+/-- In tapscript, the checker's Schnorr answer is `checkSchnorrSignature` with
+the leaf's BIP342 extension, its error renamed to the interpreter's Schnorr
+code of the same Core name. -/
+theorem signatureChecker_checkSchnorr (ctx : SpendContext) (annex : Option (List UInt8))
+    (leaf : Hash256) (sig pubkey : List UInt8) (codeSeparatorPosition : UInt32) :
+    (ctx.signatureChecker annex (some leaf)).checkSchnorr sig pubkey codeSeparatorPosition =
+      (ctx.checkSchnorrSignature annex
+          (some { tapleafHash := leaf, codeSeparatorPosition := codeSeparatorPosition })
+          sig pubkey).mapError schnorrScriptError := rfl
 
 /-- Two spends of the same input of transactions with the same witness-free
 body, with the same spent outputs, accept the same Schnorr signatures:

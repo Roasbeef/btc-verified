@@ -333,16 +333,17 @@ theorem xstep_checkSigVerify (hv : ctx.sigVersion = .tapscript)
 /-- `OP_CHECKSIGVERIFY` in tapscript with no executed `OP_CODESEPARATOR` on
 a 32-byte key and a signature: an empty signature fails; a non-empty one
 costs 50 weight, fails when the budget goes negative, and otherwise pops
-both operands exactly when the Schnorr check passes. -/
+both operands when the Schnorr check passes and fails with the error it
+reports when it does not. -/
 theorem checkSig_verify_eq {st : ExecState} {key sig : List UInt8} {rest : List (List UInt8)}
     (hv : ctx.sigVersion = .tapscript) (hcs : st.codeSeparator = Option.none)
     (hstack : st.stack = key :: sig :: rest) (hkey : key.length = 32) :
     checkSig ctx true st =
       if sig = [] then .error .checkSigVerify
       else if st.validationWeight - 50 < 0 then .error .tapscriptValidationWeight
-      else if ctx.checker.checkSchnorr sig key 0xFFFFFFFF then
-        .ok { st with stack := rest, validationWeight := st.validationWeight - 50 }
-      else .error .schnorrSignature := by
+      else match ctx.checker.checkSchnorr sig key 0xFFFFFFFF with
+        | .ok () => .ok { st with stack := rest, validationWeight := st.validationWeight - 50 }
+        | .error e => .error e := by
   unfold checkSig
   rw [hstack]
   simp only [checkSignature_tapscript hv hcs hkey, bind, Except.bind]

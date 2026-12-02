@@ -41,18 +41,13 @@ so every accepted signature is between 50 and 520 bytes. -/
 theorem signatureSize_spend (ctx : SpendContext) (annex : Option (List UInt8))
     (leaf : Hash256) : (Env.tapscript (ctx.signatureChecker annex (some leaf))).SignatureSize := by
   intro sig key h
-  change (match ctx.checkSchnorrSignature annex _ sig key with
-    | .ok () => true
-    | .error _ => false) = true at h
-  split at h
-  · rename_i hok
-    by_cases h64 : sig.length = 64
+  rw [Env.tapscript_sigOk_eq_true, SpendContext.signatureChecker_checkSchnorr] at h
+  by_cases h64 : sig.length = 64
+  · omega
+  · by_cases h65 : sig.length = 65
     · omega
-    · by_cases h65 : sig.length = 65
-      · omega
-      · rw [SpendContext.checkSchnorrSignature_of_length_ne ctx annex _ key h64 h65] at hok
-        cases hok
-  · cases h
+    · rw [SpendContext.checkSchnorrSignature_of_length_ne ctx annex _ key h64 h65] at h
+      cases h
 
 /-- A witness's serialized size is at least the total length of its
 items. -/

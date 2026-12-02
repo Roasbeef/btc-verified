@@ -3,11 +3,14 @@ import Txscript.Engine.Sig.Verifier
 /-!
   # The calls of the signature opcodes against the Lean signature checker
 
-  The Lean rule asks its `SignatureChecker` two yes/no questions:
+  The Lean rule asks its `SignatureChecker` two questions:
   `checkEcdsa sig pubkey scriptCode sigVersion` and `checkSchnorr sig pubkey
-  codeSeparatorPosition`. The fork answers the same questions by a sequence
-  of calls, with early exits. `SigOps.ecdsaOutcome` and
-  `SigOps.schnorrOutcome` are those sequences as Booleans:
+  codeSeparatorPosition`. The Schnorr answer also names Core's error code for
+  a failure; the link compares only whether it succeeded (`isOk`), because
+  the fork names its Schnorr failures differently (finding 36). The fork
+  answers the same questions by a sequence of calls, with early exits.
+  `SigOps.ecdsaOutcome` and `SigOps.schnorrOutcome` are those sequences as
+  Booleans:
 
   * ECDSA (`opcodeCheckSig` legacy and v0, and the `opcodeCheckMultiSig`
     loop): the last byte is the hash type; the key parses
@@ -28,7 +31,7 @@ import Txscript.Engine.Sig.Verifier
   The Schnorr clause is asked only of tapscript, the one signature version
   whose signature opcodes call `checkSchnorr`: the Lean rule runs base and
   witness v0 scripts with `signatureChecker none none`, whose `checkSchnorr`
-  is constantly `false`. It also records the precondition that the BIP143
+  constantly fails. It also records the precondition that the BIP143
   sighash call never fails (`calcWitnessSignatureHashRaw` errors only on an
   input index past the last input, which the engine never passes; finding
   18), because `opcodeCheckMultiSig` propagates that error where the rule
@@ -62,6 +65,9 @@ import Txscript.Engine.Sig.Verifier
     tapleaf hash and signature version.
   * `sigLink_ofSpend_of_ne_tapscript`: outside tapscript they answer the
     questions of the spend's checker with any annex and tapleaf hash.
+  * `parseTaprootSigAndPubKey_zero_hashType`: under a key that parses, the
+    fork rejects a 65-byte signature with hash type `0x00` as a length
+    error, where Core reports a hash-type error (finding 36).
 -/
 
 namespace Perennial
@@ -99,6 +105,18 @@ def SigOps.schnorrOutcome (ops : SigOps) (sig pubKey : List UInt8) (codeSepPos :
     | some h => ops.schnorrVerify pubKey body h
     | none => false
 
+/-- Under a key that parses, the fork rejects a 65-byte signature whose last
+byte is `0x00` with `ErrInvalidTaprootSigLen` (`invalidTaprootSigLen`),
+where Core's check reports `SCRIPT_ERR_SCHNORR_SIG_HASHTYPE` (finding 36). -/
+theorem parseTaprootSigAndPubKey_zero_hashType (ops : SigOps) {pubKey sig : List UInt8}
+    (hk : ops.schnorrPubKeyParses pubKey = true) (h65 : sig.length = 65)
+    (hz : sig.getD 64 0 = 0) :
+    parseTaprootSigAndPubKey ops pubKey sig = .error .invalidTaprootSigLen := by
+  have h64 : 64 < sig.length := by omega
+  have hz' : sig[64] = 0 := by
+    simpa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h64] using hz
+  simp [parseTaprootSigAndPubKey, hk, h65, hz']
+
 /-- The checker of the Lean context, for a script run under signature version
 `v`, is answered by the fork's call sequences (module header). -/
 structure SigLink (ops : SigOps) (checker : SignatureChecker) (v : SigVersion) : Prop where
@@ -113,7 +131,7 @@ structure SigLink (ops : SigOps) (checker : SignatureChecker) (v : SigVersion) :
   /-- In tapscript, a non-empty Schnorr signature under a 32-byte key
   verifies exactly when the fork's sequence accepts it. -/
   schnorr : v = .tapscript → ∀ sig pubKey pos, sig ≠ [] → pubKey.length = 32 →
-    checker.checkSchnorr sig pubKey pos = ops.schnorrOutcome sig pubKey pos
+    (checker.checkSchnorr sig pubKey pos).isOk = ops.schnorrOutcome sig pubKey pos
 
 /-- Core's ECDSA verdict (`Ecdsa.verifyEncoded false`) is false unless the key
 parses as SEC1 and the lax DER parse has both values nonzero. -/
@@ -165,7 +183,15 @@ theorem sigLink_ofSpend (sc : SpendContext) (annex : Option (List UInt8)) (leaf 
     | tapscript => exact absurd rfl hv
   witnessV0Sighash_isSome _ _ := rfl
   schnorr _ sig pubKey pos hne hlen := by
-    simp only [SpendContext.signatureChecker, SigOps.schnorrOutcome, parseTaprootSigAndPubKey,
+    -- Only the verdict is compared: renaming the error keeps `isOk`.
+    have hisOk : ∀ x : Except _root_.BtcLean.Script.SpendError Unit,
+        (x.mapError SpendContext.schnorrScriptError).isOk =
+          (match x with
+            | Except.ok PUnit.unit => true
+            | Except.error _ => false) := by
+      intro x; rcases x with _ | ⟨⟩ <;> rfl
+    rw [SpendContext.signatureChecker_checkSchnorr, hisOk]
+    simp only [SigOps.schnorrOutcome, parseTaprootSigAndPubKey,
       SigOps.ofSpend, SpendContext.checkSchnorrSignature, SpendContext.verifySchnorrWith]
     have hv : ∀ m b, Schnorr.verify pubKey m b = true →
         (parseXOnly pubKey).isSome = true ∧

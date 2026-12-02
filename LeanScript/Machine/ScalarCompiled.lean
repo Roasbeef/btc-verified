@@ -132,7 +132,8 @@ def compiled (hwf : sp.WellFormed) (offset : Nat) :
     by_cases hx : x = commitOf offset s
     · subst hx
       obtain ⟨rfl, hlt⟩ := read_commitOf hn
-      refine .inl ⟨(), ⟨⟨sig, by simp, hsig, hsch⟩, fun t ht => hlock t ht, hlt⟩,
+      refine .inl ⟨(), ⟨⟨sig, by simp, hsig, Env.tapscript_sigOk_eq_true.mpr hsch⟩,
+        fun t ht => hlock t ht, hlt⟩,
         fun s' hs' => ?_, by simp [machine], fun _ h => by cases h⟩
       simp only [machine] at hs'
       cases hs'
@@ -158,7 +159,8 @@ def compiled (hwf : sp.WellFormed) (offset : Nat) :
       simp only [weightOf, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, hlen] at this
       omega
     refine ⟨sig, commitOf offset s, (s.1 : Int) + offset, coin, out, rfl, hne, by omega,
-      by omega, by omega, sigOk_of_signer hh hlen hver, hlock, read_commitOf_of_lt hlt, hcoin,
+      by omega, by omega, Env.tapscript_sigOk_eq_true.mp (sigOk_of_signer hh hlen hver), hlock,
+      read_commitOf_of_lt hlt, hcoin,
       hspk, hout, ?_, ?_, rfl⟩
     · simp only [machine, commitOf] at hspkOut
       rw [← hspkOut]

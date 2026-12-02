@@ -219,7 +219,8 @@ theorem checkSignature_stacks {ctx : Context} {s s₁ : ExecState} {sig pubkey :
     obtain ⟨-, rfl⟩ := h
     exact ⟨rfl, rfl⟩
   · dsimp only at h
-    split_ifs at h <;> cases h <;> exact ⟨rfl, rfl⟩
+    split_ifs at h <;> (try simp only [bind, Except.bind] at h) <;> (try split at h) <;>
+      cases h <;> exact ⟨rfl, rfl⟩
 
 /-- `OP_CHECKSIG` and `OP_CHECKSIGVERIFY` keep the stack fitting and the
 altstack unchanged. -/

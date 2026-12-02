@@ -202,10 +202,11 @@ theorem exit_refinesD {mr : List UInt8} {t : Nat → Slot} (hwf : WellFormedD d 
     refine ⟨(⟨posW ws, hp⟩, decide (ie = [1])), ⟨l, hslot, ?_⟩, ?_, ?_⟩
     · rcases hauth with ⟨rfl, hcltv, ⟨hsne, -, -, hsch⟩, hlen, -, -, hpad⟩ | ⟨rfl, hsne, -, -, hsch⟩
       · simp only [decide_true, ↓reduceIte]
-        exact ⟨⟨sig, by simp, hsne, hsch hevk⟩, lockTime_of_cltv hwfl hpre hcltv hlen hpad⟩
+        exact ⟨⟨sig, by simp, hsne, Env.tapscript_sigOk_eq_true.mpr (hsch hevk)⟩,
+          lockTime_of_cltv hwfl hpre hcltv hlen hpad⟩
       · simp only [show ([] : List UInt8) ≠ [1] by simp, decide_false, Bool.false_eq_true,
           ↓reduceIte]
-        exact ⟨sig, by simp, hsne, hsch hok'⟩
+        exact ⟨sig, by simp, hsne, Env.tapscript_sigOk_eq_true.mpr (hsch hok')⟩
     · intro s' hs'
       rcases hnext s' hs' with h | h
       · exact h
@@ -277,7 +278,7 @@ theorem exit_complete_machineD {mr : List UInt8} {t : Nat → Slot} (hwf : WellF
   have hsne : sig ≠ [] := by rintro rfl; simp at hlen
   have hchk : (ctx.signatureChecker none
       (some (tapleafHash tapscriptLeafVersion (exitScriptD d)))).checkSchnorr sig (exitKey l ev)
-        0xFFFFFFFF = true := sigOk_of_signer hh hlen hver
+        0xFFFFFFFF = .ok () := Env.tapscript_sigOk_eq_true.mp (sigOk_of_signer hh hlen hver)
   have hWsh : ∀ w ∈ W, w.1.length = 32 ∧ w.2.1.length ≤ 1 := by
     intro w hw
     simp only [hWdef, pathWitness, pathOf, List.mem_map] at hw
