@@ -334,7 +334,7 @@ most four scripts (scriptSig, scriptPubKey, the redeem script, the witness
 script or tapscript).
 
 Termination inventory of the Go spend path. Every `for` loop reachable from
-`NewEngine` and `Execute` in the fork at `82c9fa45` (`txscript/`, the
+`NewEngine` and `Execute` in the fork at `528b8f3f` (`txscript/`, the
 `scriptcrypto` package, and the `wire/v2`, standard-library and
 `x/crypto/ripemd160` code the snapshot translates), with a variant read off
 the source. The triples prove each loop's invariant; the variants are not

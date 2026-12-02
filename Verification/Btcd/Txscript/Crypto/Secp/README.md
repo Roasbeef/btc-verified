@@ -9,9 +9,9 @@ all seven are now proved from the hypothesis structures `SecpEcdsaHyps`,
 `SecpSchnorrHyps` and `SecpTaprootHyps`.
 
 Versions: btcec/v2 v2.5.0 (the version `txscript/go.mod` of the fork at
-`f7d6fc52` requires, read from the Go module cache), secp256k1/v4 from a dcrd
-fork at `af55f957` (v4.4.1 and three commits that let Goose translate the
-verify path; the fork's go.mod files replace v4.4.1 with it, see
+`528b8f3f` requires, read from the Go module cache), secp256k1/v4 from the
+Roasbeef/dcrd fork at `8d142b5d` (v4.4.1 and four commits that let Goose
+translate the verify path; the fork's go.mod files replace v4.4.1 with it, see
 [Patched dcrd](#patched-dcrd)), Go 1.26.11, Goose of the pinned Perennial
 commit.
 
@@ -34,7 +34,8 @@ ECDSAVerifyRS
 ├─ ModNScalar.SetBytes ×2 (19: overflows 25, reduce256 34), ModNScalar.IsZero ×2
 ├─ btcec/ecdsa.NewSignature ── secp/ecdsa.NewSignature (3)
 └─ secp/ecdsa.Signature.Verify (126)
-     ├─ ModNScalar.IsZero, SetByteSlice (hash), InverseValNonConst (22: Fermat), Mul2 ×2 (155)
+     ├─ ModNScalar.IsZero, SetByteSlice (hash), InverseValNonConst (checked math/big candidate,
+     │  Fermat fallback), Mul2 ×2 (155)
      ├─ PublicKey.AsJacobian (5: FieldVal.Set ×2, SetInt)
      ├─ ScalarBaseMultNonConst ── scalarBaseMultNonConstFast (18)
      │    ├─ s256BytePoints (loadprecomputed.go: base64 + zlib decode of the
@@ -70,8 +71,9 @@ Scalar operations (`ModNScalar`, 8 limbs of 32 bits, always reduced modulo
 `n`): `SetBytes`/`SetByteSlice` (reduce, return the overflow),
 `PutBytes`/`Bytes`, `IsZero`, `IsOdd`, `Equals`, `Add`/`Add2`,
 `Mul2` (155, over `reduce512` 157 and `reduce385` 125), `Negate`/`NegateVal`,
-`IsOverHalfOrder`, `InverseValNonConst` (`a^(n-2)` by binary exponentiation
-with `Square` and `Mul`; dcrd v4.4.1 used `math/big.Int.ModInverse`).
+`IsOverHalfOrder`, `InverseValNonConst` (a `math/big.Int.ModInverse`
+candidate, checked with one `Mul2` and replaced by `a^(n-2)` when wrong;
+dcrd v4.4.1 used `ModInverse` unchecked).
 
 ### `SchnorrPubKeyParse`, `SchnorrSignatureParse`, `SchnorrVerify`
 
@@ -148,14 +150,14 @@ own model check rejects nothing else. Left without a body:
 ### Patched dcrd
 
 dcrd v4.4.1 had three more constructs Goose rejects on the verify path. The
-btcd fork builds against a dcrd fork (branch `secp256k1-goose`, at
-`af55f957`) that changes them, each with a test against the code it replaces
-(`goose_equiv_test.go`):
+btcd fork builds against the Roasbeef/dcrd fork (branch `secp256k1-goose`, at
+`8d142b5d`) that changes them, each with a test against the code it replaces
+(`goose_equiv_test.go`; finding 34 describes the patches as a whole):
 
 | Change | Was | Effect here |
 | --- | --- | --- |
 | `FieldVal.Set`, `ModNScalar.Set` copy through a local (`v := *val; *f = v`) | `*f = *val`, a struct copy between two memory places | translated; proved from their bodies (`wpFieldSet`, `wpScalarSet`, [Copy.lean](Copy.lean)), no longer contracts |
-| `ModNScalar.InverseValNonConst` computes `a^(n-2)` by left-to-right binary exponentiation with `Square` and `Mul` (same result for every input, 0 included) | `math/big.Int.ModInverse` | translated; still assumed as `ScalarInverseValNonConstContract`, see [Status](#status) |
+| `ModNScalar.InverseValNonConst` takes a candidate from `inverseCandidate` (`math/big.Int.ModInverse`, as before), keeps it when `w·a = 1` (`inverseValChecked`), and otherwise computes `a^(n-2)` (`inverseFermat`, every `Mul2` into a temporary); the same result for every input, 0 included | `math/big.Int.ModInverse`, unchecked | `inverseValChecked` and `inverseFermat` translated and proved (`wpInverseValNonConst`, [ScalarInverse.lean](ScalarInverse.lean)); `inverseCandidate` untranslated, assumed only to return 32 bytes (`InverseCandidateContract`) |
 | `jacobianG` and `ecdsa.orderAsFieldVal` are set by `makeJacobianG()` and `makeOrderAsFieldVal()` from the bytes of `Gx`, `Gy` and `n` | a called function literal over the `math/big` curve parameters | the two functions are translated; the variables are still package state |
 
 A type's `TypeAssumptions` lists its whole method set, including methods in
@@ -196,8 +198,9 @@ since `p < 2n`), `smul_onCurve` (from `CurveFacts`).
   `FieldVal.SetInt`, `SetBytes`, `IsZero`, `Equals`, `IsGtOrEqPrimeMinusOrder`, `Normalize` (magnitude at most 32),
   `SquareVal` and `Mul2` (magnitude at most 8, result of magnitude 2), `Add`
   (magnitudes summing to at most 32); `ModNScalar.SetBytes`,
-  `SetByteSlice`, `IsZero`, `Mul2`, `InverseValNonConst` (`a^(n-2) mod n`),
-  `PutBytes`;
+  `SetByteSlice`, `IsZero`, `Mul2`, `PutBytes`; and `inverseCandidate`
+  returns some 32 bytes (`InverseCandidateContract`, the one assumption about
+  the `math/big` helper; `InverseValNonConst` is proved);
 * `SecpGroup`: `ScalarBaseMultNonConst` represents `k⋅G`,
   `ScalarMultNonConst` represents `k⋅Q` for an affine `Q` on the curve,
   `AddNonConst` represents `P₁ + P₂` for points on the curve (`JacRep`:
@@ -285,13 +288,15 @@ from its body (`wpFieldIsOdd`, [FieldBasic.lean](FieldBasic.lean)), and
 `FieldVal.Set` and `ModNScalar.Set` meet theirs (`wpFieldSet`,
 `wpScalarSet`, [Copy.lean](Copy.lean)), so neither is a field of
 `SecpArith` or `SecpSchnorrArith` any more. `ModNScalar.InverseValNonConst`
-now has a body (Fermat exponentiation) but is still assumed
-(`ScalarInverseValNonConstContract`): its loop squares and multiplies in
-place (`result.Square()`, `result.Mul(&base)`, both `Mul2` with the
-receiver as an argument), and `ScalarMul2Contract` covers only distinct
-locations. Proving it needs `Mul2` for an aliased receiver (from its body,
-or as a contract in place of the inverse's) and the loop invariant
-`msNat result = powMod a e n` for `e` the bits of `n - 2` read so far.
+is proved for every input (`wpInverseValNonConst`,
+[ScalarInverse.lean](ScalarInverse.lean)): the checked candidate by
+uniqueness of inverses modulo the prime `n` (`eq_scalarInv_of_mul`), the
+fallback `inverseFermat` by a loop invariant over the bits of `n - 2`
+(`wpInverseFermat`; the word and bit Go reads at each of the 256 steps are
+checked by kernel evaluation), with `ModNScalar.Equals`, `Zero` and `SetInt`
+from their bodies. `SecpArith` holds `InverseCandidateContract` in place of
+`ScalarInverseValNonConstContract`: the `math/big` helper returns some 32
+bytes and gives its argument back, nothing about their value.
 `makeJacobianG` and `makeOrderAsFieldVal` are translated but not proved, and
 `jacobianG` and `orderAsFieldVal` stay package state, since package
 initialisation is not translated; and the

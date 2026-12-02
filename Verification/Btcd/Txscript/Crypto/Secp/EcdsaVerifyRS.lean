@@ -50,6 +50,7 @@ theorem wpECDSAVerifyRS (A : SecpArith GF) (G : SecpGroup GF) (F : CurveFacts)
       github_com.btcsuite.btcd.btcec.v2.ecdsa.NewSignature.impl]
     [FuncUnfold secp256k1.v4.ecdsa.NewSignature [] secp256k1.v4.ecdsa.NewSignature.impl]
     [FuncUnfold secp256k1.v4.ecdsa.modNScalarToField [] secp256k1.v4.ecdsa.modNScalarToField.impl]
+    [FuncUnfold secp256k1.v4.inverseFermat [] secp256k1.v4.inverseFermat.impl]
     (ord : secp256k1.v4.FieldVal) (hord : FvNorm ord) (hordv : fvNat ord = groupOrder)
     (spk shash : GoSlice) (pubKey hash : List w8) (r s : GoArray w8 32) (dq : DFrac)
     (hlen : hash.length = 32) (hrl : r.arr.length = 32) (hsl : s.arr.length = 32)
@@ -129,6 +130,7 @@ theorem ecdsaVerifyRSContract_of [GooseExts] [GooseSemantics] [GooseInterp] [GoG
   have := H.btcecNewSignature_unfold
   have := H.newSignature_unfold
   have := H.modNScalarToField_unfold
+  have := H.inverseFermat_unfold
   obtain ⟨ord, hord, hordv, Hord⟩ := H.orderAsFieldVal
   intro spk shash pubKey hash r s dq hlen hrl hsl hr1 hrn hs1 hsn
   wp_start_folded as ⟨Hpk, Hh⟩

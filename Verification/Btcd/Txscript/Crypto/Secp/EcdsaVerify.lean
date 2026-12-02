@@ -1,4 +1,4 @@
-import Txscript.Crypto.Secp.Copy
+import Txscript.Crypto.Secp.ScalarInverse
 import Txscript.Crypto.Secp.EcdsaFacts
 
 /-!
@@ -144,6 +144,7 @@ big-endian; given the field, scalar and group contracts, `CurveFacts`, and the
 package variable `orderAsFieldVal` holding `n`. -/
 theorem wpVerify (A : SecpArith GF) (G : SecpGroup GF) (F : CurveFacts)
     [FuncUnfold secp256k1.v4.ecdsa.modNScalarToField [] secp256k1.v4.ecdsa.modNScalarToField.impl]
+    [FuncUnfold secp256k1.v4.inverseFermat [] secp256k1.v4.inverseFermat.impl]
     (sig pk : Loc) (sv : secp256k1.v4.ecdsa.Signature) (k : secp256k1.v4.PublicKey) (P : Point)
     (sh : GoSlice) (hash : List w8) (dq dqk dqh : DFrac) (ord : secp256k1.v4.FieldVal)
     (hr : MsValid sv.r') (hs : MsValid sv.s') (hk : PubKeyRep k P) (hP : P.OnCurve)
@@ -189,7 +190,8 @@ theorem wpVerify (A : SecpArith GF) (G : SecpGroup GF) (F : CurveFacts)
   wp_apply (A.scalarSetByteSlice _ sh _ hash dqh) $$ [$e $Hh] as %ev ⟨e, Hh, %Hev⟩
   wp_alloc nw as Hw
   try wp_auto
-  wp_apply (A.scalarInverseValNonConst nw _ _ sv.s' dq hs) $$ [$Hw $s] as %wv ⟨Hw, s, %Hwv⟩
+  wp_apply (wpInverseValNonConst A A.inverseCandidate nw _ _ sv.s' dq hs) $$ [$Hw $s]
+    as %wv ⟨Hw, s, %Hwv⟩
   wp_alloc nu1 as Hu1
   try wp_auto
   wp_apply (A.scalarMul2 nu1 _ nw _ ev wv (DFrac.own 1) (DFrac.own 1) Hev.1 Hwv.1)

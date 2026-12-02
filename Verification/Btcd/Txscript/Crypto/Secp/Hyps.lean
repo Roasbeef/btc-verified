@@ -59,6 +59,10 @@ structure SecpEcdsaHyps [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalCont
   /-- secp256k1/v4's `ecdsa.NewSignature` unfolds to its body. -/
   [newSignature_unfold : FuncUnfold secp256k1.v4.ecdsa.NewSignature []
     secp256k1.v4.ecdsa.NewSignature.impl]
+  /-- secp256k1/v4's `inverseFermat` (the fallback of the scalar inverse)
+  unfolds to its body. -/
+  [inverseFermat_unfold : FuncUnfold secp256k1.v4.inverseFermat []
+    secp256k1.v4.inverseFermat.impl]
   /-- secp256k1/v4's `ecdsa.modNScalarToField` unfolds to its body. -/
   [modNScalarToField_unfold : FuncUnfold secp256k1.v4.ecdsa.modNScalarToField []
     secp256k1.v4.ecdsa.modNScalarToField.impl]

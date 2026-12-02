@@ -23,8 +23,9 @@ import Txscript.Crypto.Secp.Repr
   * the scalar operations (`ModNScalar`), which keep every value below `n`:
     `SetBytes`/`SetByteSlice` reduce modulo `n` and report `x ≥ n`; `Mul2`;
     `InverseValNonConst` returns `a^(n-2) mod n` (`Ecdsa.scalarInv`, the
-    inverse because `n` is prime; the dcrd fork computes exactly that power
-    with `Square` and `Mul`, in place, which `ScalarMul2Contract` does not cover);
+    inverse because `n` is prime): stated here, proved from its body in
+    `ScalarInverse.lean` given `InverseCandidateContract`, which is all that
+    is assumed of its `math/big` helper;
     `PutBytes` writes the 32-byte big-endian encoding; `IsZero`; `Set`;
   * the group operations on Jacobian points (`SecpGroup`):
     `ScalarBaseMultNonConst(k)` represents `k⋅G`; `ScalarMultNonConst(k, Q)`
@@ -225,6 +226,16 @@ def ScalarInverseValNonConstContract : Prop :=
     {{ (v : secp256k1.v4.ModNScalar), RET #s; s ↦ v ∗ a ↦{dq} va ∗
         ⌜MsValid v ∧ msNat v = Ecdsa.scalarInv (msNat va)⌝ }}
 
+/-- `inverseCandidate(b)` returns some 32 bytes and gives `b` back. It is the
+one function of the scalar inverse that stays untranslated (it calls
+`math/big`); `inverseValChecked` checks its result before using it, so
+nothing is assumed about the bytes it returns. -/
+def InverseCandidateContract : Prop :=
+  ∀ (b : Loc) (bs : GoArray w8 32) (dq : DFrac),
+    {{ (b ↦{dq} bs : IProp GF) }}
+      (App (Val #(functions secp256k1.v4.inverseCandidate [])) (Val #b))
+    {{ (c : GoArray w8 32), RET #c; b ↦{dq} bs ∗ ⌜c.arr.length = 32⌝ }}
+
 /-- `s.PutBytes(b)` writes the 32-byte big-endian encoding of the scalar. -/
 def ScalarPutBytesContract : Prop :=
   ∀ (s b : Loc) (v : secp256k1.v4.ModNScalar) (bs0 : GoArray w8 32) (dq : DFrac), MsValid v →
@@ -320,8 +331,10 @@ structure SecpArith [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
   scalarIsZero : ScalarIsZeroContract GF
   /-- `ModNScalar.Mul2` multiplies modulo `n`. -/
   scalarMul2 : ScalarMul2Contract GF
-  /-- `ModNScalar.InverseValNonConst` inverts modulo `n`. -/
-  scalarInverseValNonConst : ScalarInverseValNonConstContract GF
+  /-- `inverseCandidate`, the `math/big` helper of `ModNScalar.InverseValNonConst`,
+  returns some 32 bytes (`InverseValNonConst` itself is proved,
+  `wpInverseValNonConst`). -/
+  inverseCandidate : InverseCandidateContract GF
   /-- `ModNScalar.PutBytes` writes 32 big-endian bytes. -/
   scalarPutBytes : ScalarPutBytesContract GF
 

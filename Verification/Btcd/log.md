@@ -1888,3 +1888,50 @@ as an argument, which `ScalarMul2Contract` does not cover.
 state only that the error is not nil (finding 32). `TaprootOutputKeyContract`
 gains `len(merkleRoot) + 32 < 2^63` (finding 31);
 `wpVerifyTaprootLeafCommitmentFields` discharges it from the 32-byte root.
+
+## 2026-12-02: the checked scalar inverse
+
+**Fork.** Roasbeef/dcrd `secp256k1-goose` gains `8d142b5d`
+(`secp256k1: Check a math/big inverse before falling back to Fermat.`):
+`ModNScalar.InverseValNonConst` writes the input's bytes with `PutBytes`,
+takes a candidate from `inverseCandidate` (`math/big.Int.ModInverse`),
+and `inverseValChecked` keeps it only when `w·a = 1` (`SetBytes`, `Mul2`,
+`SetInt`, `Equals`), else calls `inverseFermat`, which multiplies into a
+temporary and copies back with `Set`, so no `Mul2` has its receiver as an
+argument. New tests: `inverseFermat` alone against the `math/big` oracle,
+and `inverseValChecked` fed zero, one, random bytes, the true inverse plus
+one, values at or above `n` and the true inverse, also in place. The btcd
+fork's `script-verify-goose` gains `528b8f3f`, which moves every replace to
+`v4.0.0-20261202093919-8d142b5d6f72`; in a clean clone the btcec, txscript
+(verdict corpus: 6,735 spends), and blockchain tests pass.
+
+**Benchmarks.** Apple M4 Max, Go 1.26.11, `-count=10`, `benchstat`; load
+average 7 to 10 on 16 cores during the run, so ratios matter more than the
+absolute times. `orig` is dcrd v4.4.1, `fermat` the previous fork head
+`af55f957`, `checked` `8d142b5d`.
+
+| Benchmark | orig | fermat | checked |
+| --- | --- | --- | --- |
+| `ModNScalarMul` | 117.5 ns ± 1% | 119.7 ns ± 1% | 119.3 ns ± 2% (~) |
+| `ModNScalarInverse` | 201.5 ns ± 0% | 55,460 ns ± 1% (×275) | 332.2 ns ± 2% (+65%) |
+| `SigVerify` (ECDSA) | 79.80 µs ± 1% | 135.10 µs ± 5% (+69%) | 83.79 µs ± 16% (+5%) |
+
+**Snapshot.** The generators pin `528b8f3f`; `inverseCandidate` is left
+untranslated (`UNTRANSLATED` in `generate_secp.py`), and `inverseFermat`
+and `ModNScalar.inverseValChecked` are translated.
+
+**Proved.** `Crypto/Secp/ScalarInverse.lean`: `wpScalarEquals`,
+`wpScalarZero`, `wpScalarSetInt` from their bodies (with `limbs8_split` and
+`limbs8_combine`, the limb points-to at Goose's indices); `wpInverseFermat`
+(loop invariant: after `k` steps the accumulator is `a ^ fermatPrefix k mod
+n`; `fermatWords_index` and `fermatWords_bit` check Go's word index and bit
+test for all 256 steps by kernel evaluation); `wpInverseValChecked` (the
+candidate path by `eq_scalarInv_of_mul`, uniqueness of inverses modulo the
+prime `n` through `Ecdsa.natCast_scalarInv`); `wpInverseValNonConst`:
+`ScalarInverseValNonConstContract` for every input.
+
+**Assumed.** `SecpArith.inverseCandidate : InverseCandidateContract` (the
+helper returns some 32 bytes and gives its argument back, finding 35) in
+place of `SecpArith.scalarInverseValNonConst`; `SecpEcdsaHyps` gains
+`inverseFermat_unfold`, the translated body of `inverseFermat`.
+

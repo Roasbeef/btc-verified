@@ -4,6 +4,7 @@ import Txscript.Crypto.Secp.FieldBasic
 import Txscript.Crypto.Secp.KeyParse
 import Txscript.Crypto.Secp.Schnorr
 import Txscript.Crypto.Secp.Taproot
+import Txscript.Crypto.Secp.ScalarInverse
 import Lean
 
 /-!
@@ -63,6 +64,17 @@ run_cmd do
       ``Perennial.TxscriptCrypto.ScriptCryptoContracts.schnorrSignatureParse,
       ``Perennial.TxscriptCrypto.ScriptCryptoContracts.schnorrVerify,
       ``Perennial.TxscriptSecp.wpFieldSet,
+      ``Perennial.TxscriptSecp.eq_scalarInv_of_mul,
+      ``Perennial.TxscriptSecp.scalarInv_zero,
+      ``Perennial.TxscriptSecp.fermatPrefix_succ,
+      ``Perennial.TxscriptSecp.fermatWords_index,
+      ``Perennial.TxscriptSecp.fermatWords_bit,
+      ``Perennial.TxscriptSecp.wpScalarEquals,
+      ``Perennial.TxscriptSecp.wpScalarZero,
+      ``Perennial.TxscriptSecp.wpScalarSetInt,
+      ``Perennial.TxscriptSecp.wpInverseFermat,
+      ``Perennial.TxscriptSecp.wpInverseValChecked,
+      ``Perennial.TxscriptSecp.wpInverseValNonConst,
       ``Perennial.TxscriptSecp.wpScalarSet,
       ``Perennial.TxscriptSecp.wpSecpNewPublicKey,
       ``Perennial.TxscriptSecp.wpBtcecNewPublicKey,
