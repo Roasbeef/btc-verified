@@ -85,6 +85,32 @@ SPENDS = [
      "Taproot key path"),
     ("5eb38bf5c738e5c6d496540e7aa82f9b2c2fea7e1fbfa3ceab3ea4e330054513", 0, 780001,
      "Taproot script path (CHECKSIG then an OP_FALSE OP_IF envelope)"),
+    # Hybrid-encoded public key. The 1-of-2 redeem script holds the compressed key
+    # 03 78d430... and the 65-byte key 07 78d430... a15180...; both encode one
+    # point (the hybrid y is odd, as prefix 07 requires), and the recorded
+    # signature verifies under it (checked with a separate ECDSA implementation).
+    # Found in rust-bitcoin issue 2333.
+    ("71d5c755efc891cd9273e4e889358d5f897f1e0e0e01dca7549c51d707f9fe49", 0, 329370,
+     "P2SH 1-of-2 multisig whose second key is hybrid-encoded (prefix 07)"),
+    # The SIGHASH_SINGLE bug: the input's index is not below the output count, so
+    # the signed digest is the constant 1. Each spend below has 2 inputs and
+    # 1 output and spends input 1 with a hash-type-3 signature.
+    ("315ac7d4c26d69668129cc352851d9389b4a6868f1509c6c8b66bead11e2619f", 1, 247939,
+     "SIGHASH_SINGLE bug: P2PKH input 1 of 2 with 1 output (bitcointalk 260595)"),
+    ("5df1375ffe61ac35ca178ebb0cab9ea26dedbd0e96005dfcee7e379fa513232f", 1, 290329,
+     "SIGHASH_SINGLE bug: P2SH multisig input 1 of 2 with 1 output "
+     "(`tx_valid.json` calls it a mainnet FindAndDelete example)"),
+    ("ded7ff51d89a4e1ec48162aee5a96447214d93dfb3837946af2301a28f65dbea", 1, 290333,
+     "SIGHASH_SINGLE bug: bare 2-of-3 multisig input 1 of 2 with 1 output "
+     "(`tx_valid.json` lists it beside the P2SH one)"),
+    # BIP 17 (OP_CHECKHASHVERIFY) spends: the scriptPubKey is `<hash> NOP2 DROP`
+    # and the scriptSig carries the script, whose first opcode is
+    # OP_CODESEPARATOR. This is a code separator in a scriptSig, not in the
+    # spent scriptPubKey, so it is not the kind the README lists as missing.
+    ("4d932e00d5e20e31211136651f1665309a11908e438bb4c30799154d26812491", 0, 164676,
+     "OP_CODESEPARATOR executed in the scriptSig (BIP 17 era 2-of-3 multisig)"),
+    ("4d932e00d5e20e31211136651f1665309a11908e438bb4c30799154d26812491", 1, 164676,
+     "OP_CODESEPARATOR executed in the scriptSig (BIP 17 era 3-of-3 multisig)"),
 ]
 
 # (txid, input index, flags, why the recorded spend must fail under them).
@@ -242,8 +268,10 @@ def entry(txid, index, flag_text, comment, side):
 # each failing spend the check under its own flags plus the one under every
 # flag (`runAssetRow` in `AssetTests.lean`; `final` is false in `generate.py`'s
 # `asset_line` rows and none of the `FAILS` flag sets is the full set).
-EXPECTED_ENTRIES = len(SPENDS) + len(FAILS)
-EXPECTED_CHECKS = len(SPENDS) + 2 * len(FAILS)
+EXPECTED_ENTRIES = 17
+EXPECTED_CHECKS = 18
+assert EXPECTED_ENTRIES == len(SPENDS) + len(FAILS)
+assert EXPECTED_CHECKS == len(SPENDS) + 2 * len(FAILS)
 
 
 def main():

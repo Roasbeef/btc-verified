@@ -201,12 +201,13 @@ the others finish. Results are logged in
 [`Verification/Btcd/log.md`](../Verification/Btcd/log.md).
 
 Historical mainnet spends run through the same entry point.
-`Tests/ScriptSpend/mainnet_spends.py` holds a short list of real spends
+`Tests/ScriptSpend/mainnet_spends.py` holds a list of 16 real spends
 that hit rules the vectors cover only synthetically (a pre-BIP66
 signature that is not strict DER, hash type 0x00, legacy
-`SIGHASH_SINGLE`, a CHECKSIG of an empty signature in a nonstandard
-scriptPubKey, bare, P2SH and P2WSH multisig, Taproot key and script
-paths). It fetches each spending transaction and every transaction it
+`SIGHASH_SINGLE` and its out-of-range "hash of one" form, a hybrid-encoded
+public key, `OP_CODESEPARATOR` executed in a scriptSig, a CHECKSIG of an
+empty signature in a nonstandard scriptPubKey, bare, P2SH and P2WSH
+multisig, Taproot key and script paths). It fetches each spending transaction and every transaction it
 spends from out of an esplora instance, checks each against its txid,
 caches them under `Tests/fixtures/mainnet_spends/`, and writes
 `Tests/fixtures/mainnet_spends.tsv` with each recorded spend as a
@@ -221,7 +222,63 @@ agrees with the table the script carried before, at the spends' 8 distinct
 heights and on both sides of each of the four activation heights (16 of 16
 heights). Each spend's block
 height is written beside its txid and the script rejects a fetched height
-that differs. It then runs the entries through `FullRun.lean` itself and
-exits non-zero unless the run reports the expected totals:
+that differs; the heights were read from two independent explorers
+(blockstream.info and mempool.space), which agreed on every height and block
+hash. It then runs the entries through `FullRun.lean` itself and
+exits non-zero unless the run reports the expected totals, which are written
+as literals in the script: 17 entries and 18 checks, all agreeing. A run from
+an empty cache exited 0 on December 2, 2026.
 
     python3 -I Tests/ScriptSpend/mainnet_spends.py
+
+Spends added for the three kinds that issue 20 listed as not yet found:
+
+| Kind | Found | Spend (input) | Height |
+| --- | --- | --- | --- |
+| Hybrid-encoded public key | yes | `71d5c755efc891cd9273e4e889358d5f897f1e0e0e01dca7549c51d707f9fe49` (0), P2SH 1-of-2 whose second key is 65 bytes with prefix `07`; the signature verifies under it | 329,370 |
+| `SIGHASH_SINGLE`, input index past the last output | yes, three | `315ac7d4c26d69668129cc352851d9389b4a6868f1509c6c8b66bead11e2619f` (1), `5df1375ffe61ac35ca178ebb0cab9ea26dedbd0e96005dfcee7e379fa513232f` (1), `ded7ff51d89a4e1ec48162aee5a96447214d93dfb3837946af2301a28f65dbea` (1); each has 2 inputs and 1 output and a hash-type-3 signature on input 1 | 247,939; 290,329; 290,333 |
+| Spend of a scriptPubKey that contains `OP_CODESEPARATOR` | no | none added | |
+
+The hybrid key was found through rust-bitcoin issue 2333, and the first
+`SIGHASH_SINGLE` spend through bitcointalk topic 260595 and the
+`kristovatlas/interesting-bitcoin-data` list; the other two are the mainnet
+transactions Core's `tx_valid.json` names beside its `FindAndDelete`
+examples. None of these txids is trusted: the script fetches each and checks
+its hash, and the signature of the hybrid spend was also verified with a
+separate ECDSA implementation.
+
+A fourth addition is a different corner: `4d932e00d5e20e31211136651f1665309a11908e438bb4c30799154d26812491`
+(inputs 0 and 1, height 164,676) spends two BIP 17 style outputs
+(`<hash> OP_NOP2 OP_DROP`) with a scriptSig whose script begins with
+`OP_CODESEPARATOR`, so a code separator is executed in a scriptSig. That is not
+the missing kind, which is a code separator in the spent scriptPubKey.
+
+### The corner with no mainnet example
+
+No spend of a scriptPubKey that itself contains `OP_CODESEPARATOR` was found.
+Searched: the comments of Bitcoin Core's `script_tests.cpp`, `tx_valid.json`
+and `tx_invalid.json` (the mainnet txids they name belong to other corners);
+the bitcoin-dev threads on the Great Consensus Cleanup and on script opcode
+counts (a 2012 full-chain count of 14 `OP_CODESEPARATOR`
+occurrences, gist 3180470, which lists no txids); bitcointalk topic 5375893
+(its only reply says the opcode appears in the chain but gives no txid); BIP 54 (no txid);
+the `kristovatlas/interesting-bitcoin-data` list (its one code separator
+transaction is the scriptSig case above); GitHub issue and code searches
+for the opcode with "mainnet" and "txid". Not searched: the chain itself.
+Blockchair's API refused the request (HTTP 430) and esplora has no script
+search, and a block-by-block scan of public explorers was not attempted. So the
+corner is covered only by synthetic vectors, which are these rows:
+
+- `tx_valid.json`, array positions 73, 74, 76, 78, 80 and 82 (6 rows): the
+  prevout scriptPubKey contains `OP_CODESEPARATOR`.
+- `tx_invalid.json`, array positions 62 and 64 (inverted forms of valid rows,
+  flags `NONE`) and 181 to 184, 186 and 188 (the `CONST_SCRIPTCODE` rows): 8
+  rows with a scriptPubKey that contains it.
+- `script_tests.json`, array position 394 (1 row): scriptSig `NOP`,
+  scriptPubKey `CODESEPARATOR 1`, flags `P2SH,STRICTENC`, expected `OK`.
+- The hand-written cases of `Tests/ScriptInterpreter.lean` and
+  `Tests/ScriptPolicy.lean`.
+
+The hybrid-key corner also has synthetic rows, which the mainnet spend now
+backs: `script_tests.json` array positions 1078 to 1086 (9 rows, each named
+"hybrid pubkey" in its comment).
