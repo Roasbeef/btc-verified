@@ -460,6 +460,10 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcLean.Script.Interpreter.CoreOpcode.ofByte_isDisabled_iff_core
 #assert_axioms BtcLean.Script.Interpreter.CoreOpcode.isOpSuccess_eq_core
 #assert_axioms BtcLean.Script.Interpreter.CoreOpcode.coreTables_exclusive
+#assert_axioms BtcLean.Script.Interpreter.CoreOpcode.execute_invalid
+#assert_axioms BtcLean.Script.Interpreter.CoreOpcode.conditional_verIf
+#assert_axioms BtcLean.Script.Interpreter.CoreOpcode.dispatch_verIf_skipped
+#assert_axioms BtcLean.Script.Interpreter.CoreOpcode.dispatch_disabled
 #assert_axioms BtcLean.Script.Interpreter.CoreOpcode.ofByte_class_preTapscript
 #assert_axioms BtcLean.Script.Interpreter.CoreOpcode.ofByte_class_tapscript
 #assert_axioms BtcLean.Script.read_of_isOpSuccess

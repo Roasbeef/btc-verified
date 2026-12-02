@@ -1,6 +1,7 @@
 import BtcLean.Script.OpSuccess
 import BtcLean.Script.Interpreter.Opcode
 import BtcLean.Script.Interpreter.SigVersion
+import BtcLean.Script.Interpreter.Step
 import BtcLean.Script.Interpreter.CoreOpcodeClass
 import BtcLean.Script.Interpreter.CoreOpcodeTable
 
@@ -37,6 +38,10 @@ import BtcLean.Script.Interpreter.CoreOpcodeTable
   * `coreTables_exclusive`: push, case-labelled and disabled bytes are
     pairwise disjoint, and `OP_SUCCESS` bytes are neither pushes nor case
     labels.
+  * `execute_invalid`, `conditional_verIf`, `dispatch_verIf_skipped`,
+    `dispatch_disabled`: the interpreter step function gives the errors
+    `dispatchClass` records: `invalid` and `verIf` fail with `badOpcode` (`verIf`
+    even in an unexecuted branch), and a disabled opcode with `disabledOpcode`.
   * `ofByte_class_preTapscript`, `ofByte_class_tapscript`: the class the
     interpreter's dispatch gives each byte equals the class computed from
     Core's tables, in legacy and witness v0 scripts and in tapscript.
@@ -44,7 +49,7 @@ import BtcLean.Script.Interpreter.CoreOpcodeTable
 
 namespace BtcLean.Script.Interpreter.CoreOpcode
 
-open BtcLean.Script CoreOpcodeTable
+open BtcLean.Script BtcLean.Script.Interpreter CoreOpcodeTable
 
 /-- The names Core's enum may give a byte that `Opcode.ofByte` maps to the
 opcode, one alias list per byte that maps to it. -/
@@ -151,6 +156,38 @@ def coreClass (sigVersion : SigVersion) (n : Nat) : CoreOpcodeClass :=
   else if hasCase.getD n false then .caseLabel
   else .badOpcode
 
+/-- Executing an `invalid` opcode fails with `badOpcode`, the class
+`dispatchClass` gives it. -/
+theorem execute_invalid (ctx : Context) (data : List UInt8) (nextByte : Nat)
+    (s : ExecState) :
+    execute ctx data nextByte .invalid s = .error .badOpcode := rfl
+
+/-- The conditional handling of `verIf` fails with `badOpcode` whether or not
+the branch is executing, matching Core's `OP_VERIF` and `OP_VERNOTIF`, which
+fail even in an unexecuted branch. -/
+theorem conditional_verIf (ctx : Context) (executing : Bool) (s : ExecState) :
+    conditional ctx .verIf executing s = .error .badOpcode := rfl
+
+/-- A token whose opcode is `verIf` and which passes the push-size and
+opcode-count checks fails with `badOpcode` in an unexecuted branch. -/
+theorem dispatch_verIf_skipped (ctx : Context) (token : Token) (nextByte : Nat)
+    (s s' : ExecState) (hsize : ¬ 520 < token.data.length)
+    (hcount : countOpcode ctx token.opcode s = .ok s')
+    (hop : Opcode.ofByte token.opcode = .verIf) (hskip : false ∈ s'.conditions) :
+    dispatch ctx token nextByte s = .error .badOpcode := by
+  simp [dispatch, hsize, hcount, hop, hskip, Opcode.isDisabled, Opcode.isConditional,
+    conditional, Bind.bind, Except.bind]
+
+/-- A token whose opcode is disabled and which passes the push-size and
+opcode-count checks fails with `disabledOpcode`, whether or not the branch is
+executing. -/
+theorem dispatch_disabled (ctx : Context) (token : Token) (nextByte : Nat)
+    (s s' : ExecState) (hsize : ¬ 520 < token.data.length)
+    (hcount : countOpcode ctx token.opcode s = .ok s')
+    (hdis : (Opcode.ofByte token.opcode).isDisabled = true) :
+    dispatch ctx token nextByte s = .error .disabledOpcode := by
+  simp [dispatch, hsize, hcount, hdis, Bind.bind, Except.bind]
+
 /-- Each of Core's four tables has one entry per byte. -/
 theorem tables_length :
     names.length = 256 ∧ opSuccess.length = 256 ∧ disabled.length = 256 ∧
@@ -197,24 +234,17 @@ theorem isOpSuccess_eq_core (byte : UInt8) :
   have h := isOpSuccess_table byte.toNat byte.toNat_lt
   rwa [UInt8.ofNat_toNat] at h
 
-private theorem coreTables_exclusive_table :
+/-- In Core's tables the push bytes (`<= OP_PUSHDATA4`) have no case label, are
+not disabled and are not `OP_SUCCESS`; a byte with a case label is neither
+disabled nor `OP_SUCCESS`. The one overlap left is `OP_SUCCESS` with disabled
+or case-less bytes, which tapscript resolves in favour of `OP_SUCCESS`. -/
+theorem coreTables_exclusive :
     ∀ n < 256,
       (n ≤ pushDataMax → hasCase.getD n false = false ∧ disabled.getD n false = false ∧
         opSuccess.getD n false = false) ∧
       (hasCase.getD n false = true →
         disabled.getD n false = false ∧ opSuccess.getD n false = false) := by
   decide +kernel
-
-/-- In Core's tables the push bytes (`<= OP_PUSHDATA4`) have no case label, are
-not disabled and are not `OP_SUCCESS`; a byte with a case label is neither
-disabled nor `OP_SUCCESS`. The one overlap left is `OP_SUCCESS` with disabled
-or case-less bytes, which tapscript resolves in favour of `OP_SUCCESS`. -/
-theorem coreTables_exclusive (n : Nat) (h : n < 256) :
-    (n ≤ pushDataMax → hasCase.getD n false = false ∧ disabled.getD n false = false ∧
-      opSuccess.getD n false = false) ∧
-    (hasCase.getD n false = true →
-      disabled.getD n false = false ∧ opSuccess.getD n false = false) :=
-  coreTables_exclusive_table n h
 
 private theorem class_preTapscript_table :
     ∀ n < 256, dispatchClass (Opcode.ofByte (UInt8.ofNat n)) = coreClass .base n := by
