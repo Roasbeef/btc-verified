@@ -1,5 +1,7 @@
 import Txscript.Crypto.Hash.Sha1
 import Txscript.Crypto.Hash.Ripemd160
+import Txscript.Crypto.Hash.Sha256Block
+import Txscript.Crypto.Hash.Sha256Equiv
 import Lean
 
 /-!
@@ -9,8 +11,8 @@ import Lean
   repository's allowlist: `propext`, `Classical.choice`, `Quot.sound`. The
   remaining assumptions (`Fips140OnlyOffContract`, the RIPEMD-160 tables'
   initialisation `ripemdTables`, the code assumptions `crypto.sha1.Assumptions`
-  and `Ripemd160Code`) are hypotheses in each theorem's type, never
-  axioms.
+  and `Ripemd160Code`; for SHA-256's block function the initialisation of
+  `_K`, `sha256K`) are hypotheses in each theorem's type, never axioms.
 -/
 
 open Lean Elab Command in
@@ -40,7 +42,12 @@ run_cmd do
       ``Perennial.TxscriptHash.RipeGo.wpWrite,
       ``Perennial.TxscriptHash.RipeGo.wpSum,
       ``Perennial.TxscriptHash.RipeGo.wpReset,
-      ``Perennial.TxscriptHash.RipeGo.wpNew] do
+      ``Perennial.TxscriptHash.RipeGo.wpNew,
+      ``Perennial.TxscriptHash.Sha256Bridge.sha256_bv,
+      ``Perennial.TxscriptHash.Sha256Bridge.compress_bv,
+      ``Perennial.TxscriptHash.Sha256Bridge.roundConstants_bv,
+      ``Perennial.TxscriptHash.S256Go.wpBlockGeneric,
+      ``Perennial.TxscriptHash.S256Go.wpBlock] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax => !allowed.contains ax
     unless extra.isEmpty do
