@@ -1,3 +1,4 @@
+import Batteries.Tactic.Lint.Basic
 import LeanScript.Surface.Requirements
 import LeanScript.Branches
 
@@ -22,7 +23,8 @@ import LeanScript.Branches
   alternative starts.
 
   Parameters are binders `(x : T)` or `{x : T}`. Generated theorems take
-  them as implicit binders.
+  them as implicit binders. The branch function takes every parameter, even
+  one only the key line uses, so it is marked `nolint unusedArguments`.
 -/
 
 namespace LeanScript
@@ -98,7 +100,8 @@ def genBranches (n : Ident) (binders : Array (TSyntax ``Parser.Term.bracketedBin
   let matchAlts ← (alts.zip cs).mapM fun ((_, rs), c) =>
     `(Parser.Term.matchAltExpr| | $c => ls_branch% ($rs,*))
   let branchFn := sub n `branch
-  elabCommand (← `(def $branchFn:ident $binders* : $branchTy → Policy .bool :=
+  elabCommand (← `(@[nolint unusedArguments] def $branchFn:ident $binders* :
+      $branchTy → Policy .bool :=
     fun br => match br with $matchAlts:matchAlt*))
   addDoc branchFn s!"The requirements of each branch of `{n.getId}`, as a `.bool` policy."
   let memName := sub n `mem_branches

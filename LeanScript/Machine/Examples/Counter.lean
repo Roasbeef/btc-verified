@@ -1,5 +1,6 @@
 import LeanScript.Machine.Lineage
 import LeanScript.Machine.Examples.CounterLeaf
+import LeanScript.Surface.Machine
 
 /-!
   # A counter, end to end
@@ -13,6 +14,13 @@ import LeanScript.Machine.Examples.CounterLeaf
   `n + 1` (never empty, so BIP 443's data tweak always applies) and carries
   the amount. The program leaf is `CounterLeaf.lean`'s, proved against the
   extended interpreter in both directions.
+
+  The machine is written with the `machine` block, which elaborates to the
+  `Machine` structure (`counterMachine_guard` and its neighbours restate
+  each field as the hand-written term, by `Iff.rfl` and `rfl`). Its one
+  transition is `script external`: the leaf below is written and proved by
+  hand. The `compiled` block `counterLeaves` names that leaf and supplies
+  the tree and its depth bound.
 
   The compilation's obligations are discharged here (`counter`): refinement
   reads the transition off `CounterAccepts`, with one named collision — the
@@ -54,18 +62,21 @@ def counterCommit (s : Nat × UInt64) : List UInt8 := ScriptNum.encode ((s.1 : I
 
 /-- The counter as an abstract machine: one transition, guarded by a
 signature of `key` and a count whose successor fits four bytes. -/
-def counterMachine : Machine where
-  State := Nat × UInt64
-  Label := Unit
-  Arg _ := Unit
-  Guard _ s _ offer := offer.signed key ∧ s.1 + 1 < 2 ^ 31
-  next _ s _ := some (s.1 + 1, s.2)
-  outs _ _ _ := []
-  value s := s.2
-  commit := counterCommit
+machine counterMachine (key : List UInt8) where
+  state (count : Nat) (amount : UInt64)
+  value := amount
+  commit := counterCommit (count, amount)
+  | bump =>
+      requires sig key, count + 1 < 2 ^ 31
+      next (count + 1, amount)
+      script external
+
+/-- The counter's program leaf, by label. -/
+compiled counterLeaves (key : List UInt8) (hk : key.length = 32) for counterMachine key where
+  | bump => counterLeaf key hk
 
 /-- The counter's script tree: its one leaf. -/
-def counterTree : TapTree Unit := .leaf ()
+def counterTree : TapTree counterMachine.Label := counterLeaves.tree
 
 /-- The counter tree's Merkle root. -/
 def counterRoot : List UInt8 := counterTree.root fun _ => (counterLeaf key hk).key
@@ -100,11 +111,31 @@ private theorem read_counterCommit_of_lt {s : Nat × UInt64} (h : s.1 + 1 < 2 ^ 
   ScriptNum.read_encode false (ScriptNum.encode_length_le (k := 4)
     (by rw [abs_of_nonneg (by omega)]; push_cast; omega))
 
+/-- The counter's guard is a signature of `key` and a count whose successor
+fits four bytes. -/
+theorem counterMachine_guard (s : Nat × UInt64) (offer : Offer) :
+    (counterMachine key).Guard .bump s () offer ↔ offer.signed key ∧ s.1 + 1 < 2 ^ 31 :=
+  Iff.rfl
+
+/-- The counter's step increments the count and keeps the amount. -/
+theorem counterMachine_next (s : Nat × UInt64) :
+    (counterMachine key).next .bump s () = some (s.1 + 1, s.2) := rfl
+
+/-- The counter requires no outputs and creates no children. -/
+theorem counterMachine_outs (s : Nat × UInt64) :
+    (counterMachine key).outs .bump s () = [] ∧ (counterMachine key).children .bump s () = [] :=
+  ⟨rfl, rfl⟩
+
+/-- A counter coin carries the state's amount and commits to `counterCommit`. -/
+theorem counterMachine_value_commit (s : Nat × UInt64) :
+    (counterMachine key).value s = s.2 ∧ (counterMachine key).commit s = counterCommit s :=
+  ⟨rfl, rfl⟩
+
 /-- **The counter, compiled.** -/
 def counter : Compiled ExtOpcodes.layertree (counterMachine key) where
   leaf _ := counterLeaf key hk
   tree := counterTree
-  depth_le := by simp [counterTree, TapTree.depth]
+  depth_le := counterLeaves.depth_le
   Collision _ s _ stack := ∃ sig x, stack = [sig, x] ∧
     Collision (fun d => ccvSpk d (counterRoot key hk)) x (counterCommit s)
   witness _ s _ ctx signer := counterWitness key s ctx signer
@@ -133,8 +164,8 @@ def counter : Compiled ExtOpcodes.layertree (counterMachine key) where
   complete := by
     intro ℓ _ s _ flags ctx signer ik coin _ hcoin henc _ hreal hauth
     obtain ⟨hlt, h, sig, hh, hsig, hlen, hver⟩ := hauth
-    refine ⟨[sig, counterCommit s], by simp [counterWitness, hh, hsig], fun weight hw => ⟨trivial,
-      ?_⟩⟩
+    refine ⟨[sig, counterCommit s], by simp [counterWitness, hh, hsig],
+      fun weight hw => ⟨trivial, ?_⟩⟩
     obtain ⟨hnext, -⟩ := hreal
     obtain ⟨out, hout, hspkOut, hvalOut⟩ := hnext _ rfl
     obtain ⟨hspk, hval⟩ := henc

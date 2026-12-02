@@ -869,6 +869,11 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms LeanScript.Machine.Examples.counter_complete
 #assert_axioms LeanScript.Machine.Examples.counter
 #assert_axioms LeanScript.Machine.Examples.counter_reachable
+#assert_axioms LeanScript.Machine.Examples.counterMachine_guard
+#assert_axioms LeanScript.Machine.Examples.counterMachine_next
+#assert_axioms LeanScript.Machine.Examples.counterMachine_outs
+#assert_axioms LeanScript.Machine.Examples.counterMachine_value_commit
+#assert_axioms LeanScript.Machine.Examples.counterLeaves.depth_le
 #assert_axioms LeanScript.Machine.Examples.counter_refinement
 #assert_axioms LeanScript.Machine.Examples.counter_lineage
 #assert_axioms LeanScript.Layertree.exit1Script_depth2

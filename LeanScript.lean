@@ -81,6 +81,7 @@ import LeanScript.Surface.Command
 import LeanScript.Surface.Policy
 import LeanScript.TapBranches
 import LeanScript.Surface.Taproot
+import LeanScript.Surface.Machine
 import LeanScript.Surface.Views
 import LeanScript.Examples.Vault
 import LeanScript.Examples.Multisig

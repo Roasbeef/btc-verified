@@ -1,5 +1,6 @@
 import LeanScript.Surface.Policy
 import LeanScript.Surface.Taproot
+import LeanScript.Surface.Machine
 
 /-!
   # Reader views: `#explain` and `#script`
@@ -18,6 +19,11 @@ import LeanScript.Surface.Taproot
 
   Both views unfold the generated `n.branch` function, so they show what
   the theorems are about.
+
+  For a `machine` or `compiled` block, `#explain n` prints the description
+  the block recorded (`n.explanation`): the state, value and commitment,
+  then each transition's requirements, outputs and next state; or the
+  program leaf of each label.
 -/
 
 namespace LeanScript
@@ -170,8 +176,19 @@ def keyLine (n : Name) (params : Array Expr) : MetaM (Option (String × String))
   let k ← render key
   return some (s!"the key {k} signs (tweaked by the tree)", k)
 
-/-- Print each branch of a `policy` or `taproot` definition as a sentence. -/
-def explain (n : Name) : MetaM MessageData :=
+/-- Evaluate a recorded description. -/
+unsafe def evalLinesUnsafe (n : Name) : MetaM (List String) :=
+  evalConst (List String) n
+
+/-- Evaluate a recorded description. -/
+@[implemented_by evalLinesUnsafe]
+opaque evalLines (n : Name) : MetaM (List String)
+
+/-- Print each branch of a `policy` or `taproot` definition as a sentence,
+or the recorded description of a `machine` or `compiled` block. -/
+def explain (n : Name) : MetaM MessageData := do
+  if (← getEnv).contains (n ++ `explanation) then
+    return m!"{"\n".intercalate (← evalLines (n ++ `explanation))}"
   withBranches n fun params bs => do
     let mut lines := #[]
     if let some (keyPath, _) ← keyLine n params then
@@ -199,7 +216,7 @@ def script (n : Name) : MetaM MessageData :=
 end Surface
 
 /-- `#explain n`: each branch of a `policy` or `taproot` definition as a
-sentence. -/
+sentence, or a `machine` or `compiled` block in words. -/
 syntax (name := explainCmd) "#explain " ident : command
 
 /-- `#script n`: the opcodes of a `policy` or `taproot` definition, per branch
@@ -210,10 +227,13 @@ namespace Surface
 
 open Lean Elab Command Term Meta
 
-/-- Elaborate `#explain n`. -/
+/-- Elaborate `#explain n`. A `compiled` block declares no constant of its
+own name, so `n` is also found through `n.explanation`. -/
 @[command_elab explainCmd] def elabExplain : CommandElab := fun stx => do
   let msg ← liftTermElabM do
-    let n ← realizeGlobalConstNoOverloadWithInfo stx[1]
+    let n ← try realizeGlobalConstNoOverloadWithInfo stx[1] catch _ => do
+      let e ← realizeGlobalConstNoOverloadWithInfo (mkIdent (stx[1].getId ++ `explanation))
+      pure e.getPrefix
     explain n
   logInfoAt stx msg
 
