@@ -8,6 +8,7 @@ import Txscript.Init.SpendPath
 import Txscript.Engine.Setup.WitnessProgramContracts
 import Txscript.Sighash.Residual
 import Txscript.Taproot.StdBytesCompare
+import Txscript.Crypto.Hash.Sha256Contracts
 
 /-!
   # The hypotheses of the script-check theorem
@@ -31,16 +32,21 @@ import Txscript.Taproot.StdBytesCompare
     `checkSignature`, `removeSignature` and `calcSignatureHash` proved (the
     last from the opcode table and the `LittleEndian` variable of
     `globals`); `ExecHyps.tapDeps` builds `Sig.TapSigDeps`.
-  * `cryptoStd`: the cryptographic contracts (`ScriptCryptoResidual`), all
-    of `ScriptCryptoContracts` but the RIPEMD-160 tables, which are package
-    state and come from `globals`; `ExecHyps.crypto` builds the full
-    structure.
+  * `cryptoSha`: the cryptographic hypotheses
+    (`TxscriptHash.S256Go.ScriptCryptoSha256`): every field of
+    `ScriptCryptoResidual` but `Sum256Contract`, and in its place the
+    hypotheses Go's generic SHA-256 is proved from (`Hash/Sha256.lean`:
+    the generic implementation is the one executed, the FIPS service
+    indicator, `_K`'s initialisation, the code assumptions).
+    `ExecHyps.cryptoStd` builds `ScriptCryptoResidual` with `Sum256`
+    proved, and `ExecHyps.crypto` the full `ScriptCryptoContracts`, with
+    the RIPEMD-160 tables from `globals`.
   * `sighashStd`: the residual of the sighash contracts
     (`TxscriptSighash.SighashResidual`): the SHA-256 digest object and the
     free list. `ExecHyps.sighash` builds the full `SighashContracts`, with
     the `bytes.Buffer` methods, the three `standard.go` template tests, the
     `wire/v2` workers, `binary.Write`, `chainhash.DoubleHashRaw` (with
-    `Sum256` from `cryptoStd`) and `SerializeNoWitness` proved.
+    `Sum256` proved from `cryptoSha`) and `SerializeNoWitness` proved.
   * `ops`, `schnorrPubKey`, `schnorrSig`: the key path's signature-parse
     checks and their agreement with the rule.
 
@@ -52,6 +58,8 @@ import Txscript.Taproot.StdBytesCompare
   is a field.
 
   Checked claims:
+  * `ExecHyps.cryptoStd`: `ScriptCryptoResidual` from `cryptoSha`, with
+    `Sum256Contract` proved (`ScriptCryptoSha256.residual`).
   * `ExecHyps.opcodeTable`: the globals give `isOpcodeTable` at the address
     of `opcodeArray`.
   * `ExecHyps.littleEndian`: the globals give the read-only points-to of
@@ -327,9 +335,10 @@ structure ExecHyps where
   globals : ⊢ TxscriptInit.SpendPathGlobals GF state
   /-- The signature cache's method returns what `verifySigCheck` returns. -/
   sigCache : Sig.SigCacheMethodContract (GF := GF)
-  /-- The cryptographic primitives' contracts, but the RIPEMD-160 tables,
-  which come from `globals` (`ExecHyps.crypto`). -/
-  cryptoStd : TxscriptCrypto.ScriptCryptoResidual GF
+  /-- The cryptographic hypotheses, with `crypto/sha256.Sum256` proved from Go's generic
+  SHA-256 (`ExecHyps.cryptoStd`); the RIPEMD-160 tables come from `globals`
+  (`ExecHyps.crypto`). -/
+  cryptoSha : TxscriptHash.S256Go.ScriptCryptoSha256 GF
   /-- The sighash contracts with no proof. -/
   sighashStd : TxscriptSighash.SighashResidual GF
   /-- The key path's signature-parse checks. -/
@@ -339,6 +348,11 @@ structure ExecHyps where
     (_root_.BtcLean.Secp256k1.parseXOnly pk).isSome
   /-- The signature parse check is the rule's. -/
   schnorrSig : ops.schnorrSignatureParses = _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses
+
+/-- The cryptographic contracts but the RIPEMD-160 tables, with `crypto/sha256.Sum256` proved
+from `cryptoSha` (`TxscriptHash.S256Go.ScriptCryptoSha256.residual`). -/
+theorem ExecHyps.cryptoStd (H : ExecHyps GF) : TxscriptCrypto.ScriptCryptoResidual GF :=
+  H.cryptoSha.residual
 
 /-- The cryptographic contracts, with the RIPEMD-160 tables from the
 globals (`TxscriptInit.SpendPathGlobals.ripemd`). -/
