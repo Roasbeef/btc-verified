@@ -25,6 +25,9 @@ import Tests.ScriptSpend.AssetTests
   modulo `N`) or `--from K` (start at asset index `K`) to run part of the
   asset set, e.g. in parallel. `Tests/ScriptSpend/full-run.sh` does all of
   this: it fetches the pinned files, builds, and runs the shards in parallel.
+  Pass `--assets FILE` to read the asset entries from `FILE` in place of the
+  default fixture (`Tests/ScriptSpend/core_diff.py` passes its fresh
+  `feature_taproot.py` dumps this way).
 -/
 
 namespace Tests.ScriptSpend.FullRun
@@ -61,8 +64,8 @@ def runTxTests : IO Unit := do
     {badtx.length} marked BADTX, same rows: {rejected.map (·.2.1) == badtx.map (·.2.1)}"
 
 /-- Run asset entries and print disagreements. -/
-def runAssets (every rem start : Nat) : IO Unit := do
-  let raw ← IO.FS.readFile "Tests/fixtures/script_assets_test.tsv"
+def runAssets (path : String) (every rem start : Nat) : IO Unit := do
+  let raw ← IO.FS.readFile path
   let rows := (parseAssetRows raw).filter fun r => start ≤ r.1 && r.1 % every == rem
   let mut checks := 0
   let mut agree := 0
@@ -81,11 +84,15 @@ def runAssets (every rem start : Nat) : IO Unit := do
       (← IO.getStdout).flush
   IO.println s!"assets: {rows.length} entries, {checks} checks, {agree} agree"
 
-/-- The value following a flag on the command line. -/
-def argValue (args : List String) (flag : String) : Option Nat :=
+/-- The text following a flag on the command line. -/
+def argText (args : List String) (flag : String) : Option String :=
   match args.dropWhile (· ≠ flag) with
-  | _ :: value :: _ => value.toNat?
+  | _ :: value :: _ => some value
   | _ => none
+
+/-- The number following a flag on the command line. -/
+def argValue (args : List String) (flag : String) : Option Nat :=
+  (argText args flag).bind String.toNat?
 
 end Tests.ScriptSpend.FullRun
 
@@ -97,5 +104,6 @@ def main (args : List String) : IO Unit := do
     runScriptTests
     runTxTests
   if !args.contains "--no-assets" then
-    runAssets ((argValue args "--every").getD 1) ((argValue args "--rem").getD 0)
+    runAssets ((argText args "--assets").getD "Tests/fixtures/script_assets_test.tsv")
+      ((argValue args "--every").getD 1) ((argValue args "--rem").getD 0)
       ((argValue args "--from").getD 0)
