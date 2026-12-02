@@ -192,7 +192,11 @@ no build was run for this documentation change.
   the amount and script, resolution, and the non-null outpoint.
   `wpTxValidatorValidate` proves the goroutine validator `txValidator.Validate`
   (goroutines and channels, in Perennial's concurrent logic) against the
-  per-item check.
+  per-item check, and `wpValidateTxInputs_block` and
+  `wpValidateItemsConcurrent_block` state the per-transaction check under a
+  block's flag word with no flag hypothesis: segwit enforcement implies BIP16
+  enforcement is proved from the header rule, given the segwit deployment
+  facts `Activation.SegwitStateFact` and `Activation.SegwitParams`.
 * Standard-library and package-state facts proved from the translated bodies:
   `bytes.Equal`, `bytes.Compare`, `bytes.Buffer.Write`, `WriteByte` and
   `Bytes`, `binary.LittleEndian.Uint16` and `Uint32`, `errors.As` on the two

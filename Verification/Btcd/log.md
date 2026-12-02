@@ -1641,3 +1641,17 @@ the tokens of the unsent items and of the received results, so after
 in the loop invariants. `ValidatorTx.lean`: `wpValidateItemsConcurrent`
 instantiates it with `wpValidateInput`. Partial correctness only.
 
+## 2026-12-01: segwit enforcement implies BIP16 enforcement
+
+`Blockchain/Activation.lean`: `enforceBIP0016_of_enforceSegWit` derives
+`node.timestamp >= 1333238400` from `enforceSegWit` for a block whose chain
+meets the header rule (each timestamp after the parent's median time
+past), given `SegwitStateFact` (the deployment state is active only when
+forced or started at a window-end block at or below the parent) and
+`SegwitParams` (no forced activation; a median-time starter with a start
+time at or after `1333238400`). The median time past is `CalcPastMedianTime`
+(the sorted timestamps of up to eleven blocks, at index `len / 2`);
+`mtp_mono` proves it non-decreasing along such a chain by counting the
+elements at or above the median. `wpValidateTxInputs_block` and
+`wpValidateItemsConcurrent_block` take no flag hypothesis.
+

@@ -4,6 +4,7 @@ import Blockchain.ValidateInputStandard
 import Blockchain.Flags
 import Blockchain.HashCache
 import Blockchain.FlagWord
+import Blockchain.Activation
 import Blockchain.Validator
 import Blockchain.ValidatorTx
 import Lean
@@ -17,8 +18,9 @@ import Lean
   certificates that the repository's `Codec` laws record. The outpoint key
   contract (`OutPointKeyContract`), the error builders (`ErrorBuilders`), the
   type facts of `UtxoViewpoint` (`UtxoViewpointFacts`), the callee
-  hypotheses of `ExecHyps` and `runtime.NumCPU` (`NumCPUSpec`) are
-  hypotheses of the theorems, never axioms.
+  hypotheses of `ExecHyps`, `runtime.NumCPU` (`NumCPUSpec`) and the segwit
+  activation facts (`Activation.SegwitStateFact`, `Activation.SegwitParams`)
+  are hypotheses of the theorems, never axioms.
 -/
 
 open Lean Elab Command in
@@ -83,6 +85,15 @@ run_cmd do
       ``Perennial.BlockchainCheck.wpNewTxValidator,
       ``Perennial.BlockchainCheck.wpTxValidatorValidate,
       ``Perennial.BlockchainCheck.wpValidateItemsConcurrent,
+      ``Perennial.BlockchainCheck.wpValidateTxInputs_block,
+      ``Perennial.BlockchainCheck.wpValidateItemsConcurrent_block,
+      ``Perennial.BlockchainCheck.Activation.countGe_med,
+      ``Perennial.BlockchainCheck.Activation.le_med_of_countGe,
+      ``Perennial.BlockchainCheck.Activation.mtp_step,
+      ``Perennial.BlockchainCheck.Activation.mtp_mono,
+      ``Perennial.BlockchainCheck.Activation.bip16_of_started,
+      ``Perennial.BlockchainCheck.Activation.enforceBIP0016_of_enforceSegWit,
+      ``Perennial.BlockchainCheck.Activation.witness_bip16_blockFlagWord_of_chain,
       ``Perennial.BlockchainCheck.txValidator_typed_pointsto] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax =>

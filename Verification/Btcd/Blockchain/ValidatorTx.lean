@@ -1,5 +1,6 @@
 import Blockchain.ValidateInput
 import Blockchain.Validator
+import Blockchain.Activation
 
 /-!
   # The goroutine validator over a transaction's work items
@@ -12,8 +13,18 @@ import Blockchain.Validator
   input of `idxs`. With `idxs = itemIndices tx` this is the result of the
   sequential `validateTxInputs` (`wpValidateTxInputs`).
 
+  `wpValidateTxInputs_block` and `wpValidateItemsConcurrent_block` state the
+  sequential and the goroutine check under the flag word `blockScriptFlags`
+  returns for a block (`blockFlagWord` of its activation tests), with both
+  flag conditions discharged: the policy bits by `policyOff_blockFlagWord`
+  and the witness bit only with the P2SH bit by
+  `Activation.witness_bip16_blockFlagWord_of_chain`, from the header rule
+  and the two segwit facts of `Activation.lean`.
+
   Checked claims:
   * `wpValidateItemsConcurrent`: the statement above.
+  * `wpValidateTxInputs_block`, `wpValidateItemsConcurrent_block`: the
+    block-level forms.
 -/
 
 set_option linter.unusedSectionVars false
@@ -403,6 +414,90 @@ theorem wpValidateItemsConcurrent [OutPointKeyContract] (H : ExecHyps GF) (B : E
     exact hall j (List.mem_of_getElem? hj)
 
 
+
+variable [FuncUnfold blockchain.txValidateItems [] blockchain.txValidateItems.impl]
+  [FuncUnfold blockchain.validateItems [] blockchain.validateItems.impl]
+  [FuncUnfold blockchain.validateTxInputs [] blockchain.validateTxInputs.impl] in
+/-- **The per-transaction check under a block's flag word** (module header):
+`wpValidateTxInputs` with the flag word `blockScriptFlags` returns for a block
+with timestamp `time` after the parent at height `p`, the flag conditions
+discharged: the policy bits by `policyOff_blockFlagWord`, the witness bit
+only with P2SH by `Activation.witness_bip16_blockFlagWord_of_chain`. -/
+theorem wpValidateTxInputs_block [OutPointKeyContract] (H : ExecHyps GF) (B : ErrorBuilders GF)
+    (t m vp : Loc) (tv : btcutil.v2.Tx)
+    (view : _root_.BtcLean.OutPoint → Option _root_.BtcLean.Coin)
+    (coins : List _root_.BtcLean.Coin) (tx : _root_.BtcLean.Tx)
+    (ts : List Int) (p : Nat) (time s : Int)
+    (derSig cltv csv segwit taproot forced : Bool) (startedAt : Nat → Prop)
+    (sigCache sh : Loc)
+    (hp : p < ts.length)
+    (hhdr : ∀ j (hj : j + 1 < ts.length), j < p → Activation.mtp ts j < ts[j + 1])
+    (ht : Activation.mtp ts p < time)
+    (hstate : Activation.SegwitStateFact segwit forced startedAt p)
+    (hparams : Activation.SegwitParams ts forced startedAt s)
+    (htv : tv.msgTx' = m)
+    (hcoins : CoinsOfView view tx coins)
+    (hsiglen : ∀ inp ∈ tx.body.inputs.val, inp.scriptSig.code.val.length < 2 ^ 31)
+    (hsize : ∀ i, Setup.goWitnessSize (tx.inputWitness i) + 50 < 2 ^ 30) :
+    {{ (t ↦□ tv ∗ TxscriptSighash.ownMsgTx m tx ∗ ownUtxoView vp view ∗
+        Sig.ownHashCache sh tx (coins.map _root_.BtcLean.Coin.output) : IProp GF) }}
+      (App (App (App (App (App (Val #(functions blockchain.validateTxInputs [])) (Val #t))
+        (Val #sh)) (Val #vp))
+        (Val #(blockFlagWord (decide (Activation.bip16Activation ≤ time)) derSig cltv csv segwit
+          taproot))) (Val #sigCache))
+    {{ (e : GoInterface), RET #e; ⌜e = interface.nil ↔ ∀ i ∈ itemIndices tx,
+        _root_.BtcLean.Script.scriptCheck
+          (flagsOf (blockFlagWord (decide (Activation.bip16Activation ≤ time)) derSig cltv csv
+            segwit taproot)) coins i tx = true⌝ }} :=
+  wpValidateTxInputs H B t m vp tv view coins tx _ sigCache sh htv hcoins hsiglen
+    (policyOff_blockFlagWord _ _ _ _ _ _)
+    (Activation.witness_bip16_blockFlagWord_of_chain ts p time s derSig cltv csv segwit taproot
+      forced startedAt hp hhdr ht hstate hparams) hsize
+
+variable [blockchain.txValidator.TypeAssumptions] in
+/-- `wpValidateItemsConcurrent` under the flag word `blockScriptFlags` returns
+for a block with timestamp `time` after the parent at height `p`, with the
+flag conditions discharged as in `wpValidateTxInputs_block`. -/
+theorem wpValidateItemsConcurrent_block [OutPointKeyContract] (H : ExecHyps GF)
+    (B : ErrorBuilders GF) (NC : NumCPUSpec GF) (v : Loc) (tvl : blockchain.txValidator)
+    (items : GoSlice) (its : List Loc) (idxs : List Nat) (m vp : Loc)
+    (view : _root_.BtcLean.OutPoint → Option _root_.BtcLean.Coin)
+    (coins : List _root_.BtcLean.Coin) (tx : _root_.BtcLean.Tx)
+    (ts : List Int) (p : Nat) (time s : Int)
+    (derSig cltv csv segwit taproot forced : Bool) (startedAt : Nat → Prop)
+    (sigCache sh : Loc) (γv γq γr : ChanNames)
+    (hp : p < ts.length)
+    (hhdr : ∀ j (hj : j + 1 < ts.length), j < p → Activation.mtp ts j < ts[j + 1])
+    (ht : Activation.mtp ts p < time)
+    (hstate : Activation.SegwitStateFact segwit forced startedAt p)
+    (hparams : Activation.SegwitParams ts forced startedAt s)
+    (hvp : tvl.utxoView' = vp)
+    (hfl : tvl.flags' = blockFlagWord (decide (Activation.bip16Activation ≤ time)) derSig cltv
+      csv segwit taproot)
+    (hsc : tvl.sigCache' = sigCache)
+    (hlen : its.length = idxs.length)
+    (hidx : ∀ i ∈ idxs, i < 2 ^ 63 ∧ ∀ inp, tx.body.inputs.val[i]? = some inp →
+      inp.prevout.vout ≠ 0xffffffff)
+    (hcoins : CoinsOfView view tx coins)
+    (hsiglen : ∀ inp ∈ tx.body.inputs.val, inp.scriptSig.code.val.length < 2 ^ 31)
+    (hsize : ∀ i, Setup.goWitnessSize (tx.inputWitness i) + 50 < 2 ^ 30) :
+    {{ (v ↦□ tvl ∗ items ↦*□ its ∗
+        ([∗list] x ∈ its.zip idxs, ItemRep x.1 m sh (W64 (x.2 : Int))) ∗
+        TxscriptSighash.ownMsgTx m tx ∗ ownUtxoView vp view ∗
+        Sig.ownHashCache sh tx (coins.map _root_.BtcLean.Coin.output) ∗
+        isChan tvl.validateChan' γv Loc ∗ ownChan γv Loc .Idle ∗
+        isChan tvl.quitChan' γq Unit ∗ ownChan γq Unit .Idle ∗
+        isChan tvl.resultChan' γr GoInterface ∗ ownChan γr GoInterface .Idle : IProp GF) }}
+      (App (Val (v @!! go.GoType.PointerType blockchain.txValidator.ty @!! go!"Validate"))
+        (Val #items))
+    {{ (e : GoInterface), RET #e; ⌜e = interface.nil ↔ ∀ i ∈ idxs,
+        _root_.BtcLean.Script.scriptCheck
+          (flagsOf (blockFlagWord (decide (Activation.bip16Activation ≤ time)) derSig cltv csv
+            segwit taproot)) coins i tx = true⌝ }} :=
+  wpValidateItemsConcurrent H B NC v tvl items its idxs m vp view coins tx _ sigCache sh
+    γv γq γr hvp hfl hsc hlen hidx hcoins hsiglen (policyOff_blockFlagWord _ _ _ _ _ _)
+    (Activation.witness_bip16_blockFlagWord_of_chain ts p time s derSig cltv csv segwit taproot
+      forced startedAt hp hhdr ht hstate hparams) hsize
 
 end
 

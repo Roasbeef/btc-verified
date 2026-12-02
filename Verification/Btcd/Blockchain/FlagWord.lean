@@ -20,9 +20,10 @@ import Blockchain.Struct
   The last condition is a relation between two activation tests of
   `checkConnectBlock`: `enforceBIP0016` is `node.timestamp >=
   txscript.Bip16Activation.Unix()` (April 1, 2012) and `enforceSegWit` is the
-  segwit deployment state of the parent. The code does not relate them, so
-  the per-block statement takes `enforceSegWit → enforceBIP0016` as a
-  hypothesis.
+  segwit deployment state of the parent. The code does not relate them;
+  `Activation.lean` proves `enforceSegWit → enforceBIP0016` from the header
+  rule, given two facts about the segwit deployment, and the block-level
+  theorems of `ValidatorTx.lean` use it.
 
   Checked claims:
   * `wpBlockScriptFlags`: the statement above.
