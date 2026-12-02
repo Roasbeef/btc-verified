@@ -1325,4 +1325,31 @@ theorem schnorrVerifyContract_of (E : SecpEcdsaHyps GF) (S : SecpSchnorrHyps GF)
 
 end
 end TxscriptSecp
+
+namespace TxscriptCrypto
+
+open Iris
+
+/-- `scriptcrypto.SchnorrPubKeyParse` meets its contract, proved from the
+`SecpEcdsaHyps` and `SecpSchnorrHyps` fields. -/
+theorem ScriptCryptoContracts.schnorrPubKeyParse [GooseExts] [GooseSemantics] [GooseInterp]
+    [GoGlobalContext] {hlc : HasLC} {GF : BundledGFunctors} [HeapGS hlc GF] [go.Semantics]
+    (C : ScriptCryptoContracts GF) : SchnorrPubKeyParseContract GF :=
+  TxscriptSecp.schnorrPubKeyParseContract_of C.secpEcdsa C.secpSchnorr
+
+/-- `scriptcrypto.SchnorrSignatureParse` meets its contract, proved from the
+`SecpEcdsaHyps` and `SecpSchnorrHyps` fields. -/
+theorem ScriptCryptoContracts.schnorrSignatureParse [GooseExts] [GooseSemantics] [GooseInterp]
+    [GoGlobalContext] {hlc : HasLC} {GF : BundledGFunctors} [HeapGS hlc GF] [go.Semantics]
+    (C : ScriptCryptoContracts GF) : SchnorrSignatureParseContract GF :=
+  TxscriptSecp.schnorrSignatureParseContract_of C.secpEcdsa C.secpSchnorr
+
+/-- `scriptcrypto.SchnorrVerify` meets its contract, proved from the
+`SecpEcdsaHyps` and `SecpSchnorrHyps` fields and the tagged-hash contract. -/
+theorem ScriptCryptoContracts.schnorrVerify [GooseExts] [GooseSemantics] [GooseInterp]
+    [GoGlobalContext] {hlc : HasLC} {GF : BundledGFunctors} [HeapGS hlc GF] [go.Semantics]
+    (C : ScriptCryptoContracts GF) : SchnorrVerifyContract GF :=
+  TxscriptSecp.schnorrVerifyContract_of C.secpEcdsa C.secpSchnorr C.chainhashTaggedHash
+
+end TxscriptCrypto
 end Perennial

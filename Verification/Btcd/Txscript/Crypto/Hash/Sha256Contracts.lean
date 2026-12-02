@@ -53,12 +53,8 @@ structure ScriptCryptoSha256 [GooseExts] [GooseSemantics] [GooseInterp] [GoGloba
   ripemd160Code : TxscriptHash.RipeGo.Ripemd160Code
   /-- The ECDSA leaves' hypotheses. -/
   secpEcdsa : TxscriptSecp.SecpEcdsaHyps GF
-  /-- `scriptcrypto.SchnorrPubKeyParse` is `parseXOnly` success. -/
-  schnorrPubKeyParse : TxscriptCrypto.SchnorrPubKeyParseContract GF
-  /-- `scriptcrypto.SchnorrSignatureParse` is `schnorrSigParses`. -/
-  schnorrSignatureParse : TxscriptCrypto.SchnorrSignatureParseContract GF
-  /-- `scriptcrypto.SchnorrVerify` is BIP340 verification of a 32-byte hash. -/
-  schnorrVerify : TxscriptCrypto.SchnorrVerifyContract GF
+  /-- What the three Schnorr functions are proved from (as `ScriptCryptoContracts.secpSchnorr`). -/
+  secpSchnorr : TxscriptSecp.SecpSchnorrHyps GF
   /-- `scriptcrypto.TaprootOutputKey` is the BIP341 tweak, failing at infinity. -/
   taprootOutputKey : TxscriptCrypto.TaprootOutputKeyContract GF
   /-- `scriptcrypto.taprootOutputKeyFromTweak` is the tweak with a given hash. -/
@@ -79,9 +75,7 @@ theorem ScriptCryptoSha256.residual (R : ScriptCryptoSha256 GF) :
   chainhashTaggedHash := R.chainhashTaggedHash
   ripemd160Code := R.ripemd160Code
   secpEcdsa := R.secpEcdsa
-  schnorrPubKeyParse := R.schnorrPubKeyParse
-  schnorrSignatureParse := R.schnorrSignatureParse
-  schnorrVerify := R.schnorrVerify
+  secpSchnorr := R.secpSchnorr
   taprootOutputKey := R.taprootOutputKey
   taprootOutputKeyFromTweak := R.taprootOutputKeyFromTweak
 

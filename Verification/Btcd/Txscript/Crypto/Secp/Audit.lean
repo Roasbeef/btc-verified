@@ -57,7 +57,10 @@ run_cmd do
       ``Perennial.TxscriptSecp.schnorrCore_eq,
       ``Perennial.TxscriptSecp.schnorrPubKeyParseContract_of,
       ``Perennial.TxscriptSecp.schnorrSignatureParseContract_of,
-      ``Perennial.TxscriptSecp.schnorrVerifyContract_of] do
+      ``Perennial.TxscriptSecp.schnorrVerifyContract_of,
+      ``Perennial.TxscriptCrypto.ScriptCryptoContracts.schnorrPubKeyParse,
+      ``Perennial.TxscriptCrypto.ScriptCryptoContracts.schnorrSignatureParse,
+      ``Perennial.TxscriptCrypto.ScriptCryptoContracts.schnorrVerify] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax => !allowed.contains ax
     unless extra.isEmpty do
