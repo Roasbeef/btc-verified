@@ -81,6 +81,24 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcLean.TxBody.finalityRules_holds_of_le
 #assert_axioms BtcLean.TxBody.finalityRules_check_before
 #assert_axioms BtcLean.TxBody.finalityRules_check_of_le
+#assert_axioms BtcLean.Consensus.ScriptFlagParams.blockScriptFlags
+#assert_axioms BtcLean.Consensus.ScriptFlagParams.mainnet
+#assert_axioms BtcLean.Consensus.ScriptFlagParams.blockScriptFlags_of_lookup_eq_none
+#assert_axioms BtcLean.Consensus.ScriptFlagParams.blockScriptFlags_of_lookup_eq_some
+#assert_axioms BtcLean.Consensus.ScriptFlagParams.heightFlags_p2sh
+#assert_axioms BtcLean.Consensus.ScriptFlagParams.heightFlags_witness
+#assert_axioms BtcLean.Consensus.ScriptFlagParams.heightFlags_taproot
+#assert_axioms BtcLean.Consensus.ScriptFlagParams.addBuried_mono
+#assert_axioms BtcLean.Consensus.ScriptFlagParams.blockScriptFlags_mono
+#assert_axioms BtcLean.Consensus.ScriptFlagParams.heightFlags_mono
+#assert_axioms BtcLean.Consensus.ScriptFlagParams.mainnet_blockScriptFlags_of_ne
+#assert_axioms BtcLean.Consensus.ScriptFlagParams.mainnet_heightFlags_of_lt_derSig
+#assert_axioms BtcLean.Consensus.ScriptFlagParams.mainnet_heightFlags_derSig
+#assert_axioms BtcLean.Consensus.ScriptFlagParams.mainnet_heightFlags_checkLockTimeVerify
+#assert_axioms BtcLean.Consensus.ScriptFlagParams.mainnet_heightFlags_checkSequenceVerify
+#assert_axioms BtcLean.Consensus.ScriptFlagParams.mainnet_heightFlags_of_segwit_le
+#assert_axioms BtcLean.Consensus.ScriptFlagParams.mainnet_blockScriptFlags_bip16Exception
+#assert_axioms BtcLean.Consensus.ScriptFlagParams.mainnet_blockScriptFlags_taprootException
 
 /-! ## Serialization -/
 

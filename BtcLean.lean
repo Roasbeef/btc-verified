@@ -129,3 +129,4 @@ import BtcLean.Impl.Btcd.RiscV.TokenizerDirectPayload
 import BtcLean.Packed.Codec
 import BtcLean.Consensus.Rule.Composition
 import BtcLean.Consensus.Activation.Finality
+import BtcLean.Consensus.Activation.ScriptFlags

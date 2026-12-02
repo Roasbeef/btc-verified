@@ -276,7 +276,8 @@ statement of what stands.
   coins and the single action every transaction performs on it, with the
   accounting identity the supply-limit theorem will be built on.
 - [`Consensus/`](BtcLean/Consensus/README.md): The reusable transaction
-  requirements, composable height-activated checks, the block
+  requirements, composable height-activated checks, the script flags
+  Bitcoin Core applies to each mainnet block, the block
   signature-operation limit, and guarded transition step that
   block-extension validity composes, with proofs connecting executable
   decisions to the facts the ledger accounting needs.

@@ -52,3 +52,53 @@ Checked claims:
 
 Why it matters: stronger rules can subsume older checks with explicit
 hypotheses; arbitrary `TxContext` values do not establish clock order.
+
+### `BtcLean.Consensus.Activation.ScriptFlags`
+
+`ScriptFlagParams.blockScriptFlags` is Bitcoin Core v28.0's
+`GetBlockScriptFlags` (`validation.cpp:2361-2400`): the consensus script
+flags a block's inputs are checked under. A block starts from P2SH, WITNESS
+and TAPROOT, or from its entry in the exception map if its hash has one, and
+then gains DERSIG, CHECKLOCKTIMEVERIFY, CHECKSEQUENCEVERIFY and NULLDUMMY at
+the BIP66, BIP65, CSV and segwit heights. In v28.0 those four are buried
+deployments, decided by the block's own height
+(`deploymentstatus.h:27-31`), so the function takes a height and a hash and
+nothing from the previous block index. `ScriptFlagParams.mainnet` holds
+`CMainParams`' heights (363,725, 388,381, 419,328 and 481,824) and its two
+exceptions: the BIP16 exception block under no flag, and the Taproot
+exception block under P2SH and WITNESS.
+
+Checked claims:
+
+- `ScriptFlagParams.blockScriptFlags_of_lookup_eq_none` and
+  `ScriptFlagParams.blockScriptFlags_of_lookup_eq_some`: outside the
+  exceptions a block has its height's flags; an exception entry replaces the
+  starting flags, and the deployment flags are still added.
+- `ScriptFlagParams.heightFlags_p2sh`, `ScriptFlagParams.heightFlags_witness`
+  and `ScriptFlagParams.heightFlags_taproot`: outside the exceptions those
+  three flags are on at every height.
+- `ScriptFlagParams.blockScriptFlags_mono` and
+  `ScriptFlagParams.heightFlags_mono`: for a fixed hash, a later height has at
+  least the flags of an earlier one.
+- `ScriptFlagParams.mainnet_blockScriptFlags_of_ne` and the five interval
+  theorems from `ScriptFlagParams.mainnet_heightFlags_of_lt_derSig` to
+  `ScriptFlagParams.mainnet_heightFlags_of_segwit_le`: on mainnet, a hash
+  other than the two exceptions has exactly P2SH, WITNESS and TAPROOT below
+  363,725, adds DERSIG from there, CHECKLOCKTIMEVERIFY from 388,381,
+  CHECKSEQUENCEVERIFY from 419,328, and NULLDUMMY from 481,824.
+- `ScriptFlagParams.mainnet_blockScriptFlags_bip16Exception` and
+  `ScriptFlagParams.mainnet_blockScriptFlags_taprootException`: the BIP16
+  exception hash gets no flag below 363,725, and the Taproot exception hash
+  gets every consensus flag but TAPROOT from 481,824.
+
+`Tests/BlockScriptFlags.lean` checks the exception hashes against Core's
+display hex, the flags of each exception block at its height (170,060 and
+692,261, read from two block explorers and not authenticated), and agreement
+with the flag table `Tests/ScriptSpend/mainnet_spends.py` used to carry, at
+16 of 16 heights. That script now takes its flags from this definition.
+
+Why it matters: the script rule `scriptCheck` takes a flag set, and this is
+the function that names which set a mainnet block uses, so a block-level
+script judgment can be stated from a block's height and hash. Not done here:
+wiring it into a block validation function (`checkBlockScripts` end to end),
+version-bits deployment state, and testnet or signet parameters.
