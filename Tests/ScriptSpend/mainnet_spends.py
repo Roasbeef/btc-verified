@@ -22,7 +22,8 @@ is authenticated against its txid: the double SHA-256 of its witness-free
 serialization must equal the txid requested, so the spend, its outputs and
 the outputs it spends cannot differ from the chain's. The block height,
 which selects the flags, is taken from esplora's confirmation status and is
-not authenticated.
+not authenticated, so each spend's expected height is written in `SPENDS` and
+the script exits if the fetched height differs from it.
 
 Usage (from the repository root):
 
@@ -31,7 +32,8 @@ Usage (from the repository root):
     lake env lean --tstack=4000000 --run Tests/ScriptSpend/FullRun.lean \\
         --assets-only --assets Tests/fixtures/mainnet_spends.tsv
 
-Every check must agree (`assets: N entries, N checks, N agree`).
+Every check must agree, and the counts must be those `main` prints at the end
+(`assets: N entries, M checks, M agree`).
 """
 
 import hashlib
@@ -49,28 +51,34 @@ API = os.environ.get("ESPLORA", "https://blockstream.info/api")
 CACHE = os.path.join("Tests", "fixtures", "mainnet_spends")
 OUT = os.path.join("Tests", "fixtures", "mainnet_spends.tsv")
 
-# (txid, input index, what the input exercises). Every txid was fetched and
-# decoded; the first six are the mainnet transactions `tx_valid.json` names.
+# (txid, input index, expected block height, what the input exercises). Every
+# txid was fetched and decoded; the first six are the mainnet transactions
+# `tx_valid.json` names. The height selects the flags, and esplora's answer is
+# not authenticated, so `main` rejects a fetched height that differs from the
+# one written here. A height of `None` means no recorded source for it has been
+# established yet: that entry is not checked and `main` says so. Fill each in
+# from an independent source (a block explorer other than ESPLORA, or a
+# node's `getrawtransaction`).
 SPENDS = [
-    ("f7fdd091fa6d8f5e7a8c2458f5c38faffff2d3f1406b6e4fe2c99dcc0d2d1cbb", 0,
+    ("f7fdd091fa6d8f5e7a8c2458f5c38faffff2d3f1406b6e4fe2c99dcc0d2d1cbb", 0, None,
      "pre-BIP66 P2PKH, signature R is a negative DER integer (not strict DER)"),
-    ("c99c49da4c38af669dea436d3e73780dfdb6c1ecf9958baa52960e8baee30e73", 0,
+    ("c99c49da4c38af669dea436d3e73780dfdb6c1ecf9958baa52960e8baee30e73", 0, None,
      "P2PKH signature with hash type 0x00"),
-    ("23b397edccd3740a74adb603c9756370fafcde9bcc4483eb271ecad09a94dd63", 0,
+    ("23b397edccd3740a74adb603c9756370fafcde9bcc4483eb271ecad09a94dd63", 0, None,
      "bare 1-of-n CHECKMULTISIG"),
-    ("afd9c17f8913577ec3509520bd6e5d63e9c0fd2a5f70c787993b097ba6ca9fae", 2,
+    ("afd9c17f8913577ec3509520bd6e5d63e9c0fd2a5f70c787993b097ba6ca9fae", 2, None,
      "legacy SIGHASH_SINGLE, input 2 of 3 outputs"),
-    ("cc60b1f899ec0a69b7c3f25ddf32c4524096a9c5b01cbd84c6d0312a0c478984", 0,
+    ("cc60b1f899ec0a69b7c3f25ddf32c4524096a9c5b01cbd84c6d0312a0c478984", 0, None,
      "nonstandard scriptPubKey relying on CHECKSIG of an empty signature"),
-    ("9a3bfa40cb5bcd89a6e72f0678b17838fd01bfbf6475887d43a37ec31d461058", 0,
+    ("9a3bfa40cb5bcd89a6e72f0678b17838fd01bfbf6475887d43a37ec31d461058", 0, None,
      "P2SH 2-of-n multisig"),
-    ("9a3bfa40cb5bcd89a6e72f0678b17838fd01bfbf6475887d43a37ec31d461058", 1,
+    ("9a3bfa40cb5bcd89a6e72f0678b17838fd01bfbf6475887d43a37ec31d461058", 1, None,
      "P2WSH 2-of-n multisig beside a P2SH input"),
-    ("cbdf311e5d8b59513a4fba4c291d763debcaa983098fa8e5129baaf6d5d9cc03", 0,
+    ("cbdf311e5d8b59513a4fba4c291d763debcaa983098fa8e5129baaf6d5d9cc03", 0, None,
      "P2WSH 2-of-3 multisig"),
-    ("51cb9979fc6f4b9178297ed12c854f73cbcff2404689c71a49dd2a5871556532", 0,
+    ("51cb9979fc6f4b9178297ed12c854f73cbcff2404689c71a49dd2a5871556532", 0, None,
      "Taproot key path"),
-    ("5eb38bf5c738e5c6d496540e7aa82f9b2c2fea7e1fbfa3ceab3ea4e330054513", 0,
+    ("5eb38bf5c738e5c6d496540e7aa82f9b2c2fea7e1fbfa3ceab3ea4e330054513", 0, None,
      "Taproot script path (CHECKSIG then an OP_FALSE OP_IF envelope)"),
 ]
 
@@ -208,17 +216,36 @@ def entry(txid, index, flag_text, comment, side):
                    "witness": [w.hex() for w in witnesses[index]]}}
 
 
+# The run must produce exactly these: one success check per spend, and for
+# each failing spend the check under its own flags plus the one under every
+# flag (`runAssetRow` in `AssetTests.lean`; `final` is false in `generate.py`'s
+# `asset_line` rows and none of the `FAILS` flag sets is the full set).
+EXPECTED_ENTRIES = len(SPENDS) + len(FAILS)
+EXPECTED_CHECKS = len(SPENDS) + 2 * len(FAILS)
+
+
 def main():
     entries = []
-    for txid, index, comment in SPENDS:
+    unpinned = []
+    for txid, index, expected, comment in SPENDS:
         h = height(txid)
+        if expected is None:
+            unpinned.append(f"{txid}:{index}")
+        elif h != expected:
+            sys.exit(f"{txid}: esplora says height {h}, expected {expected}")
         entries.append(entry(txid, index, flags(h), f"height {h}, {comment}", "success"))
     for txid, index, flag_text, comment in FAILS:
         entries.append(entry(txid, index, flag_text, comment, "failure"))
+    if len(entries) != EXPECTED_ENTRIES:
+        sys.exit(f"built {len(entries)} entries, expected {EXPECTED_ENTRIES}")
+    for u in unpinned:
+        print(f"warning: height of {u} is not pinned")
     lines = [asset_line(n, e) for n, e in enumerate(entries)]
     with open(OUT, "w") as f:
         f.write("\n".join(lines) + "\n")
-    print(f"wrote {len(lines)} entries to {OUT}")
+    print(f"wrote {len(lines)} entries to {OUT}; the run must report "
+          f"'assets: {EXPECTED_ENTRIES} entries, {EXPECTED_CHECKS} checks, "
+          f"{EXPECTED_CHECKS} agree'")
 
 
 if __name__ == "__main__":
