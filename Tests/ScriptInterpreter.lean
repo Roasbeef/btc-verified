@@ -19,6 +19,9 @@ import Tests.ScriptInterpreter.CoreHarness
      Core. All 1,207 tests run under their full flags in
      `Tests/ScriptSpend.lean`.
 
+  The checker queries a run asks (`evalQueries`) are pinned down by
+  hand-written cases too.
+
   Stacks are written top element first.
 -/
 
@@ -337,6 +340,57 @@ def xOnlyKey : List UInt8 := List.replicate 32 2
 #guard okWith (evBytes [0xba] [xOnlyKey, [5], []] (sigVersion := .tapscript)) [[5]]
 #guard failsWith (evBytes [0xba] [xOnlyKey, [5], []]) .badOpcode
 #guard failsWith (ev "0 0 0 CHECKMULTISIG" (sigVersion := .tapscript)) .tapscriptCheckMultiSig
+
+/-! ## Checker queries
+
+`evalQueries` lists the checker calls a run makes. These cases pin the list
+down for each kind of call, including an `OP_CHECKMULTISIG` walk whose
+queries depend on the checker's answers. -/
+
+/-- The checker queries of a script written in Core's notation. -/
+def qs (src : String) (stack : List (List UInt8) := []) (flags : Flags := .all)
+    (sigVersion : SigVersion := .base) (checker : SignatureChecker := .rejectAll)
+    (weight : Int := 0) : List Query :=
+  evalQueries flags sigVersion checker weight ((assemble src).getD []) stack
+
+/-- The signature and key of each ECDSA query, in order. -/
+def ecdsaPairs (queries : List Query) : List (List UInt8 × List UInt8) :=
+  queries.filterMap fun
+    | .ecdsa sig key _ _ => some (sig, key)
+    | _ => none
+
+#guard qs "1 2 ADD 3 EQUAL" == []
+-- Lock times: asked only with BIP65/BIP112 on and a non-negative operand, and
+-- for CSV only with the disable bit clear.
+#guard qs "100 CHECKLOCKTIMEVERIFY" == [.lockTime 100]
+#guard qs "100 CHECKLOCKTIMEVERIFY" (flags := .none) == []
+#guard qs "-1 CHECKLOCKTIMEVERIFY" == []
+#guard qs "100 CHECKSEQUENCEVERIFY" == [.sequence 100]
+#guard evalQueries .all .base .rejectAll 0 [0x05, 0, 0, 0, 0x80, 0, 0xb2] [] == []
+-- A skipped branch asks nothing.
+#guard qs "0 IF 100 CHECKLOCKTIMEVERIFY ENDIF" == []
+-- ECDSA: asked with the script code, after the DER check under DERSIG.
+#guard qs "1 2 CHECKSIG" (flags := .none) == [.ecdsa [1] [2] [0x51, 0x52, 0xac] .base]
+#guard qs "1 2 CHECKSIG" == []
+-- The run stops at the first failure: the second check is never asked.
+#guard qs "1 2 CHECKSIGVERIFY 3 4 CHECKSIG" (flags := .none) ==
+  [.ecdsa [1] [2] [0x51, 0x52, 0xad, 0x53, 0x54, 0xac] .base]
+#guard (qs "1 2 CHECKSIGVERIFY 3 4 CHECKSIG" (flags := .none)
+  (checker := { SignatureChecker.rejectAll with checkEcdsa := fun _ _ _ _ => true })).length == 2
+-- 2-of-3 multisig: the walk asks (2, 3), (2, 2), (1, 1) when keys 2 and 1
+-- verify, and stops after (2, 3), (2, 2) when nothing verifies.
+#guard ecdsaPairs (qs "0 1 2 2 1 2 3 3 CHECKMULTISIG" (checker := equalityChecker)
+  (flags := .none)) == [([2], [3]), ([2], [2]), ([1], [1])]
+#guard ecdsaPairs (qs "0 1 2 2 1 2 3 3 CHECKMULTISIG" (flags := .none)) ==
+  [([2], [3]), ([2], [2])]
+#guard (qs "0 1 2 2 1 2 3 3 CHECKMULTISIG" (flags := .none)).length == 2
+-- Tapscript: one Schnorr query for a non-empty signature under a 32-byte key
+-- within the budget.
+#guard evalQueries .all .tapscript equalityChecker 50 [0xac] [xOnlyKey, schnorrSig] ==
+  [.schnorr schnorrSig xOnlyKey 0xFFFFFFFF]
+#guard evalQueries .all .tapscript equalityChecker 49 [0xac] [xOnlyKey, schnorrSig] == []
+#guard evalQueries .all .tapscript equalityChecker 50 [0xac] [xOnlyKey, []] == []
+#guard evalQueries .all .tapscript equalityChecker 50 [0xac] [[2], [1]] == []
 
 /-! ## Bitcoin Core's script tests -/
 
