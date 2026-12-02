@@ -1,0 +1,22 @@
+Taproot leaves (TaprootOutputKey, taprootOutputKeyFromTweak): plan, not started in Lean.
+
+Reusable pieces already proved (Secp/Schnorr.lean, Secp/KeyParse.lean):
+  wpSchnorrParsePubKey (parsedXKey), wpAsJacobian, wpBtcecScalarBaseMult, wpBtcecAddNonConst,
+  wpToAffine, wpSerializeCompressed(+Ptr), wpSchnorrSerializePubKey, accepts_false_of_test pattern,
+  wpScalarBelowOrder (Crypto/Scalar.lean), wpTapTweakHash (Crypto/Hashes.lean, needs C).
+Missing:
+  * btcec.NewPublicKey -> secp NewPublicKey (FieldVal.Set x2): easy.
+  * copy(outputKey[:], SerializePubKey(q)); q.SerializeCompressed()[0] == 0x03 (parity from
+    wpSerializeCompressed's first byte).
+  * The none case of both contracts needs err != tweakError and err != infinityError.
+    tweakError/infinityError are arbitrary in the contracts; the proof needs package state
+    `globalAddr ErrTapTweakOutOfRange ↦□ errOf l1 ∗ l1.[errorString,"s"] ↦□ m1` (same for
+    infinity, cf. Init/SpendPath.lean errOf / errorString_ne) and:
+      - ErrorfContract strengthened: returns errOf l with l.[errorString,"s"] ↦ msg owned
+        (fresh), so l ≠ l1 (own vs persistent points-to);
+      - ParsePubKeyContract strengthened: a failing parse returns a value whose dynamic type
+        is not *errorString (secp makeError returns an Error struct value).
+    Both strengthenings are true of the Go code (fmt.Errorf without %w is errors.New).
+  * TaprootOutputKey: wpTapTweakHash takes C : ScriptCryptoContracts; state the leaf from
+    C.chainhashTaggedHash and the TagTapTweak package state instead.
+Estimate: 1 to 2 sessions (about 400 lines), plus a wiring commit (one full GoProof build).
