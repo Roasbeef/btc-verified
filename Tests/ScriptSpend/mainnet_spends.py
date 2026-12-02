@@ -56,7 +56,7 @@ CACHE = os.path.join("Tests", "fixtures", "mainnet_spends")
 OUT = os.path.join("Tests", "fixtures", "mainnet_spends.tsv")
 
 # (txid, input index, expected block height, what the input exercises). Every
-# txid was fetched and decoded; the first six are the mainnet transactions
+# txid was fetched and decoded; the first five are the mainnet transactions
 # `tx_valid.json` names. The height selects the flags, and esplora's answer is
 # not authenticated, so `main` rejects a fetched height that differs from the
 # one written here. The heights below were read on December 2, 2026 from two
