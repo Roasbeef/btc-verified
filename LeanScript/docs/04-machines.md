@@ -15,13 +15,23 @@ so in its statement.
 
 A `policy` or `taproot` block needs no proof from you: its script comes
 from a compiler that is proved once for every condition. A `machine` block
-is different. It describes the protocol (the model), and every transition
-must say where its script comes from. Today the only choice is `script
-external`: you write the program leaf, and you prove, for this machine,
-that the leaf accepts exactly the spends the guard allows (the `refines`
-and `complete` obligations of `Compiled`). `script compiled`, a script
-generated from the clauses with one generic proof, is not implemented; the
-block rejects it.
+describes the protocol (the model), and every transition says where its
+script comes from. There are two routes.
+
+- `script external` works for any machine and is the route the library's
+  machine theorems use: the counter, and layertree's tree coin (chapter 6),
+  with `EXIT_1` at any depth, `JOIN_0`, and the lineage theorem that the
+  last coin of any chain of spends carries its tree's total. You write the
+  program leaf and prove once, for that machine, that it accepts exactly
+  the spends the guard allows (the `refines` and `complete` obligations of
+  `Compiled`).
+- `script compiled` is the automatic route: the leaf is generated from the
+  clauses and the obligations come from one generic theorem
+  (`ScalarSpec.compiled`, section "Compiled machines" below). It covers one
+  shape today: one transition over a count and an amount, guarded by one
+  signature and optionally an absolute lock time, adding a constant to the
+  count and keeping the amount. The block rejects anything else under
+  `script compiled`.
 
 **Editing a guard breaks the link.** The proofs relate this guard to this
 script. Change a requirement, the next state or an output in the block and
@@ -63,9 +73,9 @@ Read it top to bottom:
   the model. The script that enforces it is a program written separately
   (here `CounterLeaf.lean`), and it is tied to the guard by proofs written
   for this machine: the `Compiled` obligations below. Every transition must
-  say this. `script compiled`, a script generated from the clauses and
-  covered by one generic theorem, is reserved and rejected: there is no
-  clause compiler yet.
+  say this. The counter could also be written `script compiled` (section
+  "Compiled machines" below); this file keeps the hand-proved leaf as a
+  cross-check of the compiler.
 
 `#explain counterMachine` prints the block back (from
 `Tests/LeanScriptMachineSurface.lean`):
@@ -353,6 +363,49 @@ commitment, the leaf script and its control block. Output 0 is the coin of
 `verdict` runs `xTxCheck Flags.all ExtOpcodes.layertree`. A foreign signer is
 rejected too. Under the consensus rule (`ExtOpcodes.none`) the same spend is
 accepted whatever its witness.
+
+## Compiled machines
+
+`Machine/ScalarSpec.lean`, `ScalarLeaf.lean` and `ScalarCompiled.lean`
+compile one shape of machine with one generic proof. A `ScalarSpec` is the
+clause list of one transition, as data: a key whose signature is required,
+an optional absolute lock time, and a step added to the count. The
+compiler (`ScalarSpec.tokens`) and the meaning (`ScalarSpec.Accepts`) are
+both functions of it. `ScalarSpec.sound` and `ScalarSpec.complete` prove the
+compiled leaf against the extended interpreter once, for every well-formed
+clause list (a 32-byte key, a step and a lock time below `2 ^ 31`).
+`ScalarSpec.compiled sp hwf offset` is then the `Compiled` value of the
+clause list's machine (`ScalarSpec.machine`, whose coin commits to the
+script number `count + offset`), so refinement, completeness and lineage
+hold for it with no proof of its own.
+
+The `machine` block uses it when a transition says `script compiled`:
+
+```lean4
+machine ratchetMachine (k : List UInt8) where
+  state (n : Nat) (amount : UInt64)
+  value := amount
+  commit := n
+  | advance =>
+      requires sig k, after 500000
+      next (n + 3, amount)
+      script compiled
+```
+
+The block checks the clauses fit the shape and defines `ratchetMachine k`
+as `ScalarSpec.machine`, with `ratchetMachine.spec` the clause list and
+`ratchetMachine.compiled k hwf` the generic `Compiled` value. Anything else
+under `script compiled` is an error naming the shape it expects.
+
+`Tests/LeanScriptScalar.lean` checks two instances through `xTxCheck` with
+real BIP 443 tweaks and BIP340 signatures. The counter, as clauses, has the
+hand-written counter's model (equal fields, an equivalent guard), and its
+compiled script is one byte longer than `CounterLeaf.lean`'s: the compiler
+emits `OP_1 OP_ADD` where the hand-written leaf has `OP_1ADD`. The
+time-locked ratchet above advances 7 to 10 to 13, and rejects an early lock
+time, a wrong step, a changed amount and a foreign signer.
+
+What the compiler does not cover is listed in chapter 8.
 
 ## Where the hard part is
 

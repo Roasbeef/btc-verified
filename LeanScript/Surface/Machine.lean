@@ -1,5 +1,5 @@
 import LeanScript.Surface.Command
-import LeanScript.Machine.Compiled
+import LeanScript.Machine.ScalarCompiled
 
 /-!
   # The `machine` and `compiled` commands
@@ -38,8 +38,11 @@ import LeanScript.Machine.Compiled
   * `script external` says which guarantee the transition has: its script
     is a program leaf supplied separately (by a `compiled` block) and tied
     to the guard by per-machine soundness and completeness proofs.
-    `script compiled`, a script generated from the clauses and covered by
-    one generic theorem, is reserved and rejected for now.
+    `script compiled` generates the leaf from the clauses instead
+    (`ScalarSpec`, proved once by `ScalarSpec.compiled`), for one shape: a
+    single transition over `(count : Nat) (amount : UInt64)` with
+    `value := amount`, `commit := count + k`, `requires sig key` and
+    optionally `after t`, and `next (count + step, amount)`.
 
   Each clause starts its own line. A clause's term ends at the next line
   that starts at the clause's column. A `match` inside a clause must be
@@ -51,11 +54,13 @@ import LeanScript.Machine.Compiled
   elaborated `Machine` unfolds to the hand-written one. With one transition
   the fields do not match on the label at all.
 
-  The guard is the model. The leaf script that enforces it is written (or
-  generated) separately and tied to the guard by a `Compiled`'s soundness
-  and completeness proofs; generating `OP_CHECKCONTRACTVERIFY` scripts from
-  guards is future work. The `compiled` block names each label's program
-  leaf:
+  The guard is the model. Under `script external` the leaf script that
+  enforces it is written separately and tied to the guard by a `Compiled`'s
+  soundness and completeness proofs for that machine. Under `script
+  compiled` the block defines the machine as `ScalarSpec.machine` of its
+  clauses, `n.spec` the clauses, and `n.compiled` the generic `Compiled`
+  value (`ScalarSpec.compiled`). For `script external`, the `compiled`
+  block names each label's program leaf:
 
   ```
   compiled counterLeaves (key : List UInt8) (hk : key.length = 32) for counterMachine where
@@ -232,6 +237,105 @@ def transitions (alts : Array Syntax) :
     out := out.push (n, a[2].getArgs.map (⟨·⟩), a[4].getArgs)
   return out
 
+/-- Whether a clause is `script compiled`. -/
+def isCompiledClause (c : Syntax) : Bool :=
+  c[0].isAtom && c[0].getAtomVal == "script" && showSource c[1] == "compiled"
+
+/-- Whether a term is the identifier `x`. -/
+def isIdentOf (t : Syntax) (x : Ident) : Bool := t.isIdent && t.getId == x.getId
+
+/-- Elaborate a `machine` block whose transition is `script compiled`: the
+clauses must be the scalar vocabulary (`ScalarSpec`), and the machine is
+`ScalarSpec.machine` of them, so its `Compiled` value is the generic one. -/
+def elabScalarMachine (doc? : Option (TSyntax ``Parser.Command.docComment)) (n : Ident)
+    (binders : Array (TSyntax ``Parser.Term.bracketedBinder)) (fields : Array Ident)
+    (fieldTys : Array Term) (valueE commitE : Term)
+    (ts : Array (Ident × Array (TSyntax ``Parser.Term.bracketedBinder) × Array Syntax)) :
+    CommandElabM Unit := do
+  let shapeErr (ref : Syntax) (what : String) : CommandElabM Unit :=
+    throwErrorAt ref "a `script compiled` machine uses the scalar clauses: {what}"
+  unless ts.size == 1 do
+    shapeErr n "exactly one transition"
+  let (l, argBs, clauses) := ts[0]!
+  unless argBs.isEmpty do shapeErr argBs[0]! "a transition without arguments"
+  unless fields.size == 2 && showSource fieldTys[0]! == "Nat" &&
+      showSource fieldTys[1]! == "UInt64" do
+    shapeErr n "the state `(count : Nat) (amount : UInt64)`"
+  let count := fields[0]!
+  let amount := fields[1]!
+  unless isIdentOf valueE amount do shapeErr valueE s!"`value := {amount.getId}`"
+  let offset : Term ← match commitE with
+    | `($c:ident + $k) => if isIdentOf c count then pure k else
+        throwErrorAt commitE "a `script compiled` machine commits to `{count.getId} + k`"
+    | `($c:ident) => if isIdentOf c count then `(0) else
+        throwErrorAt commitE "a `script compiled` machine commits to `{count.getId} + k`"
+    | _ => throwErrorAt commitE "a `script compiled` machine commits to `{count.getId} + k`"
+  let mut key? : Option Term := none
+  let mut lock? : Option Term := none
+  let mut step? : Option Term := none
+  let mut words : Array String := #[]
+  for c in clauses do
+    if c[0].isAtom && c[0].getAtomVal == "requires" then
+      for r in c[1].getSepArgs do
+        let (f?, x?) : Option Name × Option Term := match (⟨r⟩ : Term) with
+          | `($f:ident $x) => (some f.getId, some x)
+          | _ => (none, none)
+        match f?, x? with
+        | some `sig, some k =>
+          if key?.isSome then shapeErr r "one `sig k`"
+          key? := some k
+          words := words.push s!"{← showStx k} signs"
+        | some `after, some t =>
+          if lock?.isSome then shapeErr r "at most one `after t`"
+          lock? := some t
+          words := words.push s!"the lock time is at least {← showStx t}"
+        | _, _ => shapeErr r "requirements `sig k` and optionally `after t`"
+    else
+      let kw := if c[0].isIdent then c[0].getId.toString else c[0].getAtomVal
+      match kw with
+      | "next" =>
+        match (⟨c[1]⟩ : Term) with
+        | `(($c':ident + $st, $a:ident)) =>
+          unless isIdentOf c' count && isIdentOf a amount do
+            shapeErr c[1] s!"`next ({count.getId} + step, {amount.getId})`"
+          step? := some st
+        | `(($c':ident, $a:ident)) =>
+          unless isIdentOf c' count && isIdentOf a amount do
+            shapeErr c[1] s!"`next ({count.getId} + step, {amount.getId})`"
+          step? := some (← `(0))
+        | _ => shapeErr c[1] s!"`next ({count.getId} + step, {amount.getId})`"
+        words := words.push s!"next {← showStx c[1]}"
+      | "script" => pure ()
+      | _ => shapeErr c "only `requires`, `next` and `script` clauses"
+  let some key := key? | shapeErr l "a `sig k` requirement"; return
+  let some step := step? | shapeErr l "a `next` clause"; return
+  let lockT : Term ← match lock? with
+    | some t => `(some $t)
+    | none => `(none)
+  let (args, _) ← paramInfo binders
+  let specName := sub n `spec
+  elabCommand (← `(def $specName:ident $binders* : ScalarSpec := ⟨$key, $lockT, $step⟩))
+  addDoc specName s!"The clauses of `{n.getId}`'s transition `{l.getId}`, as data."
+  elabCommand (← `($[$doc?:docComment]? def $n:ident $binders* : Machine :=
+    ScalarSpec.machine (@$specName $args*) $offset))
+  if doc?.isNone then
+    addDoc n s!"The state machine `{n.getId}`: one transition compiled from its clauses."
+  let compName := sub n `compiled
+  elabCommand (← `(def $compName:ident $binders* (hwf : (@$specName $args*).WellFormed) :
+      Compiled BtcLean.Script.Ext.ExtOpcodes.layertree (@$n $args*) :=
+    ScalarSpec.compiled hwf $offset))
+  addDoc compName s!"`{n.getId}` compiled: the generic leaf and obligations of \
+    `ScalarSpec.compiled`, with no script proof of its own."
+  let lines := [s!"state: ({count.getId} : Nat) ({amount.getId} : UInt64)",
+    s!"value: {amount.getId}",
+    s!"commit: the script number {← showStx commitE}",
+    s!"{l.getId} [compiled script]: {"; ".intercalate words.toList}; the commitment fits \
+      four bytes"]
+  let strs : Array Term := lines.toArray.map fun l => ⟨Syntax.mkStrLit l⟩
+  let explName := sub n `explanation
+  elabCommand (← `(def $explName:ident : List String := [$strs,*]))
+  addDoc explName s!"`{n.getId}` in words: its state, value, commitment and transition."
+
 /-- Elaborate a `machine` command. -/
 @[command_elab machineCmd] def elabMachine : CommandElab := fun stx => do
   let doc? : Option (TSyntax ``Parser.Command.docComment) := stx[0].getOptional?.map (⟨·⟩)
@@ -243,6 +347,9 @@ def transitions (alts : Array Syntax) :
   let valueE : Term := ⟨stx[7][2]⟩
   let commitE : Term := ⟨stx[8][2]⟩
   let ts ← transitions stx[9].getArgs
+  if ts.any fun (_, _, cs) => cs.any isCompiledClause then
+    elabScalarMachine doc? n binders fields fieldTys valueE commitE ts
+    return
   -- The label type.
   let labelTy := sub n `Label
   let ctors ← ts.mapM fun (l, _, _) => `(Parser.Command.ctor| | $l:ident)
@@ -297,11 +404,7 @@ def transitions (alts : Array Syntax) :
           words := words.push s!"requires the outputs {← showStx c[1]}"
         | "script" =>
           if status.isSome then throwErrorAt c "transition `{l.getId}` has two `script` clauses"
-          let st := showSource c[1]
-          if st == "compiled" then
-            throwErrorAt c "`script compiled` is not available: there is no clause compiler yet. \
-              Use `script external` and supply the program leaf with a `compiled` block."
-          status := some st
+          status := some (showSource c[1])
         | "spawns" =>
           spawns := spawns.push (← `(($(⟨c[3]⟩), $(⟨c[1]⟩))))
           words := words.push s!"creates {← showStx c[1]} at output {← showStx c[3]}"

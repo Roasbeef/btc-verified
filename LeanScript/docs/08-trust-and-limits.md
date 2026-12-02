@@ -80,11 +80,12 @@ The surface syntax (`policy`, `taproot`, `requires`):
   labels are an existing inductive (layertree's `LayerOp`) is written by
   hand; the block version is then checked against it transition by
   transition (`Tests/LeanScriptMachineSurface.lean`).
-- The `machine` guard is the model. Every transition says `script
-  external`: its leaf script is written separately and tied to the guard by
-  hand-driven `Compiled` proofs for that machine. `script compiled` (a
-  script generated from the clauses, proved once for all machines) is
-  reserved and rejected; there is no clause compiler yet. A `compiled`
+- The `machine` guard is the model. A transition marked `script
+  external` has a leaf script written separately and tied to the guard by
+  `Compiled` proofs for that machine. `script compiled` generates the leaf
+  and its proofs (`ScalarSpec.compiled`) for one shape only: one
+  transition over a count and an amount, one signature, an optional
+  absolute lock time, a constant step, the amount kept. A `compiled`
   block fills only the leaves, the tree and its depth bound; the
   collisions, witness builder and the `refines` and `complete` proofs are
   the author's.
@@ -100,9 +101,13 @@ Layer (b):
 
 Layer (c):
 
-- A compiler from `machine` clauses to CCV scripts, proved once
-  (`script compiled`), so that a machine built from a fixed vocabulary of
-  clauses needs no per-machine script proof.
+- The clause compiler covers one shape (above). Not covered: several
+  signatures, relative lock times, comparisons on fields and arguments,
+  arguments at all, several transitions, payouts and value reduced by a
+  payout (`pays a to k at i`), next states other than a constant step.
+  Its witness is the signature and the commitment, like the hand-written
+  counter's; the script is one byte longer for a step of 1. The open list
+  is tracked in [issue #18](https://github.com/Roasbeef/btclean/issues/18).
 - A Merkle-sum tree state combinator (a dense tree of depth `d`, one
   position replaced per transition) packaged from the depth-independent
   lemmas, for such compiled machines.

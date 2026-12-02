@@ -44,6 +44,9 @@ import LeanScript.Machine.Compiled
 import LeanScript.Machine.Refinement
 import LeanScript.Machine.SpendStep
 import LeanScript.Machine.Lineage
+import LeanScript.Machine.ScalarSpec
+import LeanScript.Machine.ScalarLeaf
+import LeanScript.Machine.ScalarCompiled
 import LeanScript.Abs.SimpAttr
 import LeanScript.Abs.Bytes
 import LeanScript.Abs.XAbs
