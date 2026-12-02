@@ -217,6 +217,15 @@ Checked claims:
   advances the opcode position by one and consumes at least one byte, so
   the position never exceeds the script length and its 32-bit form does
   not wrap for a script shorter than `2 ^ 32` bytes.
+- `CoreOpcode.ofByte_names`, `CoreOpcode.ofByte_isDisabled_iff_core`,
+  `CoreOpcode.isOpSuccess_eq_core`, `CoreOpcode.ofByte_class_preTapscript`
+  and `CoreOpcode.ofByte_class_tapscript`: for all 256 opcode bytes, the
+  hand-written opcode table, disabled set and `OP_SUCCESS` set agree with
+  tables parsed from Core v28.0 source by
+  `Tests/ScriptSpend/generate_opcodes.py` (the `opcodetype` enum, the
+  `DISABLED_OPCODE` test, `IsOpSuccess` and the `case` labels of the
+  `EvalScript` switch), and each byte is exactly one of a push, a case
+  label, disabled, `OP_SUCCESS` (tapscript) or `BAD_OPCODE`.
 
 Of the 1,207 tests in Bitcoin Core's `script_tests.json`, 767 need only this
 layer: no witness, no P2SH, no signature opcode and no policy flag. All 767

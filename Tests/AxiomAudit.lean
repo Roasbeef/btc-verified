@@ -413,6 +413,14 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcLean.Script.Interpreter.run_pos
 #assert_axioms BtcLean.Script.evalState_opcodePosition_le
 #assert_axioms BtcLean.Script.toNat_ofNat_opcodePosition
+#assert_axioms BtcLean.Script.Interpreter.CoreOpcode.tables_length
+#assert_axioms BtcLean.Script.Interpreter.CoreOpcode.ofByte_names
+#assert_axioms BtcLean.Script.Interpreter.CoreOpcode.mem_disabledBytes_iff_core
+#assert_axioms BtcLean.Script.Interpreter.CoreOpcode.ofByte_isDisabled_iff_core
+#assert_axioms BtcLean.Script.Interpreter.CoreOpcode.isOpSuccess_eq_core
+#assert_axioms BtcLean.Script.Interpreter.CoreOpcode.coreTables_exclusive
+#assert_axioms BtcLean.Script.Interpreter.CoreOpcode.ofByte_class_preTapscript
+#assert_axioms BtcLean.Script.Interpreter.CoreOpcode.ofByte_class_tapscript
 #assert_axioms BtcLean.Script.read_of_isOpSuccess
 #assert_axioms BtcLean.Script.OpSuccessScan.scan_eq_iff
 #assert_axioms BtcLean.Script.OpSuccessScan.scan_eq_found_iff
