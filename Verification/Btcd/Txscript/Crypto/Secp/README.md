@@ -192,13 +192,44 @@ since `p < 2n`), `smul_onCurve` (from `CurveFacts`).
 * `CurveFacts`: `Point.add` keeps points on the curve (true because `p` is
   prime; the Lean group law has no proof of it yet).
 
+**Protocol layer, Schnorr.** `SchnorrPubKeyParse`, `SchnorrSignatureParse`
+and `SchnorrVerify` are proved ([KeyParse.lean](KeyParse.lean),
+[Schnorr.lean](Schnorr.lean)) from `SecpEcdsaHyps`, `SecpSchnorrHyps`
+([SchnorrHyps.lean](SchnorrHyps.lean)) and, for the verifier, the tagged-hash
+contract `ChainhashTaggedHashContract`:
+
+| Go | Theorem | Result |
+| --- | --- | --- |
+| btcec `schnorr.ParsePubKey` | `wpSchnorrParsePubKey` | `parsedXKey`: a key for the `parseXOnly` point and a nil error, or a non-nil error (nil slice and wrong length through `fmt.Errorf`; else `0x02 ‖ x` through btcec's `ParsePubKey`) |
+| btcec `schnorr.ParseSignature`, `NewSignature`, `signatureError` | `wpSchnorrParseSignature`, `wpSchnorrNewSignature`, `wpSignatureError` | `parsedSchnorrSig`: for 64 bytes with `r < p`, a signature holding `r` normalized and `s mod n`; else a non-nil error |
+| `secp256k1/v4.isOnCurve`, `PublicKey.IsOnCurve` | `wpIsOnCurveFn`, `wpIsOnCurve` | true for a key of a point on the curve |
+| `JacobianPoint.ToAffine` | `wpToAffine` | normalized `x`, `y` of the represented affine point (needs `p` prime) |
+| `PublicKey.SerializeCompressed`, btcec `schnorr.SerializePubKey` | `wpSerializeCompressed`, `wpSchnorrSerializePubKey` | the tag and the 32 bytes of `x`; the 32 bytes of `x` |
+| btcec `schnorrVerify` | `wpSchnorrVerifyInner` | a nil error exactly when `schnorrCore P r s m` (32-byte `m`, and the BIP340 nonce check on `s⋅G + ((n - e) mod n)⋅P`) |
+| btcec `Signature.Verify` | `wpSchnorrSigVerify` | `schnorrCore` on the key's point |
+| `scriptcrypto.SchnorrSignatureParse`, `SchnorrVerify` | `wpSchnorrSignatureParseLeaf`, `wpSchnorrVerifyLeaf` | `schnorrSigParses`; `len(hash) = 32 ∧ Schnorr.verify` (`verify_eq_core`) |
+| the three leaves | `schnorrPubKeyParseContract_of`, `schnorrSignatureParseContract_of`, `schnorrVerifyContract_of` | the contracts of `Contracts.lean` |
+
+`SecpSchnorrHyps` assumes the translated code (the bodies above, btcec's
+`ScalarBaseMultNonConst`, `ScalarMultNonConst` and `AddNonConst` wrappers, and
+the type assumptions of btcec's schnorr `Signature`, the schnorr `Error` and
+`ErrorKind`, and `chainhash.Hash`); `SecpSchnorrArith`
+([SchnorrArith.lean](SchnorrArith.lean)): `FieldVal.Mul` (in place),
+`AddInt`, `Inverse` (`a^(p-2)`), `PutBytesUnchecked`, `SetByteSlice`,
+`ModNScalar.Set` and `Negate`, `fmt.Errorf` (a non-nil error) and
+`fmt.Sprintf` (a string); `SchnorrFacts`: `p` is prime, and
+`((n - e) mod n)⋅P = -(e⋅P)` for `P` on the curve and `e < n`; package state:
+`scriptcrypto.groupOrder` holds the bytes of `n`,
+`scriptcrypto.errSchnorrSTooBig` holds a value, and
+`chainhash.TagBIP0340Challenge` holds the bytes of `"BIP0340/challenge"`.
+
 **Field and scalar layer.** Started: `FieldVal.IsOdd` meets its contract
 from its body (`wpFieldIsOdd`, [FieldBasic.lean](FieldBasic.lean)), and the
 limb lemmas of [Limbs.lean](Limbs.lean) (`limbsNat_inj`: a normalized value
 is its canonical representation; `limbsNat_eq_zero_iff`; `limbsNat_mod_two`)
-are what the comparisons need. `Arith.lean` also states contracts not yet
-used by a protocol proof (`FieldSetByteSliceContract`,
-`FieldIsOddContract`, for the key parser); they are not assumed.
+are what the comparisons need. `Arith.lean` also states `FieldSetByteSliceContract` and `FieldIsOddContract`;
+the first is assumed through `SecpSchnorrArith`, the second is proved
+(`wpFieldIsOdd`).
 
 ## Plan
 

@@ -1761,3 +1761,25 @@ function-typed variable, which needs a typed value; the call sites in
 `SighashResidual.contracts` takes `Sum256Contract`, which `ExecHyps.sighash`
 passes from `cryptoStd`. Remaining fields: the digest predicate,
 `sha256New`, `digestSumNil`, `borrow`, `ret`.
+## 2026-12-02: the Schnorr leaves from btcec and secp256k1/v4
+
+**Proved.** `Crypto/Secp/KeyParse.lean`: btcec's `schnorr.ParsePubKey`
+(`wpSchnorrParsePubKey`, the nil-slice, wrong-length and 32-byte paths, the
+last through the 33-byte array `0x02 ‖ x` and btcec's `ParsePubKey`) and
+`scriptcrypto.SchnorrPubKeyParse` (`wpSchnorrPubKeyParse`).
+`Crypto/Secp/Schnorr.lean`: btcec's `ParseSignature`, `NewSignature`,
+`SerializePubKey`, `schnorrVerify` and `Signature.Verify`, secp256k1/v4's
+`isOnCurve`, `PublicKey.IsOnCurve`, `SerializeCompressed` and
+`JacobianPoint.ToAffine`, and the leaves `SchnorrSignatureParse` and
+`SchnorrVerify`; `schnorrPubKeyParseContract_of`,
+`schnorrSignatureParseContract_of` and `schnorrVerifyContract_of` give the
+three contracts of `Contracts.lean` from `SecpEcdsaHyps`, `SecpSchnorrHyps`
+(`SchnorrHyps.lean`) and the tagged-hash contract.
+
+**Assumed.** `SecpSchnorrArith` (`SchnorrArith.lean`): in-place `Mul`,
+`AddInt`, `Inverse`, `PutBytesUnchecked`, `SetByteSlice`, `ModNScalar.Set` and
+`Negate`, `fmt.Errorf` and `fmt.Sprintf`; `SchnorrFacts`: `p` prime and
+`((n - e) mod n)⋅P = -(e⋅P)` on the curve; package state (`groupOrder`,
+`errSchnorrSTooBig`, `TagBIP0340Challenge`); the translated bodies.
+`Contracts.lean` is not changed yet: the three leaves are still fields of
+`ScriptCryptoContracts`.

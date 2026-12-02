@@ -2,6 +2,7 @@ import Txscript.Crypto.Secp.EcdsaVerifyRS
 import Txscript.Crypto.Secp.Limbs
 import Txscript.Crypto.Secp.FieldBasic
 import Txscript.Crypto.Secp.KeyParse
+import Txscript.Crypto.Secp.Schnorr
 import Lean
 
 /-!
@@ -11,8 +12,8 @@ import Lean
   and their pure lemmas against the repository's allowlist: `propext`,
   `Classical.choice`, `Quot.sound`. The field, scalar and group contracts,
   the key parser contract, package state, the code assumptions and
-  `CurveFacts` are hypotheses in each theorem's type (`SecpEcdsaHyps`), never
-  axioms.
+  `CurveFacts` are hypotheses in each theorem's type (`SecpEcdsaHyps`,
+  `SecpSchnorrHyps`), never axioms.
 -/
 
 open Lean Elab Command in
@@ -41,7 +42,22 @@ run_cmd do
       ``Perennial.TxscriptCrypto.ScriptCryptoContracts.ecdsaPubKeyParses,
       ``Perennial.TxscriptSecp.and_one_eq_one_iff,
       ``BtcLean.Btcd.Secp.smul_onCurve,
-      ``BtcLean.Btcd.Secp.ecdsa_xCheck] do
+      ``BtcLean.Btcd.Secp.ecdsa_xCheck,
+      ``Perennial.TxscriptSecp.wpSchnorrParsePubKey,
+      ``Perennial.TxscriptSecp.wpSchnorrPubKeyParse,
+      ``Perennial.TxscriptSecp.wpIsOnCurve,
+      ``Perennial.TxscriptSecp.wpToAffine,
+      ``Perennial.TxscriptSecp.wpSerializeCompressed,
+      ``Perennial.TxscriptSecp.wpSchnorrParseSignature,
+      ``Perennial.TxscriptSecp.wpSchnorrVerifyInner,
+      ``Perennial.TxscriptSecp.wpSchnorrSigVerify,
+      ``Perennial.TxscriptSecp.wpSchnorrSignatureParseLeaf,
+      ``Perennial.TxscriptSecp.wpSchnorrVerifyLeaf,
+      ``Perennial.TxscriptSecp.verify_eq_core,
+      ``Perennial.TxscriptSecp.schnorrCore_eq,
+      ``Perennial.TxscriptSecp.schnorrPubKeyParseContract_of,
+      ``Perennial.TxscriptSecp.schnorrSignatureParseContract_of,
+      ``Perennial.TxscriptSecp.schnorrVerifyContract_of] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax => !allowed.contains ax
     unless extra.isEmpty do
