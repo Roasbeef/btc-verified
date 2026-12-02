@@ -53,6 +53,7 @@ The fork's port of Core's signature parser (findings 3 to 5) is checked against 
 | 33 | The curve assumptions of the Schnorr proofs are reduced to the cofactor fact | Assumption narrowing | `SchnorrFacts.smul_order` (`n⋅P = O` on the curve) is the one remaining curve field; closure and primality are theorems (issue 21) |
 | 34 | The secp256k1/v4 the fork builds against is a patched dcrd | Fork change | Roasbeef/dcrd `secp256k1-goose` (`8d142b5d`, four commits on v4.4.1), replaced in every go.mod of the btcd fork; equivalence with upstream by differential tests, the patched functions on the verify path proved from their bodies |
 | 35 | `inverseCandidate` (the `math/big` helper of the scalar inverse) returns and has no visible effects | Trusted helper | `InverseCandidateContract` in `SecpArith`: some 32 bytes, argument given back; replaces the functional `ScalarInverseValNonConstContract` |
+| 36 | Tapscript Schnorr failures: the fork's error codes do not split as Core's | Error-name mismatch | Verdicts agree (`SigLink.schnorr` compares `isOk`); error names are not compared; `parseTaprootSigAndPubKey_zero_hashType` proves one case |
 
 ## 1 · Range check on Schnorr `s`, per BIP340
 
@@ -199,3 +200,17 @@ Equivalence with upstream is by test, not proof: `goose_equiv_test.go` compares 
 
 `ModNScalar.InverseValNonConst` in the patched dcrd calls `inverseCandidate(&valBytes)`, which computes a candidate inverse with `math/big`. `math/big` has no Lean model here, so `generate_secp.py` leaves the helper untranslated, and `SecpArith` assumes `InverseCandidateContract`: given read access to a 32-byte array, it returns some 32-byte array and gives the argument back. Nothing is assumed about the returned bytes: `inverseValChecked` reduces them to a scalar, keeps it only when its product with the input is one (then it is the inverse, by uniqueness of inverses modulo the prime `n`), and otherwise computes the inverse with `inverseFermat`, both proved. This replaces the former functional assumption `ScalarInverseValNonConstContract` (the method returns `a^(n-2) mod n`), which is now a theorem (`wpInverseValNonConst`). What remains trusted is that the helper returns, does not panic, and writes no memory the caller can see; in Go it allocates only fresh `big.Int` values. [Contract](Txscript/Crypto/Secp/Arith.lean) · [Proof](Txscript/Crypto/Secp/ScalarInverse.lean)
 
+## 36 · Tapscript Schnorr failures: the fork's error codes do not split as Core's
+
+The Lean rule now names a failed tapscript Schnorr check with Core's code: `CheckSchnorrSignature` (`interpreter.cpp:1673-1698`, v28.0) reports `SCRIPT_ERR_SCHNORR_SIG_SIZE` for a signature that is neither 64 nor 65 bytes, `SCRIPT_ERR_SCHNORR_SIG_HASHTYPE` for a 65-byte signature with hash type `0x00` or a hash type with no BIP341 message, and `SCRIPT_ERR_SCHNORR_SIG` when verification fails, in that order; the interpreter passes the code on (`SignatureChecker.checkSchnorr`, `SpendContext.signatureChecker_checkSchnorr`). The fork's `opcodeCheckSig` and `opcodeCheckSigAdd` group the same failures differently, as the Go-order models transcribe them (`Engine/Sig/Verifier.lean`, `Engine/Sig/CheckSig.lean`):
+
+| Failure | Core v28.0 | Fork |
+| --- | --- | --- |
+| 32-byte key that does not lift | the size or hash-type code if the signature has one, else `SCHNORR_SIG` | the `SchnorrPubKeyParse` error, before the signature is looked at |
+| length other than 64 or 65 | `SCHNORR_SIG_SIZE` | `ErrInvalidTaprootSigLen` |
+| 65 bytes, hash type `0x00` | `SCHNORR_SIG_HASHTYPE` | `ErrInvalidTaprootSigLen` |
+| body that `SchnorrSignatureParse` rejects (`r ≥ p` or `s ≥ n`) | `SCHNORR_SIG_HASHTYPE` if the hash type has no BIP341 message, else `SCHNORR_SIG` | the `SchnorrSignatureParse` error, before the hash type is looked at |
+| hash type with no BIP341 message | `SCHNORR_SIG_HASHTYPE` | `ErrNullFail` (the sighash error is an invalid signature) |
+| verification fails | `SCHNORR_SIG` | `ErrNullFail` |
+
+The verdicts agree in every row: each is a failure on both sides. The refinement is therefore stated at the verdict: the Schnorr clause of `SigLink` compares `(checker.checkSchnorr sig pubKey pos).isOk` with the fork's call sequence, and `checkSig_agrees` and `checkSigAdd_agrees` say that both fail or both succeed with the same state (`Agrees`), not which error each returns. `parseTaprootSigAndPubKey_zero_hashType` proves the third row's fork side; `checkSchnorrSignature_zero_hashType` proves Core's side. The other rows are read off the models, which transcribe the Go source; no theorem states them. Consensus is unaffected; a test or a caller that compares error codes with Core would see the difference. Nothing was changed in the fork. [Link](Txscript/Engine/Sig/Link.lean) · [Models](Txscript/Engine/Sig/Verifier.lean)

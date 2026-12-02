@@ -36,11 +36,17 @@ Checked claims:
 * `multiSigLoop_agrees`: the key walk with its parse cache agrees with
   `matchSignatures`.
 * `sigLink_ofSpend`: `SigLink` holds for the Lean instantiation and the Lean
-  transaction checker of the same spend, under every signature version;
+  transaction checker of the same spend, under every signature version (its
+  Schnorr clause compares whether the rule's check succeeds, not the error
+  code it names, finding 36);
   `sigLink_ofSpend_of_ne_tapscript`: outside tapscript it holds for the
   spend's checker with any annex and tapleaf hash, in particular the
   `signatureChecker none none` the Lean rule runs base and witness v0
   scripts with.
+* `parseTaprootSigAndPubKey_zero_hashType`: under a key that parses, the fork
+  rejects a 65-byte signature with hash type `0x00` as
+  `ErrInvalidTaprootSigLen`, where Core reports
+  `SCRIPT_ERR_SCHNORR_SIG_HASHTYPE` (finding 36).
 * `checkSignatureEncoding_eq`, `derShape_iff`: the Go DER check on the
   signature without its hash-type byte is BIP66 on the full signature.
 

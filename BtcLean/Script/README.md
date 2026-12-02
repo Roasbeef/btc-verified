@@ -185,7 +185,10 @@ rather than a step budget. It is written from Bitcoin Core's `EvalScript`
 under the consensus flags (`evalWith` adds the policy flags; see below),
 and it takes signature checking as a parameter: a `SignatureChecker` answers the ECDSA, Schnorr, lock-time and
 sequence questions, so the signature hashes and curve checks plug in from
-outside. Stacks are lists with the top element first.
+outside. As Core's `CheckSchnorrSignature` does, the Schnorr answer names a
+failure with one of Core's three codes (`schnorrSigSize`,
+`schnorrSigHashType`, `schnorrSig`), and a tapscript signature opcode fails
+with that code. Stacks are lists with the top element first.
 
 Checked claims:
 
@@ -273,6 +276,12 @@ Checked claims:
 - `verifyScript_eq_of_body_eq`, with
   `SpendContext.signatureChecker_eq_of_body_eq`: the verdict depends on the
   spending transaction only through its witness-free body.
+- `SpendContext.signatureChecker_checkSchnorr` and
+  `SpendContext.checkSchnorrSignature_error`: in tapscript the checker's
+  Schnorr answer is the key path's `checkSchnorrSignature` under the leaf's
+  BIP342 extension, and every failure keeps its Core name
+  (`SCHNORR_SIG_SIZE`, `SCHNORR_SIG_HASHTYPE` or `SCHNORR_SIG`). Hand-written
+  spends in `Tests/ScriptSpend.lean` check all three names on both paths.
 - `scriptCheck_of_length_ne`: a coin list whose length differs from the
   input count is rejected.
 - `findAndDelete_eq_sighash_findAndDelete` and
@@ -381,12 +390,7 @@ Limits that mirror Core: the opcode position (`Interpreter/Step.lean`, line
 156) and the Taproot input index (`Sighash/Taproot.lean`, line 144) are
 converted with `UInt32.ofNat`, which truncates above `2 ^ 32`. Core stores both
 as `uint32_t` (`opcode_pos` and `in_pos`), so the Lean rule behaves as Core
-does, and the consensus size limits make the range unreachable. Separately,
-the Tapscript Schnorr signature failures share one error name
-(`ScriptError.schnorrSignature`) where Core has three
-(`SCRIPT_ERR_SCHNORR_SIG_SIZE`, `SCRIPT_ERR_SCHNORR_SIG_HASHTYPE` and
-`SCRIPT_ERR_SCHNORR_SIG`). The verdict is unaffected; the error name is
-tracked in issue #20.
+does, and the consensus size limits make the range unreachable.
 
 ## Tapscript success opcodes
 
