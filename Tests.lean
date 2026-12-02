@@ -20,5 +20,6 @@ import Tests.SigOps
 import Tests.LeanScript
 import Tests.LeanScriptSurface
 import Tests.LeanScriptMachineSurface
+import Tests.LeanScriptScalar
 import Tests.ExtInterpreter
 import Tests.LeanScriptMachine
