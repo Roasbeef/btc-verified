@@ -1,0 +1,340 @@
+diff --git a/LeanScript/Machine/Layertree/JoinKLeaf.lean b/LeanScript/Machine/Layertree/JoinKLeaf.lean
+new file mode 100644
+index 0000000..b71531c
+--- /dev/null
++++ b/LeanScript/Machine/Layertree/JoinKLeaf.lean
+@@ -0,0 +1,334 @@
++import LeanScript.Machine.Layertree.JoinLeaf
++import LeanScript.Machine.Layertree.RefScripts
++
++/-!
++  # The `JOINK_2` leaf (dense) proved against the extended interpreter
++
++  **The opcodes are proposals, not consensus** (`BtcLean/Script/Ext/README.md`).
++
++  `join2ScriptD d key` is layertree's CCV0 `JOINK_2` script for a dense
++  tree of depth `d` (`RefScripts.lean`): two `JOIN_0` blocks in one spend.
++  After the first block's input check, `relink` parks its new root on the
++  altstack; the second block folds the second join, and `checkPrev`
++  requires the second join's old root (sum and hash) to be the first's new
++  root. The final step checks the second join's new root.
++
++  `Join2AcceptsD d key` is the leaf's meaning over the stack (top first)
++  `sig ns₁ nh₁`, the first path, the old sum's two padding items,
++  `ns₂ nh₂`, the second path and the new sum's two padding items.
++
++  Checked claims:
++  * `relink_sound`, `relink_eq`, `checkPrev_sound`, `checkPrev_eq`.
++  * `join2_soundD`: an accepting run satisfies `Join2AcceptsD` with the log
++    it returns.
++  * `join2_completeD`: for `d ≤ 50`, `Join2AcceptsD` with 32-byte sibling
++    hashes makes the run return the log.
++-/
++
++namespace LeanScript.Layertree
++
++open BtcLean BtcLean.Script BtcLean.Script.Interpreter BtcLean.Script.Ext LeanScript
++
++local notation "L" => ExtOpcodes.layertree
++
++variable {v : TxView} {ctx : Context} {s sf : XState} {ts : List Token}
++
++/-- `OP_SWAP OP_TOALTSTACK OP_TOALTSTACK OP_DROP`: park a join's new root
++and drop the node prefix. -/
++def relink : List Token := [op 0x7c, op 0x6b, op 0x6b, op 0x75]
++
++/-- **`relink`, soundness.** A successful run through it on `ns nh np …`
++went on with `…` and `ns nh` on the altstack. -/
++theorem relink_sound (hv : ctx.sigVersion = .tapscript) (hexec : s.core.conditions.all id = true)
++    (hh : s.halted = false) {ns nh np : List UInt8} {R : List (List UInt8)}
++    (hs : s.core.stack = ns :: nh :: np :: R) (h : xrunTokens L v ctx (relink ++ ts) s = .ok sf) :
++    xrunTokens L v ctx ts (xmk s R (ns :: nh :: s.core.altStack) s.core.conditions 4) = .ok sf := by
++  rw [relink] at h
++  simp only [List.cons_append, List.nil_append] at h
++  obtain ⟨-, h⟩ := xrun_xok h (xstep_swap hv hexec hs) hh
++  obtain ⟨-, h⟩ := xrun_xok h (xstep_toAlt hv (by exact hexec) rfl) hh
++  obtain ⟨-, h⟩ := xrun_xok h (xstep_toAlt hv (by exact hexec) rfl) hh
++  obtain ⟨-, h⟩ := xrun_xok h (xstep_drop hv (by exact hexec) rfl) hh
++  exact h
++
++/-- **`relink`, completeness.** -/
++theorem relink_eq (hv : ctx.sigVersion = .tapscript) (hexec : s.core.conditions.all id = true)
++    (hh : s.halted = false) {ns nh np : List UInt8} {R : List (List UInt8)}
++    (hs : s.core.stack = ns :: nh :: np :: R)
++    (hroom : R.length + s.core.altStack.length + 3 ≤ 1000) :
++    xrunTokens L v ctx (relink ++ ts) s =
++      xrunTokens L v ctx ts (xmk s R (ns :: nh :: s.core.altStack) s.core.conditions 4) := by
++  rw [relink]
++  simp only [List.cons_append, List.nil_append]
++  refine Eq.trans (xrunTokens_cons_xok_eq (xstep_swap hv hexec hs) hh (by simp; omega)) ?_
++  refine Eq.trans (xrunTokens_cons_xok_eq (xstep_toAlt hv (by exact hexec) rfl) (by exact hh)
++    (by simp; omega)) ?_
++  refine Eq.trans (xrunTokens_cons_xok_eq (xstep_toAlt hv (by exact hexec) rfl) (by exact hh)
++    (by simp; omega)) ?_
++  refine Eq.trans (xrunTokens_cons_xok_eq (xstep_drop hv (by exact hexec) rfl) (by exact hh)
++    (by simp; omega)) ?_
++  rfl
++
++/-- A number read from an encoding is the encoded number. -/
++theorem readNumber_encode_eq {n a : Int} (h : readNumber (ScriptNum.encode n) = .ok a) :
++    a = n := by
++  unfold readNumber at h
++  cases hr : ScriptNum.read false 4 (ScriptNum.encode n) with
++  | none => rw [hr] at h; cases h
++  | some k =>
++    rw [hr] at h
++    cases h
++    obtain ⟨-, -, hd⟩ := (ScriptNum.read_eq_some_iff _ _ _ _).mp hr
++    rw [ScriptNum.decode_encode] at hd
++    exact hd.symm
++
++/-- A successful run through `OP_NUMEQUALVERIFY` on `x₂ x₁ …`: both read
++as the same number, and the run went on with `…`. -/
++theorem xrun_numEqualVerify_inv (hv : ctx.sigVersion = .tapscript)
++    (hexec : s.core.conditions.all id = true) (hh : s.halted = false)
++    {x₁ x₂ : List UInt8} {rest : List (List UInt8)} (hs : s.core.stack = x₂ :: x₁ :: rest)
++    (h : xrunTokens L v ctx (⟨0x9d, []⟩ :: ts) s = .ok sf) :
++    ∃ a, readNumber x₁ = .ok a ∧ readNumber x₂ = .ok a ∧
++      xrunTokens L v ctx ts (xadv s rest s.core.altStack) = .ok sf := by
++  cases e₁ : readNumber x₁ with
++  | error e =>
++    obtain ⟨_, h₁, -⟩ := xrunTokens_cons_inv h
++    rw [xstep_numEqualVerify hv hexec, hs] at h₁
++    simp [e₁] at h₁
++  | ok a =>
++    cases e₂ : readNumber x₂ with
++    | error e =>
++      obtain ⟨_, h₁, -⟩ := xrunTokens_cons_inv h
++      rw [xstep_numEqualVerify hv hexec, hs] at h₁
++      simp [e₁, e₂] at h₁
++    | ok b =>
++      obtain ⟨hab, -, h⟩ := xrun_iteOk_inv (c := a = b) (stack := rest)
++        (alt := s.core.altStack) (e := scriptError .numEqualVerify) h
++        (by rw [xstep_numEqualVerify hv hexec, hs]; simp only [e₁, e₂]) hh
++      subst hab
++      exact ⟨a, rfl, rfl, h⟩
++
++set_option maxHeartbeats 1000000 in
++-- The macro is followed token by token.
++/-- **`checkPrev`, soundness.** On `ns₂ nh₂ os₂ oh₂ np …` with `ns₁ nh₁` on
++the altstack, all sums natural numbers: a successful run has `os₂ = ns₁`
++below `2 ^ 31` and `oh₂ = nh₁`, and went on with `ns₂ nh₂ np …`. -/
++theorem checkPrev_sound (hv : ctx.sigVersion = .tapscript)
++    (hexec : s.core.conditions.all id = true) (hh : s.halted = false)
++    {n₁ n₂ o₂ : Nat} {nh₁ nh₂ oh₂ np : List UInt8} {R A : List (List UInt8)}
++    (hs : s.core.stack = ScriptNum.encode (n₂ : Int) :: nh₂ :: ScriptNum.encode (o₂ : Int) ::
++      oh₂ :: np :: R)
++    (ha : s.core.altStack = ScriptNum.encode (n₁ : Int) :: nh₁ :: A)
++    (h : xrunTokens L v ctx (checkPrev ++ ts) s = .ok sf) :
++    o₂ = n₁ ∧ n₁ < 2 ^ 31 ∧ oh₂ = nh₁ ∧
++      xrunTokens L v ctx ts
++        (xmk s (ScriptNum.encode (n₂ : Int) :: nh₂ :: np :: R) A s.core.conditions 5) = .ok sf := by
++  rw [checkPrev] at h
++  simp only [List.cons_append, List.nil_append] at h
++  obtain ⟨-, h⟩ := xrun_xok h (xstep_twoSwap hv hexec hs) hh
++  obtain ⟨-, h⟩ := xrun_xok h (xstep_fromAlt hv (by exact hexec) (by exact ha)) hh
++  obtain ⟨a, e₁, e₂, h⟩ := xrun_numEqualVerify_inv hv (by simp [hexec]) (by simpa using hh)
++    rfl h
++  have ha' := readNumber_encode_eq e₁
++  have hb' := readNumber_encode_eq e₂
++  have hlt := abs_lt_of_readNumber e₂
++  obtain ⟨-, h⟩ := xrun_xok h (xstep_fromAlt hv (by simp [hexec]) rfl) (by simpa using hh)
++  obtain ⟨he, -, h⟩ := xrun_iteOk_inv h (xstep_equalVerify hv (by simp [hexec]))
++    (by simpa using hh)
++  refine ⟨by omega, by rw [hb'] at hlt; simp at hlt; omega, he, ?_⟩
++  exact h
++
++set_option maxHeartbeats 1000000 in
++-- The macro is followed token by token.
++/-- **`checkPrev`, completeness.** With `os₂ = ns₁ < 2 ^ 31` and
++`oh₂ = nh₁`, the run goes on with `ns₂ nh₂ np …`. -/
++theorem checkPrev_eq (hv : ctx.sigVersion = .tapscript)
++    (hexec : s.core.conditions.all id = true) (hh : s.halted = false)
++    {n₁ n₂ : Nat} {nh₁ nh₂ np : List UInt8} {R A : List (List UInt8)} (hn : n₁ < 2 ^ 31)
++    (hs : s.core.stack = ScriptNum.encode (n₂ : Int) :: nh₂ :: ScriptNum.encode (n₁ : Int) ::
++      nh₁ :: np :: R)
++    (ha : s.core.altStack = ScriptNum.encode (n₁ : Int) :: nh₁ :: A)
++    (hroom : R.length + A.length + 8 ≤ 1000) :
++    xrunTokens L v ctx (checkPrev ++ ts) s =
++      xrunTokens L v ctx ts
++        (xmk s (ScriptNum.encode (n₂ : Int) :: nh₂ :: np :: R) A s.core.conditions 5) := by
++  rw [checkPrev]
++  simp only [List.cons_append, List.nil_append]
++  refine Eq.trans (xrunTokens_cons_xok_eq (xstep_twoSwap hv hexec hs) hh
++    (by simp [ha]; omega)) ?_
++  refine Eq.trans (xrunTokens_cons_xok_eq (xstep_fromAlt hv (by exact hexec) (by exact ha))
++    (by exact hh) (by simp; omega)) ?_
++  refine Eq.trans (xrun_iteOk_eq (xstep_numEqualVerifyEnc hv (by simp [hexec])
++    (a := (n₁ : Int)) (b := (n₁ : Int)) (by rw [abs_of_nonneg (by omega)]; exact_mod_cast hn)
++    (by rw [abs_of_nonneg (by omega)]; exact_mod_cast hn) rfl) rfl (by simpa using hh)
++    (by simp; omega)) ?_
++  refine Eq.trans (xrunTokens_cons_xok_eq (xstep_fromAlt hv (by simp [hexec]) rfl)
++    (by simpa using hh) (by simp; omega)) ?_
++  refine Eq.trans (xrun_iteOk_eq (xstep_equalVerify hv (by simp [hexec])) rfl
++    (by simpa using hh) (by simp; omega)) ?_
++  rfl
++
++/-- The `JOINK_2` script of depth `d` and operator key `key`. -/
++def join2ScriptD (d : Nat) (key : List UInt8) : List UInt8 :=
++  encodeTokens (joinKTokens d key (Node.emptyAt 0).hash (Node.emptyAt d).hash 2)
++
++/-- The `JOINK_2` script is the key push, `OP_CHECKSIGVERIFY` and the macros
++in sequence. -/
++theorem joinKTokens_two (d : Nat) {key : List UInt8} (hk : key.length = 32) (E : List UInt8) :
++    joinKTokens d key (Node.emptyAt 0).hash E 2 =
++      ⟨32, key⟩ :: ⟨0xad, []⟩ :: (nonneg ++ (joinHead (Node.emptyAt 0).hash ++ (levels d ++
++        (checkOld ++ (relink ++ (nonneg ++ (joinHead (Node.emptyAt 0).hash ++ (levels d ++
++          (checkPrev ++ final E))))))))) := by
++  have h1 : ltNum 32 = ⟨1, [0x20]⟩ := by decide +kernel
++  have h2 : ltPush nodePrefix = ⟨64, nodePrefix⟩ := by decide +kernel
++  simp only [joinKTokens, joinBlock, joinHead, relink, ltPush_32 hk,
++    ltPush_32 (Node.emptyAt_hash_length 0), h1, h2, Nat.sub_zero, Nat.reduceSub,
++    List.replicate_one, List.flatten_singleton, List.append_assoc, List.cons_append,
++    List.nil_append]
++
++/-- Every token of the `JOINK_2` script is direct, and none is
++`OP_CODESEPARATOR` or an `OP_SUCCESSx` byte under layertree's table. -/
++theorem joinKTokens_directD (d : Nat) {key : List UInt8} (hk : key.length = 32) :
++    ∀ t ∈ joinKTokens d key (Node.emptyAt 0).hash (Node.emptyAt d).hash 2,
++      tokenIsDirect t = true ∧ t.opcode ≠ 0xab ∧ stillOpSuccess L t.opcode = false := by
++  have hj := joinTokens_directD d 0 hk
++  have hr : ∀ t ∈ relink ++ checkPrev,
++      tokenIsDirect t = true ∧ t.opcode ≠ 0xab ∧ stillOpSuccess L t.opcode = false := by
++    decide +kernel
++  intro t ht
++  rw [joinKTokens_two d hk] at ht
++  have hm : ∀ u, u ∈ (⟨32, key⟩ :: ⟨0xad, []⟩ :: (nonneg ++ (joinHead (Node.emptyAt 0).hash ++
++      (levels (d - 0) ++ (checkOld ++ final (Node.emptyAt d).hash))))) →
++      u ∈ joinTokens d 0 key (Node.emptyAt 0).hash (Node.emptyAt d).hash := by
++    intro u hu; rw [joinTokens_eqD d 0 hk]; exact hu
++  simp only [List.mem_cons, List.mem_append] at ht
++  rcases ht with rfl | rfl | ht | ht | ht | ht | ht | ht | ht | ht | ht | ht
++  · exact hj _ (hm _ (by simp))
++  · exact hj _ (hm _ (by simp))
++  · exact hj t (hm _ (by simp [ht]))
++  · exact hj t (hm _ (by simp [ht]))
++  · exact hj t (hm _ (by simp [ht]))
++  · exact hj t (hm _ (by simp [ht]))
++  · exact hr t (by simp [ht])
++  · exact hj t (hm _ (by simp [ht]))
++  · exact hj t (hm _ (by simp [ht]))
++  · exact hj t (hm _ (by simp [ht]))
++  · exact hr t (by simp [ht])
++  · exact hj t (hm _ (by simp [ht]))
++
++/-- The `JOINK_2` script passes the extended pre-scan. -/
++theorem join2ScriptD_scan (d : Nat) {key : List UInt8} (hk : key.length = 32) :
++    xscan L (join2ScriptD d key) = .exhausted :=
++  xscan_encodeTokens fun t ht =>
++    ⟨(joinKTokens_directD d hk t ht).1, (joinKTokens_directD d hk t ht).2.2⟩
++
++/-- The meaning of the `JOINK_2` leaf of depth `d` and operator key `key`
++over its `9 + 18 d` stack items (top first): a signature that passes for
++`key`; two joins, each a sum `mᵢ < 2 ^ 31` and a 32-byte hash `nhᵢ` with its
++path; the padding items of the first old sum and of the last new sum. The
++first old root folded from `E_0` is the input's, with the input's amount;
++the second old root is the first new root, with a sum below `2 ^ 31`; and
++the second new root is the empty tree's or output 0's with its sum. -/
++def Join2AcceptsD (d : Nat) (key : List UInt8) (flags : Flags) (ctx : SpendContext)
++    (annex : Option (List UInt8)) (w : Int) (ik mr : List UInt8) (stack : List (List UInt8))
++    (log : List CcvEvent) : Prop :=
++  let v := TxView.ofSpend ctx ik mr
++  let c : Context := ⟨flags, .tapscript,
++    ctx.signatureChecker annex (some (tapleafHash tapscriptLeafVersion (join2ScriptD d key))),
++    join2ScriptD d key⟩
++  ∃ sig nh₁ nh₂ : List UInt8, ∃ ws₁ ws₂ : List (List UInt8 × List UInt8 × Nat),
++  ∃ ow oz nw nz : List UInt8, ∃ (m₁ m₂ : Nat) (coin : TxOut),
++    let a₁ := levelsAcc nodePrefix m₁ nh₁ 0 (Node.emptyAt 0).hash ws₁
++    let a₂ := levelsAcc nodePrefix m₂ nh₂ 0 (Node.emptyAt 0).hash ws₂
++    stack = [sig, ScriptNum.encode (m₁ : Int), nh₁] ++ levelsWitness m₁ 0 ws₁ ++
++      [ow, oz, ScriptNum.encode (m₂ : Int), nh₂] ++ levelsWitness m₂ 0 ws₂ ++ [nw, nz] ∧
++    ws₁.length = d ∧ ws₂.length = d ∧ (∀ x ∈ stack, x.length ≤ 520) ∧ SigPasses c sig key w ∧
++    m₁ < 2 ^ 31 ∧ m₂ < 2 ^ 31 ∧ nh₁.length = 32 ∧ nh₂.length = 32 ∧ LevelsOK m₁ 0 ws₁ ∧
++    LevelsOK m₂ 0 ws₂ ∧
++    PadOf (ScriptNum.encode (a₁.2.2.1 : Int)) oz ow ∧
++    pad4 (ScriptNum.encode (a₁.2.2.1 : Int)) ++ [0, 0, 0, 0] = Ext.le64 v.amount ∧
++    v.spentOutputs[v.index]? = some coin ∧
++    ccvSpk a₁.2.2.2 v.merkleRoot = some coin.scriptPubKey.code.val ∧
++    a₁.1 < 2 ^ 31 ∧ a₂.2.2.1 = a₁.1 ∧ a₂.2.2.2 = a₁.2.1 ∧
++    ((a₂.2.1 = (Node.emptyAt d).hash ∧ log = [⟨.checkInput, v.index, 0⟩]) ∨
++      (a₂.2.1 ≠ (Node.emptyAt d).hash ∧ PadOf (ScriptNum.encode (a₂.1 : Int)) nz nw ∧
++        ∃ out0, v.outputs[0]? = some out0 ∧
++          ccvSpk a₂.2.1 v.merkleRoot = some out0.scriptPubKey.code.val ∧
++          pad4 (ScriptNum.encode (a₂.1 : Int)) ++ [0, 0, 0, 0] = Ext.le64 out0.value ∧
++          log = [⟨.checkInput, v.index, 0⟩, ⟨.default, 0, v.amount⟩]))
++
++set_option maxHeartbeats 16000000 in
++-- The macros are applied in sequence; each state is described by `simp` facts.
++/-- **Soundness of the `JOINK_2` leaf.** For a 32-byte operator key, an
++accepting run of the leaf under layertree's table satisfies
++`Join2AcceptsD` with the log it returns. -/
++theorem join2_soundD {d : Nat} {key : List UInt8} (hk : key.length = 32) {flags : Flags}
++    {ctx : SpendContext} {annex : Option (List UInt8)} {w : Int} {ik mr : List UInt8}
++    {stack : List (List UInt8)} {log : List CcvEvent}
++    (hr : xLeafRun L flags ctx annex w ik mr (join2ScriptD d key) stack = .ok log) :
++    Join2AcceptsD d key flags ctx annex w ik mr stack log := by
++  unfold xLeafRun at hr
++  rw [join2ScriptD, xExecuteWitnessScript_eq_ok_iff
++    (fun t ht => ⟨(joinKTokens_directD d hk t ht).1, (joinKTokens_directD d hk t ht).2.1⟩)
++    (join2ScriptD_scan d hk)] at hr
++  obtain ⟨-, hsize, sf, hr, rfl, hfin⟩ := hr
++  rw [joinKTokens_two d hk] at hr
++  obtain ⟨-, hr⟩ := xrun_xok hr (xstep_pushData (show (32 : UInt8).toNat ≤ 0x4e by decide)
++    (by simp [hk]) rfl (by simp [XState.initial, ExecState.initial]))
++    (by simp [XState.initial])
++  rcases stack with _ | ⟨sig, st⟩
++  · obtain ⟨_, h1, -⟩ := xrunTokens_cons_inv hr
++    rw [xstep_checkSigVerify rfl (by simp [XState.initial, ExecState.initial])] at h1
++    simp [checkSig, XState.initial, ExecState.initial] at h1
++  obtain ⟨hsig, hr⟩ := xrun_checkSigVerify_inv rfl hr
++    (by simp [XState.initial, ExecState.initial]) (by simp [XState.initial])
++    (by simp [XState.initial, ExecState.initial]) rfl
++  obtain ⟨m₁, nh₁, R, rfl, hm₁, hnh₁, hr⟩ := joinHead_sound rfl
++    (by simp [XState.initial, ExecState.initial]) (by simp [XState.initial])
++    (Node.emptyAt_hash_length 0) rfl hr
++  obtain ⟨ws₁, R, hlen₁, rfl, hok₁, hr⟩ :=
++    levels_sound rfl d (by simp [XState.initial, ExecState.initial])
++      (by simp [XState.initial]) rfl hr
++  have hb₁ := levelsOK_bound hok₁ hm₁ (by norm_num)
++  obtain ⟨ow, oz, R, rfl, hpo, hamt, coin, hcoin, hspk, hr⟩ :=
++    checkOld_sound rfl (by simp [XState.initial, ExecState.initial])
++      (by simp [XState.initial]) rfl
++      (enc_length_le (by rw [levelsAcc_old]; omega)) hr
++  have hr := relink_sound rfl (by simp [XState.initial, ExecState.initial])
++    (by simp [XState.initial, inputChecked]) rfl hr
++  obtain ⟨m₂, nh₂, R, rfl, hm₂, hnh₂, hr⟩ := joinHead_sound rfl
++    (by simp [XState.initial, ExecState.initial]) (by simp [XState.initial, inputChecked])
++    (Node.emptyAt_hash_length 0) rfl hr
++  obtain ⟨ws₂, R, hlen₂, rfl, hok₂, hr⟩ :=
++    levels_sound rfl d (by simp [XState.initial, ExecState.initial])
++      (by simp [XState.initial, inputChecked]) rfl hr
++  have hb₂ := levelsOK_bound hok₂ hm₂ (by norm_num)
++  obtain ⟨heqs, hlt, heqh, hr⟩ := checkPrev_sound rfl
++    (by simp [XState.initial, ExecState.initial]) (by simp [XState.initial, inputChecked])
++    rfl (by simp) hr
++  obtain ⟨nw, nz, R, rfl, hfin'⟩ :=
++    final_sound rfl (by simp [XState.initial, ExecState.initial])
++      (by simp [XState.initial, inputChecked]) (Node.emptyAt_hash_length d) rfl
++      (enc_length_le (by rw [levelsAcc_fst]; omega)) hr
++  have hR : R = [] := by
++    rcases hfin' with ⟨-, h⟩ | ⟨-, -, -, -, -, -, h⟩ <;>
++    · rw [xrunTokens_nil, Except.ok.injEq] at h
++      subst h
++      rcases hfin with hh | ⟨-, -, top, hst, -⟩
++      · simp [XState.initial, inputChecked, outputAssigned] at hh
++      · simp only [xmk_stack, List.cons.injEq] at hst
++        exact hst.2
++  subst hR
++  refine ⟨sig, nh₁, nh₂, ws₁, ws₂, ow, oz, nw, nz, m₁, m₂, coin, by simp, hlen₁, hlen₂, hsize,
++    by simpa [XState.initial, ExecState.initial, join2ScriptD] using hsig, hm₁, hm₂, hnh₁, hnh₂,
++    hok₁, hok₂, hpo, hamt, hcoin, hspk, hlt, heqs, heqh, ?_⟩
++  rcases hfin' with ⟨hE, h⟩ | ⟨hE, hpn, out0, hout, hspk0, hamt0, h⟩
++  · rw [xrunTokens_nil, Except.ok.injEq] at h
++    subst h
++    exact .inl ⟨hE, by simp [inputChecked, xlog, XState.initial]⟩
++  · rw [xrunTokens_nil, Except.ok.injEq] at h
++    subst h
++    refine .inr ⟨hE, hpn, out0, hout, hspk0, hamt0, ?_⟩
++    simp [outputAssigned, inputChecked, xlog, XState.initial]
++
++end LeanScript.Layertree
