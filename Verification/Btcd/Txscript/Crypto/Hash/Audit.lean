@@ -63,6 +63,7 @@ run_cmd do
       ``Perennial.TxscriptHash.S256Go.wpSum,
       ``Perennial.TxscriptHash.S256Go.wpSumNil,
       ``Perennial.TxscriptHash.S256Go.wpSumInto,
+      ``Perennial.TxscriptHash.S256Go.sha256K_eq_roundConstants,
       ``Perennial.TxscriptHash.S256Go.wpHashNew,
       ``Perennial.TxscriptHash.S256Go.wpSum256,
       ``Perennial.TxscriptHash.S256Go.sum256Contract_of,

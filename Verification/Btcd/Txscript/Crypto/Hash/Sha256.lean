@@ -41,7 +41,10 @@ import Txscript.Crypto.Hash.Sha256Equiv
     `go:linkname`ed runtime functions; Goose rejects the package).
   * `⊢ sha256K`: the package variable `_K` holds its initialiser's values
     (package initialisation; the translation does not include the
-    package's `initialize'`).
+    package's `initialize'`). `sha256K_eq_roundConstants` restates it with
+    BtcLean's FIPS 180-4 round constants `Sha256.roundConstants` in place
+    of the transcription `S256.goK`, so what stays assumed is only that the
+    variable holds those 64 words.
   * `Sha256Code`: Goose's translation of the rest is the code that runs
     (`FuncUnfold`/`MethodUnfold` and type facts, as for RIPEMD-160).
 
@@ -50,6 +53,8 @@ import Txscript.Crypto.Hash.Sha256Equiv
   `digest` of the sighash contracts.
 
   Checked claims:
+  * `sha256K_eq_roundConstants`: `sha256K` says `_K` holds BtcLean's
+    `Sha256.roundConstants`, read-only.
   * `wpHashNew`, `wpSum256`: `crypto/sha256.New` and `Sum256`.
   * `sum256Contract_of`: `TxscriptCrypto.Sum256Contract`.
   * `sha256NewContract_of`, `digestSumNilContract_of`:
@@ -109,6 +114,13 @@ section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [go.Semantics]
+
+/-- `sha256K` says the package variable `_K` holds, read-only, the 64 FIPS 180-4 round constants
+`BtcLean.Sha256.roundConstants` as Go words. -/
+theorem sha256K_eq_roundConstants :
+    sha256K (GF := GF) = iprop(globalAddr _K ↦□
+      (array.mk 64 (Sha256.roundConstants.toList.map UInt32.toBitVec) : GoArray w32 64)) := by
+  rw [Sha256Bridge.roundConstants_bv]; rfl
 
 /-- `crypto/sha256.New()` returns a `hash.Hash` holding a fresh `*Digest` that has absorbed
 nothing. -/
