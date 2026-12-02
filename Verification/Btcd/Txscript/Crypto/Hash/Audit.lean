@@ -1,7 +1,6 @@
 import Txscript.Crypto.Hash.Sha1
 import Txscript.Crypto.Hash.Ripemd160
-import Txscript.Crypto.Hash.Sha256Block
-import Txscript.Crypto.Hash.Sha256Equiv
+import Txscript.Crypto.Hash.Sha256
 import Lean
 
 /-!
@@ -11,8 +10,9 @@ import Lean
   repository's allowlist: `propext`, `Classical.choice`, `Quot.sound`. The
   remaining assumptions (`Fips140OnlyOffContract`, the RIPEMD-160 tables'
   initialisation `ripemdTables`, the code assumptions `crypto.sha1.Assumptions`
-  and `Ripemd160Code`; for SHA-256's block function the initialisation of
-  `_K`, `sha256K`) are hypotheses in each theorem's type, never axioms.
+  and `Ripemd160Code`; for SHA-256 `GenericSha256Executed`,
+  `RecordApprovedSpec`, the initialisation of `_K` (`sha256K`) and
+  `Sha256Code`) are hypotheses in each theorem's type, never axioms.
 -/
 
 open Lean Elab Command in
@@ -47,7 +47,22 @@ run_cmd do
       ``Perennial.TxscriptHash.Sha256Bridge.compress_bv,
       ``Perennial.TxscriptHash.Sha256Bridge.roundConstants_bv,
       ``Perennial.TxscriptHash.S256Go.wpBlockGeneric,
-      ``Perennial.TxscriptHash.S256Go.wpBlock] do
+      ``Perennial.TxscriptHash.S256Go.wpBlock,
+      ``Perennial.TxscriptHash.S256Go.wpReset,
+      ``Perennial.TxscriptHash.S256Go.wpNew,
+      ``Perennial.TxscriptHash.S256Go.wpWrite,
+      ``Perennial.TxscriptHash.S256Go.wpCheckSum,
+      ``Perennial.TxscriptHash.S256Go.wpSum,
+      ``Perennial.TxscriptHash.S256Go.wpSumNil,
+      ``Perennial.TxscriptHash.S256Go.wpSumInto,
+      ``Perennial.TxscriptHash.S256Go.wpHashNew,
+      ``Perennial.TxscriptHash.S256Go.wpSum256,
+      ``Perennial.TxscriptHash.S256Go.sum256Contract_of,
+      ``Perennial.TxscriptHash.S256Go.sha256NewContract_of,
+      ``Perennial.TxscriptHash.S256Go.digestSumNilContract_of,
+      ``Perennial.TxscriptHash.S256Go.digestWriteSpec,
+      ``Perennial.TxscriptHash.S256Go.wpDigestReset,
+      ``Perennial.TxscriptHash.S256Go.wpDigestSum] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax => !allowed.contains ax
     unless extra.isEmpty do
