@@ -16,10 +16,16 @@ import Txscript.Crypto.Secp.Arith
   The typed points-to of secp256k1/v4's schnorr `Error` (two fields) is
   stated here, as Goose's `proofgen` states it for the other structs.
 
-  `SchnorrFacts` holds the two facts about the numbers that the proofs use and
-  `BtcLean` does not prove: `p` is prime (so `a^(p-2)` inverts a unit), and
-  multiplying a point on the curve by `n - e` gives the negation of `e` times
-  it (the curve's points have order dividing `n`).
+  `SchnorrFacts` holds the two facts about the numbers that the proofs use:
+  `p` is prime (so `a^(p-2)` inverts a unit), and multiplying a point on the
+  curve by `n - e` gives the negation of `e` times it (the curve's points
+  have order dividing `n`). `BtcLean` now proves the first (`fieldPrime_prime`)
+  and, for a point `P` with `n⋅P = O`, the second (`Point.smul_groupOrder_sub`
+  in `BtcLean/Crypto/Secp256k1/Order.lean`, alongside `groupOrder_prime`,
+  `Point.add_onCurve`, `Point.smul_onCurve` and the group law in
+  `GroupLaw.lean`). The structure still takes both as fields until it is
+  wired to those theorems, and `smul_neg` is stated for every point on the
+  curve, which needs the unproved cofactor-1 fact (issue 21).
 -/
 
 namespace Perennial

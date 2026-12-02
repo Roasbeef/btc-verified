@@ -206,8 +206,10 @@ since `p < 2n`), `smul_onCurve` (from `CurveFacts`).
 * `ParsePubKeyContract`: `secp256k1.ParsePubKey` returns a key representing
   the `parseSec1` point, or a non-nil error;
 * package state: `ecdsa.orderAsFieldVal` holds `n`, normalized;
-* `CurveFacts`: `Point.add` keeps points on the curve (true because `p` is
-  prime; the Lean group law has no proof of it yet).
+* `CurveFacts`: `Point.add` keeps points on the curve. `BtcLean` now proves
+  this (`Point.add_onCurve`, from `fieldPrime_prime` and the group law in
+  `BtcLean/Crypto/Secp256k1/`), but the field `SecpEcdsaHyps.curve` has not
+  been instantiated from it yet.
 
 **Protocol layer, Schnorr.** `SchnorrPubKeyParse`, `SchnorrSignatureParse`
 and `SchnorrVerify` are proved (`ScriptCryptoContracts.schnorrPubKeyParse`,
