@@ -1,5 +1,6 @@
 import Tests.BlockFixtures
 import Tests.SighashJson
+import Tests.WycheproofEcdsa
 /-!
   # The test driver
 
@@ -19,4 +20,5 @@ def main : IO UInt32 := do
     "0000000000000000001c8018d9cb3b742ef25114f27563e3fc4a1902167f9893"
     block481824SigOpChecks
   let sighash ← Tests.SighashJson.check
-  return if ok && sigOps && sighash then 0 else 1
+  let wycheproof ← Tests.WycheproofEcdsa.check
+  return if ok && sigOps && sighash && wycheproof then 0 else 1

@@ -6,8 +6,10 @@ import BtcLean.Crypto.Sha256
   Checks `Ecdsa.verifyEncoded`, `Der.isStrict` and `Der.parseLax` against
   published data:
 
-  - **Wycheproof** `ecdsa_secp256k1_sha256_test.json` (fetched from
-    `raw.githubusercontent.com/C2SP/wycheproof/master/testvectors_v1/`,
+  - **Wycheproof** `ecdsa_secp256k1_sha256_test.json` (from
+    `C2SP/wycheproof` commit `12fd3aaf33eb5fa1f52e026912ee00c054f9d984`,
+    `testvectors_v1/`; all rows run in `lake test` by
+    `Tests/WycheproofEcdsa.lean`,
     SHA-256 `43db761c0a2eae71fb0755d355d5130e28ce64a5b07846cf27e7072082597a81`,
     476 tests; rows below transcribed by script, not by hand). Each row is
     checked twice, with `strictDer` on (post-BIP66 consensus) and off

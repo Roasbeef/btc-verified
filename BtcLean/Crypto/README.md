@@ -200,7 +200,7 @@ Checked claims:
   verdict is the same for `s` and `n - s`.
 
 Sixty-six Wycheproof rows covering every flag in its secp256k1 file pass
-with strict checking on and off. On all 476 rows the strict verdict equals
+with strict checking on and off. On all 476 rows (all run by `lake test`) the strict verdict equals
 Wycheproof's; 35 rows it marks invalid are accepted by the tolerant parser,
 each for a documented encoding reason. The inverse property of `scalarInv`
 is proved (`Ecdsa.mul_scalarInv`); correctness against signing is not yet
