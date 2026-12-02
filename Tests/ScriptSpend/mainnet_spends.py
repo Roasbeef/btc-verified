@@ -55,30 +55,31 @@ OUT = os.path.join("Tests", "fixtures", "mainnet_spends.tsv")
 # txid was fetched and decoded; the first six are the mainnet transactions
 # `tx_valid.json` names. The height selects the flags, and esplora's answer is
 # not authenticated, so `main` rejects a fetched height that differs from the
-# one written here. A height of `None` means no recorded source for it has been
-# established yet: that entry is not checked and `main` says so. Fill each in
-# from an independent source (a block explorer other than ESPLORA, or a
-# node's `getrawtransaction`).
+# one written here. The heights below were read on December 2, 2026 from two
+# independent explorers (blockstream.info and mempool.space), which agreed on
+# every height and block hash; neither was checked against a node. A height
+# of `None` would mean no source has been established: that entry is not
+# checked and `main` says so.
 SPENDS = [
-    ("f7fdd091fa6d8f5e7a8c2458f5c38faffff2d3f1406b6e4fe2c99dcc0d2d1cbb", 0, None,
+    ("f7fdd091fa6d8f5e7a8c2458f5c38faffff2d3f1406b6e4fe2c99dcc0d2d1cbb", 0, 156401,
      "pre-BIP66 P2PKH, signature R is a negative DER integer (not strict DER)"),
-    ("c99c49da4c38af669dea436d3e73780dfdb6c1ecf9958baa52960e8baee30e73", 0, None,
+    ("c99c49da4c38af669dea436d3e73780dfdb6c1ecf9958baa52960e8baee30e73", 0, 110300,
      "P2PKH signature with hash type 0x00"),
-    ("23b397edccd3740a74adb603c9756370fafcde9bcc4483eb271ecad09a94dd63", 0, None,
+    ("23b397edccd3740a74adb603c9756370fafcde9bcc4483eb271ecad09a94dd63", 0, 165084,
      "bare 1-of-n CHECKMULTISIG"),
-    ("afd9c17f8913577ec3509520bd6e5d63e9c0fd2a5f70c787993b097ba6ca9fae", 2, None,
+    ("afd9c17f8913577ec3509520bd6e5d63e9c0fd2a5f70c787993b097ba6ca9fae", 2, 238797,
      "legacy SIGHASH_SINGLE, input 2 of 3 outputs"),
-    ("cc60b1f899ec0a69b7c3f25ddf32c4524096a9c5b01cbd84c6d0312a0c478984", 0, None,
+    ("cc60b1f899ec0a69b7c3f25ddf32c4524096a9c5b01cbd84c6d0312a0c478984", 0, 268932,
      "nonstandard scriptPubKey relying on CHECKSIG of an empty signature"),
-    ("9a3bfa40cb5bcd89a6e72f0678b17838fd01bfbf6475887d43a37ec31d461058", 0, None,
+    ("9a3bfa40cb5bcd89a6e72f0678b17838fd01bfbf6475887d43a37ec31d461058", 0, 760000,
      "P2SH 2-of-n multisig"),
-    ("9a3bfa40cb5bcd89a6e72f0678b17838fd01bfbf6475887d43a37ec31d461058", 1, None,
+    ("9a3bfa40cb5bcd89a6e72f0678b17838fd01bfbf6475887d43a37ec31d461058", 1, 760000,
      "P2WSH 2-of-n multisig beside a P2SH input"),
-    ("cbdf311e5d8b59513a4fba4c291d763debcaa983098fa8e5129baaf6d5d9cc03", 0, None,
+    ("cbdf311e5d8b59513a4fba4c291d763debcaa983098fa8e5129baaf6d5d9cc03", 0, 709640,
      "P2WSH 2-of-3 multisig"),
-    ("51cb9979fc6f4b9178297ed12c854f73cbcff2404689c71a49dd2a5871556532", 0, None,
+    ("51cb9979fc6f4b9178297ed12c854f73cbcff2404689c71a49dd2a5871556532", 0, 760000,
      "Taproot key path"),
-    ("5eb38bf5c738e5c6d496540e7aa82f9b2c2fea7e1fbfa3ceab3ea4e330054513", 0, None,
+    ("5eb38bf5c738e5c6d496540e7aa82f9b2c2fea7e1fbfa3ceab3ea4e330054513", 0, 780001,
      "Taproot script path (CHECKSIG then an OP_FALSE OP_IF envelope)"),
 ]
 
