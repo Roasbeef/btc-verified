@@ -148,7 +148,9 @@ def main():
         (work / "declnames-src/main.go").write_text(DECLNAMES_GO)
         (work / "declnames-src/go.mod").write_text("module declnames\n\ngo 1.24\n")
         run(["go", "build", "-o", str(declnames), "."], work / "declnames-src", env)
-        archive = subprocess.run(["git", "archive", FORK, "txscript"], cwd=fork,
+        # `chainhash` too: txscript's go.mod replaces `chainhash/v2` with
+        # the fork's `../chainhash`.
+        archive = subprocess.run(["git", "archive", FORK, "txscript", "chainhash"], cwd=fork,
                                  check=True, capture_output=True).stdout
         subprocess.run(["tar", "-x", "-C", str(work)], input=archive, check=True)
         module = work / "txscript"

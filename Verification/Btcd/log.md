@@ -1661,8 +1661,8 @@ are not proved.
 ## 2026-12-01: `chainhash.DoubleHashRaw` from its translated body
 
 **Fork.** One commit on `53dda0b`, `28648f33` (`chainhash: compute
-DoubleHashRaw's second hash with Sum256`), made in a local clone and not yet
-in the published branch: `DoubleHashRaw` returns
+DoubleHashRaw's second hash with Sum256`), on the `script-verify` branch:
+`DoubleHashRaw` returns
 `Hash(sha256.Sum256(h.Sum(nil)))` instead of resetting the digest, writing
 the first digest and converting the result slice to a `*Hash` (Perennial at
 the pin has no rule for that conversion). The root module and `txscript`
@@ -1671,11 +1671,11 @@ replace `chainhash/v2` with the in-tree `./chainhash`, which equals
 version). `go build ./...`, the `chainhash` tests and the 121 `txscript`
 test functions, one per process, pass.
 
-**Snapshot.** `generate_txscript.py` pins `28648f33` (an override marked in
-the generator, to be replaced by the published commit) and archives
-`chainhash` with `txscript`. The regenerated snapshots change the recorded
-commit and, in `TxscriptGoose/Chainhash.lean`, the body of
-`DoubleHashRaw`; `BlockchainGoose/` changes only the recorded commit.
+**Snapshot.** `generate_txscript.py` pins `28648f33` and archives
+`chainhash` with `txscript`, as does `generate_secp.py`. The regenerated
+snapshots change the recorded commit and, in `TxscriptGoose/Chainhash.lean`,
+the body of `DoubleHashRaw`; `BlockchainGoose/` and `Txscript/Crypto/Secp/Goose/`
+change only the recorded commit.
 
 **Proved.** `Sighash/StdDoubleHashRaw.lean`: `doubleHashRawContract_of`,
 `DoubleHashRawContract` from `Sha256NewContract`, `DigestSumNilContract`

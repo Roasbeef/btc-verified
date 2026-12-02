@@ -86,9 +86,7 @@ dependency package, `Base` (names, type descriptors, constants), one module of
 function bodies per Go file, and `Types` (structures and per-type
 assumptions); `TxscriptGoose.lean` is the umbrella. [Snapshot](TxscriptGoose.lean) · [Left out](TxscriptGoose/Dropped.txt)
 
-The snapshot is of the fork at `28648f33`, one commit on `53dda0b` made in a
-local clone and not yet in the published branch (the generator marks the
-pin as an override to replace once it is): it computes
+The snapshot is of the fork at `28648f33`, one commit on `53dda0b`: it computes
 `chainhash.DoubleHashRaw`'s second hash with `Sum256`, and the root and
 txscript `go.mod` replace `chainhash/v2` with the fork's `./chainhash`.
 `53dda0b` is the branch based on upstream btcd
