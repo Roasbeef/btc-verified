@@ -25,20 +25,15 @@ The [register of proof preconditions, assumptions and specification alignments](
 
 The node path is proved per input, per transaction and for the block flag word (`wpValidateInput`, `wpValidateTxInputs`, `wpBlockScriptFlags`), with accept-only forms for any flag word and for `StandardVerifyFlags` (`wpValidateInput_standard`, `wpValidateTxInputs_standard`). Previous outputs need not resolve.
 
-**Proved from Go source since November 30:** the opcode table and RIPEMD-160 table initialisation, `binary.Write`, `SerializeNoWitness` and the wire workers, SHA-1 and RIPEMD-160, signature removal and the legacy signature hash inside the loop, the flag word decoding, ECDSA verification (`wpVerify`, `wpECDSAVerifyRS`) and ECDSA key parsing over arithmetic and group contracts, `FieldVal.IsOdd`, the size bounds from one fact (`TxFits`: serialized size at most `MaxBlockPayload`), `fips140only.Enforced` from the `fips140` setting, `chainhash.DoubleHashRaw`, the concurrent validator (`wpTxValidatorValidate`), witness bit implies P2SH bit from the header timestamp rule (`enforceBIP0016_of_enforceSegWit`), and SHA-256: the generic block function, the digest object and `Sum256` (`sum256Contract_of`, `ScriptCryptoSha256.residual`; not yet wired into `ExecHyps`).
+**Proved from Go source since November 30:** the opcode table and RIPEMD-160 table initialisation, `binary.Write`, `SerializeNoWitness` and the wire workers, SHA-1 and RIPEMD-160, signature removal and the legacy signature hash inside the loop, the flag word decoding, ECDSA verification (`wpVerify`, `wpECDSAVerifyRS`) and ECDSA key parsing, and the Schnorr key parse, signature parse and verification leaves (`schnorrVerifyContract_of`), all over arithmetic and group contracts (`SecpEcdsaHyps`, `SecpSchnorrHyps`), `FieldVal.IsOdd`, the size bounds from one fact (`TxFits`: serialized size at most `MaxBlockPayload`), `fips140only.Enforced` from the `fips140` setting, `chainhash.DoubleHashRaw`, the concurrent validator (`wpTxValidatorValidate`), witness bit implies P2SH bit from the header timestamp rule (`enforceBIP0016_of_enforceSegWit`), and SHA-256: the generic block function, the digest object and `Sum256` (`sum256Contract_of`, `ScriptCryptoSha256.residual`; not yet wired into `ExecHyps`).
 
 **Lean rule.** All 21 verification flags (`VerifyFlags`, `verifyScriptWith`, `scriptCheckWith`) and the sigop counts are in the rule. An extended interpreter under `BtcLean/Script/Ext/` adds `OP_CAT`, `OP_CHECKSIGFROMSTACK`, `OP_CHECKCONTRACTVERIFY` and part of `OP_TX`, proved conservative.
 
-**LeanScript.** Its own library with a book under [`LeanScript/docs/`](../LeanScript/docs/README.md): conditions, Taproot outputs with signed transaction assembly, state machines with refinement, completeness and lineage, the surface syntax (`policy`, `taproot`, `machine`, `compiled`, `#explain`, `#script`), and the layertree case study (`EXIT_1` at any depth, `JOIN_0`).
+**LeanScript.** `script compiled` generates the leaf for scalar-state machines of one shape with one generic proof (`ScalarSpec.sound`, `ScalarSpec.complete`). Its own library with a book under [`LeanScript/docs/`](../LeanScript/docs/README.md): conditions, Taproot outputs with signed transaction assembly, state machines with refinement, completeness and lineage, the surface syntax (`policy`, `taproot`, `machine`, `compiled`, `#explain`, `#script`), and the layertree case study (`EXIT_1` at any depth, `JOIN_0`).
 
 **Fork.** `roasbeef/btcd` branch `script-verify` at `28648f33`, on upstream master `2c467023`. The generators and checked-in snapshots pin that commit.
 
-**In progress, not on `master`.** Each line of work is on a `wip-handoff-*` branch; the branch `wip-handoff` has `handoff/README.md` with the state of each and the setup for a new machine.
-
-| Branch | Work | State |
-| --- | --- | --- |
-| `wip-handoff-secp` | Schnorr key parse, signature parse and verification | exploration only |
-| `wip-handoff-ls-syntax` | clause compiler for scalar-state machines | soundness proof in progress |
+**Work in progress files.** The branch `wip-handoff` has `handoff/README.md` with setup notes for a new machine and unfinished pieces: the free list proof, the `JOINK_2` leaf proof, and the plan for the Taproot output key leaves.
 
 ## Reading order
 
@@ -67,9 +62,9 @@ The node path is proved per input, per transaction and for the block flag word (
 
 ## What to do next
 
-1. Finish and merge the `wip-handoff-*` branches in the table above, each with a full `lake build GoProof` (or the default build for LeanScript).
+1. Pick up the unfinished pieces on the branch `wip-handoff` (free list, `JOINK_2`, Taproot output key plan).
 2. Remaining assumptions of the Go-source statement ([issue #10](https://github.com/Roasbeef/btclean/issues/10)):
-   - secp256k1: the Schnorr leaves, `secp.ParsePubKey`, then field and scalar arithmetic, the group law, scalar multiplication and the precomputed table. Some dcrd constructs do not translate ([issue #17](https://github.com/Roasbeef/btclean/issues/17)). Curve obligations of the specification are in [issue #5](https://github.com/Roasbeef/btclean/issues/5).
+   - secp256k1: five of the seven `scriptcrypto` leaves are theorems; the two Taproot output key leaves remain, then `secp.ParsePubKey` from `DecompressY`, primality of the field prime and curve closure (`CurveFacts`, `SchnorrFacts`), then field and scalar arithmetic, the group law, scalar multiplication and the precomputed table. Some dcrd constructs do not translate ([issue #17](https://github.com/Roasbeef/btclean/issues/17)). Curve obligations of the specification are in [issue #5](https://github.com/Roasbeef/btclean/issues/5).
    - SHA-256: wire `ScriptCryptoSha256.residual` into `ExecHyps` and the sighash digest contracts into `SighashResidual`. The remaining facts are that the generic block function is the one executed, the `_K` table initialisation, and `RecordApproved`. The tagged-hash map initialisation is open.
    - The free list (`borrow`, `ret`): a plan and uncompiled work in progress are in `handoff/freelist/` on the branch `wip-handoff`.
    - Node path: the `HashCache` methods (the entry invariant and both ends are proved); `checkBlockScripts` end to end; the deployment-state and chain-parameter facts behind "witness implies P2SH" (`SegwitStateFact`, `SegwitParams`).
