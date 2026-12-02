@@ -209,6 +209,15 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcLean.Secp256k1.Point.smul_add
 #assert_axioms BtcLean.Secp256k1.Point.smul_mul
 #assert_axioms BtcLean.Secp256k1.Point.smul_neg
+#assert_axioms BtcLean.Secp256k1.Point.smul_groupOrder_generator
+#assert_axioms BtcLean.Secp256k1.Point.addOrderOf_toMathlib_generator
+#assert_axioms BtcLean.Secp256k1.Point.smul_generator_eq_infinity_iff
+#assert_axioms BtcLean.Secp256k1.Point.smul_infinity
+#assert_axioms BtcLean.Secp256k1.Point.smul_mod_groupOrder
+#assert_axioms BtcLean.Secp256k1.Point.smul_groupOrder_sub
+#assert_axioms BtcLean.Secp256k1.Point.smul_generator_groupOrder
+#assert_axioms BtcLean.Secp256k1.Ecdsa.natCast_scalarInv
+#assert_axioms BtcLean.Secp256k1.Ecdsa.mul_scalarInv
 #assert_axioms BtcLean.Secp256k1.natOfBytes_bytesOfNat
 #assert_axioms BtcLean.Secp256k1.Point.generator_onCurve
 #assert_axioms BtcLean.Secp256k1.Point.neg_onCurve
