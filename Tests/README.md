@@ -242,7 +242,7 @@ Spends added for the three kinds that issue 20 listed as not yet found:
 
 | Kind | Found | Spend (input) | Height |
 | --- | --- | --- | --- |
-| Hybrid-encoded public key | yes | `71d5c755efc891cd9273e4e889358d5f897f1e0e0e01dca7549c51d707f9fe49` (0), P2SH 1-of-2 whose second key is 65 bytes with prefix `07`; the signature verifies under it | 329,370 |
+| Hybrid-encoded public key | yes | `71d5c755efc891cd9273e4e889358d5f897f1e0e0e01dca7549c51d707f9fe49` (0), P2SH 1-of-2 whose second key is 65 bytes with prefix `07`, the same point as the first (compressed) key, so the spend verifies under either key; it shows a hybrid key present in an accepted mainnet script | 329,370 |
 | `SIGHASH_SINGLE`, input index past the last output | yes, three | `315ac7d4c26d69668129cc352851d9389b4a6868f1509c6c8b66bead11e2619f` (1), `5df1375ffe61ac35ca178ebb0cab9ea26dedbd0e96005dfcee7e379fa513232f` (1), `ded7ff51d89a4e1ec48162aee5a96447214d93dfb3837946af2301a28f65dbea` (1); each has 2 inputs and 1 output and a hash-type-3 signature on input 1 | 247,939; 290,329; 290,333 |
 | Spend of a legacy scriptPubKey that contains `OP_CODESEPARATOR` | no | none added (the segwit v0 witness-script case below is a different corner) | |
 
@@ -295,8 +295,9 @@ corner is covered only by synthetic vectors, which are these rows:
 - The hand-written cases of `Tests/ScriptInterpreter.lean` and
   `Tests/ScriptPolicy.lean`.
 
-The hybrid-key corner also has synthetic rows, which the mainnet spend now
-backs: `script_tests.json` array positions 1078 to 1086 (9 rows, each named
+Hybrid-key acceptance itself rests on the synthetic rows, not on the mainnet
+spend (which verifies under its compressed key as well):
+`script_tests.json` array positions 1078 to 1086 (9 rows, each named
 "hybrid pubkey" in its comment).
 
 ## Error codes no Core data file names

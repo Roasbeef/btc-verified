@@ -88,8 +88,11 @@ SPENDS = [
     # Hybrid-encoded public key. The 1-of-2 redeem script holds the compressed key
     # 03 78d430... and the 65-byte key 07 78d430... a15180...; both encode one
     # point (the hybrid y is odd, as prefix 07 requires), and the recorded
-    # signature verifies under it (checked with a separate ECDSA implementation).
-    # Found in rust-bitcoin issue 2333.
+    # signature verifies under that point (checked with a separate ECDSA
+    # implementation). So the spend verifies whether or not hybrid keys are
+    # accepted: it shows a hybrid key present in an accepted mainnet script, and
+    # hybrid acceptance itself rests on the `script_tests.json` "hybrid pubkey"
+    # rows. Found in rust-bitcoin issue 2333.
     ("71d5c755efc891cd9273e4e889358d5f897f1e0e0e01dca7549c51d707f9fe49", 0, 329370,
      "P2SH 1-of-2 multisig whose second key is hybrid-encoded (prefix 07)"),
     # The SIGHASH_SINGLE bug: the input's index is not below the output count, so
