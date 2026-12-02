@@ -18,6 +18,7 @@ import Tests.Taproot
 import Tests.Ecdsa
 import Tests.ScriptInterpreter
 import Tests.ScriptSpend
+import Tests.CoreCpp
 import Tests.ScriptPolicy
 import Tests.SigOps
 import Tests.LeanScript
