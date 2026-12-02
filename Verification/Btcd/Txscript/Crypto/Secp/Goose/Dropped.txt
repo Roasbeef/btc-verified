@@ -1,10 +1,11 @@
-# Goose declarations dropped from the secp256k1 snapshot (fork 82c9fa45e1fb358ddb3d361e4c963eedc24c20ab,
-# secp256k1/v4 from github.com/roasbeef/dcrd/dcrec/secp256k1/v4 v4.0.0-20261202081654-af55f957610f)
+# Goose declarations dropped from the secp256k1 snapshot (fork 528b8f3f83878d386676dc9414369e9bb6f7b0da,
+# secp256k1/v4 from github.com/roasbeef/dcrd/dcrec/secp256k1/v4 v4.0.0-20261202093919-8d142b5d6f72)
 # Left untranslated (declared without a body or an initialiser):
 github_com.decred.dcrd.dcrec.secp256k1.v4: FieldVal.String (its body names encoding.hex.EncodeToString)
 github_com.decred.dcrd.dcrec.secp256k1.v4: ModNScalar.String (its body names encoding.hex.EncodeToString)
 github_com.decred.dcrd.dcrec.secp256k1.v4: hexToFieldVal (its body names encoding.hex.DecodeString)
 github_com.decred.dcrd.dcrec.secp256k1.v4: hexToModNScalar (its body names encoding.hex.DecodeString)
+github_com.decred.dcrd.dcrec.secp256k1.v4: inverseCandidate (math/big ModInverse, which has no model here; its result is checked by inverseValChecked, so its contract claims only that it returns 32 bytes)
 github_com.decred.dcrd.dcrec.secp256k1.v4: jacobianG (makeJacobianG() called in the initialiser; gc may build the result in place (Goose model check))
 github_com.decred.dcrd.dcrec.secp256k1.v4.ecdsa: orderAsFieldVal (makeOrderAsFieldVal() called in the initialiser; gc may build the result in place (Goose model check))
 # Dropped: each names a package without a Lean model here, or a dropped declaration.

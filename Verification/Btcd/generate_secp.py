@@ -25,7 +25,10 @@ rejects the initialisers of `jacobianG` and `ecdsa.orderAsFieldVal` (a call
 in a package variable's initialiser, whose result gc may build in place).
 Goose then declares the two names without initialisers; the named functions
 they call, `makeJacobianG` and `ecdsa.makeOrderAsFieldVal`, are translated,
-and proofs take the variables' values as package state.
+and proofs take the variables' values as package state. `inverseCandidate`
+computes a candidate scalar inverse with `math/big`, which has no model; it is
+declared without a body, and the proofs assume only that it returns 32 bytes,
+since the translated `inverseValChecked` checks the candidate.
 
 A declaration is dropped when it names a package that has no Lean model here
 (neither translated below or by the txscript snapshot, nor a Perennial `Code`
@@ -92,7 +95,10 @@ SCRIPTCRYPTO_BODIES = ["ECDSAPubKeyParses", "ECDSAVerifyRS", "SchnorrPubKeyParse
 # Declared without a body or an initialiser (see the module doc string).
 UNTRANSLATED = {
     SECP: {"jacobianG": "makeJacobianG() called in the initialiser; gc may build the result "
-                        "in place (Goose model check)"},
+                        "in place (Goose model check)",
+           "inverseCandidate": "math/big ModInverse, which has no model here; its result is "
+                               "checked by inverseValChecked, so its contract claims only that "
+                               "it returns 32 bytes"},
     SECP_ECDSA: {"orderAsFieldVal": "makeOrderAsFieldVal() called in the initialiser; gc may "
                                     "build the result in place (Goose model check)"},
 }
