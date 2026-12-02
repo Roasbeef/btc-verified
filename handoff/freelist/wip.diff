@@ -1,0 +1,309 @@
+diff --git a/Verification/Btcd/Txscript/Init/SpendPath.lean b/Verification/Btcd/Txscript/Init/SpendPath.lean
+index 478cc9c..b14a96d 100644
+--- a/Verification/Btcd/Txscript/Init/SpendPath.lean
++++ b/Verification/Btcd/Txscript/Init/SpendPath.lean
+@@ -257,13 +257,18 @@ theorem wpTxscriptSuccessInit :
+   unfold TxscriptTokenizer.successTableVal
+   congr 1
+ 
+-/-- wire's `spendPathAlloc` allocates `littleEndian`. -/
+-theorem wpWireAlloc [encoding.binary.littleEndian.TypeAssumptions] :
++/-- wire's `spendPathAlloc` allocates `littleEndian` and the free list
++`binarySerializer`. -/
++theorem wpWireAlloc [encoding.binary.littleEndian.TypeAssumptions]
++    [wire.v2.binaryFreeList.TypeAssumptions] :
+     {{ (True : IProp GF) }} (App (Val wire.v2.spendPathAlloc) (Val #()))
+-    {{ RET #(); globalAddr wire.v2.littleEndian ↦ (zero_val encoding.binary.littleEndian) }} := by
++    {{ RET #(); globalAddr wire.v2.littleEndian ↦ (zero_val encoding.binary.littleEndian) ∗
++        globalAddr wire.v2.binarySerializer ↦ (zero_val wire.v2.binaryFreeList) }} := by
+   wp_start
+   wp_apply (wp_GlobalAlloc (V := encoding.binary.littleEndian) _ _) as H
+-  iapply HΦ $$ H
++  wp_apply (wp_GlobalAlloc (V := wire.v2.binaryFreeList) _ _) as H2
++  iapply HΦ
++  iframe
+ 
+ /-- chainhash's `spendPathAlloc` allocates the three tags. -/
+ theorem wpChainhashAlloc :
+@@ -428,7 +433,7 @@ theorem wpSpendPathInit [encoding.binary.littleEndian.TypeAssumptions]
+   wp_start
+   iapply wp_fupd
+   wp_apply (wp_GlobalAlloc (V := encoding.binary.littleEndian) _ _) as Hble
+-  wp_apply wpWireAlloc as Hwle
++  wp_apply wpWireAlloc as ⟨Hwle, -⟩
+   wp_apply wpChainhashAlloc as ⟨HS, HL, HB⟩
+   wp_apply wpScriptcryptoAlloc as ⟨Hg, Hh, Ht, Hi⟩
+   wp_apply wpTxscriptAlloc as ⟨Ha, Hr, Hsu, Hho, H1, H2, H3, H4⟩
+diff --git a/Verification/Btcd/TxscriptGoose/Alloc.lean b/Verification/Btcd/TxscriptGoose/Alloc.lean
+index 4bd15f3..1a0d616 100644
+--- a/Verification/Btcd/TxscriptGoose/Alloc.lean
++++ b/Verification/Btcd/TxscriptGoose/Alloc.lean
+@@ -22,12 +22,13 @@ noncomputable section
+ 
+ namespace github_com.btcsuite.btcd.wire.v2
+ 
+-/-- The allocation of the package variables littleEndian, as
++/-- The allocation of the package variables littleEndian, binarySerializer, as
+ Goose's `initialize'` performs it. -/
+ noncomputable def spendPathAlloc [GooseExts] [GoGlobalContext] : val :=
+   (LamV BAnon
+   (Seq (App (Val (go.GlobalAlloc littleEndian _root_.Perennial.encoding.binary.littleEndian.ty)) (Val #()))
+-  (Val #())))
++  (Seq (App (Val (go.GlobalAlloc binarySerializer binaryFreeList.ty)) (Val #()))
++  (Val #()))))
+ 
+ end github_com.btcsuite.btcd.wire.v2
+ 
+diff --git a/Verification/Btcd/TxscriptGoose/Wire.lean b/Verification/Btcd/TxscriptGoose/Wire.lean
+index cce5273..f907a50 100644
+--- a/Verification/Btcd/TxscriptGoose/Wire.lean
++++ b/Verification/Btcd/TxscriptGoose/Wire.lean
+@@ -338,8 +338,6 @@ attribute [irreducible] BitcoinNet.ty
+ 
+ opaque BlockHeader.underlying [GooseExts] [GoGlobalContext] : go.GoType
+ 
+-opaque binaryFreeList.underlying [GooseExts] [GoGlobalContext] : go.GoType
+-
+ opaque uint32Time.underlying [GooseExts] [GoGlobalContext] : go.GoType
+ 
+ opaque int64Time.underlying [GooseExts] [GoGlobalContext] : go.GoType
+@@ -457,7 +455,8 @@ opaque blockHeaderLen [GooseExts] [GoGlobalContext] : val
+ 
+ opaque MaxVarIntPayload [GooseExts] [GoGlobalContext] : val
+ 
+-opaque binaryFreeListMaxItems [GooseExts] [GoGlobalContext] : val
++@[reducible] noncomputable def binaryFreeListMaxItems [GooseExts] [GoGlobalContext] : val :=
++  #(1024 : Int)
+ 
+ opaque MaxInvPerMsg [GooseExts] [GoGlobalContext] : val
+ 
+@@ -762,8 +761,6 @@ opaque bigEndian.init [GooseExts] [GoGlobalContext] : val
+ noncomputable def binarySerializer [GooseExts] [GoGlobalContext] : GoString :=
+   go!"github.com/btcsuite/btcd/wire/v2.binarySerializer"
+ 
+-opaque binarySerializer.init [GooseExts] [GoGlobalContext] : val
+-
+ noncomputable def errNonCanonicalVarInt [GooseExts] [GoGlobalContext] : GoString :=
+   go!"github.com/btcsuite/btcd/wire/v2.errNonCanonicalVarInt"
+ 
+@@ -1167,6 +1164,57 @@ noncomputable def readNetAddressV2 [GooseExts] [GoGlobalContext] : GoString :=
+ noncomputable def isKnownNetworkID [GooseExts] [GoGlobalContext] : GoString :=
+   go!"github.com/btcsuite/btcd/wire/v2.isKnownNetworkID"
+ 
++noncomputable def spendPathVarsInit [GooseExts] [GoGlobalContext] : GoString :=
++  go!"github.com/btcsuite/btcd/wire/v2.spendPathVarsInit"
++
++/-- Borrow returns a byte slice from the free list with a length of 8.  A new
++    buffer is allocated if there are not any available on the free list.
++
++    go: common.go:52:25 -/
++noncomputable def binaryFreeList.Borrow.impl [GooseExts] [GoGlobalContext] : val :=
++  (LamV "l"
++  (Lam BAnon
++  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
++  (Seq (App (Val exceptionDo)
++  (Let "l" (App (Val (GoInstruction (GoAlloc binaryFreeList.ty))) (Var "l"))
++  (Let "buf" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
++  (App (App (Val exceptionSeq) (Lam BAnon
++  (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "buf"))
++  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 8)))))
++  (App (App (Val exceptionSeq) (Lam BAnon
++  (App (Val doReturn)
++  (Val #()))))
++  (App (Val doExecute)
++  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
++  (Let "$ch0" (App (Val (GoInstruction (GoLoad binaryFreeList.ty))) (Var "l"))
++  (App (Val (GoInstruction SelectStmt)) (SelectStmtClauses (some (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.byte)]))) (Val #())) (Val #(W64 8)))
++  (App (Val doExecute)
++  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "buf") (Var "$r0")))))) [(CommClause (RecvCase (go.GoType.SliceType go.byte) (Var "$ch0")) (Lam "$recvVal"
++  (Let "$r0" (Fst (Var "$recvVal"))
++  (App (App (Val exceptionSeq) (Lam BAnon
++  (App (Val doExecute)
++  (Val #()))))
++  (App (Val doExecute)
++  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "buf") (Var "$r0"))))))))])))))))
++  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
++
++/-- Return puts the provided byte slice back on the free list.  The buffer MUST
++    have been obtained via the Borrow function and therefore have a cap of 8.
++
++    go: common.go:64:25 -/
++noncomputable def binaryFreeList.Return.impl [GooseExts] [GoGlobalContext] : val :=
++  (LamV "l"
++  (Lam "buf"
++  (Seq (App (Val exceptionDo)
++  (Let "l" (App (Val (GoInstruction (GoAlloc binaryFreeList.ty))) (Var "l"))
++  (Let "buf" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "buf"))
++  (Let "$ch0" (App (Val (GoInstruction (GoLoad binaryFreeList.ty))) (Var "l"))
++  (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "buf"))
++  (App (Val (GoInstruction SelectStmt)) (SelectStmtClauses (some (App (Val doExecute)
++  (Val #()))) [(CommClause (SendCase (go.GoType.SliceType go.byte) (Var "$ch0") (Var "$v0")) (App (Val doExecute)
++  (Val #())))])))))))
++  (Val #()))))
++
+ /-- WriteVarIntBuf serializes val to w using a variable number of bytes depending
+     on its value using a preallocated scratch buffer.
+ 
+@@ -2176,6 +2224,18 @@ noncomputable def WriteTxOutBuf.impl [GooseExts] [GoGlobalContext] : val :=
+   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.littleEndian.ty) go!"PutUint64"))) (App (Val (GoInstruction (GlobalVarAddr littleEndian))) (Val #()))) (Var "$a0")) (Var "$a1"))))))))))))
+   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))))
+ 
++/-- spendPathVarsInit stores the initial values of package variables the spend
++    path reads (generated by generate_txscript.py).
++
++    go: spendpath_init.go:5:6 -/
++noncomputable def spendPathVarsInit.impl [GooseExts] [GoGlobalContext] : val :=
++  (LamV BAnon
++  (Seq (App (Val exceptionDo)
++  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.SliceType go.byte))]))) (Val #())) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val binaryFreeListMaxItems)))
++  (App (Val doExecute)
++  (App (Val (GoInstruction (GoStore binaryFreeList.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr binarySerializer))) (Val #())) (Var "$r0"))))))
++  (Val #())))
++
+ opaque «_».init [GooseExts] [GoGlobalContext] : val
+ 
+ opaque BlockHeader.nonempty_type : NonemptyType.{0}
+@@ -2201,28 +2261,29 @@ attribute [instance] BlockHeader.TypeAssumptions.type_repr
+   BlockHeader.TypeAssumptions.method_set
+   BlockHeader.TypeAssumptions.ptr_method_set
+ 
+-opaque binaryFreeList.nonempty_type : NonemptyType.{0}
++abbrev binaryFreeList [GooseExts] : Type := GoChan
+ 
+-def binaryFreeList : Type := binaryFreeList.nonempty_type.type
+-
+-instance binaryFreeList.nonempty : Nonempty binaryFreeList := binaryFreeList.nonempty_type.property
+-
+-opaque binaryFreeList.zero_val : ZeroVal binaryFreeList := ⟨Classical.ofNonempty⟩
+-
+-attribute [instance] binaryFreeList.zero_val
++@[reducible] noncomputable def binaryFreeList.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
++  (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.SliceType go.byte))
+ 
+ class binaryFreeList.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+-  type_repr : go.TypeReprUnderlying binaryFreeList.underlying binaryFreeList
+   underlying : go.UnderlyingDirectedEq binaryFreeList.ty binaryFreeList.underlying
+-  isUnderlying : go.IsUnderlying binaryFreeList.underlying binaryFreeList.underlying
+   method_set : go.MethodSetIs binaryFreeList.ty [(go!"Borrow", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"PutUint16", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, _root_.Perennial.encoding.binary.ByteOrder.ty, go.uint16] false [go.error]))), (go!"PutUint32", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, _root_.Perennial.encoding.binary.ByteOrder.ty, go.uint32] false [go.error]))), (go!"PutUint64", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, _root_.Perennial.encoding.binary.ByteOrder.ty, go.uint64] false [go.error]))), (go!"PutUint8", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, go.uint8] false [go.error]))), (go!"Return", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false []))), (go!"Uint16", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty, _root_.Perennial.encoding.binary.ByteOrder.ty] false [go.uint16, go.error]))), (go!"Uint32", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty, _root_.Perennial.encoding.binary.ByteOrder.ty] false [go.uint32, go.error]))), (go!"Uint64", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty, _root_.Perennial.encoding.binary.ByteOrder.ty] false [go.uint64, go.error]))), (go!"Uint8", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty] false [go.uint8, go.error])))]
+   ptr_method_set : go.MethodSetIs (go.GoType.PointerType binaryFreeList.ty) [(go!"Borrow", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"PutUint16", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, _root_.Perennial.encoding.binary.ByteOrder.ty, go.uint16] false [go.error]))), (go!"PutUint32", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, _root_.Perennial.encoding.binary.ByteOrder.ty, go.uint32] false [go.error]))), (go!"PutUint64", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, _root_.Perennial.encoding.binary.ByteOrder.ty, go.uint64] false [go.error]))), (go!"PutUint8", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, go.uint8] false [go.error]))), (go!"Return", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false []))), (go!"Uint16", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty, _root_.Perennial.encoding.binary.ByteOrder.ty] false [go.uint16, go.error]))), (go!"Uint32", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty, _root_.Perennial.encoding.binary.ByteOrder.ty] false [go.uint32, go.error]))), (go!"Uint64", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty, _root_.Perennial.encoding.binary.ByteOrder.ty] false [go.uint64, go.error]))), (go!"Uint8", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty] false [go.uint8, go.error])))]
+-
+-attribute [instance] binaryFreeList.TypeAssumptions.type_repr
+-  binaryFreeList.TypeAssumptions.underlying
+-  binaryFreeList.TypeAssumptions.isUnderlying
++  Borrow_unfold : MethodUnfold binaryFreeList.ty go!"Borrow" binaryFreeList.Borrow.impl
++  Return_unfold : MethodUnfold binaryFreeList.ty go!"Return" binaryFreeList.Return.impl
++  ptr_Borrow_unfold : MethodUnfold (go.GoType.PointerType binaryFreeList.ty) go!"Borrow" (LamV "$r"
++(App (Val (GoInstruction (MethodResolve binaryFreeList.ty go!"Borrow"))) (App (Val (GoInstruction (GoLoad binaryFreeList.ty))) (Var "$r"))))
++  ptr_Return_unfold : MethodUnfold (go.GoType.PointerType binaryFreeList.ty) go!"Return" (LamV "$r"
++(App (Val (GoInstruction (MethodResolve binaryFreeList.ty go!"Return"))) (App (Val (GoInstruction (GoLoad binaryFreeList.ty))) (Var "$r"))))
++
++attribute [instance] binaryFreeList.TypeAssumptions.underlying
+   binaryFreeList.TypeAssumptions.method_set
+   binaryFreeList.TypeAssumptions.ptr_method_set
++  binaryFreeList.TypeAssumptions.Borrow_unfold
++  binaryFreeList.TypeAssumptions.Return_unfold
++  binaryFreeList.TypeAssumptions.ptr_Borrow_unfold
++  binaryFreeList.TypeAssumptions.ptr_Return_unfold
+ 
+ opaque uint32Time.nonempty_type : NonemptyType.{0}
+ 
+diff --git a/Verification/Btcd/generate_txscript.py b/Verification/Btcd/generate_txscript.py
+index bf86a4c..03796cb 100644
+--- a/Verification/Btcd/generate_txscript.py
++++ b/Verification/Btcd/generate_txscript.py
+@@ -96,7 +96,9 @@ WIRE_DECLS = ["OutPoint", "TxIn", "TxOut", "TxWitness", "MsgTx", "MsgTx.Serializ
+               "WriteVarBytes", "VarIntSerializeSize", "WriteVarIntBuf", "WriteVarBytesBuf",
+               "writeOutPointBuf", "WriteTxOutBuf", "littleEndian", "BaseEncoding",
+               "WitnessEncoding", "TxFlagMarker", "WitnessFlag", "MsgTx.BtcEncode",
+-              "MsgTx.btcEncode", "writeTxInBuf", "MessageEncoding"]
++              "MsgTx.btcEncode", "writeTxInBuf", "MessageEncoding",
++              "binaryFreeList", "binaryFreeList.Borrow", "binaryFreeList.Return",
++              "binaryFreeListMaxItems", "binarySerializer"]
+ CHAINHASH_DECLS = ["Hash", "DoubleHashH", "DoubleHashRaw", "HashB", "HashH", "TaggedHash",
+                    "TagTapBranch", "TagTapLeaf", "TagTapSighash"]
+ # The non-test Go files of the cryptographic boundary package.
+@@ -239,12 +241,16 @@ INIT_FUNCS = {
+             "internal/scriptcrypto/ecdsalax.go": ["halfOrder"]}},
+     RIPEMD160: {
+         "spendPathVarsInit": {"ripemd160block.go": ["_n", "_r", "n_", "r_"]}},
++    # The scratch-buffer free list `Borrow` and `Return` use; wire is copied
++    # into the work directory like `golang.org/x/crypto` (replace_module).
++    WIRE: {
++        "spendPathVarsInit": {"common.go": ["binarySerializer"]}},
+ }
+ CHAINHASH_INIT_VARS = {"hash.go": ["TagTapSighash", "TagTapLeaf", "TagTapBranch"]}
+ # The allocations, copied from each package's Goose `initialize'`, of the
+ # variables `spendPathVarsInit` writes and of wire's `littleEndian`, emitted as
+ # one `spendPathAlloc` per package (`TxscriptGoose/Alloc.lean`).
+-ALLOC_VARS = [("Wire", ["littleEndian"]),
++ALLOC_VARS = [("Wire", ["littleEndian", "binarySerializer"]),
+               ("Chainhash", ["TagTapSighash", "TagTapLeaf", "TagTapBranch"]),
+               ("Scriptcrypto", ["groupOrder", "halfOrder", "ErrTapTweakOutOfRange",
+                                 "ErrTapTweakInfinity"]),
+@@ -458,13 +464,15 @@ def main():
+             spend = sorted(set(spend) | set(names))
+         crypto = json.loads(run([str(declnames), *SCRIPTCRYPTO_FILES], module, env))
+         ripemd = ripemd160_decls(module, env, declnames)
+-        ripemd_dir = replace_xcrypto(module, env, work)
+-        write_init_functions(module, env, initexprs, ripemd_dir)
++        ripemd_dir = replace_module(module, env, work, "golang.org/x/crypto", "xcrypto") / "ripemd160"
++        wire_dir = replace_module(module, env, work, WIRE, "wire")
++        write_init_functions(module, env, initexprs, ripemd_dir, wire_dir)
+         spend = sorted(set(spend) | set(INIT_FUNCS[TXSCRIPT]))
+         crypto = sorted(set(crypto) | set(INIT_FUNCS[SCRIPTCRYPTO]))
+         ripemd = sorted(set(ripemd) | set(INIT_FUNCS[RIPEMD160]))
++        wire = sorted(set(WIRE_DECLS) | set(INIT_FUNCS[WIRE]))
+         config = work / "config"
+-        for package, names in [(TXSCRIPT, spend), (SCRIPTCRYPTO, crypto), (WIRE, WIRE_DECLS),
++        for package, names in [(TXSCRIPT, spend), (SCRIPTCRYPTO, crypto), (WIRE, wire),
+                                (CHAINHASH, CHAINHASH_DECLS), (HEX, HEX_DECLS),
+                                (RIPEMD160, ripemd)]:
+             path = config / (package.replace(".", "_") + ".toml")
+@@ -501,22 +509,21 @@ def ripemd160_decls(module, env, declnames):
+     return json.loads(run([str(declnames), *RIPEMD160_FILES], crypto_dir / "ripemd160", env))
+ 
+ 
+-def replace_xcrypto(module, env, work):
+-    """Copy the `golang.org/x/crypto` module the translated copy requires
+-    into `work` and replace it there, so INIT_FUNCS can add a file to
+-    `ripemd160` without writing the module cache. Returns the copy's
+-    `ripemd160` directory."""
+-    source = Path(run(["go", "list", "-m", "-f", "{{.Dir}}", "golang.org/x/crypto"], module, env))
+-    copy = work / "xcrypto"
++def replace_module(module, env, work, path, name):
++    """Copy the module `path` the translated copy requires into `work/name`
++    and replace it there, so INIT_FUNCS can add a file to it without writing
++    the module cache. Returns the copy's directory."""
++    source = Path(run(["go", "list", "-m", "-f", "{{.Dir}}", path], module, env))
++    copy = work / name
+     shutil.copytree(source, copy)
+-    for path in [copy, *copy.rglob("*")]:
+-        path.chmod(path.stat().st_mode | 0o200)
++    for p in [copy, *copy.rglob("*")]:
++        p.chmod(p.stat().st_mode | 0o200)
+     with open(module / "go.mod", "a") as f:
+-        f.write(f"\nreplace golang.org/x/crypto => {copy}\n")
+-    return copy / "ripemd160"
++        f.write(f"\nreplace {path} => {copy}\n")
++    return copy
+ 
+ 
+-def write_init_functions(module, env, initexprs, ripemd_dir):
++def write_init_functions(module, env, initexprs, ripemd_dir, wire_dir):
+     """Write the functions of INIT_FUNCS into the translated copies of
+     txscript, scriptcrypto and ripemd160: the initialiser expressions,
+     copied verbatim (see INIT_FUNCS)."""
+@@ -528,10 +535,11 @@ def write_init_functions(module, env, initexprs, ripemd_dir):
+     chainhash_dir = Path(run(["go", "list", "-m", "-f", "{{.Dir}}", CHAINHASH], module, env))
+     dirs = {TXSCRIPT: (module, module, "txscript"),
+             SCRIPTCRYPTO: (module, module / "internal/scriptcrypto", "scriptcrypto"),
+-            RIPEMD160: (ripemd_dir, ripemd_dir, "ripemd160")}
++            RIPEMD160: (ripemd_dir, ripemd_dir, "ripemd160"),
++            WIRE: (wire_dir, wire_dir, "wire")}
+     for package, funcs in INIT_FUNCS.items():
+         source, directory, name = dirs[package]
+-        imports = [] if package == RIPEMD160 else ['"errors"']
++        imports = [] if package in (RIPEMD160, WIRE) else ['"errors"']
+         text = []
+         for func, files in funcs.items():
+             stmts = []
