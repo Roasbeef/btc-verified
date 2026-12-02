@@ -8,10 +8,11 @@ import BtcLean.Script.Sighash.WitnessV0
   build time with `#guard`.
 
   * **Legacy** — a selection from Bitcoin Core's
-    `src/test/data/sighash.json` (Core's `v28.0` tag). Each row is a raw transaction, a script code, an input index, a
-    signed 32-bit hash type and the expected hash in display order (byte-reversed
-    from the digest). The selection covers every combination of base type
-    (`ALL`, `NONE`, `SINGLE`) and `ANYONECANPAY`, with and without an
+    `src/test/data/sighash.json` (Core's `v28.0` tag). Each row is a raw
+    transaction, a script code, an input index, a signed 32-bit hash type and
+    the expected hash in display order (byte-reversed from the digest).
+    The selection covers every combination of base type (`ALL`, `NONE`,
+    `SINGLE`) and `ANYONECANPAY`, with and without an
     `OP_CODESEPARATOR` (`0xab`) in the script code, and unsigned indices above
     zero. The hash types are written as their unsigned 32-bit values.
     (All 500 rows of that file run against `Sighash.legacy` in `lake test`,

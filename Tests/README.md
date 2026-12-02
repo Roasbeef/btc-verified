@@ -1,0 +1,42 @@
+# Tests
+
+Golden vectors, fixtures and Bitcoin Core's own test data, run against the
+Lean definitions. Most checks are `#guard`s that run while the file builds
+(`lake build Tests`); checks that need the network or minutes of runtime run
+under `lake test` or by hand. Files over a few kilobytes are fetched, never
+committed: they are cached under the gitignored `Tests/fixtures/` and every
+read is checked against a SHA-256 written next to the URL that names it.
+
+## Core vector files
+
+Every JSON file under Bitcoin Core `v28.0` `src/test/data/` that concerns
+scripts or signatures, plus `script_assets_test.json`, which lives in
+`bitcoin-core/qa-assets` rather than in Core. "Rows run" counts test rows
+(comment rows excluded); each count is asserted by a `#guard` or by the
+`lake test` driver, which exits non-zero if it differs.
+
+| File | Pinned hash (SHA-256) | Rows run | Where | Command |
+| --- | --- | --- | --- | --- |
+| `script_tests.json` | `195d1ae4c1701ffa4e4b0ac14ba2b451da0e73fb22292656cd0f2196a78010db` | 1,207 of 1,207 (all, with flags, witnesses and error names); `Tests/ScriptInterpreter.lean` also runs its 767 selected legacy rows | build | `lake build Tests.ScriptSpend Tests.ScriptInterpreter` |
+| `tx_valid.json` | `a85d479081d6fd93188377e27fdfa099fa1a6aefdae565d0f473003c855d1e90` | 120 of 120, plus Core's flag-maximality neighbours | build | `lake build Tests.ScriptSpend` |
+| `tx_invalid.json` | `0c02ce44ff3a880458f9569a25589315a07f924fcaadac828613d4615776ca52` | 93 of 93: 84 through the script rule (plus flag-minimality neighbours), 9 `BADTX` rows through the stateless transaction rules, all nine rejected | build | `lake build Tests.ScriptSpend` |
+| `sighash.json` | `52cf23c2076e7f129c71d5508631d3e5ae3be1b1cb0585c0e23bbb4bb373e924` | 500 of 500 (12 of them also inline in `Tests/Sighash.lean`) | `lake test` | `lake test` |
+| `bip341_wallet_vectors.json` | `403e19fb81dd1f31e745699216308f61fb403774b2aafa87b631b8f7c042d37f` | all: 7 `scriptPubKey` vectors (12 control blocks) and 1 key-path transaction (7 inputs); embedded by `Tests/taproot_vectors.py`, which refuses any other hash | build | `lake build Tests.Taproot` |
+| `script_assets_test.json` (`bitcoin-core/qa-assets` commit `b33d85102d169b54d966ea315ad81a636680aefa`) | `cd789a58ec45916e1721cdd14e82ca4c93100959f1cef4e229b22e3bf539f095` | build: a 22-entry sample (42 checks) of 2,244 entries; manual: all 2,244 entries | build and manual | sample: `lake build Tests.ScriptSpend`; full: `Tests/ScriptSpend/full-run.sh` |
+
+Other pinned files outside Core: the Wycheproof secp256k1 ECDSA files
+(`C2SP/wycheproof` commit `12fd3aaf33eb5fa1f52e026912ee00c054f9d984`,
+`testvectors_v1/`), run by `lake test` through `Tests/WycheproofEcdsa.lean`:
+
+| File | Pinned hash (SHA-256) | Rows run |
+| --- | --- | --- |
+| `ecdsa_secp256k1_sha256_test.json` | `43db761c0a2eae71fb0755d355d5130e28ce64a5b07846cf27e7072082597a81` | 476 of 476 |
+| `ecdsa_secp256k1_sha256_bitcoin_test.json` | `d3729ce83ff9740c45e74921009a4061eff6c09185b8dd1225ccd06ac57048a4` | 464 of 464 |
+
+The `base58_encode_decode.json`, `blockfilters.json` and `key_io_*.json` files
+in the same Core directory do not concern scripts or signatures and are not
+run.
+
+`bip341_wallet_vectors.json` at `v28.0` is byte-identical to BIP341's
+`wallet-test-vectors.json` (same SHA-256), which is the file `Tests/Taproot.lean`
+was first generated from.

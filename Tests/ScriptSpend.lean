@@ -29,7 +29,8 @@ import Tests.ScriptSpend.AssetVectors
      `DISCOURAGE_UPGRADABLE_WITNESS_PROGRAM`), all agree with Core under
      `scriptCheckWith`, and so do the 190 flag sets of Core's maximality
      (`tx_valid`) and minimality (`tx_invalid`) checks.
-  3. `script_assets_test.json` (bitcoin-core/qa-assets `main`, sha256
+  3. `script_assets_test.json` (bitcoin-core/qa-assets commit
+     `b33d85102d169b54d966ea315ad81a636680aefa`, sha256
      `cd789a58ec45916e1721cdd14e82ca4c93100959f1cef4e229b22e3bf539f095`):
      the pinned 22-entry sample of `AssetVectors.lean` (9 of them with an
      annex), 42 checks, all agreeing with Core. The full set (2,244 entries)

@@ -6,9 +6,9 @@ import BtcLean.Crypto.Secp256k1.Schnorr
 
   Checks the Taproot commitment layer (`Script.Taproot`) and the Taproot
   signature message (`Script.Sighash.Taproot`) against the BIP341 wallet test
-  vectors, `bip-0341/wallet-test-vectors.json` in the `bitcoin/bips`
-  repository (fetched from
-  `raw.githubusercontent.com/bitcoin/bips/master/bip-0341/`, SHA-256
+  vectors: Bitcoin Core's `src/test/data/bip341_wallet_vectors.json` at the
+  `v28.0` tag, byte for byte the `bip-0341/wallet-test-vectors.json` of the
+  `bitcoin/bips` repository (SHA-256
   `403e19fb81dd1f31e745699216308f61fb403774b2aafa87b631b8f7c042d37f`). The
   data section below is generated from that file by `Tests/taproot_vectors.py`;
   no vector is typed by hand.

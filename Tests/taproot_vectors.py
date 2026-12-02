@@ -3,10 +3,10 @@
 
 Usage:
     curl -sSfL -o wallet-test-vectors.json \
-      https://raw.githubusercontent.com/bitcoin/bips/master/bip-0341/wallet-test-vectors.json
+      https://raw.githubusercontent.com/bitcoin/bitcoin/v28.0/src/test/data/bip341_wallet_vectors.json
     python3 -I Tests/taproot_vectors.py wallet-test-vectors.json Tests/Taproot.lean
 
-The script prints the file's SHA-256 and rewrites the region of the Lean file
+The script refuses a file whose SHA-256 is not the pinned one and rewrites the region of the Lean file
 between the `-- BEGIN GENERATED` and `-- END GENERATED` markers. Every byte
 string is copied from the JSON; nothing is computed here.
 """
@@ -15,6 +15,7 @@ import hashlib
 import json
 import sys
 
+PINNED_SHA256 = "403e19fb81dd1f31e745699216308f61fb403774b2aafa87b631b8f7c042d37f"
 BEGIN = "-- BEGIN GENERATED (Tests/taproot_vectors.py)"
 END = "-- END GENERATED"
 
@@ -62,7 +63,10 @@ def hexlist(xs, indent):
 def main():
     src, dst = sys.argv[1], sys.argv[2]
     raw = open(src, "rb").read()
-    print("sha256", hashlib.sha256(raw).hexdigest())
+    digest = hashlib.sha256(raw).hexdigest()
+    print("sha256", digest)
+    if digest != PINNED_SHA256:
+        sys.exit(f"unexpected sha256 {digest}")
     data = json.loads(raw)
     out = []
     names = []
