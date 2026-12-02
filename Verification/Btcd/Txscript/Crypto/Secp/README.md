@@ -158,6 +158,7 @@ that structure in place of the contract. The steps:
 | `secp256k1/v4/ecdsa.Signature.Verify` | `wpVerify` ([EcdsaVerify.lean](EcdsaVerify.lean)) | `Ecdsa.verify P z r s` for a key representing `P` on the curve, `z` the first 32 bytes of the hash |
 | `modNScalarToField`, `PublicKey.AsJacobian`, `ecdsa.NewSignature`, btcec's `ParsePubKey` and `ecdsa.NewSignature` | `wpModNScalarToField`, `wpAsJacobian`, `wpNewSignature`, `wpBtcecParsePubKey`, `wpBtcecNewSignature` | from their bodies |
 | `scriptcrypto.ECDSAVerifyRS` | `wpECDSAVerifyRS` | `ecdsaVerifyRS` for a 32-byte hash and `r`, `s` in `[1, n - 1]` |
+| `scriptcrypto.ECDSAPubKeyParses` | `wpECDSAPubKeyParses` ([KeyParse.lean](KeyParse.lean)) | `(parseSec1 pk).isSome`, from `ParsePubKeyContract` |
 
 Pure steps ([EcdsaFacts.lean](EcdsaFacts.lean), [Math.lean](Math.lean)):
 `verify_eq_ofR` (the spec's last step), `ofR_eq_false_of_test` and
@@ -170,7 +171,8 @@ since `p < 2n`), `smul_onCurve` (from `CurveFacts`).
 
 * the translated code: the type assumptions of `FieldVal`, `ModNScalar`,
   `JacobianPoint`, `PublicKey` and `ecdsa.Signature` (with their method
-  bodies), and the bodies of `scriptcrypto.ECDSAVerifyRS`, btcec's
+  bodies), and the bodies of `scriptcrypto.ECDSAVerifyRS` and
+  `ECDSAPubKeyParses`, btcec's
   `ParsePubKey` and `ecdsa.NewSignature`, dcrd's `ecdsa.NewSignature` and
   `modNScalarToField`;
 * `SecpArith` ([Arith.lean](Arith.lean)), one contract per operation:

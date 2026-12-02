@@ -1,6 +1,7 @@
 import Txscript.Engine.Sig.Go.MultiSigLegacy
 import Txscript.Engine.Sig.Go.VerifySegwitV0
 import Txscript.Engine.Sig.EncodingMinimal
+import Txscript.Crypto.Secp.KeyParse
 
 /-!
   # `opcodeCheckMultiSig` in a witness v0 script returns the Go-order model

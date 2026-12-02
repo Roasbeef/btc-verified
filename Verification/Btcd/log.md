@@ -2,6 +2,15 @@
 
 [Current handoff](../../docs/next.md) · [Decisions](decisions.md)
 
+## 2026-12-01: `ECDSAPubKeyParses` from the key parser contract
+
+`scriptcrypto.ECDSAPubKeyParses` is proved from its body and btcec's
+`ParsePubKey` wrapper, given `ParsePubKeyContract`
+(`Txscript/Crypto/Secp/KeyParse.lean`). `ScriptCryptoContracts` and
+`ScriptCryptoResidual` lose `ecdsaPubKeyParses`; `SecpEcdsaHyps` gains the
+body's unfolding, and `C.ecdsaPubKeyParses` is a theorem. The proofs that call
+it import the new module.
+
 ## 2026-12-01: the first field operation proved from `field.go`
 
 `FieldVal.IsOdd` meets its contract from its translated body

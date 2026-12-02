@@ -24,7 +24,7 @@ operations ([secp256k1 leaves](#secp256k1-leaves)).
 
 | Go function | Assumed | Lean definition |
 | --- | --- | --- |
-| `ECDSAPubKeyParses(pk)` | true exactly when the SEC1 key parses (compressed, uncompressed or hybrid) | `(parseSec1 pk).isSome` |
+| `ECDSAPubKeyParses(pk)` | proved (`ScriptCryptoContracts.ecdsaPubKeyParses`, from the key parser contract in `secpEcdsa`): true exactly when the SEC1 key parses (compressed, uncompressed or hybrid) | `(parseSec1 pk).isSome` |
 | `ECDSAVerifyRS(pk, hash, r, s)` | proved (`ScriptCryptoContracts.ecdsaVerifyRS`, from the field `secpEcdsa`): for a 32-byte hash and `r`, `s` in `[1, n - 1]`, the key parses and textbook ECDSA accepts `(r, s)`, `s` as given | `ecdsaVerifyRS` (`parseSec1`, `Ecdsa.verify`) |
 | `SchnorrPubKeyParse(pk)` | returns nil exactly when the x-only key lifts; else some non-nil error | `(parseXOnly pk).isSome` |
 | `SchnorrSignatureParse(sig)` | returns nil exactly when 64 bytes, `r < p`, `s < n`; else some non-nil error | `schnorrSigParses` |

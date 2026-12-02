@@ -4,11 +4,11 @@ import Txscript.Crypto.Secp.Arith
   # What the ECDSA verification leaf rests on
 
   `SecpEcdsaHyps` is what `ScriptCryptoContracts` assumes in place of the
-  former `ECDSAVerifyRSContract` (`EcdsaVerifyRS.lean` proves that contract
-  from it):
+  former `ECDSAVerifyRSContract` and `ECDSAPubKeyParsesContract`
+  (`EcdsaVerifyRS.lean` and `KeyParse.lean` prove them from it):
 
   * the translated code is the code that runs: the bodies of
-    `scriptcrypto.ECDSAVerifyRS`, btcec's `ParsePubKey` and
+    `scriptcrypto.ECDSAVerifyRS` and `ECDSAPubKeyParses`, btcec's `ParsePubKey` and
     `ecdsa.NewSignature` wrappers, secp256k1/v4's `ecdsa.NewSignature` and
     `modNScalarToField`, and the type assumptions of `FieldVal`,
     `ModNScalar`, `JacobianPoint`, `PublicKey` and `ecdsa.Signature` (which
@@ -45,6 +45,10 @@ structure SecpEcdsaHyps [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalCont
   /-- `scriptcrypto.ECDSAVerifyRS` unfolds to its body. -/
   [verifyRS_unfold : FuncUnfold github_com.btcsuite.btcd.txscript.v2.internal.scriptcrypto.ECDSAVerifyRS
     [] github_com.btcsuite.btcd.txscript.v2.internal.scriptcrypto.ECDSAVerifyRS.impl]
+  /-- `scriptcrypto.ECDSAPubKeyParses` unfolds to its body. -/
+  [ecdsaPubKeyParses_unfold : FuncUnfold
+    github_com.btcsuite.btcd.txscript.v2.internal.scriptcrypto.ECDSAPubKeyParses []
+    github_com.btcsuite.btcd.txscript.v2.internal.scriptcrypto.ECDSAPubKeyParses.impl]
   /-- btcec's `ParsePubKey` unfolds to its body. -/
   [btcecParsePubKey_unfold : FuncUnfold github_com.btcsuite.btcd.btcec.v2.ParsePubKey []
     github_com.btcsuite.btcd.btcec.v2.ParsePubKey.impl]

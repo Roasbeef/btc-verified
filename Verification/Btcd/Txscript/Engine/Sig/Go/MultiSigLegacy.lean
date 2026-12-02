@@ -2,6 +2,7 @@ import Txscript.Engine.Sig.Go.CheckSigLegacy
 import Txscript.Engine.Sig.Go.MultiSigOwn
 import Txscript.Engine.Sig.MultiSig
 import Txscript.Engine.Rearrange.PickRoll
+import Txscript.Crypto.Secp.KeyParse
 
 /-!
   # `opcodeCheckMultiSig` in a legacy script returns the Go-order model

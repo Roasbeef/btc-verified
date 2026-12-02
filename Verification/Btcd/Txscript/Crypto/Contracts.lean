@@ -410,13 +410,14 @@ end contracts
 /-- **The trusted set.** Every assumption the spend path makes about
 cryptography, in one structure: the two hash functions outside `scriptcrypto`
 that the present bodies call and are not proved (SHA-256 and the tagged hash),
-six of the seven `scriptcrypto` functions whose bodies the txscript snapshot
-drops, what `ECDSAVerifyRS` is proved from (`secpEcdsa`), and what the proofs
+five of the seven `scriptcrypto` functions whose bodies the txscript snapshot
+drops, what `ECDSAVerifyRS` and `ECDSAPubKeyParses` are proved from
+(`secpEcdsa`), and what the proofs
 of `crypto/sha1.Sum` and `scriptcrypto.Ripemd160` (`Hash/`) need: the FIPS
 140-only mode off, the RIPEMD-160 tables initialised, and the code assumptions
 of the two translations. A theorem that depends on cryptography takes
-`C : ScriptCryptoContracts GF`; `C.sha1Sum`, `C.ripemd160` and
-`C.ecdsaVerifyRS` are theorems. -/
+`C : ScriptCryptoContracts GF`; `C.sha1Sum`, `C.ripemd160`,
+`C.ecdsaVerifyRS` and `C.ecdsaPubKeyParses` are theorems. -/
 structure ScriptCryptoContracts [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
     {hlc : HasLC} (GF : BundledGFunctors) [HeapGS hlc GF] [go.Semantics] : Prop where
   /-- `crypto/sha256.Sum256` is SHA-256. -/
@@ -436,8 +437,6 @@ structure ScriptCryptoContracts [GooseExts] [GooseSemantics] [GooseInterp] [GoGl
   /-- Goose's translations of `x/crypto/ripemd160` and of `scriptcrypto.Ripemd160` are the
   code that runs (`FuncUnfold`, `MethodUnfold` and type facts). -/
   ripemd160Code : TxscriptHash.RipeGo.Ripemd160Code
-  /-- `scriptcrypto.ECDSAPubKeyParses` is `parseSec1` success. -/
-  ecdsaPubKeyParses : ECDSAPubKeyParsesContract GF
   /-- What `scriptcrypto.ECDSAVerifyRS` (key parse and textbook ECDSA on range-checked
   `(r, s)`, `ECDSAVerifyRSContract`) is proved from (`Secp/EcdsaVerifyRS.lean`,
   `ScriptCryptoContracts.ecdsaVerifyRS`): the translated secp256k1/v4 and btcec code,
@@ -474,8 +473,6 @@ structure ScriptCryptoResidual [GooseExts] [GooseSemantics] [GooseInterp] [GoGlo
   /-- Goose's translations of `x/crypto/ripemd160` and of `scriptcrypto.Ripemd160` are the
   code that runs. -/
   ripemd160Code : TxscriptHash.RipeGo.Ripemd160Code
-  /-- `scriptcrypto.ECDSAPubKeyParses` is `parseSec1` success. -/
-  ecdsaPubKeyParses : ECDSAPubKeyParsesContract GF
   /-- What `scriptcrypto.ECDSAVerifyRS` is proved from (as `ScriptCryptoContracts.secpEcdsa`). -/
   secpEcdsa : TxscriptSecp.SecpEcdsaHyps GF
   /-- `scriptcrypto.SchnorrPubKeyParse` is `parseXOnly` success. -/
@@ -501,7 +498,6 @@ theorem ScriptCryptoResidual.contracts [GooseExts] [GooseSemantics] [GooseInterp
   chainhashTaggedHash := R.chainhashTaggedHash
   ripemd160Tables := hT
   ripemd160Code := R.ripemd160Code
-  ecdsaPubKeyParses := R.ecdsaPubKeyParses
   secpEcdsa := R.secpEcdsa
   schnorrPubKeyParse := R.schnorrPubKeyParse
   schnorrSignatureParse := R.schnorrSignatureParse

@@ -1,5 +1,6 @@
 import Txscript.Engine.Sig.Go.MultiSigLegacy
 import Txscript.Engine.Sig.EncodingMinimal
+import Txscript.Crypto.Secp.KeyParse
 
 /-!
   # `opcodeCheckMultiSig` in a legacy script, MINIMALDATA free

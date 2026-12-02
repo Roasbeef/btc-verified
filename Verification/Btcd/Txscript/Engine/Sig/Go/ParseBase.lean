@@ -2,6 +2,7 @@ import Txscript.Engine.Sig.Go.SigEncoding
 import Txscript.Engine.Sig.Go.Helpers
 import Txscript.Engine.Sig.Verifier
 import Txscript.Crypto.Ecdsa
+import Txscript.Crypto.Secp.KeyParse
 
 /-!
   # `parseBaseSigAndPubkey`: Go against its transcription
