@@ -2,6 +2,7 @@ import Tests.ScriptSpend.ScriptTests
 import Tests.ScriptSpend.TxTests
 import Tests.ScriptSpend.AssetTests
 import Tests.ScriptSpend.AssetVectors
+import Tests.ScriptSpend.FlagSubsets
 
 /-!
   # Spend verification tests
@@ -16,7 +17,10 @@ import Tests.ScriptSpend.AssetVectors
      all 1,207 test rows, 107 of them with a witness, run under their full
      flag sets through `verifyScriptWith`, and all 1,207 verdicts and all
      1,207 error names agree with Core. That includes the 457 rows that
-     expect a failure under a policy flag (counted by flag below).
+     expect a failure under a policy flag (counted by flag below). Core's
+     `DoTest` flag-subset recheck runs on every 16th row here (75 rows, 2,400
+     derived flag sets) and on all rows in `lake test`
+     (`Tests/ScriptSpend/FlagSubsets.lean`).
   2. `tx_valid.json` / `tx_invalid.json` (Core v28.0, sha256
      `a85d479081d6fd93188377e27fdfa099fa1a6aefdae565d0f473003c855d1e90` /
      `0c02ce44ff3a880458f9569a25589315a07f924fcaadac828613d4615776ca52`):
@@ -90,6 +94,12 @@ def scriptSummary : Nat × Nat × Nat × List (Nat × String × String) :=
     ("MINIMALDATA", 76), ("MINIMALIF", 32), ("NULLFAIL", 4)]
 #guard (selectedScriptRows.filter fun (_, _, _, _, _, _, e) => e == "OK").length == 668
 #guard scriptSummary == (1207, 1207, 1207, [])
+-- Core's `DoTest` re-checks each row under derived flag sets (see
+-- `FlagSubsets.lean`). At build time: every 16th row (by JSON index), 75 rows,
+-- 32 derived sets each. `lake test` runs all 1,207 rows (38,624 sets).
+#guard (selectedScriptRows.filter fun r => r.1 % 16 == 0).length == 75
+#guard familySummary (selectedScriptRows.filter fun r => r.1 % 16 == 0) ==
+  (2400, 1277, 214, 909, [])
 
 /-! ## `tx_valid.json` and `tx_invalid.json` -/
 

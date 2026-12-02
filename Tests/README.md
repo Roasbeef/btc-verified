@@ -107,9 +107,39 @@ elaborates; `script_standard_push` (67,521 verifications) runs in `lake test`.
 | `sighash_from_data` | d | 500 + 500 | `sighash.json`: the signature hash, plus the `CheckTransaction` assertion on each row's transaction, run through the Lean stateless rules (added with this section). |
 
 All rows agree with the Lean rule: no disagreement was found.
-Not run: `DoTest`'s random extra-flag check (Core adds or removes random flags
-from every `script_tests.json` row and expects the same verdict; the Lean run
-uses each row's own flags only).
+`DoTest`'s random extra-flag check, as a deterministic family
+(`Tests/ScriptSpend/FlagSubsets.lean`). After a row passes under its own flags,
+Core (v28.0, `script_tests.cpp:115-138`) draws 16 values of
+`InsecureRandBits(16)` and re-verifies the row under `flags & ~extra` if the
+row expects `OK`, or `flags | extra` otherwise, expecting the same pass or fail
+verdict (not the same error). So only flag bits 0 to 15 are touched (not
+`CONST_SCRIPTCODE`, `TAPROOT` or the three `DISCOURAGE_*` flags), and a
+combination is skipped, not repaired, if `CLEANSTACK` lacks `P2SH` or `WITNESS`
+or `WITNESS` lacks `P2SH`. The Lean run gives each of the 1,207 rows 32
+derived masks: the 16 single-bit masks (every single flag removed or added),
+then 16 from a seeded 64-bit LCG (seed: the row's JSON index). Of the 38,624
+derived sets, 20,678 are verified and every one gives the row's verdict, 3,238
+are skipped by Core's own rule, and 14,708 equal the row's flags (a removal of
+a flag that is off, or an addition of one that is on). `lake test` runs all
+rows and asserts these four totals, so a dropped row, an empty family or a
+changed skip rule fails; the build runs every 16th row (75 rows, 2,400 sets:
+1,277 verified, 214 skipped, 909 unchanged). The LCG masks are not Core's
+random draws, and Core's draws are not reproduced.
+
+How this relates to `verifyScript_mono` (`BtcLean/Script/Spend/SoftFork.lean`).
+The proved theorem is stronger than this test in what it covers. The
+policy-flag version, `verifyScriptWith_mono`, is stated over the whole
+21-flag word (consensus and policy flags): a spend that verifies under a flag
+set verifies under every smaller one whose `WITNESS` implies `P2SH` and
+`CLEANSTACK` implies both (`VerifyFlags.ValidCombination`), for every spend
+and every flag pair, not only these rows. Core's pass direction is that
+statement, and its fail direction is its contrapositive for a row whose own
+flags are a valid combination. `verifyScript_mono` is the same statement for
+consensus flags only. So the test adds no claim beyond the theorem. What it
+adds is the run: Core's test shape (the flag-word decoding, the skip rule and
+the untouched high bits) exercised on every real row, with the derived sets
+being ones whose `ValidCombination` hypothesis holds. It is not a proof for
+any other spend.
 
 Some of Core's error codes appear in no data file. `script_tests.json` has no
 row that expects `SCHNORR_SIG_SIZE`, `SCHNORR_SIG_HASHTYPE` or `SCHNORR_SIG`,

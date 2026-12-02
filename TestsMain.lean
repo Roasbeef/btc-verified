@@ -1,5 +1,6 @@
 import Tests.BlockFixtures
 import Tests.CoreCpp
+import Tests.ScriptSpend.FlagSubsets
 import Tests.SighashJson
 import Tests.WycheproofEcdsa
 /-!
@@ -23,4 +24,5 @@ def main : IO UInt32 := do
   let sighash ← Tests.SighashJson.check
   let wycheproof ← Tests.WycheproofEcdsa.check
   let coreCpp ← Tests.CoreCpp.check
-  return if ok && sigOps && sighash && wycheproof && coreCpp then 0 else 1
+  let flagSubsets ← Tests.ScriptSpend.checkFamily
+  return if ok && sigOps && sighash && wycheproof && coreCpp && flagSubsets then 0 else 1
