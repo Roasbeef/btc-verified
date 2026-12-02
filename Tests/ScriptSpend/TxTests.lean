@@ -1,5 +1,6 @@
 import Tests.ScriptSpend.Harness
 import Tests.ScriptSpend.TxVectors
+import BtcLean.Consensus.CoinbaseStateless
 
 /-!
   # Running `tx_valid.json` and `tx_invalid.json` through `scriptCheck`
@@ -16,8 +17,10 @@ import Tests.ScriptSpend.TxVectors
     combination valid) must make some input fail (`:272-277`,
     `ExcludeIndividualFlags`, `:179-189`).
   * `tx_invalid` rows list the flags to *include*; `BADTX` marks a
-    transaction that fails `CheckTransaction` (a non-script rule) and is
-    out of scope. Core expects some input to fail under the listed flags
+    transaction that fails `CheckTransaction` (a non-script rule), which
+    Core's test skips (`:337-339`). Those rows are not run through the
+    script rule; `txRowCheckTransaction` runs them through the Lean
+    stateless transaction rules instead. Core expects some input to fail under the listed flags
     (`:346-347`), and checks that they are minimal: turning off any one of
     them must make every input pass (`:363-368`).
 
@@ -97,6 +100,20 @@ def txRowExclusion (row : TxRow) : Option String :=
   let (kind, _, _, _, flags) := row
   if kind == "invalid" && flags == "BADTX" then some "CheckTransaction (BADTX)"
   else none
+
+/-- Core's `CheckTransaction` verdict (`tx_check.cpp`, v28.0) from the two Lean
+stateless rules: a coinbase (one null-prevout input) is judged by
+`Tx.CoinbaseWellFormed`, every other transaction by `Tx.isWellFormed`. -/
+def coreCheckTransaction (tx : Tx) : Bool :=
+  if decide tx.Coinbase then decide tx.CoinbaseWellFormed else tx.isWellFormed
+
+/-- Whether the Lean stateless rules accept a row's transaction
+(`CheckTransaction`), or the test error. Core's test treats a row as `BADTX`
+exactly when this is `false`. -/
+def txRowCheckTransaction (row : TxRow) : Except String Bool :=
+  match decodeTxExact (hex row.2.2.2.1) with
+  | none => .error "transaction does not decode"
+  | some tx => .ok (coreCheckTransaction tx)
 
 /-- The transaction and coins of a row, or a test error. -/
 def txRowInputs (row : TxRow) : Except String (Tx × List Coin) :=

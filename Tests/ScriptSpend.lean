@@ -21,7 +21,9 @@ import Tests.ScriptSpend.AssetVectors
      `a85d479081d6fd93188377e27fdfa099fa1a6aefdae565d0f473003c855d1e90` /
      `0c02ce44ff3a880458f9569a25589315a07f924fcaadac828613d4615776ca52`):
      120 valid and 93 invalid rows; 9 invalid rows are `BADTX`
-     (`CheckTransaction`, a non-script rule, out of scope). The other 120
+     (`CheckTransaction`, a non-script rule): they are run through the Lean
+     stateless transaction rules instead, which reject exactly those nine
+     and accept the other 204 rows of both files. The other 120
      valid and 84 invalid rows, the 14 invalid rows with a policy flag
      among them (12 `CONST_SCRIPTCODE`, 2
      `DISCOURAGE_UPGRADABLE_WITNESS_PROGRAM`), all agree with Core under
@@ -118,6 +120,14 @@ def txNeighbourSummary : Nat × List (Nat × String × Except String (Nat × Boo
 #guard (selectedTxRows.filter fun r => r.1 == "valid").length == 120
 #guard (selectedTxRows.filter fun r => r.1 == "invalid").length == 84
 #guard txSummary == (204, [])
+-- The nine `BADTX` rows fail `CheckTransaction`, as the Lean stateless rules
+-- judge it, and every other row of both files passes it: in `tx_valid`, and
+-- in `tx_invalid` (Core's test only skips a row when `CheckTransaction` fails).
+#guard (txRows.filter fun r => txRowCheckTransaction r == .ok false).map (·.2.1) ==
+  [22, 24, 26, 28, 30, 33, 36, 38, 39]
+#guard (txRows.filter fun r => txRowCheckTransaction r == .ok false).all fun r =>
+  txRowExclusion r == some "CheckTransaction (BADTX)"
+#guard (txRows.filter fun r => txRowCheckTransaction r == .ok true).length == 204
 #guard txNeighbourSummary == (190, [])
 
 /-! ## `script_assets_test.json` sample -/
