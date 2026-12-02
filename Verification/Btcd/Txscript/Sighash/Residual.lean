@@ -2,6 +2,7 @@ import Txscript.Sighash.StdBuffer
 import Txscript.Sighash.StdWire
 import Txscript.Sighash.StdBinaryWrite
 import Txscript.Sighash.StdSerialize
+import Txscript.Sighash.StdDoubleHashRaw
 
 /-!
   # The sighash contracts that have no proof
@@ -15,8 +16,10 @@ import Txscript.Sighash.StdSerialize
   (`StdBinaryWrite.lean`), and `MsgTx.SerializeNoWitness` from its
   translated body, given the free list (`StdSerialize.lean`).
   `SighashResidual` holds only the rest: the digest predicate, the SHA-256
-  digest object's `New` and `Sum(nil)`, `chainhash.DoubleHashRaw`, and the
-  free list's `Borrow` and `Return`.
+  digest object's `New` and `Sum(nil)`, and the free list's `Borrow` and
+  `Return`. `chainhash.DoubleHashRaw` is proved from the digest contracts
+  and `Sum256` (`StdDoubleHashRaw.lean`), so `SighashResidual.contracts`
+  takes `Sum256Contract`.
   `SighashResidual.contracts` builds the whole structure from them and the
   address of `wire.littleEndian`, so a theorem that takes a `SighashResidual`
   assumes nothing about the proved fields and cases.
@@ -37,7 +40,7 @@ open github_com.btcsuite.btcd
 namespace TxscriptSighash
 
 /-- The fields of `SighashContracts` with no proof in the repository: the
-digest predicate, the contracts of group 2 but `binary.Write`, and the free
+digest predicate, the digest object's contracts of group 2, and the free
 list of group 3 (`Contracts.lean`). -/
 structure SighashResidual [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
     {hlc : HasLC} (GF : BundledGFunctors) [HeapGS hlc GF] [go.Semantics]
@@ -51,8 +54,6 @@ structure SighashResidual [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalCo
   sha256New : Sha256NewContract GF digest
   /-- `hash.Hash.Sum(nil)` of a SHA-256 digest. -/
   digestSumNil : DigestSumNilContract GF digest
-  /-- `chainhash.DoubleHashRaw`. -/
-  doubleHashRaw : DoubleHashRawContract GF
   /-- `wire.binaryFreeList.Borrow`. -/
   borrow : BorrowContract GF
   /-- `wire.binaryFreeList.Return`. -/
@@ -78,6 +79,8 @@ variable [wire.v2.MessageEncoding.TypeAssumptions]
 variable [FuncUnfold encoding.binary.Write [] encoding.binary.Write.impl]
 variable [FuncUnfold encoding.binary.intDataSize [] encoding.binary.intDataSize.impl]
 variable [FuncUnfold encoding.binary.encodeFast [] encoding.binary.encodeFast.impl]
+variable [hash.Hash.TypeAssumptions]
+variable [FuncUnfold chainhash.v2.DoubleHashRaw [] chainhash.v2.DoubleHashRaw.impl]
 variable [FuncUnfold txscript.v2.isWitnessPubKeyHashScript []
   txscript.v2.isWitnessPubKeyHashScript.impl]
 variable [FuncUnfold txscript.v2.extractWitnessPubKeyHash []
@@ -93,9 +96,10 @@ variable [FuncUnfold txscript.v2.extractWitnessV1KeyBytes []
 and `SerializeNoWitness` from the translated
 bodies and the free list (`serializeNoWitnessContract_of`). -/
 def SighashResidual.contracts (R : SighashResidual GF)
+    (hS256 : TxscriptCrypto.Sum256Contract GF)
     (hwle : globalAddr wire.v2.littleEndian ≠ null) : SighashContracts GF :=
   SighashContracts.ofStd R.digest R.sha256New R.digestSumNil
-    binaryWriteContract_proved R.doubleHashRaw
+    binaryWriteContract_proved (doubleHashRawContract_of R.sha256New R.digestSumNil hS256)
     R.borrow R.ret
     (writeTxOutBufContract_of _ (littleEndian_at _ (zero_val _) hwle))
     (writeOutPointBufContract_of _ (littleEndian_at _ (zero_val _) hwle))
@@ -104,7 +108,9 @@ def SighashResidual.contracts (R : SighashResidual GF)
 
 /-- The digest predicate of the built structure is the residual's. -/
 theorem SighashResidual.contracts_digest (R : SighashResidual GF)
-    (hwle : globalAddr wire.v2.littleEndian ≠ null) : (R.contracts hwle).digest = R.digest := rfl
+    (hS256 : TxscriptCrypto.Sum256Contract GF)
+    (hwle : globalAddr wire.v2.littleEndian ≠ null) :
+    (R.contracts hS256 hwle).digest = R.digest := rfl
 
 end
 

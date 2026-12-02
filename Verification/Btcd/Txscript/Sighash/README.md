@@ -177,16 +177,23 @@ Checked claims:
   `SerializeNoWitness` (through `BtcEncode`, with its deferred `Return`)
   meets `SerializeNoWitnessContract`, given the free list's `Borrow` and
   `Return` contracts and wire's `littleEndian`.
+* `doubleHashRawContract_of` (`StdDoubleHashRaw.lean`): since fork commit
+  `28648f33`, `chainhash.DoubleHashRaw` is `h := sha256.New();
+  _ = serialize(h); return Hash(sha256.Sum256(h.Sum(nil)))` (the fork's
+  `chainhash`, which txscript's and the root `go.mod` use in place of
+  `chainhash/v2 v2.0.0`), and meets `DoubleHashRawContract` given
+  `Sha256NewContract`, `DigestSumNilContract` and `Sum256Contract`.
 * `SighashResidual.contracts` (`Residual.lean`): the full structure from
-  the fields with no proof (the digest predicate, the SHA-256 digest object,
-  `DoubleHashRaw`, the free list) and
+  the fields with no proof (the digest predicate, the SHA-256 digest
+  object, the free list), `Sum256Contract` and
   the address of `wire.littleEndian`, through `SighashContracts.ofStd`, the
-  three worker proofs, `binaryWriteContract_proved` and
+  three worker proofs, `binaryWriteContract_proved`,
+  `doubleHashRawContract_of` and
   `serializeNoWitnessContract_of`; `SighashResidual.contracts_digest`: its
   digest predicate is the residual's.
 
 Not proved here: the digest object (`crypto/sha256.New` and the `hash.Hash`
-methods), `chainhash.DoubleHashRaw`, and the free list's
+methods) and the free list's
 `Borrow` and `Return` (a channel); they are the fields of
 `SighashResidual`, with the address of `wire.littleEndian` (package
 initialisation). The top-level theorem
@@ -202,13 +209,12 @@ Why each residual field stays assumed at the pinned Perennial:
   (`Perennial.Code.crypto.sha256` holds only the names). They are the
   SHA-256 leaf: with a proof of that package against a SHA-256 block
   function, both would follow.
-* `doubleHashRaw`: the body of `chainhash.DoubleHashRaw` is in the snapshot.
-  It needs, besides `sha256.New` and `Write`, the digest's `Sum` into a
-  non-nil buffer and its `Reset`, and it ends with `*(*Hash)(res)`, a
-  conversion from a byte slice to an array pointer, for which Perennial has
-  no semantic rule. A behaviour-preserving rewrite of the last line to
-  `copy` into a `Hash` value would remove the conversion; the digest
-  methods would remain the SHA-256 leaf.
+* `doubleHashRaw` is no longer a field: the body up to fork commit
+  `53dda0b` ended with `*(*Hash)(res)`, a conversion from a byte slice to an
+  array pointer, for which Perennial has no semantic rule, and needed the
+  digest's `Reset` and `Sum` into a non-nil buffer. Fork commit `28648f33`
+  computes the second hash with `Sum256`, the same value, and the body is
+  proved from `sha256New`, `digestSumNil` and `Sum256`.
 * `borrow`, `ret`: `binaryFreeList` is a channel, and `Borrow` and `Return`
   are non-blocking `select`s on it. Perennial's channel specifications are
   stated for `HeapGS HasLC.hasLC`, while these proofs are generic in the

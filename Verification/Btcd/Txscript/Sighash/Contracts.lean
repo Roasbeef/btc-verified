@@ -50,12 +50,11 @@ import Txscript.Sighash.Repr
     `53dda0b`): writes `x`'s little-endian bytes (`BinaryWriteContract`).
     `StdBinaryWrite.lean` proves it from Perennial's translation
     (`binaryWriteContract_proved`).
-  * `chainhash.DoubleHashRaw(serialize)`: its body is in the snapshot, but it
-    calls `sha256.New()` and the `hash.Hash` methods (twice, with a `Sum`
-    into a reused buffer), so it is assumed whole (`DoubleHashRawContract`),
-    as `Txscript/Crypto` assumes `chainhash.TaggedHash`: it calls
+  * `chainhash.DoubleHashRaw(serialize)` (`DoubleHashRawContract`): it calls
     `serialize` once with a fresh writer and returns `sha256d` of the bytes
-    `serialize` wrote. The contract is higher order: `serialize` must work
+    `serialize` wrote. `StdDoubleHashRaw.lean` proves it from the body of
+    fork commit `28648f33` (`sha256.New`, `Sum(nil)`, then `Sum256`), given
+    the two digest contracts above and `Sum256Contract`. The contract is higher order: `serialize` must work
     for *every* writer, which is how the closures in `sighash.go` are
     written.
 
@@ -231,19 +230,19 @@ def BinaryWriteContract : Prop :=
 writer, and returns `SHA-256(SHA-256(bs))` of the bytes `bs` it wrote; the
 error `serialize` returns is ignored.
 
-The closure is specified for every writer: given any writer `ii` with state
-`S` holding nothing, and the resource `P`, it returns with the writer holding
-some `bs` and `Q bs`. The result is the double hash of that `bs`.
+The closure is a Go function value (`GoFunc`), specified for every writer:
+given any writer `ii` with state `S` holding nothing, and the resource `P`,
+it returns with the writer holding some `bs` and `Q bs`. The result is the double hash of that `bs`.
 
-Cross-check. Go (`chainhash/hashfuncs.go`): `h := sha256.New();
-_ = serialize(h); buf := make([]byte, 0, HashSize); first := h.Sum(buf);
-h.Reset(); h.Write(first); res := h.Sum(buf); return *(*Hash)(res)`. -/
+Cross-check. Go (`chainhash/hashfuncs.go`, fork commit `28648f33`):
+`h := sha256.New(); _ = serialize(h); first := h.Sum(nil);
+return Hash(sha256.Sum256(first))`. Proved: `doubleHashRawContract_of`. -/
 def DoubleHashRawContract : Prop :=
-  ∀ (serialize : val) (P : IProp GF) (Q : List w8 → IProp GF),
+  ∀ (serialize : GoFunc) (P : IProp GF) (Q : List w8 → IProp GF),
     {{ P ∗ (∀ (ii : GoInterfaceOk) (S : List w8 → IProp GF), writeSpec GF ii S -∗ S [] -∗ P -∗
-        WP (App (Val serialize) (Val #(interface.ok ii)))
+        WP (App (Val #serialize) (Val #(interface.ok ii)))
           {{ v, ∃ (bs : List w8) (err : GoInterface), ⌜v = #err⌝ ∗ S bs ∗ Q bs }}) }}
-      (App (Val #(functions chainhash.v2.DoubleHashRaw [])) (Val serialize))
+      (App (Val #(functions chainhash.v2.DoubleHashRaw [])) (Val #serialize))
     {{ (bs : List w8), RET #(array.mk 32 (ofU8 (Sha256.sha256d (toU8 bs))) : chainhash.v2.Hash);
         Q bs }}
 

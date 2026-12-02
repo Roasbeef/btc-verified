@@ -398,6 +398,7 @@ variable [FuncUnfold txscript.v2.calcHashOutputs [] txscript.v2.calcHashOutputs.
 variable [FuncUnfold txscript.v2.calcHashInputAmounts [] txscript.v2.calcHashInputAmounts.impl]
 variable [FuncUnfold txscript.v2.calcHashInputScripts [] txscript.v2.calcHashInputScripts.impl]
 variable [FuncUnfold chainhash.v2.HashH [] chainhash.v2.HashH.impl]
+variable [FuncUnfold chainhash.v2.DoubleHashRaw [] chainhash.v2.DoubleHashRaw.impl]
 variable [txscript.v2.PrevOutputFetcher.TypeAssumptions]
 variable [txscript.v2.ScriptTokenizer.TypeAssumptions]
 variable [FuncUnfold txscript.v2.NewEngine [] txscript.v2.NewEngine.impl]
