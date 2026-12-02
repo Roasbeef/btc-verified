@@ -160,11 +160,11 @@ def tx_bytes(version, ins, outs, locktime=0):
     return out + le(locktime, 4)
 
 
-def legacy_sighash_all(tx_ins, outs, index, script_code):
-    """SignatureHash for SIGHASH_ALL, version 1, lock time 0."""
+def legacy_sighash_all(tx_ins, outs, index, script_code, version=1):
+    """SignatureHash for SIGHASH_ALL, lock time 0."""
     ins = [(h, i, script_code if n == index else b"", seq)
            for n, (h, i, _, seq) in enumerate(tx_ins)]
-    return dsha(tx_bytes(1, ins, outs) + le(1, 4))
+    return dsha(tx_bytes(version, ins, outs) + le(1, 4))
 
 
 def sig_push(key, h):
@@ -172,6 +172,11 @@ def sig_push(key, h):
 
 
 FINAL = 0xFFFFFFFF
+# A default `CMutableTransaction` has `CTransaction::CURRENT_VERSION`, which is 2
+# in v28.0 (`primitives/transaction.h`). `p2sh sign` and `multisig_verify` build
+# theirs that way; `BuildCreditingTransaction` and `BuildSpendingTransaction`
+# (`script_tests.cpp`) set version 1.
+DEFAULT_VERSION = 2
 rows = []  # (name, spk, tx, amount, flags, expected)
 
 
@@ -189,12 +194,13 @@ def p2sh_sign():
     coin = 100_000_000
     vouts = [(coin, s) for s in eval_scripts] + [(coin, s) for s in standard]
     # The funding transaction has no inputs, as in Core's test.
-    from_hash = dsha(tx_bytes(1, [], vouts))
+    from_hash = dsha(tx_bytes(DEFAULT_VERSION, [], vouts))
     outs = [(1, b"")]
     sigs = []
     for i in range(8):
         inner = standard[i % 4]
-        h = legacy_sighash_all([(from_hash, i, b"", FINAL)], outs, 0, inner)
+        h = legacy_sighash_all([(from_hash, i, b"", FINAL)], outs, 0, inner,
+                               DEFAULT_VERSION)
         key = signers[i % 4]
         s = sig_push(key, h)
         script_sig = s if i % 4 in (0, 2) else s + push(key.pub)
@@ -203,7 +209,7 @@ def p2sh_sign():
         sigs.append(script_sig)
     for i in range(8):
         for j in range(8):
-            tx = tx_bytes(1, [(from_hash, i, sigs[j], FINAL)], outs)
+            tx = tx_bytes(DEFAULT_VERSION, [(from_hash, i, sigs[j], FINAL)], outs)
             add(f"p2sh sign: output {i} spent with scriptSig {j}", vouts[i][1], tx,
                 coin, "P2SH,STRICTENC", "OK" if i == j else "FAIL")
 
@@ -215,14 +221,15 @@ def multisig_verify():
     a_or_b = multisig(1, k[0:2])
     escrow = multisig(2, k[0:3])
     spks = [a_and_b, a_or_b, escrow]
-    from_hash = dsha(tx_bytes(1, [], [(2**64 - 1, s) for s in spks]))
+    from_hash = dsha(tx_bytes(DEFAULT_VERSION, [], [(2**64 - 1, s) for s in spks]))
     outs = [(1, b"")]
 
     def spend(which, script_sig):
-        return tx_bytes(1, [(from_hash, which, script_sig, FINAL)], outs)
+        return tx_bytes(DEFAULT_VERSION, [(from_hash, which, script_sig, FINAL)], outs)
 
     def signed(which, keys):
-        h = legacy_sighash_all([(from_hash, which, b"", FINAL)], outs, 0, spks[which])
+        h = legacy_sighash_all([(from_hash, which, b"", FINAL)], outs, 0, spks[which],
+                               DEFAULT_VERSION)
         return b"\x00" + b"".join(sig_push(key, h) for key in keys)
 
     flags = "P2SH,STRICTENC"
