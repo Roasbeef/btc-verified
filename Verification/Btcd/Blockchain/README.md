@@ -76,7 +76,7 @@ from:
 | Hash cache `nil` or built for this spend | `NewTxSigHashes(tx, view)` or the `HashCache` entry keyed by txid | proved for `nil` (`wpValidateInput_noCache`) and for `NewTxSigHashes(tx.MsgTx(), view)` (`wpNewTxSigHashes_view`, `ownHashCache_of_built`); a hypothesis for a `HashCache` entry |
 | `PolicyOff` | `checkConnectBlock`'s flag word | hypothesis; `policyOff_of_blockFlags` from the bit mask |
 | Witness bit only with P2SH | `enforceBIP0016`, `enforceSegWit` | hypothesis |
-| Size bound: the transaction's serialization is at most `wire.MaxBlockPayload` (4,000,000) bytes | the p2p reader's message limit (`MsgTx.MaxPayloadLength`, `MsgBlock.MaxPayloadLength`), outside the translated code | hypothesis `hfits : TxFits tx`; the scriptSig and witness bounds the engine needs follow from it (`TxFits.scriptSig_lt`, `TxFits.witness_lt`) |
+| Size bound: the transaction's serialization is at most `wire.MaxBlockPayload` (4,000,000) bytes | the p2p message bound: `wire.ReadMessage` reads `tx` and `block` messages of at most `MaxBlockPayload` bytes (`MsgTx.MaxPayloadLength`, `MsgBlock.MaxPayloadLength`); these two p2p entry points establish it, outside the translated code | hypothesis `hfits : TxFits tx`; the scriptSig and witness bounds the engine needs follow from it (`TxFits.scriptSig_lt`, `TxFits.witness_lt`) |
 
 Assumed, besides the hypotheses above:
 

@@ -16,7 +16,10 @@ import BtcLean.Script.Spend.SpendContext
   `TxFits tx` states that this serialization is at most `maxBlockPayload`
   bytes, the value of `wire.MaxBlockPayload` (4,000,000) that btcd's
   `MsgTx.MaxPayloadLength` and `MsgBlock.MaxPayloadLength` return. It is the
-  one size fact the top-level theorems take.
+  one size fact the top-level theorems take, and it is the p2p message bound:
+  a transaction decoded by `wire.ReadMessage` from a `tx` or `block` message
+  meets it. Those two entry points establish it; the reader is not
+  translated, so here it is a hypothesis.
 
   Checked claims:
   * `length_le_encodeElems`: an element's encoding is no longer than the

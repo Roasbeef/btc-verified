@@ -367,9 +367,14 @@ a field of the structure `ExecHyps`
   a Go size (`TxWitness.SerializeSize()`) plus 50 below `2 ^ 30`
   (`TxFits.witness_lt`), since both are parts of the serialization. The
   input index bound (below `2 ^ 63`) holds of every signed index
-  (`toNat_sint_lt`). The translated code does not establish `TxFits`: the
-  node reads `tx` and `block` messages of at most `MaxBlockPayload` bytes in
-  `wire.ReadMessage`, which is not translated. A version 0 witness may hold
+  (`toNat_sint_lt`). `TxFits` is the p2p message bound: a transaction that
+  arrives in a `tx` message, or inside a `block` message, was decoded by
+  `wire.ReadMessage` from a payload of at most `MaxBlockPayload` bytes
+  (`MsgTx.MaxPayloadLength`, `MsgBlock.MaxPayloadLength`), so its
+  serialization is no longer. These two p2p entry points are the ones that
+  establish it; the reader is not translated, so the fact is a hypothesis of
+  the theorems, and for transactions that reach validation by other entry
+  points it is an assumption. A version 0 witness may hold
   more than 1,000 items: the witness script then starts on an over-full
   stack, and the first step's stack-size check applies in Go as in the
   rule.
