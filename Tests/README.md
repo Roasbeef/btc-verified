@@ -282,3 +282,56 @@ corner is covered only by synthetic vectors, which are these rows:
 The hybrid-key corner also has synthetic rows, which the mainnet spend now
 backs: `script_tests.json` array positions 1078 to 1086 (9 rows, each named
 "hybrid pubkey" in its comment).
+
+## Error codes no Core data file names
+
+Bitcoin Core v28.0 has 52 script error codes (every enumerator of
+`script_error.h` except `SCRIPT_ERR_OK` and `SCRIPT_ERR_ERROR_COUNT`). The
+1,207 rows of `script_tests.json` expect 37 of them by name, and each name is
+compared. `tx_invalid.json` carries only flags and `script_assets_test.json`
+only a `success` and a `failure` side, so neither names an error. The other 15
+codes are absent from every pinned Core file: the 12 below and the three
+`SCHNORR_SIG*` codes, which are out of this table (another change owns them).
+Ten of the 15 cannot appear in `script_tests.json` at all, because the name
+table in Core's `script_tests.cpp` (`script_errors`) has no entry for them:
+all three `SCHNORR_SIG*` codes, `TAPROOT_WRONG_CONTROL_SIZE`,
+`TAPSCRIPT_VALIDATION_WEIGHT`, `TAPSCRIPT_CHECKMULTISIG`, `TAPSCRIPT_MINIMALIF`,
+`DISCOURAGE_UPGRADABLE_TAPROOT_VERSION`, `DISCOURAGE_OP_SUCCESS` and
+`DISCOURAGE_UPGRADABLE_PUBKEYTYPE`. The other five (`NUMEQUALVERIFY`,
+`CHECKSIGVERIFY`, `CHECKMULTISIGVERIFY`, `OP_CODESEPARATOR`,
+`SIG_FINDANDDELETE`) have a name but no row uses it.
+
+`Tests/ScriptErrorCodes.lean` gives each of the 12 a deterministic row: a whole
+spend through `verifyScriptWith` with fixed scriptPubKey, witness and flags,
+and the error name that Core's `VerifyScript` returns, read from
+`interpreter.cpp` at v28.0 (the line is in each row). The expected names come
+from that source, not from the Lean rule. Tapscript rows spend a real
+pay-to-Taproot output (the output key commits to the leaf). A row whose code
+depends on a flag also runs with that flag removed, and that control must give
+its stated result (9 of the 18 rows have one). The file asserts exactly 18
+rows, the exact per-code row counts below, that no row fails to build, and that
+every row and every control returns what is stated.
+
+No row disagrees with the Lean rule. Every one of the 12 codes is reachable
+through `VerifyScript` at v28.0; none is unreachable.
+
+| Code | Reachable under | Pinned Core vector expecting it | New rows (`interpreter.cpp` line) |
+| --- | --- | --- | --- |
+| `NUMEQUALVERIFY` | any flags | none | 1 (996) |
+| `CHECKSIGVERIFY` | any flags, legacy, witness v0 and tapscript | none | 2 (1078, legacy), 4 (1078, tapscript with an empty signature) |
+| `CHECKMULTISIGVERIFY` | any flags, not tapscript (there `TAPSCRIPT_CHECKMULTISIG` comes first) | none | 3 (1211) |
+| `OP_CODESEPARATOR` | `CONST_SCRIPTCODE` (policy), `SigVersion::BASE` only, even in an unexecuted branch | none | 5 (475) |
+| `SIG_FINDANDDELETE` | `CONST_SCRIPTCODE` (policy), `SigVersion::BASE` only | none | 6 (331, CHECKSIG), 7 (1147, CHECKMULTISIG) |
+| `TAPSCRIPT_MINIMALIF` | `WITNESS`, `TAPROOT` (consensus), tapscript | none | 8, 9 (617) |
+| `TAPSCRIPT_CHECKMULTISIG` | `WITNESS`, `TAPROOT` (consensus), tapscript | none | 10, 11 (1107) |
+| `TAPSCRIPT_VALIDATION_WEIGHT` | `WITNESS`, `TAPROOT` (consensus), tapscript | none | 12 (363) |
+| `TAPROOT_WRONG_CONTROL_SIZE` | `WITNESS`, `TAPROOT` (consensus), witness v1 32-byte program, script path | none | 13, 14, 15 (1927; control sizes 32, 34 and 4,161) |
+| `DISCOURAGE_OP_SUCCESS` | `DISCOURAGE_OP_SUCCESS` (policy) with tapscript | none | 16 (1804) |
+| `DISCOURAGE_UPGRADABLE_PUBKEYTYPE` | `DISCOURAGE_UPGRADABLE_PUBKEYTYPE` (policy), tapscript, key of neither 0 nor 32 bytes | none | 17 (379) |
+| `DISCOURAGE_UPGRADABLE_TAPROOT_VERSION` | `DISCOURAGE_UPGRADABLE_TAPROOT_VERSION` (policy), `TAPROOT`, leaf version other than `0xc0` | none | 18 (1942) |
+
+The pinned vectors may exercise some of these paths without naming the code
+(`tx_invalid.json` has rows whose scriptPubKey uses `CHECKSIGVERIFY` and rows
+run under `CONST_SCRIPTCODE`, and the asset dumps contain failing tapscript
+spends), but their format records only that the spend fails, so those rows
+compare a verdict and not the name. Rows 1 to 18 are what fix the names.

@@ -20,6 +20,7 @@ import Tests.ScriptInterpreter
 import Tests.ScriptSpend
 import Tests.CoreCpp
 import Tests.ScriptPolicy
+import Tests.ScriptErrorCodes
 import Tests.SigOps
 import Tests.LeanScript
 import Tests.LeanScriptSurface
