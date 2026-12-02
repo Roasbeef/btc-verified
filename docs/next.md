@@ -2,7 +2,7 @@
 
 [Code tour](code-tour.md) · [Wiki index](../wiki/) · [Verification ladder](../wiki/verification-ladder.md) · [ISA models](../wiki/isa-models.md)
 
-Updated December 2, 2026 on `master` (`d549910`). The section [Status on December 2](#status-on-december-2-2026) is current; where the older paragraphs below disagree with it, it wins. The plan is a [ladder](../wiki/verification-ladder.md): an independent Lean `ScriptCheck`, then a Go-source proof that a btcd fork returns the same verdict, then binary proofs against the same rule. The earlier route, an instruction-level proof of the unchanged btcd ELF, led into the Go runtime and is now a later rung. Its checked leaves remain and are listed below.
+Updated December 2, 2026 on `master`. The section [Status on December 2](#status-on-december-2-2026) is current; where the older paragraphs below disagree with it, it wins. The plan is a [ladder](../wiki/verification-ladder.md): an independent Lean `ScriptCheck`, then a Go-source proof that a btcd fork returns the same verdict, then binary proofs against the same rule. The earlier route, an instruction-level proof of the unchanged btcd ELF, led into the Go runtime and is now a later rung. Its checked leaves remain and are listed below.
 
 Rung 1 is complete as a specification. The independent Lean `ScriptCheck` is built from script numbers, SHA-1, RIPEMD-160 and HASH160, secp256k1 with key parsing and BIP340 verification, ECDSA with strict (BIP66) and lax DER parsing, the legacy, BIP143 and BIP341 signature hashes with the BIP342 extension and the Taproot script-path commitment, the interpreter core, and the spend modes with `scriptCheck (flags : Flags) : ScriptCheck`. The complete rule agrees with Bitcoin Core v28.0 data: 750 of 750 runnable rows of `script_tests.json` (verdict and error name), 120 of 120 rows of `tx_valid.json`, 70 of 70 script-decided rows of `tx_invalid.json`, and 4,136 of 4,136 checks over all 2,244 entries of `script_assets_test.json`. The build keeps a 22-entry asset sample; the full asset run is manual. Not judged: 457 `script_tests.json` rows that expect failure only under a policy flag. The spend-modes leaf is merged, and the full build, the axiom audit, the module audit and `lake test` pass on Lean 4.34.1. Remaining evidence gaps are tracked in [issue #8](https://github.com/Roasbeef/btclean/issues/8); the open curve obligations are in [issue #5](https://github.com/Roasbeef/btclean/issues/5).
 
@@ -25,20 +25,18 @@ The [register of proof preconditions, assumptions and specification alignments](
 
 The node path is proved per input, per transaction and for the block flag word (`wpValidateInput`, `wpValidateTxInputs`, `wpBlockScriptFlags`), with accept-only forms for any flag word and for `StandardVerifyFlags` (`wpValidateInput_standard`, `wpValidateTxInputs_standard`). Previous outputs need not resolve.
 
-**Proved from Go source since November 30:** the opcode table and RIPEMD-160 table initialisation, `binary.Write`, `SerializeNoWitness` and the wire workers, SHA-1 and RIPEMD-160, signature removal and the legacy signature hash inside the loop, the flag word decoding, ECDSA verification (`wpVerify`, `wpECDSAVerifyRS`) and ECDSA key parsing over arithmetic and group contracts, `FieldVal.IsOdd`, and SHA-256: the generic block function, the digest object and `Sum256` (`sum256Contract_of`, `ScriptCryptoSha256.residual`; not yet wired into `ExecHyps`).
+**Proved from Go source since November 30:** the opcode table and RIPEMD-160 table initialisation, `binary.Write`, `SerializeNoWitness` and the wire workers, SHA-1 and RIPEMD-160, signature removal and the legacy signature hash inside the loop, the flag word decoding, ECDSA verification (`wpVerify`, `wpECDSAVerifyRS`) and ECDSA key parsing over arithmetic and group contracts, `FieldVal.IsOdd`, the size bounds from one fact (`TxFits`: serialized size at most `MaxBlockPayload`), `fips140only.Enforced` from the `fips140` setting, `chainhash.DoubleHashRaw`, the concurrent validator (`wpTxValidatorValidate`), witness bit implies P2SH bit from the header timestamp rule (`enforceBIP0016_of_enforceSegWit`), and SHA-256: the generic block function, the digest object and `Sum256` (`sum256Contract_of`, `ScriptCryptoSha256.residual`; not yet wired into `ExecHyps`).
 
 **Lean rule.** All 21 verification flags (`VerifyFlags`, `verifyScriptWith`, `scriptCheckWith`) and the sigop counts are in the rule. An extended interpreter under `BtcLean/Script/Ext/` adds `OP_CAT`, `OP_CHECKSIGFROMSTACK`, `OP_CHECKCONTRACTVERIFY` and part of `OP_TX`, proved conservative.
 
 **LeanScript.** Its own library with a book under [`LeanScript/docs/`](../LeanScript/docs/README.md): conditions, Taproot outputs with signed transaction assembly, state machines with refinement, completeness and lineage, the surface syntax (`policy`, `taproot`, `machine`, `compiled`, `#explain`, `#script`), and the layertree case study (`EXIT_1` at any depth, `JOIN_0`).
 
-**Fork.** `roasbeef/btcd` branch `script-verify` at `28648f33`, on upstream master `2c467023`. The checked-in snapshots on `master` are at `53dda0b`; the branch `wip-handoff-rest-assumps` moves the pin to `28648f33`.
+**Fork.** `roasbeef/btcd` branch `script-verify` at `28648f33`, on upstream master `2c467023`. The generators and checked-in snapshots pin that commit.
 
 **In progress, not on `master`.** Each line of work is on a `wip-handoff-*` branch; the branch `wip-handoff` has `handoff/README.md` with the state of each and the setup for a new machine.
 
 | Branch | Work | State |
 | --- | --- | --- |
-| `wip-handoff-rest-assumps` | size bounds from one fact (`TxFits`), the FIPS switch, `DoubleHashRaw`, the termination inventory | ported onto `d549910`; rerun the full `GoProof` build, then merge |
-| `wip-handoff-node-path` | the concurrent validator; witness bit implies P2SH bit from the block flag computation | validator committed; activation proof in the last commit, unbuilt; port onto `d549910` |
 | `wip-handoff-secp` | Schnorr key parse, signature parse and verification | exploration only |
 | `wip-handoff-ls-syntax` | clause compiler for scalar-state machines | soundness proof in progress |
 
@@ -73,9 +71,9 @@ The node path is proved per input, per transaction and for the block flag word (
 2. Remaining assumptions of the Go-source statement ([issue #10](https://github.com/Roasbeef/btclean/issues/10)):
    - secp256k1: the Schnorr leaves, `secp.ParsePubKey`, then field and scalar arithmetic, the group law, scalar multiplication and the precomputed table. Some dcrd constructs do not translate ([issue #17](https://github.com/Roasbeef/btclean/issues/17)). Curve obligations of the specification are in [issue #5](https://github.com/Roasbeef/btclean/issues/5).
    - SHA-256: wire `ScriptCryptoSha256.residual` into `ExecHyps` and the sighash digest contracts into `SighashResidual`. The remaining facts are that the generic block function is the one executed, the `_K` table initialisation, and `RecordApproved`. The tagged-hash map initialisation is open.
-   - The free list (`borrow`, `ret`).
-   - Node path: the `HashCache` entry; the chain-parameter facts behind "witness implies P2SH".
-   - Termination: no total-correctness logic exists for GooseLang at the Perennial pin (decision D20 on `wip-handoff-rest-assumps`).
+   - The free list (`borrow`, `ret`): a plan and uncompiled work in progress are in `handoff/freelist/` on the branch `wip-handoff`.
+   - Node path: the `HashCache` methods (the entry invariant and both ends are proved); `checkBlockScripts` end to end; the deployment-state and chain-parameter facts behind "witness implies P2SH" (`SegwitStateFact`, `SegwitParams`).
+   - Termination: no total-correctness logic exists for GooseLang at the Perennial pin (decision D20 has the loop inventory).
 3. LeanScript: the machine layer gaps ([issue #18](https://github.com/Roasbeef/btclean/issues/18)), the clause compiler ([issue #16](https://github.com/Roasbeef/btclean/issues/16)), the surface syntax follow-ups ([issue #15](https://github.com/Roasbeef/btclean/issues/15)), the layertree case study ([issue #14](https://github.com/Roasbeef/btclean/issues/14)); overall in [issue #11](https://github.com/Roasbeef/btclean/issues/11).
 4. The binary rung ([issue #7](https://github.com/Roasbeef/btclean/issues/7)).
 5. Not rerun recently: the full `script_assets_test.json` run and a whole-project `lake lint` (it runs out of memory on a 15 GB machine; modules are linted one at a time, [issue #9](https://github.com/Roasbeef/btclean/issues/9)).
