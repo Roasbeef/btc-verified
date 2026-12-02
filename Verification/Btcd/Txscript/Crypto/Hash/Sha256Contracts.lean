@@ -55,10 +55,9 @@ structure ScriptCryptoSha256 [GooseExts] [GooseSemantics] [GooseInterp] [GoGloba
   secpEcdsa : TxscriptSecp.SecpEcdsaHyps GF
   /-- What the three Schnorr functions are proved from (as `ScriptCryptoContracts.secpSchnorr`). -/
   secpSchnorr : TxscriptSecp.SecpSchnorrHyps GF
-  /-- `scriptcrypto.TaprootOutputKey` is the BIP341 tweak, failing at infinity. -/
-  taprootOutputKey : TxscriptCrypto.TaprootOutputKeyContract GF
-  /-- `scriptcrypto.taprootOutputKeyFromTweak` is the tweak with a given hash. -/
-  taprootOutputKeyFromTweak : TxscriptCrypto.TaprootOutputKeyFromTweakContract GF
+  /-- What the two taproot output-key functions are proved from (as
+  `ScriptCryptoContracts.secpTaproot`). -/
+  secpTaproot : TxscriptSecp.SecpTaprootHyps GF
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] {hlc : HasLC}
@@ -76,8 +75,7 @@ theorem ScriptCryptoSha256.residual (R : ScriptCryptoSha256 GF) :
   ripemd160Code := R.ripemd160Code
   secpEcdsa := R.secpEcdsa
   secpSchnorr := R.secpSchnorr
-  taprootOutputKey := R.taprootOutputKey
-  taprootOutputKeyFromTweak := R.taprootOutputKeyFromTweak
+  secpTaproot := R.secpTaproot
 
 /-- `TxscriptCrypto.ScriptCryptoContracts` from `ScriptCryptoSha256` and the RIPEMD-160
 tables. -/

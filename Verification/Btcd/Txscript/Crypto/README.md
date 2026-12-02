@@ -18,19 +18,21 @@ value. Finding numbers below are those of the
 The seven functions whose bodies the txscript snapshot drops (they call btcec
 or dcrd secp256k1). `Ripemd160`, the eighth until `x/crypto/ripemd160` was
 added to the translation, is proved ([Hash leaves](#hash-leaves)).
-`ECDSAVerifyRS` is no longer assumed: it is proved from the secp256k1/v4 and
-btcec code below it, given contracts for the field, scalar and group
-operations ([secp256k1 leaves](#secp256k1-leaves)).
+None of the seven is assumed any more: each is proved from the secp256k1/v4
+and btcec code below it, given contracts for the field, scalar and group
+operations ([secp256k1 leaves](#secp256k1-leaves),
+[Secp/README.md](Secp/README.md)). The table gives what each is proved to
+return.
 
 | Go function | Assumed | Lean definition |
 | --- | --- | --- |
 | `ECDSAPubKeyParses(pk)` | proved (`ScriptCryptoContracts.ecdsaPubKeyParses`, from the key parser contract in `secpEcdsa`): true exactly when the SEC1 key parses (compressed, uncompressed or hybrid) | `(parseSec1 pk).isSome` |
 | `ECDSAVerifyRS(pk, hash, r, s)` | proved (`ScriptCryptoContracts.ecdsaVerifyRS`, from the field `secpEcdsa`): for a 32-byte hash and `r`, `s` in `[1, n - 1]`, the key parses and textbook ECDSA accepts `(r, s)`, `s` as given | `ecdsaVerifyRS` (`parseSec1`, `Ecdsa.verify`) |
-| `SchnorrPubKeyParse(pk)` | returns nil exactly when the x-only key lifts; else some non-nil error | `(parseXOnly pk).isSome` |
-| `SchnorrSignatureParse(sig)` | returns nil exactly when 64 bytes, `r < p`, `s < n`; else some non-nil error | `schnorrSigParses` |
-| `SchnorrVerify(pk, sig, hash)` | true exactly when `len(hash) = 32` and BIP340 verification accepts | `Schnorr.verify pk hash sig` |
-| `TaprootOutputKey(k, root)` | key error (neither package error) if `k` does not lift; `ErrTapTweakOutOfRange` if `t ≥ n`; `ErrTapTweakInfinity` if `P + t⋅G = O`; else `bytes(x(P + t⋅G))`, `y` odd, nil | `parseXOnly`, `tapTweak`, `outputKeyOfPoint` (`TweakOutcome`; relation to `tweakPubKey`: `tweakOutcome_iff_tweakPubKey`) |
-| `taprootOutputKeyFromTweak(k, t)` | as `TaprootOutputKey` with the tweak given, range check first | same, with `natOfBytes t` |
+| `SchnorrPubKeyParse(pk)` | proved (`ScriptCryptoContracts.schnorrPubKeyParse`): returns nil exactly when the x-only key lifts; else some non-nil error | `(parseXOnly pk).isSome` |
+| `SchnorrSignatureParse(sig)` | proved (`ScriptCryptoContracts.schnorrSignatureParse`): returns nil exactly when 64 bytes, `r < p`, `s < n`; else some non-nil error | `schnorrSigParses` |
+| `SchnorrVerify(pk, sig, hash)` | proved (`ScriptCryptoContracts.schnorrVerify`): true exactly when `len(hash) = 32` and BIP340 verification accepts | `Schnorr.verify pk hash sig` |
+| `TaprootOutputKey(k, root)` | proved (`ScriptCryptoContracts.taprootOutputKey`, from `secpTaproot` with the other two): for a root shorter than `2^63 - 32` bytes (finding 31), a non-nil error if `k` does not lift (finding 32); `ErrTapTweakOutOfRange` if `t ≥ n`; `ErrTapTweakInfinity` if `P + t⋅G = O`; else `bytes(x(P + t⋅G))`, `y` odd, nil | `parseXOnly`, `tapTweak`, `outputKeyOfPoint` (`TweakOutcome`; relation to `tweakPubKey`: `tweakOutcome_iff_tweakPubKey`) |
+| `taprootOutputKeyFromTweak(k, t)` | proved (`ScriptCryptoContracts.taprootOutputKeyFromTweak`): as `TaprootOutputKey` with the tweak given, range check first | same, with `natOfBytes t` |
 
 The two taproot errors are the values the package variables hold, taken from
 their addresses in the precondition.

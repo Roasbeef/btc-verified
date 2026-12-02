@@ -37,10 +37,11 @@ import BtcLean.Script.Taproot.ScriptPath
     only on comparable dynamic types; the structure states the two values'
     shape (`TweakErrorShape`).
 
-  The trusted contracts of `ScriptCryptoContracts` (`TaggedHash`,
-  `SchnorrPubKeyParse`, `TaprootOutputKey`) and of `SighashContracts`
-  (the `bytes.Buffer` methods and `wire.WriteVarBytesBuf`) are used as they
-  are.
+  The contracts of `ScriptCryptoContracts` (the trusted `TaggedHash`; and
+  `SchnorrPubKeyParse` and `TaprootOutputKey`, theorems proved from its
+  `secpEcdsa`, `secpSchnorr` and `secpTaproot` fields in `Crypto/Secp/`) and
+  of `SighashContracts` (the `bytes.Buffer` methods and
+  `wire.WriteVarBytesBuf`) are used as they are.
 
   Checked claims:
   * `TaprootVerifyContracts.leafByte_eq`: the encoding `leafByte` of any

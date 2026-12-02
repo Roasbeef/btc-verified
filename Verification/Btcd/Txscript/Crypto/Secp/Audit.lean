@@ -3,6 +3,7 @@ import Txscript.Crypto.Secp.Limbs
 import Txscript.Crypto.Secp.FieldBasic
 import Txscript.Crypto.Secp.KeyParse
 import Txscript.Crypto.Secp.Schnorr
+import Txscript.Crypto.Secp.Taproot
 import Lean
 
 /-!
@@ -13,7 +14,7 @@ import Lean
   `Classical.choice`, `Quot.sound`. The field, scalar and group contracts,
   the key parser contract, package state, the code assumptions and
   `CurveFacts` are hypotheses in each theorem's type (`SecpEcdsaHyps`,
-  `SecpSchnorrHyps`), never axioms.
+  `SecpSchnorrHyps`, `SecpTaprootHyps`), never axioms.
 -/
 
 open Lean Elab Command in
@@ -60,7 +61,20 @@ run_cmd do
       ``Perennial.TxscriptSecp.schnorrVerifyContract_of,
       ``Perennial.TxscriptCrypto.ScriptCryptoContracts.schnorrPubKeyParse,
       ``Perennial.TxscriptCrypto.ScriptCryptoContracts.schnorrSignatureParse,
-      ``Perennial.TxscriptCrypto.ScriptCryptoContracts.schnorrVerify] do
+      ``Perennial.TxscriptCrypto.ScriptCryptoContracts.schnorrVerify,
+      ``Perennial.TxscriptSecp.wpFieldSet,
+      ``Perennial.TxscriptSecp.wpScalarSet,
+      ``Perennial.TxscriptSecp.wpSecpNewPublicKey,
+      ``Perennial.TxscriptSecp.wpBtcecNewPublicKey,
+      ``Perennial.TxscriptSecp.eq_infinity_of_test,
+      ``Perennial.TxscriptSecp.tweakOutcome_infinity,
+      ``Perennial.TxscriptSecp.tweakOutcome_affine,
+      ``Perennial.TxscriptSecp.wpTaprootOutputKeyFromTweak,
+      ``Perennial.TxscriptSecp.wpTaprootOutputKey,
+      ``Perennial.TxscriptSecp.taprootOutputKeyFromTweakContract_of,
+      ``Perennial.TxscriptSecp.taprootOutputKeyContract_of,
+      ``Perennial.TxscriptCrypto.ScriptCryptoContracts.taprootOutputKey,
+      ``Perennial.TxscriptCrypto.ScriptCryptoContracts.taprootOutputKeyFromTweak] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax => !allowed.contains ax
     unless extra.isEmpty do

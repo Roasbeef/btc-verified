@@ -5,6 +5,7 @@ import Txscript.Crypto.Hash.Ripemd160Base
 import Txscript.Crypto.Bytes
 import Txscript.Crypto.Secp.Hyps
 import Txscript.Crypto.Secp.SchnorrHyps
+import Txscript.Crypto.Secp.TaprootHyps
 import Txscript.Crypto.Hash.Fips140
 
 /-!
@@ -79,7 +80,10 @@ import Txscript.Crypto.Hash.Fips140
   operations (`Secp/README.md`). Likewise `SchnorrPubKeyParseContract`,
   `SchnorrSignatureParseContract` and `SchnorrVerifyContract` are no longer
   fields: `Secp/KeyParse.lean` and `Secp/Schnorr.lean` prove them from
-  `secpEcdsa`, `secpSchnorr` and `chainhashTaggedHash`.
+  `secpEcdsa`, `secpSchnorr` and `chainhashTaggedHash`. The last two,
+  `TaprootOutputKeyContract` and `TaprootOutputKeyFromTweakContract`, are
+  proved in `Secp/Taproot.lean` from those and `secpTaproot`, so none of the
+  seven `scriptcrypto` leaves is a field any more.
 
   The byte conversions `toU8` and `ofU8` are in `Bytes.lean`.
 
@@ -344,27 +348,35 @@ theorem tweakOutcome_iff_tweakPubKey {internalKey merkleRoot : List UInt8} {P : 
     simp only [hte, false_iff, not_exists, not_and]
     intro P' hP'; rw [hP] at hP'; cases hP'; intro ht'; exact absurd ht' ht
 
-/-- `TaprootOutputKey(internalKey, merkleRoot)` returns
-`(outputKey, yIsOdd, err)`: zeros and a non-nil error other than
-`ErrTapTweakOutOfRange` and `ErrTapTweakInfinity` if `parseXOnly` rejects the
-key; otherwise, with `t = int(tapTweak key root)`, zeros and
-`ErrTapTweakOutOfRange` if `t ≥ n`, zeros and `ErrTapTweakInfinity` if
-`P + t⋅G` is the point at infinity, else the fork's serialisation of
-`P + t⋅G` and nil. The two errors are the values of the package variables,
-read from their addresses, so the engine's `err == scriptcrypto.…`
-comparisons see the same values.
+/-- `TaprootOutputKey(internalKey, merkleRoot)`, for a merkle root shorter
+than `2 ^ 63 - 32` bytes, returns `(outputKey, yIsOdd, err)`: zeros and a
+non-nil error if `parseXOnly` rejects the key; otherwise, with
+`t = int(tapTweak key root)`, zeros and `ErrTapTweakOutOfRange` if `t ≥ n`,
+zeros and `ErrTapTweakInfinity` if `P + t⋅G` is the point at infinity, else
+the fork's serialisation of `P + t⋅G` and nil. The two errors are the values
+of the package variables, read from their addresses, so the engine's
+`err == scriptcrypto.…` comparisons see the same values.
 
 Cross-check. Go doc (commit c15308e): exactly this ("if Q is the point at
 infinity it returns ErrTapTweakInfinity (BIP 341: fail)"). The parse error is
 btcec's (a `fmt.Errorf` pointer or a `secp256k1.Error` value), never one of
-the two `errors.New` pointers. The fork's tests `TestTaprootTweakRange` and
-the infinity test of `fa77fb7` (constructed key `d`, tweak `n - d`) check
-the two failures. Lean rule: `Taproot.tweakPubKey`, which agrees on every
-input: it returns `some` exactly in the nil-error case, with the same key
-and parity (`tweakPubKey_eq_some_iff`; finding 6). -/
+the two `errors.New` pointers; the contract states only that it is not nil,
+which is all its one caller (`wpVerifyTaprootLeafCommitmentFields`, on a key
+that lifts) needs, so the proof needs no fact about where `fmt.Errorf`
+allocates (finding 32). The length bound is finding 31: `TapTweakHash` allocates
+`len(internalKey) + len(merkleRoot)` bytes, and the 64-bit sum must not
+overflow; the engine passes a 32-byte root. The fork's tests
+`TestTaprootTweakRange` and the infinity test of `fa77fb7` (constructed key
+`d`, tweak `n - d`) check the two failures. Lean rule: `Taproot.tweakPubKey`,
+which agrees on every input: it returns `some` exactly in the nil-error case,
+with the same key and parity (`tweakPubKey_eq_some_iff`; finding 6).
+
+Not assumed: `Secp/Taproot.lean` proves it (`taprootOutputKeyContract_of`,
+`ScriptCryptoContracts.taprootOutputKey`). -/
 def TaprootOutputKeyContract : Prop :=
   ∀ (sik smr : GoSlice) (internalKey merkleRoot : List w8) (dq : DFrac)
     (tweakError infinityError : GoInterface),
+    merkleRoot.length + 32 < 2 ^ 63 →
     {{ (sik ↦*{dq} internalKey ∗ smr ↦*{dq} merkleRoot ∗
         globalAddr scriptcrypto.ErrTapTweakOutOfRange ↦□ tweakError ∗
         globalAddr scriptcrypto.ErrTapTweakInfinity ↦□ infinityError : IProp GF) }}
@@ -373,19 +385,17 @@ def TaprootOutputKeyContract : Prop :=
         RET (PairV (PairV #key #odd) #err);
         sik ↦*{dq} internalKey ∗ smr ↦*{dq} merkleRoot ∗
         ⌜match parseXOnly (toU8 internalKey) with
-          | none =>
-            key = zeroKey ∧ odd = false ∧ err ≠ interface.nil ∧ err ≠ tweakError ∧
-              err ≠ infinityError
+          | none => key = zeroKey ∧ odd = false ∧ err ≠ interface.nil
           | some P =>
             TweakOutcome P (natOfBytes (Script.Taproot.tapTweak (toU8 internalKey)
               (toU8 merkleRoot))) tweakError infinityError key odd err⌝ }}
 
 /-- `taprootOutputKeyFromTweak(internalKey, tapTweakHash)` returns
 `(outputKey, yIsOdd, err)`: zeros and `ErrTapTweakOutOfRange` if
-`ScalarBelowOrder(tapTweakHash)` fails; else zeros and a non-nil error other
-than the two package errors if `parseXOnly` rejects the key; else zeros and
-`ErrTapTweakInfinity` if `P + int(tapTweakHash)⋅G` is the point at infinity;
-else the fork's serialisation of that point and nil.
+`ScalarBelowOrder(tapTweakHash)` fails; else zeros and a non-nil error if
+`parseXOnly` rejects the key; else zeros and `ErrTapTweakInfinity` if
+`P + int(tapTweakHash)⋅G` is the point at infinity; else the fork's
+serialisation of that point and nil.
 
 Cross-check. Go doc: "the range check on the tweak (ErrTapTweakOutOfRange if
 int(tapTweakHash) >= n) and the point-at-infinity check on Q = P + t*G
@@ -395,7 +405,11 @@ infinity. The computation is btcec's
 `ScalarBaseMultNonConst`/`AddNonConst`/`ToAffine`, then x-only serialisation
 and the compressed prefix's parity; `TestTaprootTweakRange` compares it with
 `P + t⋅G` computed directly. Lean: as for `TaprootOutputKey` with the tweak
-given. -/
+given.
+
+Not assumed: `Secp/Taproot.lean` proves it
+(`taprootOutputKeyFromTweakContract_of`,
+`ScriptCryptoContracts.taprootOutputKeyFromTweak`). -/
 def TaprootOutputKeyFromTweakContract : Prop :=
   ∀ (sik : GoSlice) (internalKey : List w8) (tweak : GoArray w8 32) (dq : DFrac)
     (tweakError infinityError : GoInterface),
@@ -411,8 +425,7 @@ def TaprootOutputKeyFromTweakContract : Prop :=
         ⌜match parseXOnly (toU8 internalKey) with
           | none =>
             key = zeroKey ∧ odd = false ∧
-              (if natOfBytes (toU8 tweak.arr) < groupOrder then
-                err ≠ interface.nil ∧ err ≠ tweakError ∧ err ≠ infinityError
+              (if natOfBytes (toU8 tweak.arr) < groupOrder then err ≠ interface.nil
               else err = tweakError)
           | some P =>
             TweakOutcome P (natOfBytes (toU8 tweak.arr)) tweakError infinityError key odd err⌝ }}
@@ -422,16 +435,17 @@ end contracts
 /-- **The trusted set.** Every assumption the spend path makes about
 cryptography, in one structure: the two hash functions outside `scriptcrypto`
 that the present bodies call and are not proved (SHA-256 and the tagged hash),
-two of the seven `scriptcrypto` functions whose bodies the txscript snapshot
-drops (the taproot output key), what `ECDSAVerifyRS` and `ECDSAPubKeyParses`
-are proved from (`secpEcdsa`), what the three Schnorr functions are proved
-from with it (`secpSchnorr`), and what the proofs
+what the seven `scriptcrypto` functions that call btcec or secp256k1 are
+proved from (`secpEcdsa` for `ECDSAVerifyRS` and `ECDSAPubKeyParses`,
+`secpSchnorr` with it for the three Schnorr functions, `secpTaproot` with
+both for the two taproot output-key functions), and what the proofs
 of `crypto/sha1.Sum` and `scriptcrypto.Ripemd160` (`Hash/`) need: the FIPS
 140-only mode off, the RIPEMD-160 tables initialised, and the code assumptions
 of the two translations. A theorem that depends on cryptography takes
 `C : ScriptCryptoContracts GF`; `C.sha1Sum`, `C.ripemd160`,
 `C.ecdsaVerifyRS`, `C.ecdsaPubKeyParses`, `C.schnorrPubKeyParse`,
-`C.schnorrSignatureParse` and `C.schnorrVerify` are theorems. -/
+`C.schnorrSignatureParse`, `C.schnorrVerify`, `C.taprootOutputKey` and
+`C.taprootOutputKeyFromTweak` are theorems. -/
 structure ScriptCryptoContracts [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
     {hlc : HasLC} (GF : BundledGFunctors) [HeapGS hlc GF] [go.Semantics] : Prop where
   /-- `crypto/sha256.Sum256` is SHA-256. -/
@@ -461,10 +475,11 @@ structure ScriptCryptoContracts [GooseExts] [GooseSemantics] [GooseInterp] [GoGl
   proved from beside `secpEcdsa` and the tagged hash (`Secp/Schnorr.lean`): btcec's schnorr
   code, the further field, scalar and `fmt` contracts, `SchnorrFacts` and package state. -/
   secpSchnorr : TxscriptSecp.SecpSchnorrHyps GF
-  /-- `scriptcrypto.TaprootOutputKey` is the BIP341 tweak, failing at infinity. -/
-  taprootOutputKey : TaprootOutputKeyContract GF
-  /-- `scriptcrypto.taprootOutputKeyFromTweak` is the tweak with a given hash. -/
-  taprootOutputKeyFromTweak : TaprootOutputKeyFromTweakContract GF
+  /-- What `scriptcrypto.TaprootOutputKey` and `taprootOutputKeyFromTweak` are proved from
+  beside `secpEcdsa`, `secpSchnorr` and the tagged hash (`Secp/Taproot.lean`): the
+  translated bodies, btcec's and secp256k1/v4's `NewPublicKey` among them, and the
+  `TagTapTweak` package state. -/
+  secpTaproot : TxscriptSecp.SecpTaprootHyps GF
 
 /-- **The trusted set without the RIPEMD-160 tables.** The fields of
 `ScriptCryptoContracts` but `ripemd160Tables`: the tables' initialisation is
@@ -495,10 +510,9 @@ structure ScriptCryptoResidual [GooseExts] [GooseSemantics] [GooseInterp] [GoGlo
   proved from beside `secpEcdsa` and the tagged hash (`Secp/Schnorr.lean`): btcec's schnorr
   code, the further field, scalar and `fmt` contracts, `SchnorrFacts` and package state. -/
   secpSchnorr : TxscriptSecp.SecpSchnorrHyps GF
-  /-- `scriptcrypto.TaprootOutputKey` is the BIP341 tweak, failing at infinity. -/
-  taprootOutputKey : TaprootOutputKeyContract GF
-  /-- `scriptcrypto.taprootOutputKeyFromTweak` is the tweak with a given hash. -/
-  taprootOutputKeyFromTweak : TaprootOutputKeyFromTweakContract GF
+  /-- What the two taproot output-key functions are proved from (as
+  `ScriptCryptoContracts.secpTaproot`). -/
+  secpTaproot : TxscriptSecp.SecpTaprootHyps GF
 
 /-- With Goose's translation of `crypto/sha1` (whose `Assumptions` include
 those of `crypto/internal/fips140only` and `crypto/fips140`), `crypto/fips140`'s
@@ -533,8 +547,7 @@ theorem ScriptCryptoResidual.contracts [GooseExts] [GooseSemantics] [GooseInterp
   ripemd160Code := R.ripemd160Code
   secpEcdsa := R.secpEcdsa
   secpSchnorr := R.secpSchnorr
-  taprootOutputKey := R.taprootOutputKey
-  taprootOutputKeyFromTweak := R.taprootOutputKeyFromTweak
+  secpTaproot := R.secpTaproot
 
 end TxscriptCrypto
 end Perennial

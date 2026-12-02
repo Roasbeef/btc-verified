@@ -1831,3 +1831,60 @@ three contracts of `Contracts.lean` from `SecpEcdsaHyps`, `SecpSchnorrHyps`
 `secpSchnorr : SecpSchnorrHyps` in place of the three contracts, and
 `ScriptCryptoContracts.schnorrPubKeyParse`, `.schnorrSignatureParse` and
 `.schnorrVerify` are theorems; the taproot output-key leaves remain fields.
+
+## 2026-12-02: patched dcrd secp256k1/v4; the copies and the taproot output-key leaves
+
+**Forks.** Branch `secp256k1-goose` of Roasbeef/dcrd, three commits on
+`dcrec/secp256k1/v4.4.1` (`af55f957`): `FieldVal.Set` and `ModNScalar.Set`
+copy through a local (Goose rejects `*f = *val`);
+`ModNScalar.InverseValNonConst` computes `a^(n-2)` by binary exponentiation
+with `Square` and `Mul` in place of `math/big.Int.ModInverse` (the same result
+for every input, 0 included; about 155 us per inverse against 0.7 us on a
+loaded M4 Max, so ECDSA verification slows by that much); `jacobianG` and
+`ecdsa.orderAsFieldVal` are set by `makeJacobianG` and `makeOrderAsFieldVal`
+from constant bytes. `goose_equiv_test.go` compares each with the code it
+replaces (100,000 random scalars and the edge values for the inverse). Branch
+`script-verify-goose` of the btcd fork, one commit on `28648f33`
+(`82c9fa45`): every module that requires secp256k1/v4 replaces it with
+`github.com/roasbeef/dcrd/dcrec/secp256k1/v4
+v4.0.0-20261202081654-af55f957610f`. `go test` of btcec, txscript (the
+verdict corpus: 6,735 spends) and blockchain passes in a clean clone.
+
+**Snapshot.** The generators pin `82c9fa45`; the txscript and blockchain
+snapshots change only the recorded commit. The secp256k1 snapshot gains the
+bodies of `FieldVal.Set`, `ModNScalar.Set`, `ModNScalar.InverseValNonConst`,
+`makeJacobianG` and `ecdsa.makeOrderAsFieldVal`; `Dropped.txt` no longer
+lists the first three. The initialisers of `jacobianG` and `orderAsFieldVal`
+stay untranslated: Goose's model check rejects a named call in a package
+variable's initialiser too. btcec's `NewPublicKey` was already translated
+correctly (`*PublicKey` throughout; the `GoStore Error.ty` the draft of the
+taproot proof read is `makeError`'s, just above it), so btcec needed no
+change.
+
+**Proved.** `Crypto/Secp/Copy.lean`: `wpFieldSet`, `wpScalarSet` (so
+`SecpArith.fieldSet` and `SecpSchnorrArith.scalarSet` are removed),
+`wpSecpNewPublicKey`, `wpBtcecNewPublicKey`.
+`Crypto/Secp/Taproot.lean`: `scriptcrypto.taprootOutputKeyFromTweak`
+(`wpTaprootOutputKeyFromTweak`: the tweak range check through
+`ScalarBelowOrder`, the key parse, `t⋅G` and `P + t⋅G` through btcec's
+wrappers, Go's infinity test, `ToAffine`, `NewPublicKey`, the copy of
+`SerializePubKey` into the result and the parity from `SerializeCompressed`)
+and `scriptcrypto.TaprootOutputKey` (`wpTaprootOutputKey`, through
+`wpTapTweakHash`); `taprootOutputKeyFromTweakContract_of` and
+`taprootOutputKeyContract_of` give the two contracts of `Contracts.lean`.
+`ScriptCryptoContracts`, `ScriptCryptoResidual` and `ScriptCryptoSha256` hold
+`secpTaproot : SecpTaprootHyps` in place of the two contracts, and
+`ScriptCryptoContracts.taprootOutputKey` and `.taprootOutputKeyFromTweak`
+are theorems. None of the seven `scriptcrypto` leaves is assumed any more.
+
+**Assumed.** `SecpTaprootHyps`: the translated bodies of `TaprootOutputKey`,
+`taprootOutputKeyFromTweak`, `TapTweakHash`, `TaggedHash` and btcec's and
+secp256k1/v4's `NewPublicKey`, and package state (`chainhash.TagTapTweak`).
+`ModNScalar.InverseValNonConst` is still assumed
+(`ScalarInverseValNonConstContract`): its loop calls `Mul2` with the receiver
+as an argument, which `ScalarMul2Contract` does not cover.
+
+**Contracts changed.** On a key that does not parse, both taproot contracts
+state only that the error is not nil (finding 32). `TaprootOutputKeyContract`
+gains `len(merkleRoot) + 32 < 2^63` (finding 31);
+`wpVerifyTaprootLeafCommitmentFields` discharges it from the 32-byte root.

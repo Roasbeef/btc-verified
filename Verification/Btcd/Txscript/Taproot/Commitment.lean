@@ -1,3 +1,4 @@
+import Txscript.Crypto.Secp.Taproot
 import Txscript.Taproot.ControlBlock
 import Txscript.Engine.Compare
 
@@ -6,7 +7,7 @@ import Txscript.Engine.Compare
 
   `verifyTaprootLeafCommitmentFields(controlBlock, program, script)` computes
   the root `tapscriptRootHash(leafVersion, inclusionProof, script)`, then
-  `scriptcrypto.TaprootOutputKey(internalKey, root)` (a trusted leaf). It
+  `scriptcrypto.TaprootOutputKey(internalKey, root)` (`Secp/Taproot.lean`). It
   maps the leaf's `ErrTapTweakOutOfRange` and `ErrTapTweakInfinity` to
   `ErrTaprootMerkleProofInvalid`, returns any other error unchanged, and
   then fails unless `bytes.Equal(outputKey[:], program)` and the control
@@ -22,8 +23,10 @@ import Txscript.Engine.Compare
 
   Snapshot bodies unfolded: `verifyTaprootLeafCommitmentFields`,
   `scriptError`; through their triples `tapscriptRootHash`, `tapLeafHash`,
-  `tapBranchHash`. Trusted: `TaprootOutputKey` (`ScriptCryptoContracts`),
-  `bytes.Equal` (`BytesEqualContract`).
+  `tapBranchHash`. From `ScriptCryptoContracts`: `TaprootOutputKey`
+  (`ScriptCryptoContracts.taprootOutputKey`, a theorem; the root is 32 bytes,
+  which discharges its length bound). Trusted: `bytes.Equal`
+  (`BytesEqualContract`).
 
   Checked claims:
   * `tweakPubKey_eq_none_of_outcome`: when the tweak contract reports an
@@ -165,8 +168,13 @@ theorem wpVerifyTaprootLeafCommitmentFields
   rw [hroot]
   imod ownSlice_persist $$ Hroot with #Hroot
   obtain ⟨P, hP⟩ := Option.isSome_iff_exists.1 hkey
+  have hml : (ofU8 (lcb.merkleRoot (toU8 script))).length = 32 := by
+    simp only [ofU8, List.length_map]
+    exact Script.Taproot.merkleRootOfPath_length_of_length _
+      (Script.Taproot.tapLeafHash_length _ _)
   wp_apply (C.taprootOutputKey cb.internalKey' root (ofU8 lcb.internalKey)
-    (ofU8 (lcb.merkleRoot (toU8 script))) DFrac.discard T.tweakError T.infinityError)
+    (ofU8 (lcb.merkleRoot (toU8 script))) DFrac.discard T.tweakError T.infinityError
+    (by rw [hml]; decide))
     as %key %odd %err ⟨-, -, %Hout⟩
   · isplitr
     · iexact Hk

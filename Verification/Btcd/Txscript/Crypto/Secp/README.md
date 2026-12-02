@@ -3,12 +3,17 @@
 Seven functions of the fork's `txscript/internal/scriptcrypto` call btcec/v2
 and decred's `dcrd/dcrec/secp256k1/v4`. The txscript snapshot keeps their
 names but not their bodies, and `ScriptCryptoContracts`
-([../Contracts.lean](../Contracts.lean)) assumes what they return. This
-directory works down from those seven contracts to the Go code below them.
+([../Contracts.lean](../Contracts.lean)) states what they return. This
+directory works down from those seven contracts to the Go code below them;
+all seven are now proved from the hypothesis structures `SecpEcdsaHyps`,
+`SecpSchnorrHyps` and `SecpTaprootHyps`.
 
-Versions: btcec/v2 v2.5.0 and secp256k1/v4 v4.4.1 (the versions
-`txscript/go.mod` of the fork at `28648f33` requires, read from the Go module
-cache), Go 1.26.11, Goose of the pinned Perennial commit.
+Versions: btcec/v2 v2.5.0 (the version `txscript/go.mod` of the fork at
+`f7d6fc52` requires, read from the Go module cache), secp256k1/v4 from a dcrd
+fork at `af55f957` (v4.4.1 and three commits that let Goose translate the
+verify path; the fork's go.mod files replace v4.4.1 with it, see
+[Patched dcrd](#patched-dcrd)), Go 1.26.11, Goose of the pinned Perennial
+commit.
 
 ## The call graph under the leaves
 
@@ -29,7 +34,7 @@ ECDSAVerifyRS
 ├─ ModNScalar.SetBytes ×2 (19: overflows 25, reduce256 34), ModNScalar.IsZero ×2
 ├─ btcec/ecdsa.NewSignature ── secp/ecdsa.NewSignature (3)
 └─ secp/ecdsa.Signature.Verify (126)
-     ├─ ModNScalar.IsZero, SetByteSlice (hash), InverseValNonConst (9, math/big), Mul2 ×2 (155)
+     ├─ ModNScalar.IsZero, SetByteSlice (hash), InverseValNonConst (22: Fermat), Mul2 ×2 (155)
      ├─ PublicKey.AsJacobian (5: FieldVal.Set ×2, SetInt)
      ├─ ScalarBaseMultNonConst ── scalarBaseMultNonConstFast (18)
      │    ├─ s256BytePoints (loadprecomputed.go: base64 + zlib decode of the
@@ -65,7 +70,8 @@ Scalar operations (`ModNScalar`, 8 limbs of 32 bits, always reduced modulo
 `n`): `SetBytes`/`SetByteSlice` (reduce, return the overflow),
 `PutBytes`/`Bytes`, `IsZero`, `IsOdd`, `Equals`, `Add`/`Add2`,
 `Mul2` (155, over `reduce512` 157 and `reduce385` 125), `Negate`/`NegateVal`,
-`IsOverHalfOrder`, `InverseValNonConst` (through `math/big.Int.ModInverse`).
+`IsOverHalfOrder`, `InverseValNonConst` (`a^(n-2)` by binary exponentiation
+with `Square` and `Mul`; dcrd v4.4.1 used `math/big.Int.ModInverse`).
 
 ### `SchnorrPubKeyParse`, `SchnorrSignatureParse`, `SchnorrVerify`
 
@@ -135,11 +141,22 @@ own model check rejects nothing else. Left without a body:
 
 | Declaration | Why | Consequence |
 | --- | --- | --- |
-| `FieldVal.Set`, `ModNScalar.Set` | `*f = *val` copies a struct between two memory places, which Goose's model check rejects | a contract each (a copy) |
-| `ModNScalar.InverseValNonConst` | goes through `math/big`, which has no built model here | a contract (`a^(n-2) mod n`) |
 | `FieldVal.String`, `ModNScalar.String`, `hexToFieldVal`, `hexToModNScalar` | `encoding/hex` | not on a verify path; the `endo*` constants become package state |
-| `jacobianG`, `ecdsa.orderAsFieldVal` initialisers | a function literal called in a variable's initialiser | package state |
+| `jacobianG`, `ecdsa.orderAsFieldVal` initialisers | a call in a variable's initialiser, whose result gc may build in place (Goose's model check rejects it); the called functions `makeJacobianG` and `makeOrderAsFieldVal` are translated | package state |
 | package initialisation (`initialize'`) | `compress/zlib`, `encoding/base64`, `crypto/elliptic`, `math/big` | the `endo*` constants, `orderAsFieldVal` and the byte-point table are package state |
+
+### Patched dcrd
+
+dcrd v4.4.1 had three more constructs Goose rejects on the verify path. The
+btcd fork builds against a dcrd fork (branch `secp256k1-goose`, at
+`af55f957`) that changes them, each with a test against the code it replaces
+(`goose_equiv_test.go`):
+
+| Change | Was | Effect here |
+| --- | --- | --- |
+| `FieldVal.Set`, `ModNScalar.Set` copy through a local (`v := *val; *f = v`) | `*f = *val`, a struct copy between two memory places | translated; proved from their bodies (`wpFieldSet`, `wpScalarSet`, [Copy.lean](Copy.lean)), no longer contracts |
+| `ModNScalar.InverseValNonConst` computes `a^(n-2)` by left-to-right binary exponentiation with `Square` and `Mul` (same result for every input, 0 included) | `math/big.Int.ModInverse` | translated; still assumed as `ScalarInverseValNonConstContract`, see [Status](#status) |
+| `jacobianG` and `ecdsa.orderAsFieldVal` are set by `makeJacobianG()` and `makeOrderAsFieldVal()` from the bytes of `Gx`, `Gy` and `n` | a called function literal over the `math/big` curve parameters | the two functions are translated; the variables are still package state |
 
 A type's `TypeAssumptions` lists its whole method set, including methods in
 files that are not translated (`PublicKey.ToECDSA` names `crypto/ecdsa`);
@@ -176,7 +193,7 @@ since `p < 2n`), `smul_onCurve` (from `CurveFacts`).
   `ParsePubKey` and `ecdsa.NewSignature`, dcrd's `ecdsa.NewSignature` and
   `modNScalarToField`;
 * `SecpArith` ([Arith.lean](Arith.lean)), one contract per operation:
-  `FieldVal.Set`, `SetInt`, `SetBytes`, `IsZero`, `Equals`, `IsGtOrEqPrimeMinusOrder`, `Normalize` (magnitude at most 32),
+  `FieldVal.SetInt`, `SetBytes`, `IsZero`, `Equals`, `IsGtOrEqPrimeMinusOrder`, `Normalize` (magnitude at most 32),
   `SquareVal` and `Mul2` (magnitude at most 8, result of magnitude 2), `Add`
   (magnitudes summing to at most 32); `ModNScalar.SetBytes`,
   `SetByteSlice`, `IsZero`, `Mul2`, `InverseValNonConst` (`a^(n-2) mod n`),
@@ -218,15 +235,61 @@ the type assumptions of btcec's schnorr `Signature`, the schnorr `Error` and
 `ErrorKind`, and `chainhash.Hash`); `SecpSchnorrArith`
 ([SchnorrArith.lean](SchnorrArith.lean)): `FieldVal.Mul` (in place),
 `AddInt`, `Inverse` (`a^(p-2)`), `PutBytesUnchecked`, `SetByteSlice`,
-`ModNScalar.Set` and `Negate`, `fmt.Errorf` (a non-nil error) and
+`ModNScalar.Negate`, `fmt.Errorf` (a non-nil error) and
 `fmt.Sprintf` (a string); `SchnorrFacts`: `p` is prime, and
 `((n - e) mod n)⋅P = -(e⋅P)` for `P` on the curve and `e < n`; package state:
 `scriptcrypto.groupOrder` holds the bytes of `n`,
 `scriptcrypto.errSchnorrSTooBig` holds a value, and
 `chainhash.TagBIP0340Challenge` holds the bytes of `"BIP0340/challenge"`.
 
+**Protocol layer, Taproot.** `TaprootOutputKey` and
+`taprootOutputKeyFromTweak` are proved
+(`ScriptCryptoContracts.taprootOutputKey`, `taprootOutputKeyFromTweak`;
+`ScriptCryptoContracts` holds `SecpTaprootHyps` as `secpTaproot` in place of
+the two contracts) ([Taproot.lean](Taproot.lean)) from `SecpEcdsaHyps`,
+`SecpSchnorrHyps`, `SecpTaprootHyps` ([TaprootHyps.lean](TaprootHyps.lean))
+and the tagged-hash contract. With these two, none of the seven leaves is
+assumed.
+
+| Go | Theorem | Result |
+| --- | --- | --- |
+| `scriptcrypto.taprootOutputKeyFromTweak` | `wpTaprootOutputKeyFromTweak` | `ErrTapTweakOutOfRange` for `t ≥ n` (`ScalarBelowOrder`); a non-nil error for a key `parseXOnly` rejects; for the lifted `P`, `ErrTapTweakInfinity` when `P + t⋅G` is the point at infinity, else the 32 bytes of `x(P + t⋅G)` and the parity of `y` (`TweakOutcome`) |
+| `scriptcrypto.TaprootOutputKey` | `wpTaprootOutputKey` | a non-nil error for a key `parseXOnly` rejects, else `TweakOutcome` under `t = int(tapTweak(key, root))` (`wpTapTweakHash`) |
+| btcec's and secp256k1/v4's `NewPublicKey` | `wpBtcecNewPublicKey`, `wpSecpNewPublicKey` ([Copy.lean](Copy.lean)) | a fresh key holding the two coordinates, from their bodies and `wpFieldSet` |
+| the two leaves | `taprootOutputKeyFromTweakContract_of`, `taprootOutputKeyContract_of` | the contracts of `Contracts.lean` |
+
+Pure steps: `eq_infinity_of_test` (Go's infinity test on a represented point
+of the curve holds only at the point at infinity, since `(0, 0)` is not on
+the curve), `tweakOutcome_infinity` and `tweakOutcome_affine` (the two
+in-range outcomes).
+
+`SecpTaprootHyps` assumes the translated bodies of `TaprootOutputKey`,
+`taprootOutputKeyFromTweak`, `TapTweakHash`, `TaggedHash` and btcec's and
+secp256k1/v4's `NewPublicKey`, and package state: `chainhash.TagTapTweak`
+holds the bytes of `"TapTweak"`. Two changes to the contracts came with the
+proofs. When the key does not parse, the contracts now state only that the
+error is not nil (finding 32); they no longer state that it differs from the
+two package errors, which no caller uses and which would need facts about
+where `fmt.Errorf` and btcec's `makeError` allocate.
+`TaprootOutputKeyContract` gains the precondition
+`len(merkleRoot) + 32 < 2^63` (finding 31), which the one caller discharges
+with its 32-byte root.
+
 **Field and scalar layer.** Started: `FieldVal.IsOdd` meets its contract
-from its body (`wpFieldIsOdd`, [FieldBasic.lean](FieldBasic.lean)), and the
+from its body (`wpFieldIsOdd`, [FieldBasic.lean](FieldBasic.lean)), and
+`FieldVal.Set` and `ModNScalar.Set` meet theirs (`wpFieldSet`,
+`wpScalarSet`, [Copy.lean](Copy.lean)), so neither is a field of
+`SecpArith` or `SecpSchnorrArith` any more. `ModNScalar.InverseValNonConst`
+now has a body (Fermat exponentiation) but is still assumed
+(`ScalarInverseValNonConstContract`): its loop squares and multiplies in
+place (`result.Square()`, `result.Mul(&base)`, both `Mul2` with the
+receiver as an argument), and `ScalarMul2Contract` covers only distinct
+locations. Proving it needs `Mul2` for an aliased receiver (from its body,
+or as a contract in place of the inverse's) and the loop invariant
+`msNat result = powMod a e n` for `e` the bits of `n - 2` read so far.
+`makeJacobianG` and `makeOrderAsFieldVal` are translated but not proved, and
+`jacobianG` and `orderAsFieldVal` stay package state, since package
+initialisation is not translated; and the
 limb lemmas of [Limbs.lean](Limbs.lean) (`limbsNat_inj`: a normalized value
 is its canonical representation; `limbsNat_eq_zero_iff`; `limbsNat_mod_two`)
 are what the comparisons need. `Arith.lean` also states `FieldSetByteSliceContract` and `FieldIsOddContract`;
