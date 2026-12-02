@@ -12,6 +12,8 @@ import BtcLean.Script.Interpreter.Signature
 import BtcLean.Script.Interpreter.Step
 import BtcLean.Script.Interpreter.Eval
 import BtcLean.Script.Interpreter.Properties
+import BtcLean.Script.Interpreter.Query
+import BtcLean.Script.Interpreter.Queries
 import BtcLean.Script.Interpreter.Skip
 import BtcLean.Script.Interpreter.ElementSize
 import BtcLean.Script.Interpreter.VerifyFlag
@@ -45,6 +47,7 @@ import BtcLean.Script.Interpreter.SoftFork
   * `SigVersion` — base, witness v0, tapscript;
   * `ScriptError` — why an execution failed, named after Core's codes;
   * `SignatureChecker` — ECDSA, Schnorr, lock-time and sequence queries;
+  * `Query` — one call to the checker, and the checker's answer to it;
   * `Opcode` — the meaning of each opcode byte;
   * `Context` / `ExecState` — what stays fixed and what changes during a run;
   * `SignatureEncoding`, `FindAndDelete` — BIP66 strict DER and legacy
@@ -53,8 +56,10 @@ import BtcLean.Script.Interpreter.SoftFork
     iteration;
   * `Eval` — `eval`, the total evaluation function;
   * `Properties`, `Skip`, `ElementSize` — the empty script, the size
-    limits, checker determinism, opcode laws, skipped branches, and the
-    1,000-element / 520-byte invariant;
+    limits, opcode laws, skipped branches, and the 1,000-element / 520-byte
+    invariant;
+  * `Queries` — the checker queries a run asks, and that agreement on them
+    is all evaluation depends on;
   * `PolicyEncoding`, `PolicyOperations`, `PolicySignature`, `PolicyStep`,
     `PolicyEval` — the same interpreter with every policy rule (`evalWith`);
   * `PolicyOff` — with every policy flag off, `evalWith` is `eval`;

@@ -7,8 +7,6 @@ import BtcLean.Script.Interpreter.Eval
   * `eval_nil`: the empty script returns its input stack.
   * `eval_of_length_gt`: a legacy or witness v0 script longer than 10,000
     bytes fails with `scriptSize`.
-  * `eval_congr_checker`: evaluation depends on the checker only through its
-    answers.
   * `run_stackCount_le`, `eval_stackCount_le`: on success the final stack has
     at most 1,000 elements when the input stack does; every state reached
     after a step has at most 1,000 elements on its stack and altstack.
@@ -181,27 +179,6 @@ theorem eval_stackCount_le {flags : Flags} {sigVersion : SigVersion}
         (by simpa [ExecState.initial] using hs) he
       change s'.stack.length ≤ 1000
       omega
-
-/-- Two checkers that give the same answer to every query give the same
-evaluation of every script on every stack. -/
-theorem eval_congr_checker {c₁ c₂ : SignatureChecker}
-    (hEcdsa : ∀ sig pubkey code sigVersion,
-      c₁.checkEcdsa sig pubkey code sigVersion = c₂.checkEcdsa sig pubkey code sigVersion)
-    (hSchnorr : ∀ sig pubkey position,
-      c₁.checkSchnorr sig pubkey position = c₂.checkSchnorr sig pubkey position)
-    (hLockTime : ∀ n, c₁.checkLockTime n = c₂.checkLockTime n)
-    (hSequence : ∀ n, c₁.checkSequence n = c₂.checkSequence n)
-    (flags : Flags) (sigVersion : SigVersion) (validationWeight : Int)
-    (script : List UInt8) (stack : List (List UInt8)) :
-    eval flags sigVersion c₁ validationWeight script stack =
-      eval flags sigVersion c₂ validationWeight script stack := by
-  have : c₁ = c₂ := by
-    cases c₁; cases c₂
-    simp only [SignatureChecker.mk.injEq]
-    exact ⟨funext fun a => funext fun b => funext fun c => funext fun d => hEcdsa a b c d,
-      funext fun a => funext fun b => funext fun c => hSchnorr a b c,
-      funext hLockTime, funext hSequence⟩
-  rw [this]
 
 /-- A byte at most `0x4e` (`OP_PUSHDATA4`) is a data push. -/
 theorem Opcode.ofByte_of_le {byte : UInt8} (h : byte.toNat ≤ 0x4e) :
