@@ -12,7 +12,7 @@ iff theorem in the accepted direction. `vault_spend`
 signed by `cold`, or signed by `hot` with the delay met. Its proof is two
 steps:
 
-```lean
+```lean4
   have hholds := holds_of_verifyTaproot (vault cold hot delay)
     (vault_wellFormed hc hh (by omega)) hcltv hcsv ctx hcb hversion hpath h
   rcases hholds with hcold | ⟨hrel, hhot⟩
@@ -39,7 +39,7 @@ policy `decide +kernel` closes `size`, `sigChecks` and `peak` (chapter 1).
 Use `TapOutput.holds_of_verifyScript`. Its conclusion is a key-path spend or
 a leaf whose `Holds` is true. `treeVault_spend` does this:
 
-```lean
+```lean4
   rcases TapOutput.holds_of_verifyScript hc hbind hwitness htaproot hpre h with
     hkey | ⟨leaf, hl, stack, hholds⟩
   · exact .inl hkey

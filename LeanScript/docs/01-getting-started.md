@@ -10,12 +10,12 @@ it.
 `BtcLean` for the interpreter, signature hashes, Taproot and secp256k1. A
 downstream project requires the package and imports the library alone:
 
-```lean
+```lean4
 -- lakefile.lean
 require btclean from git "https://github.com/Roasbeef/btclean" @ "<commit>"
 ```
 
-```lean
+```lean4
 import LeanScript
 open LeanScript
 ```
@@ -36,7 +36,7 @@ A vault: `cold` may spend at any time, `hot` may spend once the input's
 relative lock time reaches `delay` blocks. The code is
 `LeanScript/Examples/Vault.lean`:
 
-```lean
+```lean4
 policy vault (cold hot : List UInt8) (delay : Nat) where
   | cold => sig cold
   | hot  => older delay, sig hot
@@ -54,7 +54,7 @@ a condition over the standard primitives that leaves one Boolean on the
 stack. It is the term you would write by hand, and `vault_eq_core` proves
 the two equal by `rfl`:
 
-```lean
+```lean4
 theorem vault_eq_core (cold hot : List UInt8) (delay : Nat) :
     vault cold hot delay =
       .orIf (Policy.pk cold) (.andThen (Policy.older delay) (Policy.pk hot)) := rfl
@@ -72,7 +72,7 @@ the elaborated term as a sentence. `#script` prints the opcodes the
 compiler emits, with the parameters left as names. From
 `Tests/LeanScriptSurface.lean`, where the same vault is defined:
 
-```lean
+```lean4
 /--
 info: cold: cold signs
 hot: the input's relative lock time is at least delay; hot signs
@@ -96,7 +96,7 @@ branch's own fragment.
 
 With 32-byte keys:
 
-```lean
+```lean4
 open LeanScript LeanScript.Examples
 
 def k₁ : List UInt8 := List.replicate 32 1
@@ -126,7 +126,7 @@ Three quantities are computed by recursion on the term: `size` (bytes),
 script needs above its witness). For a concrete policy the kernel closes
 statements about them. `vault_bounds` in `Tests/LeanScript.lean` does so:
 
-```lean
+```lean4
 theorem vault_bounds :
     (vault k₁ k₂ 144).size = 76 ∧ (vault k₁ k₂ 144).sigChecks = 1 ∧
       (vault k₁ k₂ 144).peak = 1 := by
@@ -165,7 +165,7 @@ signs a spend with real BIP340 signatures, and runs `verifyScript` with every
 consensus flag. For example, the cold key spends at any time and the hot key
 only once the sequence reaches 144:
 
-```lean
+```lean4
 #guard run theVault [11] [] "feffffff" "00000000" == some true
 #guard run theVault [12] [] "90000000" "00000000" == some true
 #guard run theVault [12] [] "8f000000" "00000000" == none

@@ -10,7 +10,7 @@ The vault of chapter 1 as a whole output (`Examples/TreeVault.lean`). The
 cold key is the internal key, so the key path is the cold spend. Each
 branch is one leaf:
 
-```lean
+```lean4
 taproot treeVaultOut (cold hot recovery : List UInt8) (delay : Nat) where
   key := cold
   | hot      => older delay, sig hot
@@ -41,7 +41,7 @@ computation, so the parameters need no proofs. `#explain` and `#script`
 work as for policies; for the HTLC as an output with no key path, from
 `Tests/LeanScriptSurface.lean`:
 
-```lean
+```lean4
 taproot htlcOut (payment recipient sender : List UInt8) (timeout : Nat) where
   key := unspendable
   | claim  => sha256 payment, sig recipient
@@ -85,7 +85,7 @@ KeyPathAccepts ctx witness q ∨
 A spend through one branch is planned and assembled in a few lines. From
 `Tests/LeanScriptSurface.lean`:
 
-```lean
+```lean4
 def spendBy (br : htlcOut.Branch) (sks : List Nat) (secrets : List (List UInt8))
     (lockTime : UInt32) : Option Bool := do
   let d ← theOut
@@ -107,7 +107,7 @@ The block elaborates to a `TapOutput`, the core description of an output.
 The same vault, written by hand with proofs that the keys and delay are in
 range:
 
-```lean
+```lean4
 def hotPolicy (hot : List UInt8) (delay : Nat) : Policy .bool :=
   requires older delay, sig hot
 
@@ -127,7 +127,7 @@ below `2 ^ 31`, `treeVaultOut cold hot recovery delay = some (treeVault …)`.
 computation. From `Tests/LeanScript.lean`, a spend is built by planning the
 input and assembling the transaction:
 
-```lean
+```lean4
 def spendTree (sks : List Nat) (sequence : UInt32) : Option Tx := do
   let d ← theTreeVault
   let plan ← InputPlan.ofOutput d theOutpoint sequence 100000 (oracle sks) []

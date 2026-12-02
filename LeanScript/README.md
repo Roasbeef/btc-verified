@@ -35,7 +35,7 @@ rule, so "the script accepts" has one definition throughout.
 A vault where `cold` may spend at any time and `hot` may spend after a
 relative delay. From `LeanScript/Examples/Vault.lean`:
 
-```lean
+```lean4
 policy vault (cold hot : List UInt8) (delay : Nat) where
   | cold => sig cold
   | hot  => older delay, sig hot
@@ -46,13 +46,13 @@ which a spend through that branch must meet. The spender picks the branch.
 The block defines `vault` as a term of the core language, the same term
 you would write by hand (`vault_eq_core` proves it by `rfl`):
 
-```lean
+```lean4
 .orIf (Policy.pk cold) (.andThen (Policy.older delay) (Policy.pk hot))
 ```
 
 `#explain vault` prints the branches as sentences:
 
-```
+```lean4
 cold: cold signs
 hot: the input's relative lock time is at least delay; hot signs
 ```

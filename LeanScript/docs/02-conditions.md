@@ -11,7 +11,7 @@ A hash-time-locked contract, or HTLC (`LeanScript/Examples/Htlc.lean`): the
 recipient spends with the preimage of a payment hash, or after a lock time
 the sender takes the coins back.
 
-```lean
+```lean4
 policy htlc (payment recipient sender : List UInt8) (timeout : Nat) where
   | claim  => sha256 payment, sig recipient
   | refund => after timeout, sig sender
@@ -36,7 +36,7 @@ OP_IF OP_SIZE <0x20> OP_EQUALVERIFY OP_SHA256 <payment> OP_EQUAL OP_VERIFY
 The `policy` block is the surface syntax. It elaborates to a term of the
 core language, and `htlc_eq_core` proves the two equal by `rfl`:
 
-```lean
+```lean4
 theorem htlc_eq_core (payment recipient sender : List UInt8) (timeout : Nat) :
     htlc payment recipient sender timeout =
       .orIf (.andThen (.verify (Policy.sha256 payment)) (Policy.pk recipient))
@@ -57,7 +57,7 @@ A branch is a list of requirements separated by commas. All of them must
 hold, in order. The same list is a term of its own, `requires`, from
 `Tests/LeanScriptSurface.lean`:
 
-```lean
+```lean4
 def claimPath (payment recipient : List UInt8) : Policy .bool :=
   requires sha256 payment, sig recipient
 
@@ -71,7 +71,7 @@ left part to leave nothing on the stack (a `.verify` condition, below), so
 a requirement before the last that leaves a Boolean is wrapped in
 `verify`. A time lock is already of that shape and is left alone:
 
-```lean
+```lean4
 example (timeout : Nat) (sender : List UInt8) :
     (requires after timeout, sig sender : Policy .bool) =
       .andThen (Policy.after timeout) (Policy.pk sender) := rfl
@@ -307,7 +307,7 @@ The test harness in `Tests/LeanScript.lean` runs the HTLC
 (and the vault and the two-of-three) through `verifyScript` with every
 consensus flag, using real BIP340 signatures from `Bip340.sign`:
 
-```lean
+```lean4
 def key (sk : Nat) : List UInt8 := Bip340.publicKey sk
 
 def oracle (sks : List Nat) : Signer := fun k msg =>

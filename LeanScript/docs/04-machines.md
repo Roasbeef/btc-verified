@@ -35,7 +35,7 @@ The smallest machine: a coin carries a count and an amount. A key holder
 may spend it to a coin with the next count and the same amount. From
 `Machine/Examples/Counter.lean`:
 
-```lean
+```lean4
 machine counterMachine (key : List UInt8) where
   state (count : Nat) (amount : UInt64)
   value := amount
@@ -70,7 +70,7 @@ Read it top to bottom:
 `#explain counterMachine` prints the block back (from
 `Tests/LeanScriptMachineSurface.lean`):
 
-```lean
+```lean4
 /--
 info: state: (count : Nat) (amount : UInt64)
 value: amount
@@ -130,7 +130,7 @@ arguments are bound with `let` to projections of the state and argument,
 so the elaborated machine unfolds to the hand-written one. For the counter
 that is, field by field (`Counter.lean`, by `Iff.rfl` and `rfl`):
 
-```lean
+```lean4
 theorem counterMachine_guard (s : Nat × UInt64) (offer : Offer) :
     (counterMachine key).Guard .bump s () offer ↔ offer.signed key ∧ s.1 + 1 < 2 ^ 31 :=
   Iff.rfl
@@ -157,7 +157,7 @@ Definitions on a machine `M`:
 
 A `compiled` block names the program leaf of each label:
 
-```lean
+```lean4
 compiled counterLeaves (key : List UInt8) (hk : key.length = 32) for counterMachine key where
   | bump => counterLeaf key hk
 ```
@@ -324,7 +324,7 @@ transition. Its proof is the generic lineage theorem plus `counter_reachable`.
 
 Using it from another file:
 
-```lean
+```lean4
 import LeanScript
 open BtcLean.Script.Ext LeanScript LeanScript.Machine.Examples
 
@@ -341,7 +341,7 @@ carries a real BIP340 signature over the leaf's signature hash, the
 commitment, the leaf script and its control block. Output 0 is the coin of
 `(1, 100000)`. A second transaction spends that output to `(2, 100000)`:
 
-```lean
+```lean4
 #guard verdict tx1 == some true
 #guard verdict tx2 == some true
 -- Skipping a count is rejected.

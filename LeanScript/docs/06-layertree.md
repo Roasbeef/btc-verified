@@ -80,7 +80,7 @@ transition). Both are blocks in `Tests/LeanScriptMachineSurface.lean`.
 
 ### The machine view
 
-```lean
+```lean4
 machine treeCoin (d : Nat) (key : List UInt8) where
   state (t : {t : Nat → Slot // WellFormedD d t})
   value := UInt64.ofNat (totalD d t.1)
@@ -120,7 +120,7 @@ machine and every theorem below are stated for, so the hand definition is
 the one used. The test file shows the two agree transition by transition,
 each by `Iff.rfl` or `rfl`:
 
-```lean
+```lean4
 example (a : Fin (2 ^ d) × Bool) :
     (treeCoin d key).Guard treeCoin.Label.exit t a offer ↔
       (layertreeMachineD d key).Guard LayerOp.exit t a offer :=
@@ -137,7 +137,7 @@ tweaked by the state's commitment (BIP 443), the same for every machine,
 so the tree view has no key line. It names the program leaf of each
 transition:
 
-```lean
+```lean4
 compiled treeCoinLeaves (d : Nat) (hd : d ≤ 100) (key : List UInt8) (hk : key.length = 32)
     for treeCoin d key where
   | exit => exitLeafD d hd
@@ -149,7 +149,7 @@ against the extended interpreter, and `joinLeafD d 0 hd key hk` the
 `JOIN_0` script. The leaves and the Merkle root are the hand-written
 compilation's (`layertreeLeaf`, `layertreeRootD`), by `rfl`:
 
-```lean
+```lean4
 example (hd : d ≤ 100) (hk : key.length = 32) :
     treeCoinLeaves.tree.root (fun ℓ => (treeCoinLeaves.leaf d hd key hk ℓ).key) =
       layertreeRootD d hd key hk := rfl

@@ -315,7 +315,7 @@ scripts, not about node software. The documentation is a short book: start at
 the [package README](LeanScript/README.md) or the
 [book index](LeanScript/docs/README.md).
 
-```lean
+```lean4
 policy vault (cold hot : List UInt8) (delay : Nat) where
   | cold => sig cold
   | hot  => older delay, sig hot
