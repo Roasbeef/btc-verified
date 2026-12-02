@@ -257,13 +257,18 @@ theorem wpTxscriptSuccessInit :
   unfold TxscriptTokenizer.successTableVal
   congr 1
 
-/-- wire's `spendPathAlloc` allocates `littleEndian`. -/
-theorem wpWireAlloc [encoding.binary.littleEndian.TypeAssumptions] :
+/-- wire's `spendPathAlloc` allocates `littleEndian` and the free list
+`binarySerializer`. -/
+theorem wpWireAlloc [encoding.binary.littleEndian.TypeAssumptions]
+    [wire.v2.binaryFreeList.TypeAssumptions] :
     {{ (True : IProp GF) }} (App (Val wire.v2.spendPathAlloc) (Val #()))
-    {{ RET #(); globalAddr wire.v2.littleEndian ↦ (zero_val encoding.binary.littleEndian) }} := by
+    {{ RET #(); globalAddr wire.v2.littleEndian ↦ (zero_val encoding.binary.littleEndian) ∗
+        globalAddr wire.v2.binarySerializer ↦ (zero_val wire.v2.binaryFreeList) }} := by
   wp_start
   wp_apply (wp_GlobalAlloc (V := encoding.binary.littleEndian) _ _) as H
-  iapply HΦ $$ H
+  wp_apply (wp_GlobalAlloc (V := wire.v2.binaryFreeList) _ _) as H2
+  iapply HΦ
+  iframe
 
 /-- chainhash's `spendPathAlloc` allocates the three tags. -/
 theorem wpChainhashAlloc :
@@ -428,7 +433,7 @@ theorem wpSpendPathInit [encoding.binary.littleEndian.TypeAssumptions]
   wp_start
   iapply wp_fupd
   wp_apply (wp_GlobalAlloc (V := encoding.binary.littleEndian) _ _) as Hble
-  wp_apply wpWireAlloc as Hwle
+  wp_apply wpWireAlloc as ⟨Hwle, -⟩
   wp_apply wpChainhashAlloc as ⟨HS, HL, HB⟩
   wp_apply wpScriptcryptoAlloc as ⟨Hg, Hh, Ht, Hi⟩
   wp_apply wpTxscriptAlloc as ⟨Ha, Hr, Hsu, Hho, H1, H2, H3, H4⟩

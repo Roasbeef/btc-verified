@@ -22,12 +22,13 @@ noncomputable section
 
 namespace github_com.btcsuite.btcd.wire.v2
 
-/-- The allocation of the package variables littleEndian, as
+/-- The allocation of the package variables littleEndian, binarySerializer, as
 Goose's `initialize'` performs it. -/
 noncomputable def spendPathAlloc [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Seq (App (Val (go.GlobalAlloc littleEndian _root_.Perennial.encoding.binary.littleEndian.ty)) (Val #()))
-  (Val #())))
+  (Seq (App (Val (go.GlobalAlloc binarySerializer binaryFreeList.ty)) (Val #()))
+  (Val #()))))
 
 end github_com.btcsuite.btcd.wire.v2
 

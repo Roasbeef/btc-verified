@@ -96,7 +96,9 @@ WIRE_DECLS = ["OutPoint", "TxIn", "TxOut", "TxWitness", "MsgTx", "MsgTx.Serializ
               "WriteVarBytes", "VarIntSerializeSize", "WriteVarIntBuf", "WriteVarBytesBuf",
               "writeOutPointBuf", "WriteTxOutBuf", "littleEndian", "BaseEncoding",
               "WitnessEncoding", "TxFlagMarker", "WitnessFlag", "MsgTx.BtcEncode",
-              "MsgTx.btcEncode", "writeTxInBuf", "MessageEncoding"]
+              "MsgTx.btcEncode", "writeTxInBuf", "MessageEncoding",
+              "binaryFreeList", "binaryFreeList.Borrow", "binaryFreeList.Return",
+              "binaryFreeListMaxItems", "binarySerializer"]
 CHAINHASH_DECLS = ["Hash", "DoubleHashH", "DoubleHashRaw", "HashB", "HashH", "TaggedHash",
                    "TagTapBranch", "TagTapLeaf", "TagTapSighash"]
 # The non-test Go files of the cryptographic boundary package.
@@ -239,12 +241,16 @@ INIT_FUNCS = {
             "internal/scriptcrypto/ecdsalax.go": ["halfOrder"]}},
     RIPEMD160: {
         "spendPathVarsInit": {"ripemd160block.go": ["_n", "_r", "n_", "r_"]}},
+    # The scratch-buffer free list `Borrow` and `Return` use; wire is copied
+    # into the work directory like `golang.org/x/crypto` (replace_module).
+    WIRE: {
+        "spendPathVarsInit": {"common.go": ["binarySerializer"]}},
 }
 CHAINHASH_INIT_VARS = {"hash.go": ["TagTapSighash", "TagTapLeaf", "TagTapBranch"]}
 # The allocations, copied from each package's Goose `initialize'`, of the
 # variables `spendPathVarsInit` writes and of wire's `littleEndian`, emitted as
 # one `spendPathAlloc` per package (`TxscriptGoose/Alloc.lean`).
-ALLOC_VARS = [("Wire", ["littleEndian"]),
+ALLOC_VARS = [("Wire", ["littleEndian", "binarySerializer"]),
               ("Chainhash", ["TagTapSighash", "TagTapLeaf", "TagTapBranch"]),
               ("Scriptcrypto", ["groupOrder", "halfOrder", "ErrTapTweakOutOfRange",
                                 "ErrTapTweakInfinity"]),
@@ -458,13 +464,15 @@ def main():
             spend = sorted(set(spend) | set(names))
         crypto = json.loads(run([str(declnames), *SCRIPTCRYPTO_FILES], module, env))
         ripemd = ripemd160_decls(module, env, declnames)
-        ripemd_dir = replace_xcrypto(module, env, work)
-        write_init_functions(module, env, initexprs, ripemd_dir)
+        ripemd_dir = replace_module(module, env, work, "golang.org/x/crypto", "xcrypto") / "ripemd160"
+        wire_dir = replace_module(module, env, work, WIRE, "wire")
+        write_init_functions(module, env, initexprs, ripemd_dir, wire_dir)
         spend = sorted(set(spend) | set(INIT_FUNCS[TXSCRIPT]))
         crypto = sorted(set(crypto) | set(INIT_FUNCS[SCRIPTCRYPTO]))
         ripemd = sorted(set(ripemd) | set(INIT_FUNCS[RIPEMD160]))
+        wire = sorted(set(WIRE_DECLS) | set(INIT_FUNCS[WIRE]))
         config = work / "config"
-        for package, names in [(TXSCRIPT, spend), (SCRIPTCRYPTO, crypto), (WIRE, WIRE_DECLS),
+        for package, names in [(TXSCRIPT, spend), (SCRIPTCRYPTO, crypto), (WIRE, wire),
                                (CHAINHASH, CHAINHASH_DECLS), (HEX, HEX_DECLS),
                                (RIPEMD160, ripemd)]:
             path = config / (package.replace(".", "_") + ".toml")
@@ -501,22 +509,21 @@ def ripemd160_decls(module, env, declnames):
     return json.loads(run([str(declnames), *RIPEMD160_FILES], crypto_dir / "ripemd160", env))
 
 
-def replace_xcrypto(module, env, work):
-    """Copy the `golang.org/x/crypto` module the translated copy requires
-    into `work` and replace it there, so INIT_FUNCS can add a file to
-    `ripemd160` without writing the module cache. Returns the copy's
-    `ripemd160` directory."""
-    source = Path(run(["go", "list", "-m", "-f", "{{.Dir}}", "golang.org/x/crypto"], module, env))
-    copy = work / "xcrypto"
+def replace_module(module, env, work, path, name):
+    """Copy the module `path` the translated copy requires into `work/name`
+    and replace it there, so INIT_FUNCS can add a file to it without writing
+    the module cache. Returns the copy's directory."""
+    source = Path(run(["go", "list", "-m", "-f", "{{.Dir}}", path], module, env))
+    copy = work / name
     shutil.copytree(source, copy)
-    for path in [copy, *copy.rglob("*")]:
-        path.chmod(path.stat().st_mode | 0o200)
+    for p in [copy, *copy.rglob("*")]:
+        p.chmod(p.stat().st_mode | 0o200)
     with open(module / "go.mod", "a") as f:
-        f.write(f"\nreplace golang.org/x/crypto => {copy}\n")
-    return copy / "ripemd160"
+        f.write(f"\nreplace {path} => {copy}\n")
+    return copy
 
 
-def write_init_functions(module, env, initexprs, ripemd_dir):
+def write_init_functions(module, env, initexprs, ripemd_dir, wire_dir):
     """Write the functions of INIT_FUNCS into the translated copies of
     txscript, scriptcrypto and ripemd160: the initialiser expressions,
     copied verbatim (see INIT_FUNCS)."""
@@ -528,10 +535,11 @@ def write_init_functions(module, env, initexprs, ripemd_dir):
     chainhash_dir = Path(run(["go", "list", "-m", "-f", "{{.Dir}}", CHAINHASH], module, env))
     dirs = {TXSCRIPT: (module, module, "txscript"),
             SCRIPTCRYPTO: (module, module / "internal/scriptcrypto", "scriptcrypto"),
-            RIPEMD160: (ripemd_dir, ripemd_dir, "ripemd160")}
+            RIPEMD160: (ripemd_dir, ripemd_dir, "ripemd160"),
+            WIRE: (wire_dir, wire_dir, "wire")}
     for package, funcs in INIT_FUNCS.items():
         source, directory, name = dirs[package]
-        imports = [] if package == RIPEMD160 else ['"errors"']
+        imports = [] if package in (RIPEMD160, WIRE) else ['"errors"']
         text = []
         for func, files in funcs.items():
             stmts = []

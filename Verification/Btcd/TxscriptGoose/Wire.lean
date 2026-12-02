@@ -338,8 +338,6 @@ attribute [irreducible] BitcoinNet.ty
 
 opaque BlockHeader.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
-opaque binaryFreeList.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 opaque uint32Time.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque int64Time.underlying [GooseExts] [GoGlobalContext] : go.GoType
@@ -457,7 +455,8 @@ opaque blockHeaderLen [GooseExts] [GoGlobalContext] : val
 
 opaque MaxVarIntPayload [GooseExts] [GoGlobalContext] : val
 
-opaque binaryFreeListMaxItems [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def binaryFreeListMaxItems [GooseExts] [GoGlobalContext] : val :=
+  #(1024 : Int)
 
 opaque MaxInvPerMsg [GooseExts] [GoGlobalContext] : val
 
@@ -761,8 +760,6 @@ opaque bigEndian.init [GooseExts] [GoGlobalContext] : val
 
 noncomputable def binarySerializer [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/btcsuite/btcd/wire/v2.binarySerializer"
-
-opaque binarySerializer.init [GooseExts] [GoGlobalContext] : val
 
 noncomputable def errNonCanonicalVarInt [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/btcsuite/btcd/wire/v2.errNonCanonicalVarInt"
@@ -1166,6 +1163,57 @@ noncomputable def readNetAddressV2 [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def isKnownNetworkID [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/btcsuite/btcd/wire/v2.isKnownNetworkID"
+
+noncomputable def spendPathVarsInit [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/btcsuite/btcd/wire/v2.spendPathVarsInit"
+
+/-- Borrow returns a byte slice from the free list with a length of 8.  A new
+    buffer is allocated if there are not any available on the free list.
+
+    go: common.go:52:25 -/
+noncomputable def binaryFreeList.Borrow.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc binaryFreeList.ty))) (Var "l"))
+  (Let "buf" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "buf"))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 8)))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$ch0" (App (Val (GoInstruction (GoLoad binaryFreeList.ty))) (Var "l"))
+  (App (Val (GoInstruction SelectStmt)) (SelectStmtClauses (some (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.byte)]))) (Val #())) (Val #(W64 8)))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "buf") (Var "$r0")))))) [(CommClause (RecvCase (go.GoType.SliceType go.byte) (Var "$ch0")) (Lam "$recvVal"
+  (Let "$r0" (Fst (Var "$recvVal"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "buf") (Var "$r0"))))))))])))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
+
+/-- Return puts the provided byte slice back on the free list.  The buffer MUST
+    have been obtained via the Borrow function and therefore have a cap of 8.
+
+    go: common.go:64:25 -/
+noncomputable def binaryFreeList.Return.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam "buf"
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc binaryFreeList.ty))) (Var "l"))
+  (Let "buf" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "buf"))
+  (Let "$ch0" (App (Val (GoInstruction (GoLoad binaryFreeList.ty))) (Var "l"))
+  (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "buf"))
+  (App (Val (GoInstruction SelectStmt)) (SelectStmtClauses (some (App (Val doExecute)
+  (Val #()))) [(CommClause (SendCase (go.GoType.SliceType go.byte) (Var "$ch0") (Var "$v0")) (App (Val doExecute)
+  (Val #())))])))))))
+  (Val #()))))
 
 /-- WriteVarIntBuf serializes val to w using a variable number of bytes depending
     on its value using a preallocated scratch buffer.
@@ -2176,6 +2224,18 @@ noncomputable def WriteTxOutBuf.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.littleEndian.ty) go!"PutUint64"))) (App (Val (GoInstruction (GlobalVarAddr littleEndian))) (Val #()))) (Var "$a0")) (Var "$a1"))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))))
 
+/-- spendPathVarsInit stores the initial values of package variables the spend
+    path reads (generated by generate_txscript.py).
+
+    go: spendpath_init.go:5:6 -/
+noncomputable def spendPathVarsInit.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.SliceType go.byte))]))) (Val #())) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val binaryFreeListMaxItems)))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore binaryFreeList.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr binarySerializer))) (Val #())) (Var "$r0"))))))
+  (Val #())))
+
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
 opaque BlockHeader.nonempty_type : NonemptyType.{0}
@@ -2201,28 +2261,29 @@ attribute [instance] BlockHeader.TypeAssumptions.type_repr
   BlockHeader.TypeAssumptions.method_set
   BlockHeader.TypeAssumptions.ptr_method_set
 
-opaque binaryFreeList.nonempty_type : NonemptyType.{0}
+abbrev binaryFreeList [GooseExts] : Type := GoChan
 
-def binaryFreeList : Type := binaryFreeList.nonempty_type.type
-
-instance binaryFreeList.nonempty : Nonempty binaryFreeList := binaryFreeList.nonempty_type.property
-
-opaque binaryFreeList.zero_val : ZeroVal binaryFreeList := ⟨Classical.ofNonempty⟩
-
-attribute [instance] binaryFreeList.zero_val
+@[reducible] noncomputable def binaryFreeList.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.SliceType go.byte))
 
 class binaryFreeList.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying binaryFreeList.underlying binaryFreeList
   underlying : go.UnderlyingDirectedEq binaryFreeList.ty binaryFreeList.underlying
-  isUnderlying : go.IsUnderlying binaryFreeList.underlying binaryFreeList.underlying
   method_set : go.MethodSetIs binaryFreeList.ty [(go!"Borrow", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"PutUint16", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, _root_.Perennial.encoding.binary.ByteOrder.ty, go.uint16] false [go.error]))), (go!"PutUint32", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, _root_.Perennial.encoding.binary.ByteOrder.ty, go.uint32] false [go.error]))), (go!"PutUint64", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, _root_.Perennial.encoding.binary.ByteOrder.ty, go.uint64] false [go.error]))), (go!"PutUint8", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, go.uint8] false [go.error]))), (go!"Return", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false []))), (go!"Uint16", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty, _root_.Perennial.encoding.binary.ByteOrder.ty] false [go.uint16, go.error]))), (go!"Uint32", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty, _root_.Perennial.encoding.binary.ByteOrder.ty] false [go.uint32, go.error]))), (go!"Uint64", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty, _root_.Perennial.encoding.binary.ByteOrder.ty] false [go.uint64, go.error]))), (go!"Uint8", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty] false [go.uint8, go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType binaryFreeList.ty) [(go!"Borrow", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"PutUint16", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, _root_.Perennial.encoding.binary.ByteOrder.ty, go.uint16] false [go.error]))), (go!"PutUint32", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, _root_.Perennial.encoding.binary.ByteOrder.ty, go.uint32] false [go.error]))), (go!"PutUint64", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, _root_.Perennial.encoding.binary.ByteOrder.ty, go.uint64] false [go.error]))), (go!"PutUint8", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, go.uint8] false [go.error]))), (go!"Return", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false []))), (go!"Uint16", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty, _root_.Perennial.encoding.binary.ByteOrder.ty] false [go.uint16, go.error]))), (go!"Uint32", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty, _root_.Perennial.encoding.binary.ByteOrder.ty] false [go.uint32, go.error]))), (go!"Uint64", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty, _root_.Perennial.encoding.binary.ByteOrder.ty] false [go.uint64, go.error]))), (go!"Uint8", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty] false [go.uint8, go.error])))]
+  Borrow_unfold : MethodUnfold binaryFreeList.ty go!"Borrow" binaryFreeList.Borrow.impl
+  Return_unfold : MethodUnfold binaryFreeList.ty go!"Return" binaryFreeList.Return.impl
+  ptr_Borrow_unfold : MethodUnfold (go.GoType.PointerType binaryFreeList.ty) go!"Borrow" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve binaryFreeList.ty go!"Borrow"))) (App (Val (GoInstruction (GoLoad binaryFreeList.ty))) (Var "$r"))))
+  ptr_Return_unfold : MethodUnfold (go.GoType.PointerType binaryFreeList.ty) go!"Return" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve binaryFreeList.ty go!"Return"))) (App (Val (GoInstruction (GoLoad binaryFreeList.ty))) (Var "$r"))))
 
-attribute [instance] binaryFreeList.TypeAssumptions.type_repr
-  binaryFreeList.TypeAssumptions.underlying
-  binaryFreeList.TypeAssumptions.isUnderlying
+attribute [instance] binaryFreeList.TypeAssumptions.underlying
   binaryFreeList.TypeAssumptions.method_set
   binaryFreeList.TypeAssumptions.ptr_method_set
+  binaryFreeList.TypeAssumptions.Borrow_unfold
+  binaryFreeList.TypeAssumptions.Return_unfold
+  binaryFreeList.TypeAssumptions.ptr_Borrow_unfold
+  binaryFreeList.TypeAssumptions.ptr_Return_unfold
 
 opaque uint32Time.nonempty_type : NonemptyType.{0}
 
