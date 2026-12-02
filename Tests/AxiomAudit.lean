@@ -182,6 +182,15 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcLean.Secp256k1.prime_of_lucasCheck
 #assert_axioms BtcLean.Secp256k1.fieldPrime_prime
 #assert_axioms BtcLean.Secp256k1.groupOrder_prime
+#assert_axioms BtcLean.Secp256k1.Field.natCast_inj
+#assert_axioms BtcLean.Secp256k1.Field.natCast_add
+#assert_axioms BtcLean.Secp256k1.Field.natCast_mul
+#assert_axioms BtcLean.Secp256k1.Field.natCast_sub
+#assert_axioms BtcLean.Secp256k1.Field.natCast_powMod
+#assert_axioms BtcLean.Secp256k1.Field.natCast_inv
+#assert_axioms BtcLean.Secp256k1.Field.mul_inv
+#assert_axioms BtcLean.Secp256k1.Field.natCast_sqrtCandidate_sq
+#assert_axioms BtcLean.Secp256k1.Field.mul_sqrtCandidate
 #assert_axioms BtcLean.Secp256k1.natOfBytes_bytesOfNat
 #assert_axioms BtcLean.Secp256k1.Point.generator_onCurve
 #assert_axioms BtcLean.Secp256k1.Point.neg_onCurve

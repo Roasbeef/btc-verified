@@ -17,6 +17,7 @@ import BtcLean.Crypto.Secp256k1
 import BtcLean.Crypto.Secp256k1.PowMod
 import BtcLean.Crypto.Secp256k1.Lucas
 import BtcLean.Crypto.Secp256k1.Primality
+import BtcLean.Crypto.Secp256k1.FieldBridge
 import BtcLean.Crypto.Merkle
 import BtcLean.Script.Script
 import BtcLean.Script.Token
