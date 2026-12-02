@@ -1,4 +1,4 @@
-# Goose declarations dropped from the secp256k1 snapshot (fork 53dda0b3969a5a2297ef470e88d43053fc25b64d)
+# Goose declarations dropped from the secp256k1 snapshot (fork 28648f33465558357f93586cd26b3bf260bf7d2c)
 # Left untranslated (declared without a body or an initialiser):
 github_com.decred.dcrd.dcrec.secp256k1.v4: FieldVal.Set (struct copy *f = *val between two memory places (Goose model check))
 github_com.decred.dcrd.dcrec.secp256k1.v4: FieldVal.String (its body names encoding.hex.EncodeToString)

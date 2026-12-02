@@ -7,7 +7,7 @@ names but not their bodies, and `ScriptCryptoContracts`
 directory works down from those seven contracts to the Go code below them.
 
 Versions: btcec/v2 v2.5.0 and secp256k1/v4 v4.4.1 (the versions
-`txscript/go.mod` of the fork at `53dda0b` requires, read from the Go module
+`txscript/go.mod` of the fork at `28648f33` requires, read from the Go module
 cache), Go 1.26.11, Goose of the pinned Perennial commit.
 
 ## The call graph under the leaves

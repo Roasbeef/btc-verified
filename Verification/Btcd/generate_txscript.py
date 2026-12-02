@@ -60,10 +60,6 @@ sys.dont_write_bytecode = True
 from generate import PERENNIAL, run
 
 HERE = Path(__file__).resolve().parent
-# OVERRIDE, pending publication: FORK is commit 28648f33 ("chainhash: compute
-# DoubleHashRaw's second hash with Sum256"), made on 53dda0b in a local clone
-# of the fork and not yet in the published branch. Once the change is
-# committed to the fork, set FORK to the published commit and regenerate.
 FORK = "28648f33465558357f93586cd26b3bf260bf7d2c"
 TXSCRIPT = "github.com/btcsuite/btcd/txscript/v2"
 SCRIPTCRYPTO = TXSCRIPT + "/internal/scriptcrypto"
