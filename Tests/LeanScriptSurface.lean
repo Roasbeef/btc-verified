@@ -90,13 +90,13 @@ example (cold hot : List UInt8) (delay : Nat) :
 
 -- Three branches nest to the right; a branch ending in a `.verify`
 -- requirement is cast to `.bool`.
-policy recover (a b c : List UInt8) (delay : Nat) where
+policy recover (a b : List UInt8) (delay : Nat) where
   | first  => sig a
   | second => sig b
   | late   => older delay
 
-example (a b c : List UInt8) (delay : Nat) :
-    recover a b c delay =
+example (a b : List UInt8) (delay : Nat) :
+    recover a b delay =
       .orIf (Policy.pk a) (.orIf (Policy.pk b) (.cast (Policy.older delay))) := rfl
 
 -- A single branch is the branch itself.
@@ -106,8 +106,11 @@ policy twoOfThree (a b c : List UInt8) where
 example (a b c : List UInt8) : twoOfThree a b c = Policy.thresh 2 [a, b, c] := rfl
 
 -- Byte-level agreement with the examples, on concrete keys.
+/-- A test key: 32 bytes of 1. -/
 def k₁ : List UInt8 := List.replicate 32 1
+/-- A test key: 32 bytes of 2. -/
 def k₂ : List UInt8 := List.replicate 32 2
+/-- A test key: 32 bytes of 3. -/
 def k₃ : List UInt8 := List.replicate 32 3
 
 #guard (htlc k₁ k₂ k₃ 800000).compile ==
