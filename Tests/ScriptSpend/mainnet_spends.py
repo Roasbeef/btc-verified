@@ -41,6 +41,7 @@ import sys
 import time
 import urllib.request
 
+sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from generate import asset_line  # noqa: E402
 
