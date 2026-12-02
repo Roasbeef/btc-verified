@@ -4,11 +4,12 @@
 #
 #   Tests/ScriptSpend/full-run.sh [SHARDS]      (default: 12 shards)
 #
-# Steps: (1) if Tests/fixtures/script_assets_test.tsv is missing, fetch the
-# four pinned source files into a temporary directory and run generate.py,
-# which refuses any file whose sha256 differs from its pin and rewrites the
-# embedded vector modules (a clean `git diff` afterwards shows the committed
-# modules match the pinned files); (2) build the run's modules; (3) run
+# Steps: (1) fetch the four pinned source files into
+# Tests/fixtures/script-spend-sources if they are not cached there, and run
+# generate.py on them every time; it refuses any file whose sha256 differs
+# from its pin, writes script_assets_test.tsv and rewrites the embedded vector
+# modules (a clean `git diff` afterwards shows the committed modules match the
+# pinned files); (2) build the run's modules; (3) run
 # `--no-assets` once (script_tests, tx_valid, tx_invalid and the
 # CheckTransaction rows) and one `--assets-only --every SHARDS --rem R`
 # process per shard; (4) add up the totals. Logs go to $LOGDIR (default: a
@@ -38,16 +39,19 @@ fetch() {
       "repos/$repo/contents/$path?ref=$ref" > "$dest"
 }
 
-if [ ! -f Tests/fixtures/script_assets_test.tsv ]; then
-  SRC="$(mktemp -d "${TMPDIR:-/tmp}/btclean-vectors.XXXXXX")"
-  for f in script_tests.json tx_valid.json tx_invalid.json; do
-    fetch bitcoin/bitcoin "$CORE_TAG" "src/test/data/$f" "$SRC/$f"
-  done
+# The four pinned source files are cached under Tests/fixtures/ (gitignored)
+# and fetched only when missing. generate.py runs on every invocation, so the
+# TSV the run reads is always rewritten from files whose sha256 it has just
+# checked, never taken on trust from an earlier run.
+SRC=Tests/fixtures/script-spend-sources
+mkdir -p "$SRC"
+for f in script_tests.json tx_valid.json tx_invalid.json; do
+  [ -f "$SRC/$f" ] || fetch bitcoin/bitcoin "$CORE_TAG" "src/test/data/$f" "$SRC/$f"
+done
+[ -f "$SRC/script_assets_test.json" ] ||
   fetch bitcoin-core/qa-assets "$QA_COMMIT" unit_test_data/script_assets_test.json \
     "$SRC/script_assets_test.json"
-  python3 -I Tests/ScriptSpend/generate.py "$SRC"
-  rm -rf "$SRC"
-fi
+python3 -I Tests/ScriptSpend/generate.py "$SRC"
 
 lake build Tests.ScriptSpend.FullRun
 

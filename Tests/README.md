@@ -45,8 +45,10 @@ was first generated from.
 
 `Tests/ScriptSpend/full-run.sh [SHARDS]` (default 12) reproduces the full run
 from a clean checkout with one command. It fetches the four pinned source
-files (`curl`, falling back to `gh api`), has `Tests/ScriptSpend/generate.py`
-verify their hashes and write `Tests/fixtures/script_assets_test.tsv`, builds
+files (`curl`, falling back to `gh api`) into `Tests/fixtures/` unless they
+are already cached there, and on every run has `Tests/ScriptSpend/generate.py`
+verify their hashes and write `Tests/fixtures/script_assets_test.tsv`, so the
+run never reads a TSV that was not just derived from the pinned files. It builds
 `Tests.ScriptSpend.FullRun`, then runs the embedded sets once and the 2,244
 asset entries in parallel shards (entry index modulo the shard count), with
 logs in `$LOGDIR` (a fresh temporary directory by default). It exits 0 only
