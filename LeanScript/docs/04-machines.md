@@ -11,11 +11,78 @@ Every theorem here is about the extended rule set in `BtcLean/Script/Ext`
 (`xTxCheck`, under an opcode table such as `ExtOpcodes.layertree`) and says
 so in its statement.
 
+## Policies and machines are proved differently
+
+A `policy` or `taproot` block needs no proof from you: its script comes
+from a compiler that is proved once for every condition. A `machine` block
+is different. It describes the protocol (the model), and every transition
+must say where its script comes from. Today the only choice is `script
+external`: you write the program leaf, and you prove, for this machine,
+that the leaf accepts exactly the spends the guard allows (the `refines`
+and `complete` obligations of `Compiled`). `script compiled`, a script
+generated from the clauses with one generic proof, is not implemented; the
+block rejects it.
+
+**Editing a guard breaks the link.** The proofs relate this guard to this
+script. Change a requirement, the next state or an output in the block and
+the `refines` and `complete` proofs must be checked again, and usually the
+script changed to match: the build fails until a script and its proofs
+agree with the new guard.
+
 ## Start from an example: a counter
 
-The smallest machine: a coin carries a count `n` and an amount. A key holder
-may spend it to a coin with count `n + 1` and the same amount. The leaf is
-`Machine/Examples/CounterLeaf.lean`:
+The smallest machine: a coin carries a count and an amount. A key holder
+may spend it to a coin with the next count and the same amount. From
+`Machine/Examples/Counter.lean`:
+
+```lean
+machine counterMachine (key : List UInt8) where
+  state (count : Nat) (amount : UInt64)
+  value := amount
+  commit := counterCommit (count, amount)
+  | bump =>
+      requires sig key, count + 1 < 2 ^ 31
+      next (count + 1, amount)
+      script external
+```
+
+Read it top to bottom:
+
+- `state` names the fields of a state. A coin of the machine is in one
+  state.
+- `value` is the amount a coin of the state carries, and `commit` the data
+  it commits to in its scriptPubKey. `counterCommit (count, amount)` is the
+  script number `count + 1`, never empty.
+- Each `| label =>` is a transition. `bump` takes no arguments.
+- `requires` is the guard. It uses the requirement vocabulary of chapter 2
+  where it applies (`sig key`: the spend carries a signature by `key`) and
+  any proposition over the fields and arguments otherwise
+  (`count + 1 < 2 ^ 31`: the next count fits the four-byte script number).
+- `next` is the state of the coin the transition creates at output 0.
+- `script external` says which guarantee the transition has. The guard is
+  the model. The script that enforces it is a program written separately
+  (here `CounterLeaf.lean`), and it is tied to the guard by proofs written
+  for this machine: the `Compiled` obligations below. Every transition must
+  say this. `script compiled`, a script generated from the clauses and
+  covered by one generic theorem, is reserved and rejected: there is no
+  clause compiler yet.
+
+`#explain counterMachine` prints the block back (from
+`Tests/LeanScriptMachineSurface.lean`):
+
+```lean
+/--
+info: state: (count : Nat) (amount : UInt64)
+value: amount
+commit: counterCommit (count, amount)
+bump [external script]: key signs; count + 1 < 2 ^ 31; next (count + 1, amount)
+-/
+#guard_msgs in
+#explain Machine.Examples.counterMachine
+```
+
+The block describes the protocol, not the script. The leaf that enforces
+it is a separate program (`Machine/Examples/CounterLeaf.lean`):
 
 ```
 <key> OP_CHECKSIGVERIFY                        -- authorised by key
@@ -27,43 +94,54 @@ OP_1ADD 0 0 -1 0 OP_CHECKCONTRACTVERIFY        -- output 0 is ccvSpk(x+1, m),
 ```
 
 The witness is `[sig, x]` (top first). The coin's state lives in its
-scriptPubKey: it is data for `OP_CHECKCONTRACTVERIFY` (CCV, BIP 443). The input
-check proves the spent coin is `ccvSpk x m`, where `m` is the Merkle root of
-the script tree. The second CCV forces output 0 to be `ccvSpk (x+1) m`.
+scriptPubKey: it is data for `OP_CHECKCONTRACTVERIFY` (CCV, BIP 443). The
+input check proves the spent coin is `ccvSpk x m`, where `m` is the Merkle
+root of the script tree. The second CCV forces output 0 to be
+`ccvSpk (x+1) m`.
 
-`ccvSpk data m` is P2TR (pay-to-Taproot) of the NUMS point tweaked by `data` with BIP 443's
-data tweak and then by `m` with BIP341's tweak. For empty data it is the
-NUMS point tweaked by `m` only.
+`ccvSpk data m` is P2TR (pay-to-Taproot) of the NUMS point tweaked by
+`data` with BIP 443's data tweak and then by `m` with BIP341's tweak. For
+empty data it is the NUMS point tweaked by `m` only.
+
+The guard and the script are tied together by proofs, not by generation:
+the `Compiled` obligations below say that the script accepts exactly the
+spends the guard allows. Generating CCV scripts from guards is future work.
 
 ## The machine
 
-`Machine/Machine.lean`. A `Machine` is:
+The block elaborates to a `Machine` (`Machine/Machine.lean`), the structure
+every theorem of this layer is stated about:
 
-| Field | Meaning |
-|---|---|
-| `State`, `Label`, `Arg ℓ` | states, transition labels, per-label argument types |
-| `Guard ℓ s a offer` | transition `ℓ` with argument `a` is allowed from `s` for a spend making `offer` (signatures, lock times) |
-| `next ℓ s a` | the next state, or `none` for a terminal transition (output 0 is then unconstrained) |
-| `outs ℓ s a` | outputs the transaction must have, by index (payouts) |
-| `value s`, `commit s` | the amount a coin of the state carries, and the data it commits to |
-| `children ℓ s a` | further coins of the machine the transition creates, by output index (none by default) |
+| Field | Meaning | From the block |
+|---|---|---|
+| `State` | the states | the product of the `state` fields |
+| `Label` | the transition labels | a generated inductive, `counterMachine.Label`, with one constructor per `|` line |
+| `Arg ℓ` | the argument of transition `ℓ` | the product of its arguments, or `Unit` |
+| `Guard ℓ s a offer` | transition `ℓ` with argument `a` is allowed from `s` for a spend making `offer` (signatures, lock times) | the conjunction of `requires` |
+| `next ℓ s a` | the next state, or `none` for a terminal transition (output 0 is then unconstrained) | `next e`, `next? e` or `terminal` |
+| `outs ℓ s a` | outputs the transaction must have, by index (payouts) | `pays o at i` and `outs l` |
+| `value s`, `commit s` | the amount a coin of the state carries, and the data it commits to | `value`, `commit` |
+| `children ℓ s a` | further coins of the machine the transition creates, by output index | `spawns s at i` |
 
-The counter (`Machine/Examples/Counter.lean`):
+A policy requirement `r` in `requires` states `Policy.Holds offer r`, which
+unfolds to the fact about the offer: `sig key` is `offer.signed key`. A
+proposition may name the offer directly as `offer`. The fields and
+arguments are bound with `let` to projections of the state and argument,
+so the elaborated machine unfolds to the hand-written one. For the counter
+that is, field by field (`Counter.lean`, by `Iff.rfl` and `rfl`):
 
 ```lean
-def counterMachine : Machine where
-  State := Nat × UInt64
-  Label := Unit
-  Arg _ := Unit
-  Guard _ s _ offer := offer.signed key ∧ s.1 + 1 < 2 ^ 31
-  next _ s _ := some (s.1 + 1, s.2)
-  outs _ _ _ := []
-  value s := s.2
-  commit := counterCommit
+theorem counterMachine_guard (s : Nat × UInt64) (offer : Offer) :
+    (counterMachine key).Guard .bump s () offer ↔ offer.signed key ∧ s.1 + 1 < 2 ^ 31 :=
+  Iff.rfl
+
+theorem counterMachine_next (s : Nat × UInt64) :
+    (counterMachine key).next .bump s () = some (s.1 + 1, s.2) := rfl
 ```
 
-`counterCommit s` is the script number `n + 1`, never empty, so the data
-tweak always applies.
+Each clause of a transition starts its own line, and a clause's term ends
+at the next line that starts at the clause's column. A `match` inside a
+clause must be in parentheses.
 
 Definitions on a machine `M`:
 
@@ -76,6 +154,36 @@ Definitions on a machine `M`:
 | `Machine.reachable_inv` | an invariant preserved by every step holds of every reachable state |
 
 ## Compile: `Compiled`
+
+A `compiled` block names the program leaf of each label:
+
+```lean
+compiled counterLeaves (key : List UInt8) (hk : key.length = 32) for counterMachine key where
+  | bump => counterLeaf key hk
+```
+
+It generates `counterLeaves.leaf key hk` (the leaf of each label),
+`counterLeaves.tree` (the labels in a balanced tree, in order),
+`counterLeaves.depth_le`, and `counterLeaves.compiled key hk`, which is
+`Compiled.mk` applied to those three, awaiting the fields only the author
+can supply: the named collisions, the witness builder and the two proof
+obligations. `Counter.lean` writes the `Compiled` value as a structure
+and takes the tree and its depth bound from the block (abridged here; the
+proofs are in the file):
+
+```
+def counter : Compiled ExtOpcodes.layertree (counterMachine key) where
+  leaf _ := counterLeaf key hk
+  tree := counterTree            -- counterLeaves.tree
+  depth_le := counterLeaves.depth_le
+  Collision _ s _ stack := ∃ sig x, stack = [sig, x] ∧
+    Collision (fun d => ccvSpk d (counterRoot key hk)) x (counterCommit s)
+  witness _ s _ ctx signer := counterWitness key s ctx signer
+  Authorised _ s _ ctx signer := CounterAuthorised key s ctx signer
+  log _ _ _ ctx := counterLog ctx
+  refines := by ...
+  complete := by ...
+```
 
 `Machine/Compiled.lean`. A `Compiled ops M` realises `M` on chain:
 

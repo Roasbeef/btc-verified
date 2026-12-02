@@ -76,7 +76,21 @@ The surface syntax (`policy`, `taproot`, `requires`):
   default values are rejected.
 - `#explain` prints a requirement it does not recognise as `… holds`, and
   `#script` prints an expression it cannot reduce to tokens as `<…>`.
-- State machines (layer (c)) have no surface syntax yet.
+- A `machine` block generates its own label type, so a machine whose
+  labels are an existing inductive (layertree's `LayerOp`) is written by
+  hand; the block version is then checked against it transition by
+  transition (`Tests/LeanScriptMachineSurface.lean`).
+- The `machine` guard is the model. Every transition says `script
+  external`: its leaf script is written separately and tied to the guard by
+  hand-driven `Compiled` proofs for that machine. `script compiled` (a
+  script generated from the clauses, proved once for all machines) is
+  reserved and rejected; there is no clause compiler yet. A `compiled`
+  block fills only the leaves, the tree and its depth bound; the
+  collisions, witness builder and the `refines` and `complete` proofs are
+  the author's.
+- `#explain` of a `machine` or `compiled` block prints text recorded from
+  the source when the block was elaborated, not read off the elaborated
+  term as it is for policies.
 
 Layer (b):
 
@@ -86,6 +100,12 @@ Layer (b):
 
 Layer (c):
 
+- A compiler from `machine` clauses to CCV scripts, proved once
+  (`script compiled`), so that a machine built from a fixed vocabulary of
+  clauses needs no per-machine script proof.
+- A Merkle-sum tree state combinator (a dense tree of depth `d`, one
+  position replaced per transition) packaged from the depth-independent
+  lemmas, for such compiled machines.
 - Joint transitions. `Compiled.refinement_inputs` gives each protocol input
   its own transition, but no machine transition takes several protocol coins
   as its source.

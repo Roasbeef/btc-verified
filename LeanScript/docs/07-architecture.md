@@ -61,7 +61,7 @@ flowchart TB
 | `TapTree`, `Huffman`, `TapOutput`, `OutputSpend`, `OutputSatisfy` | b | trees, outputs, control blocks, the output-level theorem, the satisfier |
 | `InputPlan`, `Assemble` | b | planned inputs and the transaction assembler |
 | `Branches`, `TapBranches` | a, b | policies and outputs of named branches: generic definitions and the lemmas the surface commands instantiate |
-| `Surface/` | a, b | the surface syntax: `requires`, `policy`, `taproot`, `#explain`, `#script` |
+| `Surface/` | a, b, c | the surface syntax: `requires`, `policy`, `taproot`, `machine`, `compiled`, `#explain`, `#script` |
 | `TaprootRun`, `XLeafSpec`, `XOutput` | c | the rule with a control-block-aware leaf run, extended leaves and outputs |
 | `XRun`, `XSteps`, `XMacro`, `Abs/` | c | token runs, per-opcode equations, macro equations, an abstract interpreter |
 | `Machine/Machine`, `Compiled`, `Refinement`, `SpendStep`, `Lineage` | c | machines, compilations, refinement and completeness, lineage |

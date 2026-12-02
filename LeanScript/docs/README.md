@@ -18,6 +18,11 @@ Chapters build on each other, so read them in order the first time.
 
 Reading paths:
 
+- Know which guarantee you get: `policy` and `taproot` blocks are compiled
+  by a compiler proved once, with nothing to prove per contract; a
+  `machine` block is a model whose script you supply and prove against it
+  (chapter 4, "Policies and machines are proved differently").
+
 - To use layer (a) or (b) only: chapters 1 to 3, then the trust table in
   chapter 8.
 - To prove properties of a protocol: chapters 1 to 5.

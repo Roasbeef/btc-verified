@@ -7,6 +7,12 @@ one coin holds a dense Merkle-sum tree of leaves. The Lean code is in
 script builders, proves the scripts against the extended interpreter, and
 compiles the machines to `Compiled` values.
 
+**layertree is `external`.** Its scripts are layertree's own, transcribed
+from its Go builders and checked byte for byte against them. The theorems
+here are refinement and completeness proofs of those scripts against the
+model, written for this machine (chapter 4 explains the difference from
+policies, whose scripts the compiler generates).
+
 **The opcodes are proposals, not consensus** (chapter 4). Every theorem here
 is about the extended rule under `ExtOpcodes.layertree`.
 
@@ -65,6 +71,98 @@ next state replaces the position with the opaque node `n` (`joinNext`).
 **The combined machine** (`layertreeMachineD d key`, `LayertreeD.lean`) has
 both labels and the taptree `{EXIT_1, JOIN_0}` (`layertreeTree`). A state's
 value is `UInt64.ofNat (totalD d t.1)` and its commitment is `(rootD d t.1).hash`.
+
+## The tree coin in the surface syntax
+
+The same coin reads at two levels: as a machine (what each transition
+allows and produces) and as a tree of leaves (which program enforces each
+transition). Both are blocks in `Tests/LeanScriptMachineSurface.lean`.
+
+### The machine view
+
+```lean
+machine treeCoin (d : Nat) (key : List UInt8) where
+  state (t : {t : Nat → Slot // WellFormedD d t})
+  value := UInt64.ofNat (totalD d t.1)
+  commit := (rootD d t.1).hash
+  | exit (pos : Fin (2 ^ d)) (evict : Bool) =>
+      requires ∃ l, t.1 pos = .leaf l ∧
+        if evict then offer.signed l.evictorKey ∧ offer.absolute l.evictAfter.toNat
+        else offer.signed l.ownerKey
+      outs (match t.1 pos with
+        | .leaf l => [(1, payout l.amount l.exitKey)]
+        | _ => [])
+      next? nextTree d ⟨removeD t.1 pos, wellFormedD_remove t.2 pos⟩
+      script external
+  | join (pos : Fin (2 ^ d)) (node : Node) =>
+      requires sig key, (t.1 pos).toNode.hash = Node.empty.hash, node.hash.length = 32,
+        node.sum < 2 ^ 31
+      next? joinNext d t (pos, node)
+      script external
+```
+
+`exit` is `EXIT_1`: the position holds a leaf `l`, and either the owner
+signed or (for an eviction) the evictor signed and the lock time
+`l.evictAfter` holds. Output 1 pays the leaf's amount to its exit key.
+`next?` takes an `Option`: `nextTree` is `none`, a terminal transition,
+exactly when the emptied tree's root hash is the empty tree's. `join` is
+`JOIN_0`: the operator signed, the position is empty, and the node is
+well formed. The exit guard names the spend's offer as `offer`, because
+which key must sign depends on the leaf found at the position. Both
+transitions are `script external`: the `EXIT_1` and `JOIN_0` scripts are
+transcribed from layertree's Go builders, and the theorems below are what
+tie each to its transition.
+
+The block elaborates to a `Machine` whose label type is the generated
+`treeCoin.Label`. The library's own `layertreeMachineD d key`
+(`LayertreeD.lean`) uses the label type `LayerOp`, which the compiled
+machine and every theorem below are stated for, so the hand definition is
+the one used. The test file shows the two agree transition by transition,
+each by `Iff.rfl` or `rfl`:
+
+```lean
+example (a : Fin (2 ^ d) × Bool) :
+    (treeCoin d key).Guard treeCoin.Label.exit t a offer ↔
+      (layertreeMachineD d key).Guard LayerOp.exit t a offer :=
+  Iff.rfl
+example (a : Fin (2 ^ d) × Node) :
+    (treeCoin d key).next treeCoin.Label.join t a =
+      (layertreeMachineD d key).next LayerOp.join t a := rfl
+```
+
+### The tree view
+
+The coin's scriptPubKey has no key path: its internal key is the NUMS point
+tweaked by the state's commitment (BIP 443), the same for every machine,
+so the tree view has no key line. It names the program leaf of each
+transition:
+
+```lean
+compiled treeCoinLeaves (d : Nat) (hd : d ≤ 100) (key : List UInt8) (hk : key.length = 32)
+    for treeCoin d key where
+  | exit => exitLeafD d hd
+  | join => joinLeafD d 0 hd key hk
+```
+
+`exitLeafD d hd` is the `EXIT_1` script (`exitScriptD d`) with its proofs
+against the extended interpreter, and `joinLeafD d 0 hd key hk` the
+`JOIN_0` script. The leaves and the Merkle root are the hand-written
+compilation's (`layertreeLeaf`, `layertreeRootD`), by `rfl`:
+
+```lean
+example (hd : d ≤ 100) (hk : key.length = 32) :
+    treeCoinLeaves.tree.root (fun ℓ => (treeCoinLeaves.leaf d hd key hk ℓ).key) =
+      layertreeRootD d hd key hk := rfl
+```
+
+`treeCoinLeaves.compiled d hd key hk` is the `Compiled` skeleton for
+`treeCoin d key`, awaiting the collisions, witness builder and the two
+proof obligations. `layertreeCompiledD` discharges those obligations for
+`layertreeMachineD`, with the theorems of the next sections:
+`exit_refinesD`, `exit_complete_machineD`, `join_refinesD` and
+`join_complete_machineD`. The leaf scripts are transcribed from layertree's
+Go builders, not generated from the guards; the proofs are what tie each
+script to its transition.
 
 ## The scripts
 

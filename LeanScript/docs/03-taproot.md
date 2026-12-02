@@ -17,7 +17,9 @@ taproot treeVaultOut (cold hot recovery : List UInt8) (delay : Nat) where
   | recovery => sig recovery
 ```
 
-A `taproot` block is a `policy` block with a key line. The branches use the
+Like a policy, an output's leaves are generated and proved once, unlike a
+state machine's ([chapter 4](04-machines.md)). A `taproot` block is a
+`policy` block with a key line. The branches use the
 same requirement lists, but each becomes its own tapscript leaf instead of
 an `OP_IF` branch, so a spend reveals only the leaf it uses. The leaves go
 into a balanced tree in the order written. The key line takes one of three
