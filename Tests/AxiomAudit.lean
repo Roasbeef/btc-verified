@@ -422,6 +422,11 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcLean.Script.evalState_congr_queries
 #assert_axioms BtcLean.Script.eval_congr_queries
 #assert_axioms BtcLean.Script.evalQueries_congr
+#assert_axioms BtcLean.Script.verifyLegacyStacks_congr_queries
+#assert_axioms BtcLean.Script.verifyLegacy_congr_queries
+#assert_axioms BtcLean.Script.verifyLegacyQueries_congr
+#assert_axioms BtcLean.Script.executeWitnessScript_congr_queries
+#assert_axioms BtcLean.Script.executeWitnessScriptQueries_congr
 #assert_axioms BtcLean.Script.Interpreter.eval_directPush
 #assert_axioms BtcLean.Script.Interpreter.eval_dup_drop
 #assert_axioms BtcLean.Script.Interpreter.run_skipped
