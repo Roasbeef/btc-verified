@@ -1,3 +1,4 @@
+import Txscript.Crypto.Secp.Schnorr
 import Txscript.Engine.Sig.Go.TapscriptNew
 import Txscript.Engine.Sig.Go.TapscriptDeps
 

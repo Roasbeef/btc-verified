@@ -1781,5 +1781,7 @@ three contracts of `Contracts.lean` from `SecpEcdsaHyps`, `SecpSchnorrHyps`
 `Negate`, `fmt.Errorf` and `fmt.Sprintf`; `SchnorrFacts`: `p` prime and
 `((n - e) mod n)⋅P = -(e⋅P)` on the curve; package state (`groupOrder`,
 `errSchnorrSTooBig`, `TagBIP0340Challenge`); the translated bodies.
-`Contracts.lean` is not changed yet: the three leaves are still fields of
-`ScriptCryptoContracts`.
+`ScriptCryptoContracts` and `ScriptCryptoResidual` (`Contracts.lean`) hold
+`secpSchnorr : SecpSchnorrHyps` in place of the three contracts, and
+`ScriptCryptoContracts.schnorrPubKeyParse`, `.schnorrSignatureParse` and
+`.schnorrVerify` are theorems; the taproot output-key leaves remain fields.

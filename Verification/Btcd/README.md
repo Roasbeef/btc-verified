@@ -259,12 +259,17 @@ a field of the structure `ExecHyps`
 ([`ExecHyps.lean`](Txscript/Engine/Loop/ExecHyps.lean)); none is an axiom.
 
 * **Cryptographic contracts.** `ScriptCryptoResidual` (field
-  `ExecHyps.cryptoStd`): six of the seven boundary functions named above;
-  for the seventh, `ECDSAVerifyRS`, the structure `SecpEcdsaHyps` (the
-  translated secp256k1/v4 and btcec code under it, contracts for its field,
+  `ExecHyps.cryptoStd`): two of the seven boundary functions named above
+  (`TaprootOutputKey` and `taprootOutputKeyFromTweak`); for the other five,
+  the structures `SecpEcdsaHyps` (the translated secp256k1/v4 and btcec code
+  under `ECDSAVerifyRS` and `ECDSAPubKeyParses`, contracts for its field,
   scalar and group operations, the key parser as `parseSec1`, the package
-  variable `orderAsFieldVal`, and `CurveFacts`), from which the contract is
-  proved ([secp256k1 leaves](Txscript/Crypto/Secp/README.md)); and
+  variable `orderAsFieldVal`, and `CurveFacts`) and `SecpSchnorrHyps` (btcec's
+  schnorr code under `SchnorrPubKeyParse`, `SchnorrSignatureParse` and
+  `SchnorrVerify`, further field, scalar and `fmt` contracts, `SchnorrFacts`:
+  `p` prime and `((n - e) mod n)⋅P = -(e⋅P)` on the curve, and three package
+  variables), from which the five contracts are proved
+  ([secp256k1 leaves](Txscript/Crypto/Secp/README.md)); and
   `crypto/sha256.Sum256` and
   `chainhash.TaggedHash`, each assumed to return what its Lean specification
   says; one fact about the process environment, `GodebugFips140NotOnly`

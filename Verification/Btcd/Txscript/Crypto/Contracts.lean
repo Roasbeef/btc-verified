@@ -4,6 +4,7 @@ import Txscript.Crypto.Spec
 import Txscript.Crypto.Hash.Ripemd160Base
 import Txscript.Crypto.Bytes
 import Txscript.Crypto.Secp.Hyps
+import Txscript.Crypto.Secp.SchnorrHyps
 import Txscript.Crypto.Hash.Fips140
 
 /-!
@@ -75,7 +76,10 @@ import Txscript.Crypto.Hash.Fips140
   proves it (`ScriptCryptoContracts.ecdsaVerifyRS`) from the field
   `secpEcdsa`, which assumes the secp256k1/v4 and btcec code below it, as
   Goose translates it, and contracts for its field, scalar and group
-  operations (`Secp/README.md`).
+  operations (`Secp/README.md`). Likewise `SchnorrPubKeyParseContract`,
+  `SchnorrSignatureParseContract` and `SchnorrVerifyContract` are no longer
+  fields: `Secp/KeyParse.lean` and `Secp/Schnorr.lean` prove them from
+  `secpEcdsa`, `secpSchnorr` and `chainhashTaggedHash`.
 
   The byte conversions `toU8` and `ofU8` are in `Bytes.lean`.
 
@@ -418,14 +422,16 @@ end contracts
 /-- **The trusted set.** Every assumption the spend path makes about
 cryptography, in one structure: the two hash functions outside `scriptcrypto`
 that the present bodies call and are not proved (SHA-256 and the tagged hash),
-five of the seven `scriptcrypto` functions whose bodies the txscript snapshot
-drops, what `ECDSAVerifyRS` and `ECDSAPubKeyParses` are proved from
-(`secpEcdsa`), and what the proofs
+two of the seven `scriptcrypto` functions whose bodies the txscript snapshot
+drops (the taproot output key), what `ECDSAVerifyRS` and `ECDSAPubKeyParses`
+are proved from (`secpEcdsa`), what the three Schnorr functions are proved
+from with it (`secpSchnorr`), and what the proofs
 of `crypto/sha1.Sum` and `scriptcrypto.Ripemd160` (`Hash/`) need: the FIPS
 140-only mode off, the RIPEMD-160 tables initialised, and the code assumptions
 of the two translations. A theorem that depends on cryptography takes
 `C : ScriptCryptoContracts GF`; `C.sha1Sum`, `C.ripemd160`,
-`C.ecdsaVerifyRS` and `C.ecdsaPubKeyParses` are theorems. -/
+`C.ecdsaVerifyRS`, `C.ecdsaPubKeyParses`, `C.schnorrPubKeyParse`,
+`C.schnorrSignatureParse` and `C.schnorrVerify` are theorems. -/
 structure ScriptCryptoContracts [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
     {hlc : HasLC} (GF : BundledGFunctors) [HeapGS hlc GF] [go.Semantics] : Prop where
   /-- `crypto/sha256.Sum256` is SHA-256. -/
@@ -451,12 +457,10 @@ structure ScriptCryptoContracts [GooseExts] [GooseSemantics] [GooseInterp] [GoGl
   the field, scalar and group contracts, the key parser, package state, and
   `CurveFacts`. -/
   secpEcdsa : TxscriptSecp.SecpEcdsaHyps GF
-  /-- `scriptcrypto.SchnorrPubKeyParse` is `parseXOnly` success. -/
-  schnorrPubKeyParse : SchnorrPubKeyParseContract GF
-  /-- `scriptcrypto.SchnorrSignatureParse` is `schnorrSigParses`. -/
-  schnorrSignatureParse : SchnorrSignatureParseContract GF
-  /-- `scriptcrypto.SchnorrVerify` is BIP340 verification of a 32-byte hash. -/
-  schnorrVerify : SchnorrVerifyContract GF
+  /-- What `scriptcrypto.SchnorrPubKeyParse`, `SchnorrSignatureParse` and `SchnorrVerify` are
+  proved from beside `secpEcdsa` and the tagged hash (`Secp/Schnorr.lean`): btcec's schnorr
+  code, the further field, scalar and `fmt` contracts, `SchnorrFacts` and package state. -/
+  secpSchnorr : TxscriptSecp.SecpSchnorrHyps GF
   /-- `scriptcrypto.TaprootOutputKey` is the BIP341 tweak, failing at infinity. -/
   taprootOutputKey : TaprootOutputKeyContract GF
   /-- `scriptcrypto.taprootOutputKeyFromTweak` is the tweak with a given hash. -/
@@ -487,12 +491,10 @@ structure ScriptCryptoResidual [GooseExts] [GooseSemantics] [GooseInterp] [GoGlo
   ripemd160Code : TxscriptHash.RipeGo.Ripemd160Code
   /-- What `scriptcrypto.ECDSAVerifyRS` is proved from (as `ScriptCryptoContracts.secpEcdsa`). -/
   secpEcdsa : TxscriptSecp.SecpEcdsaHyps GF
-  /-- `scriptcrypto.SchnorrPubKeyParse` is `parseXOnly` success. -/
-  schnorrPubKeyParse : SchnorrPubKeyParseContract GF
-  /-- `scriptcrypto.SchnorrSignatureParse` is `schnorrSigParses`. -/
-  schnorrSignatureParse : SchnorrSignatureParseContract GF
-  /-- `scriptcrypto.SchnorrVerify` is BIP340 verification of a 32-byte hash. -/
-  schnorrVerify : SchnorrVerifyContract GF
+  /-- What `scriptcrypto.SchnorrPubKeyParse`, `SchnorrSignatureParse` and `SchnorrVerify` are
+  proved from beside `secpEcdsa` and the tagged hash (`Secp/Schnorr.lean`): btcec's schnorr
+  code, the further field, scalar and `fmt` contracts, `SchnorrFacts` and package state. -/
+  secpSchnorr : TxscriptSecp.SecpSchnorrHyps GF
   /-- `scriptcrypto.TaprootOutputKey` is the BIP341 tweak, failing at infinity. -/
   taprootOutputKey : TaprootOutputKeyContract GF
   /-- `scriptcrypto.taprootOutputKeyFromTweak` is the tweak with a given hash. -/
@@ -530,9 +532,7 @@ theorem ScriptCryptoResidual.contracts [GooseExts] [GooseSemantics] [GooseInterp
   ripemd160Tables := hT
   ripemd160Code := R.ripemd160Code
   secpEcdsa := R.secpEcdsa
-  schnorrPubKeyParse := R.schnorrPubKeyParse
-  schnorrSignatureParse := R.schnorrSignatureParse
-  schnorrVerify := R.schnorrVerify
+  secpSchnorr := R.secpSchnorr
   taprootOutputKey := R.taprootOutputKey
   taprootOutputKeyFromTweak := R.taprootOutputKeyFromTweak
 

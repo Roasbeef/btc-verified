@@ -1,3 +1,4 @@
+import Txscript.Crypto.Secp.Schnorr
 import Txscript.Taproot.Struct
 import Txscript.Taproot.RootHash
 import TxscriptScriptNum

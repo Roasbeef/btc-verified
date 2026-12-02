@@ -193,7 +193,9 @@ since `p < 2n`), `smul_onCurve` (from `CurveFacts`).
   prime; the Lean group law has no proof of it yet).
 
 **Protocol layer, Schnorr.** `SchnorrPubKeyParse`, `SchnorrSignatureParse`
-and `SchnorrVerify` are proved ([KeyParse.lean](KeyParse.lean),
+and `SchnorrVerify` are proved (`ScriptCryptoContracts.schnorrPubKeyParse`,
+`schnorrSignatureParse`, `schnorrVerify`; `ScriptCryptoContracts` holds
+`SecpSchnorrHyps` as `secpSchnorr` in place of the three contracts) ([KeyParse.lean](KeyParse.lean),
 [Schnorr.lean](Schnorr.lean)) from `SecpEcdsaHyps`, `SecpSchnorrHyps`
 ([SchnorrHyps.lean](SchnorrHyps.lean)) and, for the verifier, the tagged-hash
 contract `ChainhashTaggedHashContract`:
