@@ -9,7 +9,10 @@ recorded spend under the flags Bitcoin Core v28.0 applies at its block
 height (`GetBlockScriptFlags`: P2SH, WITNESS and TAPROOT everywhere outside
 the two exception blocks, none of which is used here; DERSIG from 363,725,
 CHECKLOCKTIMEVERIFY from 388,381, CHECKSEQUENCEVERIFY from 419,328,
-NULLDUMMY from 481,824). Each entry has only a `success` side: the
+NULLDUMMY from 481,824). The flags come from the Lean definition
+`ScriptFlagParams.mainnet` (`BtcLean/Consensus/Activation/ScriptFlags.lean`),
+which `Tests/ScriptSpend/BlockFlags.lean` prints; this script keeps no flag
+table of its own. Each entry has only a `success` side: the
 scriptSig and witness the chain recorded, which must verify. The spends in
 `FAILS` are also run once more as a `failure` side under a later rule they
 predate, under which the same recorded data must fail.
@@ -196,15 +199,31 @@ def height(txid):
     return int(open(path).read())
 
 
-def flags(h):
-    names = ["P2SH"]
-    names += ["DERSIG"] if h >= 363725 else []
-    names += ["CHECKLOCKTIMEVERIFY"] if h >= 388381 else []
-    names += ["CHECKSEQUENCEVERIFY"] if h >= 419328 else []
-    names += ["WITNESS"]
-    names += ["NULLDUMMY"] if h >= 481824 else []
-    names += ["TAPROOT"]
-    return ",".join(names)
+# The heights of the two blocks in `script_flag_exceptions` (read from
+# blockstream.info and mempool.space, which agreed). `BlockFlags.lean` takes
+# no block hash, so a spend in either block would get the wrong flags.
+EXCEPTION_HEIGHTS = {170060, 692261}
+
+
+def block_flags(heights):
+    """The flag names of each height, from `ScriptFlagParams.mainnet` in
+    `BtcLean/Consensus/Activation/ScriptFlags.lean` (via `BlockFlags.lean`)."""
+    heights = sorted(set(heights))
+    clash = EXCEPTION_HEIGHTS.intersection(heights)
+    if clash:
+        sys.exit(f"heights {sorted(clash)} hold an exception block")
+    cmd = ["lake", "env", "lean", "--run", "Tests/ScriptSpend/BlockFlags.lean"]
+    run = subprocess.run(cmd + [str(h) for h in heights], capture_output=True, text=True)
+    if run.returncode != 0:
+        sys.stderr.write(run.stderr)
+        sys.exit("BlockFlags.lean failed")
+    table = {}
+    for line in run.stdout.splitlines():
+        h, names = line.split("\t")
+        table[int(h)] = names
+    if sorted(table) != heights:
+        sys.exit(f"BlockFlags.lean printed {len(table)} heights, expected {len(heights)}")
+    return table
 
 
 def entry(txid, index, flag_text, comment, side):
@@ -230,13 +249,17 @@ EXPECTED_CHECKS = len(SPENDS) + 2 * len(FAILS)
 def main():
     entries = []
     unpinned = []
+    spends = []
     for txid, index, expected, comment in SPENDS:
         h = height(txid)
         if expected is None:
             unpinned.append(f"{txid}:{index}")
         elif h != expected:
             sys.exit(f"{txid}: esplora says height {h}, expected {expected}")
-        entries.append(entry(txid, index, flags(h), f"height {h}, {comment}", "success"))
+        spends.append((txid, index, h, comment))
+    flags = block_flags(h for _, _, h, _ in spends)
+    for txid, index, h, comment in spends:
+        entries.append(entry(txid, index, flags[h], f"height {h}, {comment}", "success"))
     for txid, index, flag_text, comment in FAILS:
         entries.append(entry(txid, index, flag_text, comment, "failure"))
     for u in unpinned:

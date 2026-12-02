@@ -142,7 +142,15 @@ spends from out of an esplora instance, checks each against its txid,
 caches them under `Tests/fixtures/mainnet_spends/`, and writes
 `Tests/fixtures/mainnet_spends.tsv` with each recorded spend as a
 `success` side under the flags Core applies at its height, and the
-non-DER spend once more as a `failure` side under DERSIG. Each spend's block
+non-DER spend once more as a `failure` side under DERSIG. The flags of a
+height come from the Lean definition `ScriptFlagParams.mainnet`
+(`BtcLean/Consensus/Activation/ScriptFlags.lean`), which
+`Tests/ScriptSpend/BlockFlags.lean` prints; the script has no flag table of
+its own, and refuses the heights of the two exception blocks.
+`Tests/BlockScriptFlags.lean` checks in the build that the Lean definition
+agrees with the table the script carried before, at the spends' 8 distinct
+heights and on both sides of each of the four activation heights (16 of 16
+heights). Each spend's block
 height is written beside its txid and the script rejects a fetched height
 that differs. It then runs the entries through `FullRun.lean` itself and
 exits non-zero unless the run reports the expected totals:
