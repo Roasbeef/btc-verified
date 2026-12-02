@@ -5,6 +5,7 @@ import Txscript.Crypto.Secp.KeyParse
 import Txscript.Crypto.Secp.Schnorr
 import Txscript.Crypto.Secp.Taproot
 import Txscript.Crypto.Secp.ScalarInverse
+import Txscript.Crypto.Secp.Init
 import Lean
 
 /-!
@@ -88,7 +89,12 @@ run_cmd do
       ``Perennial.TxscriptSecp.taprootOutputKeyFromTweakContract_of,
       ``Perennial.TxscriptSecp.taprootOutputKeyContract_of,
       ``Perennial.TxscriptCrypto.ScriptCryptoContracts.taprootOutputKey,
-      ``Perennial.TxscriptCrypto.ScriptCryptoContracts.taprootOutputKeyFromTweak] do
+      ``Perennial.TxscriptCrypto.ScriptCryptoContracts.taprootOutputKeyFromTweak,
+      ``Perennial.TxscriptSecp.gxBytes_natOfBytes,
+      ``Perennial.TxscriptSecp.gyBytes_natOfBytes,
+      ``Perennial.TxscriptSecp.orderBytes_natOfBytes,
+      ``Perennial.TxscriptSecp.wpMakeJacobianG,
+      ``Perennial.TxscriptSecp.wpMakeOrderAsFieldVal] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax => !allowed.contains ax
     unless extra.isEmpty do
