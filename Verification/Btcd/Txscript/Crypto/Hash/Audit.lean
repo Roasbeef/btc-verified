@@ -1,6 +1,6 @@
 import Txscript.Crypto.Hash.Sha1
 import Txscript.Crypto.Hash.Ripemd160
-import Txscript.Crypto.Hash.Sha256
+import Txscript.Crypto.Hash.Sha256Contracts
 import Lean
 
 /-!
@@ -62,7 +62,9 @@ run_cmd do
       ``Perennial.TxscriptHash.S256Go.digestSumNilContract_of,
       ``Perennial.TxscriptHash.S256Go.digestWriteSpec,
       ``Perennial.TxscriptHash.S256Go.wpDigestReset,
-      ``Perennial.TxscriptHash.S256Go.wpDigestSum] do
+      ``Perennial.TxscriptHash.S256Go.wpDigestSum,
+      ``Perennial.TxscriptHash.S256Go.ScriptCryptoSha256.residual,
+      ``Perennial.TxscriptHash.S256Go.ScriptCryptoSha256.contracts] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax => !allowed.contains ax
     unless extra.isEmpty do
