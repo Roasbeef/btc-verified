@@ -52,3 +52,11 @@ asset entries in parallel shards (entry index modulo the shard count), with
 logs in `$LOGDIR` (a fresh temporary directory by default). It exits 0 only
 if no check disagrees with Core and all 2,244 entries ran. Single-threaded it
 takes about 1.5 hours; a shard count near the core count divides that.
+Last full run, 2026-12-02, `Tests/ScriptSpend/full-run.sh 12` on commit
+`c6ce215` (the run's tree, built as `69c8e8e`, differs from it only in
+`Tests/WycheproofEcdsa.lean`, which the run does not load): 2,244 of 2,244
+asset entries, 4,252 checks, 4,252 agree with Core; also 1,207 of 1,207
+`script_tests.json` verdicts and error names, 204 of 204 selected
+`tx_valid`/`tx_invalid` rows, and the 9 `BADTX` rows rejected by the stateless
+rules. Wall time 1,993 s (33 minutes) on a 16-core machine that was also
+running other builds (load average near 70).
