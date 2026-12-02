@@ -52,7 +52,7 @@ you would write by hand (`vault_eq_core` proves it by `rfl`):
 
 `#explain vault` prints the branches as sentences:
 
-```lean4
+```
 cold: cold signs
 hot: the input's relative lock time is at least delay; hot signs
 ```
