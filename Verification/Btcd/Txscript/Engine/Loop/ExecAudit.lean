@@ -19,6 +19,8 @@ run_cmd do
   for name in [
       ``Perennial.TxscriptEngine.Exec.ExecHyps.opcodeTable,
       ``Perennial.TxscriptEngine.Exec.ExecHyps.crypto,
+      ``Perennial.TxscriptEngine.Exec.ExecHyps.cryptoStd,
+      ``Perennial.TxscriptEngine.Exec.ExecHyps.sighashStd_digest,
       ``Perennial.TxscriptEngine.Exec.ExecHyps.witnessGlobals,
       ``Perennial.TxscriptEngine.Exec.eval_eq_runScript,
       ``Perennial.TxscriptEngine.Exec.read_noData,

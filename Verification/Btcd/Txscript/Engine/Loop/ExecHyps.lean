@@ -41,12 +41,15 @@ import Txscript.Crypto.Hash.Sha256Contracts
     `ExecHyps.cryptoStd` builds `ScriptCryptoResidual` with `Sum256`
     proved, and `ExecHyps.crypto` the full `ScriptCryptoContracts`, with
     the RIPEMD-160 tables from `globals`.
-  * `sighashStd`: the residual of the sighash contracts
-    (`TxscriptSighash.SighashResidual`): the SHA-256 digest object and the
-    free list. `ExecHyps.sighash` builds the full `SighashContracts`, with
-    the `bytes.Buffer` methods, the three `standard.go` template tests, the
-    `wire/v2` workers, `binary.Write`, `chainhash.DoubleHashRaw` (with
-    `Sum256` proved from `cryptoSha`) and `SerializeNoWitness` proved.
+  * `borrow`, `ret`: the free list's `Borrow` and `Return`, the sighash
+    contracts with no proof. `ExecHyps.sighashStd` builds
+    `TxscriptSighash.SighashResidual` from them, with the SHA-256 digest
+    object (`crypto/sha256.New`, `Sum(nil)`) proved from `cryptoSha` and
+    `sha256Digest` as the digest predicate; `ExecHyps.sighash` builds the
+    full `SighashContracts`, with the `bytes.Buffer` methods, the three
+    `standard.go` template tests, the `wire/v2` workers, `binary.Write`,
+    `chainhash.DoubleHashRaw` (with `Sum256` proved from `cryptoSha`) and
+    `SerializeNoWitness` proved.
   * `ops`, `schnorrPubKey`, `schnorrSig`: the key path's signature-parse
     checks and their agreement with the rule.
 
@@ -60,6 +63,8 @@ import Txscript.Crypto.Hash.Sha256Contracts
   Checked claims:
   * `ExecHyps.cryptoStd`: `ScriptCryptoResidual` from `cryptoSha`, with
     `Sum256Contract` proved (`ScriptCryptoSha256.residual`).
+  * `ExecHyps.sighashStd_digest`: the digest predicate of
+    `ExecHyps.sighashStd` is `sha256Digest`.
   * `ExecHyps.opcodeTable`: the globals give `isOpcodeTable` at the address
     of `opcodeArray`.
   * `ExecHyps.littleEndian`: the globals give the read-only points-to of
@@ -339,8 +344,10 @@ structure ExecHyps where
   SHA-256 (`ExecHyps.cryptoStd`); the RIPEMD-160 tables come from `globals`
   (`ExecHyps.crypto`). -/
   cryptoSha : TxscriptHash.S256Go.ScriptCryptoSha256 GF
-  /-- The sighash contracts with no proof. -/
-  sighashStd : TxscriptSighash.SighashResidual GF
+  /-- `wire.binaryFreeList.Borrow`, a sighash contract with no proof. -/
+  borrow : TxscriptSighash.BorrowContract GF
+  /-- `wire.binaryFreeList.Return`, a sighash contract with no proof. -/
+  ret : TxscriptSighash.ReturnContract GF
   /-- The key path's signature-parse checks. -/
   ops : Sig.SigOps
   /-- The x-only key parse check is the rule's. -/
@@ -353,6 +360,23 @@ structure ExecHyps where
 from `cryptoSha` (`TxscriptHash.S256Go.ScriptCryptoSha256.residual`). -/
 theorem ExecHyps.cryptoStd (H : ExecHyps GF) : TxscriptCrypto.ScriptCryptoResidual GF :=
   H.cryptoSha.residual
+
+/-- The residual sighash contracts: the SHA-256 digest object's `New` and `Sum(nil)` proved from
+`cryptoSha` (`TxscriptHash.S256Go.sha256NewContract_of`, `digestSumNilContract_of`) for the
+digest predicate `sha256Digest`, and the free list from `borrow` and `ret`. -/
+noncomputable def ExecHyps.sighashStd (H : ExecHyps GF) : TxscriptSighash.SighashResidual GF where
+  digest := TxscriptHash.S256Go.sha256Digest
+  sha256New := TxscriptHash.S256Go.sha256NewContract_of H.cryptoSha.sha256Code
+    H.cryptoSha.sha256Generic H.cryptoSha.sha256K
+  digestSumNil := TxscriptHash.S256Go.digestSumNilContract_of H.cryptoSha.sha256Code
+    H.cryptoSha.sha256Generic H.cryptoSha.recordApproved H.cryptoSha.sha256K
+  borrow := H.borrow
+  ret := H.ret
+
+/-- The digest predicate of the residual sighash contracts is the concrete state of a Go SHA-256
+digest, `sha256Digest`. -/
+theorem ExecHyps.sighashStd_digest (H : ExecHyps GF) :
+    H.sighashStd.digest = TxscriptHash.S256Go.sha256Digest := rfl
 
 /-- The cryptographic contracts, with the RIPEMD-160 tables from the
 globals (`TxscriptInit.SpendPathGlobals.ripemd`). -/
@@ -372,7 +396,8 @@ noncomputable def ExecHyps.sigDeps (H : ExecHyps GF) : Sig.SigDepsResidual GF wh
 `standard.go` tests and the `wire/v2` workers proved
 (`TxscriptSighash.SighashResidual.contracts`). -/
 noncomputable abbrev ExecHyps.sighash (H : ExecHyps GF) : TxscriptSighash.SighashContracts GF :=
-  H.sighashStd.contracts H.cryptoStd.sum256 (TxscriptInit.SpendPathGlobals.pure_of H.state H.globals).2
+  H.sighashStd.contracts H.cryptoStd.sum256
+    (TxscriptInit.SpendPathGlobals.pure_of H.state H.globals).2
 
 /-- **The opcode table from the globals.** `opcodeArrayRef` holds the
 address of `opcodeArray`, which holds the fork's opcode table. -/
