@@ -87,7 +87,9 @@ def run_lean(tsv, run_dir, jobs):
     procs = []
     for rem in range(jobs):
         log = open(os.path.join(run_dir, f"shard-{rem}.log"), "w")
-        cmd = ("ulimit -s unlimited; exec lake env lean --tstack=4000000 --run "
+        # Raise the stack as far as allowed: unlimited, else the hard limit.
+        cmd = ("ulimit -s unlimited 2>/dev/null || ulimit -s \"$(ulimit -Hs)\"; "
+               "exec lake env lean --tstack=4000000 --run "
                f"Tests/ScriptSpend/FullRun.lean --assets-only --assets '{tsv}' "
                f"--every {jobs} --rem {rem}")
         procs.append((rem, log, subprocess.Popen(["bash", "-c", cmd], stdout=log,
