@@ -3,6 +3,7 @@ import Txscript.Sighash.Residual
 import Txscript.Sighash.StdWire
 import Txscript.Sighash.StdBinaryWrite
 import Txscript.Sighash.StdSerialize
+import Txscript.Sighash.StdDoubleHashRaw
 import Lean
 
 /-!
@@ -38,6 +39,7 @@ run_cmd do
       ``Perennial.TxscriptSighash.SighashContracts.ofStd,
       ``Perennial.TxscriptSighash.SighashResidual.contracts,
       ``Perennial.TxscriptSighash.SighashResidual.contracts_digest,
+      ``Perennial.TxscriptSighash.doubleHashRawContract_of,
       ``Perennial.TxscriptSighash.wpPutUint32Val,
       ``Perennial.TxscriptSighash.wpPutUint64Val,
       ``Perennial.TxscriptSighash.wpIntDataSize_uint32,

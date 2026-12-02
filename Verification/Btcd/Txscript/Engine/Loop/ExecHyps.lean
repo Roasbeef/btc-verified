@@ -36,11 +36,11 @@ import Txscript.Taproot.StdBytesCompare
     state and come from `globals`; `ExecHyps.crypto` builds the full
     structure.
   * `sighashStd`: the residual of the sighash contracts
-    (`TxscriptSighash.SighashResidual`): the SHA-256 digest object,
-    `chainhash.DoubleHashRaw` and the free list. `ExecHyps.sighash` builds
-    the full `SighashContracts`, with the `bytes.Buffer` methods, the three
-    `standard.go` template tests, the `wire/v2` workers, `binary.Write` and
-    `SerializeNoWitness` proved.
+    (`TxscriptSighash.SighashResidual`): the SHA-256 digest object and the
+    free list. `ExecHyps.sighash` builds the full `SighashContracts`, with
+    the `bytes.Buffer` methods, the three `standard.go` template tests, the
+    `wire/v2` workers, `binary.Write`, `chainhash.DoubleHashRaw` (with
+    `Sum256` from `cryptoStd`) and `SerializeNoWitness` proved.
   * `ops`, `schnorrPubKey`, `schnorrSig`: the key path's signature-parse
     checks and their agreement with the rule.
 
@@ -265,6 +265,7 @@ variable [FuncUnfold txscript.v2.calcHashInputAmounts [] txscript.v2.calcHashInp
 variable [FuncUnfold txscript.v2.prevOutsResolved [] txscript.v2.prevOutsResolved.impl]
 variable [FuncUnfold txscript.v2.calcHashInputScripts [] txscript.v2.calcHashInputScripts.impl]
 variable [FuncUnfold chainhash.v2.HashH [] chainhash.v2.HashH.impl]
+variable [FuncUnfold chainhash.v2.DoubleHashRaw [] chainhash.v2.DoubleHashRaw.impl]
 variable [txscript.v2.PrevOutputFetcher.TypeAssumptions]
 variable [txscript.v2.ScriptTokenizer.TypeAssumptions]
 variable [FuncUnfold txscript.v2.NewEngine [] txscript.v2.NewEngine.impl]
@@ -357,7 +358,7 @@ noncomputable def ExecHyps.sigDeps (H : ExecHyps GF) : Sig.SigDepsResidual GF wh
 `standard.go` tests and the `wire/v2` workers proved
 (`TxscriptSighash.SighashResidual.contracts`). -/
 noncomputable abbrev ExecHyps.sighash (H : ExecHyps GF) : TxscriptSighash.SighashContracts GF :=
-  H.sighashStd.contracts (TxscriptInit.SpendPathGlobals.pure_of H.state H.globals).2
+  H.sighashStd.contracts H.cryptoStd.sum256 (TxscriptInit.SpendPathGlobals.pure_of H.state H.globals).2
 
 /-- **The opcode table from the globals.** `opcodeArrayRef` holds the
 address of `opcodeArray`, which holds the fork's opcode table. -/

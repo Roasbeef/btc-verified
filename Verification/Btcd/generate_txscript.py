@@ -60,7 +60,11 @@ sys.dont_write_bytecode = True
 from generate import PERENNIAL, run
 
 HERE = Path(__file__).resolve().parent
-FORK = "53dda0b3969a5a2297ef470e88d43053fc25b64d"
+# OVERRIDE, pending publication: FORK is commit 28648f33 ("chainhash: compute
+# DoubleHashRaw's second hash with Sum256"), made on 53dda0b in a local clone
+# of the fork and not yet in the published branch. Once the change is
+# committed to the fork, set FORK to the published commit and regenerate.
+FORK = "28648f33465558357f93586cd26b3bf260bf7d2c"
 TXSCRIPT = "github.com/btcsuite/btcd/txscript/v2"
 SCRIPTCRYPTO = TXSCRIPT + "/internal/scriptcrypto"
 WIRE = "github.com/btcsuite/btcd/wire/v2"
@@ -443,7 +447,9 @@ def main():
         (work / "declnames-src/go.mod").write_text("module declnames\n\ngo 1.24\n")
         run(["go", "build", "-o", str(declnames), "."], work / "declnames-src", env)
         # Translate the committed tree, whatever the checkout's HEAD or work tree.
-        archive = subprocess.run(["git", "archive", FORK, "txscript"], cwd=fork,
+        # `chainhash` too: since 28648f33 txscript's go.mod replaces
+        # `chainhash/v2` with the fork's `../chainhash`.
+        archive = subprocess.run(["git", "archive", FORK, "txscript", "chainhash"], cwd=fork,
                                  check=True, capture_output=True).stdout
         subprocess.run(["tar", "-x", "-C", str(work)], input=archive, check=True)
         module = work / "txscript"
