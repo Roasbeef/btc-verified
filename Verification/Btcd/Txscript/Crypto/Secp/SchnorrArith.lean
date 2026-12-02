@@ -16,16 +16,12 @@ import Txscript.Crypto.Secp.Arith
   The typed points-to of secp256k1/v4's schnorr `Error` (two fields) is
   stated here, as Goose's `proofgen` states it for the other structs.
 
-  `SchnorrFacts` holds the two facts about the numbers that the proofs use:
-  `p` is prime (so `a^(p-2)` inverts a unit), and multiplying a point on the
-  curve by `n - e` gives the negation of `e` times it (the curve's points
-  have order dividing `n`). `BtcLean` now proves the first (`fieldPrime_prime`)
-  and, for a point `P` with `n⋅P = O`, the second (`Point.smul_groupOrder_sub`
-  in `BtcLean/Crypto/Secp256k1/Order.lean`, alongside `groupOrder_prime`,
-  `Point.add_onCurve`, `Point.smul_onCurve` and the group law in
-  `GroupLaw.lean`). The structure still takes both as fields until it is
-  wired to those theorems, and `smul_neg` is stated for every point on the
-  curve, which needs the unproved cofactor-1 fact (issue 21).
+  `SchnorrFacts` holds the one fact about the numbers that the proofs use and
+  `BtcLean` does not prove: multiplying a point on the curve by `n` gives the
+  point at infinity (the curve has cofactor 1; issue 21). From it,
+  `Point.smul_groupOrder_sub` gives that `(n - e)⋅P` is the negation of
+  `e⋅P`, and `fieldPrime_prime` gives that `p` is prime (so `a^(p-2)` inverts
+  a unit); both are proved in `BtcLean`.
 -/
 
 namespace Perennial
@@ -172,13 +168,23 @@ structure SecpSchnorrArith [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalC
   /-- `fmt.Sprintf` returns a string. -/
   sprintf : SprintfContract GF
 
-/-- The facts about `p`, `n` and the group law that the Schnorr proofs assume. -/
+/-- The one fact about the group that the Schnorr proofs assume: every point
+on the curve has order dividing `n` (the curve has cofactor 1). It is not
+proved in `BtcLean`; see issue 21. -/
 structure SchnorrFacts : Prop where
-  /-- `p` is prime. -/
-  prime : Nat.Prime fieldPrime
-  /-- For a point on the curve, `(n - e)⋅P = -(e⋅P)`. -/
-  smul_neg : ∀ {P : Point}, P.OnCurve → ∀ e, e < groupOrder →
-    Point.smul ((groupOrder - e) % groupOrder) P = (Point.smul e P).neg
+  /-- For a point on the curve, `n⋅P = O`. -/
+  smul_order : ∀ {P : Point}, P.OnCurve → Point.smul groupOrder P = Point.infinity
+
+/-- `p` is prime (`BtcLean.Secp256k1.fieldPrime_prime`). -/
+theorem SchnorrFacts.prime (_ : SchnorrFacts) : Nat.Prime fieldPrime :=
+  fieldPrime_prime
+
+/-- For a point on the curve, `(n - e)⋅P = -(e⋅P)`, from `n⋅P = O`
+(`Point.smul_groupOrder_sub`). -/
+theorem SchnorrFacts.smul_neg (F : SchnorrFacts) {P : Point} (hP : P.OnCurve) (e : Nat)
+    (he : e < groupOrder) :
+    Point.smul ((groupOrder - e) % groupOrder) P = (Point.smul e P).neg :=
+  Point.smul_groupOrder_sub hP (F.smul_order hP) he
 
 end TxscriptSecp
 end Perennial

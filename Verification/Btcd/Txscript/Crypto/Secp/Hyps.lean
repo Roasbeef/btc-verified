@@ -18,7 +18,8 @@ import Txscript.Crypto.Secp.Arith
   * the key parser `secp256k1.ParsePubKey` as `parseSec1` (`ParsePubKeyContract`);
   * package state: `ecdsa.orderAsFieldVal` holds `n` as a normalized field
     value (its initialiser is not translated);
-  * `CurveFacts`: `Point.add` keeps points on the curve.
+  * `CurveFacts`, no longer a field: `Point.add` keeps points on the curve,
+    and `curveFacts` proves it from `Point.add_onCurve`.
 -/
 
 namespace Perennial
@@ -70,8 +71,12 @@ structure SecpEcdsaHyps [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalCont
   /-- The package variable `ecdsa.orderAsFieldVal` holds `n`, normalized. -/
   orderAsFieldVal : ∃ v : secp256k1.v4.FieldVal, FvNorm v ∧ fvNat v = groupOrder ∧
     (⊢ (globalAddr secp256k1.v4.ecdsa.orderAsFieldVal ↦□ v : IProp GF))
-  /-- `Point.add` keeps points on the curve. -/
-  curve : CurveFacts
+
+/-- `Point.add` keeps points on the curve: proved in `BtcLean`, not assumed. -/
+theorem SecpEcdsaHyps.curve [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+    {hlc : HasLC} {GF : BundledGFunctors} [HeapGS hlc GF] [go.Semantics]
+    (_ : SecpEcdsaHyps GF) : CurveFacts :=
+  curveFacts
 
 end TxscriptSecp
 end Perennial

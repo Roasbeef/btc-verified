@@ -172,13 +172,12 @@ Why it matters: the Go-source proofs of btcd's ECDSA and Schnorr checks
 assumed the closure of `add` and the primality of `p` as hypotheses. They
 are now theorems here, and correctness arguments about signatures (that a
 signature made with the private key verifies) can be stated over a real
-group instead of a formula. The Go-source hypothesis structures still take
-them as fields, however: `SecpEcdsaHyps.curve : CurveFacts` and
-`SecpSchnorrHyps.facts : SchnorrFacts` (in
-`Verification/Btcd/Txscript/Crypto/Secp/`) have not been instantiated from
-these theorems, and nothing instantiates them yet. `SchnorrFacts.smul_neg`
-is stated for every point on the curve, which is the unproved cofactor-1
-fact above; it is tracked in
+group instead of a formula. The Go-source hypothesis structures use them
+(in `Verification/Btcd/Txscript/Crypto/Secp/`): `CurveFacts` is proved from
+`Point.add_onCurve`, `SchnorrFacts.prime` from `fieldPrime_prime`, and
+`SchnorrFacts.smul_neg` from `Point.smul_groupOrder_sub`. What remains an
+assumption there is `SchnorrFacts.smul_order`, `n⋅P = O` for every point
+on the curve, which is the unproved cofactor-1 fact above, tracked in
 [issue 21](https://github.com/Roasbeef/btclean/issues/21).
 [Primality](Secp256k1/Primality.lean) · [Field bridge](Secp256k1/FieldBridge.lean) · [Weierstrass bridge](Secp256k1/Weierstrass.lean) · [Group law](Secp256k1/GroupLaw.lean) · [Order of G](Secp256k1/Order.lean)
 

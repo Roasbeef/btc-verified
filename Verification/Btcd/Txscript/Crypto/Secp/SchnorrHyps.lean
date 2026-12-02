@@ -18,7 +18,7 @@ import Txscript.Crypto.Secp.SchnorrArith
     btcec's schnorr `Signature`, secp256k1/v4's schnorr `Error` and
     `ErrorKind`, and `chainhash.Hash`, as Goose translates them;
   * the further field, scalar and `fmt` contracts (`SecpSchnorrArith`);
-  * `SchnorrFacts`: `p` is prime, and `(n - e)⋅P = -(e⋅P)` on the curve;
+  * `SchnorrFacts`: `n⋅P = O` for every point on the curve (issue 21);
   * package state: `scriptcrypto.groupOrder` holds the bytes of `n`,
     `scriptcrypto.errSchnorrSTooBig` holds some value, and
     `chainhash.TagBIP0340Challenge` holds the bytes of `"BIP0340/challenge"`.
@@ -83,7 +83,7 @@ structure SecpSchnorrHyps [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalCo
   [isOnCurve_unfold : FuncUnfold secp256k1.v4.isOnCurve [] secp256k1.v4.isOnCurve.impl]
   /-- The further field, scalar and `fmt` operations. -/
   arith : SecpSchnorrArith GF
-  /-- `p` is prime and `(n - e)⋅P = -(e⋅P)` on the curve. -/
+  /-- `n⋅P = O` for every point on the curve. -/
   facts : SchnorrFacts
   /-- The package variable `scriptcrypto.groupOrder` holds the bytes of `n`. -/
   groupOrder : ⊢ (globalAddr scriptcrypto.groupOrder ↦□

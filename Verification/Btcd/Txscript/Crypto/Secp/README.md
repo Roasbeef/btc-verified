@@ -206,10 +206,9 @@ since `p < 2n`), `smul_onCurve` (from `CurveFacts`).
 * `ParsePubKeyContract`: `secp256k1.ParsePubKey` returns a key representing
   the `parseSec1` point, or a non-nil error;
 * package state: `ecdsa.orderAsFieldVal` holds `n`, normalized;
-* `CurveFacts`: `Point.add` keeps points on the curve. `BtcLean` now proves
-  this (`Point.add_onCurve`, from `fieldPrime_prime` and the group law in
-  `BtcLean/Crypto/Secp256k1/`), but the field `SecpEcdsaHyps.curve` has not
-  been instantiated from it yet.
+* `CurveFacts`, no longer assumed: `Point.add` keeps points on the curve.
+  `curveFacts` ([Math.lean](Math.lean)) proves it from `Point.add_onCurve`
+  in `BtcLean/Crypto/Secp256k1/`, and `SecpEcdsaHyps.curve` is that theorem.
 
 **Protocol layer, Schnorr.** `SchnorrPubKeyParse`, `SchnorrSignatureParse`
 and `SchnorrVerify` are proved (`ScriptCryptoContracts.schnorrPubKeyParse`,
@@ -238,8 +237,12 @@ the type assumptions of btcec's schnorr `Signature`, the schnorr `Error` and
 ([SchnorrArith.lean](SchnorrArith.lean)): `FieldVal.Mul` (in place),
 `AddInt`, `Inverse` (`a^(p-2)`), `PutBytesUnchecked`, `SetByteSlice`,
 `ModNScalar.Negate`, `fmt.Errorf` (a non-nil error) and
-`fmt.Sprintf` (a string); `SchnorrFacts`: `p` is prime, and
-`((n - e) mod n)⋅P = -(e⋅P)` for `P` on the curve and `e < n`; package state:
+`fmt.Sprintf` (a string); `SchnorrFacts`: `n⋅P = O` for every `P` on the
+curve (cofactor 1, [issue 21](https://github.com/Roasbeef/btclean/issues/21)),
+the one assumption about the numbers left. `p` prime is
+`fieldPrime_prime`, and `((n - e) mod n)⋅P = -(e⋅P)` for `P` on the curve and
+`e < n` follows from `n⋅P = O` by `Point.smul_groupOrder_sub`
+(`SchnorrFacts.prime`, `SchnorrFacts.smul_neg`); package state:
 `scriptcrypto.groupOrder` holds the bytes of `n`,
 `scriptcrypto.errSchnorrSTooBig` holds a value, and
 `chainhash.TagBIP0340Challenge` holds the bytes of `"BIP0340/challenge"`.

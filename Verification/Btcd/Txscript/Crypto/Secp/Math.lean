@@ -1,20 +1,21 @@
 import BtcLean.Crypto.Secp256k1.Ecdsa
+import BtcLean.Crypto.Secp256k1.Order
 import Mathlib.Data.ZMod.Basic
 
 /-!
   # Pure facts the secp256k1 protocol proofs use
 
-  * `CurveFacts`: the one fact about the Lean group law the protocol proofs
-    assume, that `Point.add` keeps points on the curve. It holds because `p`
-    is prime (the chord-and-tangent formulas over a field), which
-    `BtcLean.Secp256k1.Field` leaves open; it is a hypothesis here, never an
-    axiom.
+  * `CurveFacts`: the fact about the Lean group law the protocol proofs use,
+    that `Point.add` keeps points on the curve. `curveFacts` proves it from
+    `BtcLean.Secp256k1.Point.add_onCurve`, so it is no longer a hypothesis of
+    `SecpEcdsaHyps`.
   * dcrd's final ECDSA check. `Signature.Verify` does not compute the affine
     `x` of `R = u₁G + u₂Q`: it compares `r·Z²` with the Jacobian `X`, and, when
     `r < p - n`, also `(r + n)·Z²`. `ecdsa_xCheck` proves this is the Lean
     rule's `x mod n = r` for an `R` with `x < p` and `Z` invertible.
 
   Checked claims:
+  * `curveFacts`: `Point.add` keeps points on the curve.
   * `smul_onCurve`: under `CurveFacts`, `Point.smul` keeps points on the curve.
   * `fieldPrime_lt_two_groupOrder`: `p < 2n`.
   * `ecdsa_xCheck`: the two comparisons of dcrd's check decide `x mod n = r`.
@@ -29,6 +30,10 @@ addition of two points on the curve is on the curve. -/
 structure CurveFacts : Prop where
   /-- `Point.add` keeps points on the curve. -/
   add_onCurve : ∀ {P Q : Point}, P.OnCurve → Q.OnCurve → (Point.add P Q).OnCurve
+
+/-- `CurveFacts` holds: `Point.add` keeps points on the curve
+(`BtcLean.Secp256k1.Point.add_onCurve`). -/
+theorem curveFacts : CurveFacts := ⟨fun hP hQ => Point.add_onCurve hP hQ⟩
 
 /-- Doubling an affine point is adding it to itself. -/
 theorem double_eq_add (P : Point) : Point.double P = Point.add P P := by
