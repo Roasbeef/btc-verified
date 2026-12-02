@@ -232,6 +232,9 @@ def standardPushIntegers : Nat := 67000
 the data bytes are `'\111'`, that is `0x49`). -/
 def standardPushLengths : Nat := 521
 
+-- Core's two loops push 67,000 integers and 521 data lengths: 67,521 in all.
+#guard standardPushIntegers + standardPushLengths == 67521
+
 /-- Run `script_standard_push`: how many pushes ran and how many failed. -/
 def runStandardPush : Nat × Nat :=
   let ints := (List.range standardPushIntegers).filter fun i => !standardPushOk (pushInt i)
@@ -292,10 +295,10 @@ def signedCount (prefix_ : String) : Nat :=
 
 /-! ## The `lake test` entry -/
 
-/-- Run `script_standard_push`; `true` when all 67,521 pushes verify. -/
+/-- Run `script_standard_push`; `true` when no push fails to verify. -/
 def check : IO Bool := do
   let (ran, failed) := runStandardPush
   IO.println s!"script_standard_push (v28.0): {ran} pushes, {ran - failed} verify"
-  return ran == 67521 && failed == 0
+  return failed == 0
 
 end Tests.CoreCpp
