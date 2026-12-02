@@ -25,9 +25,9 @@ import BtcLean.Consensus.ScriptCheck
   though `Nat` eliminates arithmetic overflow: this checker ranges over an
   arbitrary `UtxoSet`, not only states reachable from genesis ([Bitcoin Core
   v28.0, `tx_verify.cpp` lines
-  184–200](https://github.com/bitcoin/bitcoin/blob/v28.0/src/consensus/tx_verify.cpp#L184-L200)). Issue #50
-  tracks proving these checks redundant under the supply invariant once #37
-  provides it.
+  184–200](https://github.com/bitcoin/bitcoin/blob/v28.0/src/consensus/tx_verify.cpp#L184-L200)). Issue 50
+  of the upstream repository `ProofOfKeags/btc-verified` tracks proving these
+  checks redundant under the supply invariant once its issue 37 provides it.
 
   One contextual Core rule remains deferred: BIP68 relative lock times need
   per-coin median-time-past history that no leaf provides yet ([Bitcoin Core

@@ -18,7 +18,7 @@ theorem `newEngine_execute_any` under stated assumptions (proved statements;
 the assumptions are listed in the
 [proof guide](../README.md#the-go-source-statement)). [Verification ladder](../../../wiki/verification-ladder.md) · [Decisions D7 to D13](../decisions.md#d7--write-the-independent-rule-before-extending-machine-proofs) · [Binary baseline](../RiscV/README.md)
 
-The [two-track issue](https://github.com/Roasbeef/btclean/issues/4) joins
+The [two-track issue](https://github.com/Roasbeef/btclean/issues/4) (closed; superseded by the ladder) joins
 an independent executable `ScriptCheck` with the proofs about btcd. A
 [Loom pilot](https://github.com/Roasbeef/btclean/issues/3) will test
 parallel proof packets against the same acceptance gate. The
@@ -83,15 +83,15 @@ layer has landed. The spend-modes merge is in, and the full build, the axiom aud
 | Cryptography | The exact sighash bytes and signature checks used at each spend mode, then the byte-level primitives and cache entries connected to those mathematical results. | Landed. SHA-1, RIPEMD-160, HASH160, secp256k1 with key parsing and BIP340 (all 19 official vectors); ECDSA with strict and lax DER (66 Wycheproof rows; consensus accepts both `s` and `n - s`, proved); legacy and BIP143 sighashes (all 500 rows of `sighash.json`); the BIP341 signature message with the BIP342 extension and the Taproot script-path commitment (every BIP341 wallet vector). [Crypto](../../../BtcLean/Crypto/README.md) · [Sighash](../../../BtcLean/Script/Sighash/) · [Taproot](../../../BtcLean/Script/Taproot/) |
 | Boundary | Instantiate `ScriptCheck` with the active rules, transaction, input index and ordered spent coins. Prove the verdict of the fork, and later of the binaries, refines it. | The Lean instantiation is landed. The refinement of the fork is proved under stated assumptions (`newEngine_execute_any_scriptCheck`; see the [proof guide](../README.md#the-go-source-statement) and the [engine guide](../Txscript/Engine/README.md#what-is-left)); the binaries are not started. |
 
-Agreement of the complete rule with Bitcoin Core v28.0 data: 750 of 750
-runnable rows of `script_tests.json` (verdict and error name), 120 of 120 rows
-of `tx_valid.json`, 70 of 70 script-decided rows of `tx_invalid.json`, and
+Agreement of the complete rule with Bitcoin Core v28.0 data: 1,207 of 1,207
+rows of `script_tests.json` (verdict and error name, the 457 policy-flag rows
+included), 120 of 120 rows of `tx_valid.json`, 84 of 84 script-decided rows of
+`tx_invalid.json`, and
 4,136 of 4,136 checks over all 2,244 entries of `script_assets_test.json`
 (Taproot script paths, annexes and Tapscript signatures). The build keeps a
 22-entry asset sample; the full asset run is manual and takes about an hour and
-a half. Not judged: 457 `script_tests.json` rows that expect failure only under
-a policy flag. The remaining evidence gaps are
-[issue #8](https://github.com/Roasbeef/btclean/issues/8); the open curve
+a half. What remains before the complete Core v28.0 script rule can be claimed
+is [issue #20](https://github.com/Roasbeef/btclean/issues/20); the open curve
 obligations are [issue #5](https://github.com/Roasbeef/btclean/issues/5).
 [Vectors and harness](../../../Tests/ScriptSpend/) · [Full run](../../../Tests/ScriptSpend/FullRun.lean)
 

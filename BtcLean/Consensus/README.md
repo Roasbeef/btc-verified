@@ -183,9 +183,9 @@ script validity as the parameter, plus
 `creates_do_not_overwrite`: no created outpoint may currently hold an unspent
 coin. Input value and fee retain Core's explicit `MoneyRange` checks over
 arbitrary UTXO sets ([Bitcoin Core v28.0, `tx_verify.cpp` lines
-184–200](https://github.com/bitcoin/bitcoin/blob/v28.0/src/consensus/tx_verify.cpp#L184-L200)); #50
-tracks proving them redundant on reachable states once #37 supplies the
-supply invariant. The no-overwrite rule is BIP30's content in current-state
+184–200](https://github.com/bitcoin/bitcoin/blob/v28.0/src/consensus/tx_verify.cpp#L184-L200)); issue
+50 of the upstream repository `ProofOfKeags/btc-verified` tracks proving them
+redundant on reachable states once its issue 37 supplies the supply invariant. The no-overwrite rule is BIP30's content in current-state
 vocabulary — recreating a fully-spent outpoint stays legal; the two 2010
 duplicate-coinbase blocks and Core's post-BIP34 skip of the scan are activation
 history ([Bitcoin Core v28.0, `validation.cpp` lines

@@ -285,8 +285,10 @@ of Core's rule; `verifyScript_mono` makes those decide the rule over all 64
 consensus flag combinations, since every entry's own flags have WITNESS
 imply P2SH (checked). The build keeps a 22-entry asset sample; the full
 asset run takes about an hour and a half and is started by hand, as the test
-file describes; its last run predates the policy layer, which leaves the
-consensus rule it checks unchanged (`verifyScriptWith_none`).
+file describes. Its last recorded run was on November 29, 2026, before the
+policy layer (commit `119597b` recorded the result in `Tests/ScriptSpend.lean`;
+the spend modes it checks are from `f069e72`). The policy layer leaves the
+consensus rule that run checks unchanged (`verifyScriptWith_none`).
 
 Why it matters: this is the independent rule. A proof about an
 implementation's script engine is a proof that it returns this verdict.
@@ -355,11 +357,24 @@ prove accept-only statements, be strengthened to exact statements under any
 flag word.
 [Flags](Interpreter/VerifyFlags.lean) · [Interpreter rules](Interpreter/PolicyStep.lean) · [Spend rules](Spend/PolicyVerifyScript.lean) · [Proofs](Spend/SoftFork.lean) · [Vectors](../../Tests/ScriptSpend.lean) · [Cases](../../Tests/ScriptPolicy.lean) · [Bitcoin Core v28.0 flags](https://github.com/bitcoin/bitcoin/blob/v28.0/src/script/interpreter.h#L45-L149)
 
-What remains (issue #8): `eval_congr_checker` needs agreement on every
+What remains: `eval_congr_checker` needs agreement on every
 query rather than those asked; `toNat_ofNat_opcodePosition` bounds the
 opcode position by the script length (so it cannot wrap for any script
 shorter than `2 ^ 32` bytes) but no theorem yet ties the Taproot input index
-to the transaction size limit.
+to the transaction size limit. The Lean-rule residuals are tracked in
+[issue #20](https://github.com/Roasbeef/btclean/issues/20), and the ones on the
+Go side in [issue #10](https://github.com/Roasbeef/btclean/issues/10).
+
+Limits that mirror Core: the opcode position (`Interpreter/Step.lean`, line
+156) and the Taproot input index (`Sighash/Taproot.lean`, line 144) are
+converted with `UInt32.ofNat`, which truncates above `2 ^ 32`. Core stores both
+as `uint32_t` (`opcode_pos` and `in_pos`), so the Lean rule behaves as Core
+does, and the consensus size limits make the range unreachable. Separately,
+the Tapscript Schnorr signature failures share one error name
+(`ScriptError.schnorrSignature`) where Core has three
+(`SCRIPT_ERR_SCHNORR_SIG_SIZE`, `SCRIPT_ERR_SCHNORR_SIG_HASHTYPE` and
+`SCRIPT_ERR_SCHNORR_SIG`). The verdict is unaffected; the error name is
+tracked in issue #20.
 
 ## Tapscript success opcodes
 
