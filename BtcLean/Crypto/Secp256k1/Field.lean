@@ -16,12 +16,12 @@ import Mathlib.Data.ZMod.Basic
   by square-and-multiply (`powMod`). That is the plainest statement of the
   inverse, and it is exactly the inverse *because `p` is prime*.
 
-  Primality. Neither `p` nor `n` is proved prime here (a Pratt/Pocklington
-  certificate is an open obligation). No theorem in this packet needs it: the
-  checked claims below hold for any modulus, and the claims that would need
-  it (e.g. that `inv` is a two-sided inverse, or that SEC1 decompression finds
-  every square root) are not yet stated. When they are, primality enters as an
-  explicit `Nat.Prime p` hypothesis or a proved certificate — never an axiom.
+  Primality. The checked claims below hold for any modulus. The claims that
+  need `p` prime live downstream, so this module stays free of the proofs:
+  `Secp256k1.Primality` proves `p` and `n` prime by kernel-checked Pratt
+  certificates, and `Secp256k1.FieldBridge` shows that the operations here
+  are the field operations of `ZMod p`, that `inv` is the field inverse, and
+  that `sqrtCandidate` finds a square root whenever one exists.
 
   Checked claims:
   - `fieldPrime_mod_four`: `p ≡ 3 (mod 4)`, which is what makes the square

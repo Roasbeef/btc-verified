@@ -121,15 +121,59 @@ Checked claims:
   `Schnorr.verify_eq_false_of_sig_length_ne`: verification rejects any key
   that is not 32 bytes and any signature that is not 64 bytes.
 
-The official BIP340 verification vectors pass. Primality of the field and
-group orders, the group law, and closure of addition and scalar
-multiplication on the curve are not yet proved; they are tracked in
-[issue #5](https://github.com/Roasbeef/btclean/issues/5).
+The official BIP340 verification vectors pass. The group structure of these
+definitions is proved in the next section.
 
 Why it matters: signature checks decide most spends, and the Go-source proof
 of btcd's Script engine treats its cryptographic calls as trusted against
 exactly these definitions.
 [Curve and keys](Secp256k1/) · [Vectors](../../Tests/Secp256k1.lean) · [BIP340](https://bips.dev/340/)
+
+## secp256k1 is an elliptic-curve group over a prime field
+
+The executable definitions above are proved to be the elliptic-curve group
+of `y² = x³ + 7` over a proved-prime field. `p` and `n` are prime by Pratt
+certificates that the kernel checks (`decide +kernel` over a fuelled
+`powMod`, no `native_decide`). The `Nat` field operations are the field
+operations of `ZMod p` under the cast. On-curve points map injectively to
+mathlib's Weierstrass points, and the map carries the hand-written
+chord-and-tangent `add`, `neg` and double-and-add `smul` to mathlib's group
+operations, so the group axioms transfer. Finally, the kernel evaluates
+`n • G = O`.
+
+Checked claims:
+
+- `fieldPrime_prime` and `groupOrder_prime`: `p` and `n` are prime.
+- `Field.natCast_add`, `Field.natCast_mul`, `Field.natCast_sub`,
+  `Field.natCast_inv` and `Field.natCast_inj`: the cast to `ZMod p` carries
+  each field operation to the field operation and is injective on `[0, p)`;
+  the Fermat inverse is the field inverse.
+- `Field.mul_sqrtCandidate`: `c ^ ((p + 1) / 4)` squares to `c` whenever `c`
+  has a square root.
+- `Point.toMathlib_injective`, `Point.toMathlib_add`, `Point.toMathlib_neg`
+  and `Point.toMathlib_smul`: on the curve, the map to mathlib's
+  `WeierstrassCurve.Affine.Point` is injective and a homomorphism.
+- `Point.add_onCurve` and `Point.smul_onCurve`: addition and scalar
+  multiplication keep points on the curve.
+- `Point.add_comm`, `Point.add_assoc`, `Point.add_neg_self`, `Point.smul_add`
+  and `Point.smul_mul`: the group axioms and the scalar action, for points on
+  the curve.
+- `Point.smul_groupOrder_generator` and `Point.smul_generator_eq_infinity_iff`:
+  `n • G = O`, and `k • G = O` exactly when `n ∣ k`.
+- `Point.smul_groupOrder_sub`: for a point with `n • P = O`, such as any
+  multiple of `G`, `((n - e) mod n) • P = -(e • P)`.
+- `Ecdsa.mul_scalarInv`: `scalarInv a` is the inverse of `a` modulo `n`.
+
+Not proved: that every point on the curve has order dividing `n`, that is,
+that the curve has exactly `n` points. That is a point count, and needs more
+than the group law and the order of `G`.
+
+Why it matters: the Go-source proofs of btcd's ECDSA and Schnorr checks
+assumed the closure of `add` and the primality of `p` as hypotheses. They
+are now theorems, and correctness arguments about signatures (that a
+signature made with the private key verifies) can be stated over a real
+group instead of a formula.
+[Primality](Secp256k1/Primality.lean) · [Field bridge](Secp256k1/FieldBridge.lean) · [Weierstrass bridge](Secp256k1/Weierstrass.lean) · [Group law](Secp256k1/GroupLaw.lean) · [Order of G](Secp256k1/Order.lean)
 
 ## ECDSA verification and DER signature parsing
 
@@ -158,9 +202,9 @@ Checked claims:
 Sixty-six Wycheproof rows covering every flag in its secp256k1 file pass
 with strict checking on and off. On all 476 rows the strict verdict equals
 Wycheproof's; 35 rows it marks invalid are accepted by the tolerant parser,
-each for a documented encoding reason. Correctness against signing and the
-inverse property of `scalarInv` wait on the group law and primality in
-[issue #5](https://github.com/Roasbeef/btclean/issues/5).
+each for a documented encoding reason. The inverse property of `scalarInv`
+is proved (`Ecdsa.mul_scalarInv`); correctness against signing is not yet
+stated, though the group law it needs now is.
 
 Why it matters: the difference between the two parsers is consensus
 history, and a rule that got either wrong would disagree with the chain

@@ -14,7 +14,8 @@ import BtcLean.Crypto.Secp256k1.Der
   5. Accept iff `x(R) mod n = r`.
 
   The scalar inverse is Fermat's `s^(n-2) mod n` with the existing `powMod`;
-  it is the inverse because `n` is prime (not proved here; see `Field`).
+  it is the inverse because `n` is prime (`Secp256k1.Primality`), as
+  `Ecdsa.mul_scalarInv` in `Secp256k1.Order` states.
 
   `Ecdsa.verifyEncoded` is the consensus entry point, following Core's
   `CPubKey::Verify` (`src/pubkey.cpp` at `v28.0`, lines 279–294) with the

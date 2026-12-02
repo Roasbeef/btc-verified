@@ -24,9 +24,12 @@ import BtcLean.Crypto.Secp256k1.Field
   coordinates. An optimized implementation can be proved equal to this one
   later.
 
-  This module does not prove the group axioms (associativity in particular);
-  that is an open obligation, as is the bridge to mathlib's
-  `WeierstrassCurve.Affine` points (which also needs `p` prime).
+  The group axioms are proved downstream, so this module stays executable
+  and light: `Secp256k1.Weierstrass` maps points on the curve injectively to
+  mathlib's `WeierstrassCurve.Affine` points and shows that `add`, `neg` and
+  `smul` become the group operations there (closure included), and
+  `Secp256k1.GroupLaw` reads commutativity, associativity and inverses back.
+  `Secp256k1.Order` proves `n • G = O` and that `G` has order exactly `n`.
 
   Checked claims:
   - `generator_onCurve`: `G` satisfies the curve equation (by `decide`).
