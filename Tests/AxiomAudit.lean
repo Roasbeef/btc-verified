@@ -177,6 +177,11 @@ elab "#assert_axioms " id:ident : command => do
 #assert_axioms BtcLean.Ripemd160.ripemd160_length
 #assert_axioms BtcLean.Hash160.hash160_length
 #assert_axioms BtcLean.Secp256k1.fieldPrime_eq
+#assert_axioms BtcLean.Secp256k1.powMod_eq
+#assert_axioms BtcLean.Secp256k1.powModFuel_eq_powMod
+#assert_axioms BtcLean.Secp256k1.prime_of_lucasCheck
+#assert_axioms BtcLean.Secp256k1.fieldPrime_prime
+#assert_axioms BtcLean.Secp256k1.groupOrder_prime
 #assert_axioms BtcLean.Secp256k1.natOfBytes_bytesOfNat
 #assert_axioms BtcLean.Secp256k1.Point.generator_onCurve
 #assert_axioms BtcLean.Secp256k1.Point.neg_onCurve
