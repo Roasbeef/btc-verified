@@ -37,6 +37,9 @@ import Tests.ScriptSpend.AssetVectors
      runs with `Tests/ScriptSpend/FullRun.lean` (see its header); its last
      run gave 4,252 checks over all 2,244 entries, all agreeing with Core.
 
+  Hand-written, at the end: Taproot spends that check the three Schnorr
+  error names no Core data file carries, on the key path and in tapscript.
+
   Build cost: about 8 minutes, dominated by the asset sample's signature
   and Taproot commitment checks (about 2–4 s per check, interpreted) and
   the transaction rows' flag neighbours.
@@ -152,5 +155,64 @@ def assetSummary : Nat × Nat × List (Nat × String × String × String) :=
   let flags := toFlags (flagNames r.2.2.2.2.1)
   !flags.witness || flags.p2sh
 #guard assetSummary == (42, 42, [])
+
+/-! ## Schnorr error names (hand-written)
+
+No Core data file carries `SCHNORR_SIG_SIZE`, `SCHNORR_SIG_HASHTYPE` or
+`SCHNORR_SIG` (`script_tests.json` has no row expecting them, and the asset
+files record verdicts only). These spends exercise each code on the key path
+and, through `<key> OP_CHECKSIG` in a single-leaf tree, in tapscript, in the
+order `CheckSchnorrSignature` checks (`interpreter.cpp:1673-1698`, v28.0):
+size, then an explicit `0x00` hash type, then a hash type with no BIP341
+message, then verification. -/
+
+/-- The x-only generator, a key that lifts. -/
+def generatorKey : List UInt8 :=
+  hex "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"
+
+/-- The leaf `<generatorKey> OP_CHECKSIG`. -/
+def checkSigLeaf : List UInt8 := [0x20] ++ generatorKey ++ [0xac]
+
+/-- The output key and control block of the single-leaf tree over
+`checkSigLeaf` with `generatorKey` as internal key. -/
+def checkSigLeafOutput : Option (List UInt8 × List UInt8) :=
+  (Taproot.tweakPubKey generatorKey (tapleafHash tapscriptLeafVersion checkSigLeaf).bytes).map
+    fun (odd, outputKey) =>
+      (outputKey, (tapscriptLeafVersion ||| (if odd then 1 else 0)) :: generatorKey)
+
+/-- Core's result name for spending a version 1 program with a witness, under
+every consensus flag, in Core's crediting and spending transactions. -/
+def taprootSpendName (program : List UInt8) (witness : List (List UInt8)) : String :=
+  let scriptPubKey := [0x51, 0x20] ++ program
+  match creditingTx scriptPubKey 1000 with
+  | none => "TEST_ERROR: crediting transaction"
+  | some credit =>
+    match spendingTx credit [] witness 1000 with
+    | none => "TEST_ERROR: spending transaction"
+    | some spend =>
+      resultName (verifyScript .all ⟨credit.body.outputs.val, 0, spend⟩ [] scriptPubKey witness)
+
+/-- The signatures tried, each with the error Core reports for it: a 63-byte
+signature, a 65-byte one with hash type `0x00`, a 65-byte one with the
+undefined hash type `0x04`, and a 64-byte one that does not verify. -/
+def schnorrErrorCases : List (List UInt8 × String) :=
+  [(List.replicate 63 1, "SCHNORR_SIG_SIZE"),
+   (List.replicate 64 1 ++ [0x00], "SCHNORR_SIG_HASHTYPE"),
+   (List.replicate 64 1 ++ [0x04], "SCHNORR_SIG_HASHTYPE"),
+   (List.replicate 64 1, "SCHNORR_SIG")]
+
+/-- Each case's name on the key path under `generatorKey`, then in
+tapscript. -/
+def schnorrErrorNames : List (String × String) :=
+  match checkSigLeafOutput with
+  | none => []
+  | some (outputKey, control) =>
+    schnorrErrorCases.map fun (sig, _) =>
+      (taprootSpendName generatorKey [sig], taprootSpendName outputKey [sig, checkSigLeaf, control])
+
+#guard schnorrErrorNames == schnorrErrorCases.map fun (_, name) => (name, name)
+-- An empty tapscript signature pushes false rather than aborting.
+#guard (checkSigLeafOutput.map fun (outputKey, control) =>
+  taprootSpendName outputKey [[], checkSigLeaf, control]) == some "EVAL_FALSE"
 
 end Tests.ScriptSpend

@@ -111,6 +111,13 @@ Not run: `DoTest`'s random extra-flag check (Core adds or removes random flags
 from every `script_tests.json` row and expects the same verdict; the Lean run
 uses each row's own flags only).
 
+Some of Core's error codes appear in no data file. `script_tests.json` has no
+row that expects `SCHNORR_SIG_SIZE`, `SCHNORR_SIG_HASHTYPE` or `SCHNORR_SIG`,
+and the asset files record verdicts only. `Tests/ScriptSpend.lean` checks
+these three names with hand-written Taproot spends, four on the key path and
+four through `<key> OP_CHECKSIG` in tapscript (one of each code, and both
+hash-type causes), plus an empty tapscript signature (`EVAL_FALSE`).
+
 ## The full `script_assets_test.json` run
 
 `Tests/ScriptSpend/full-run.sh [SHARDS]` (default 12) reproduces the full run
