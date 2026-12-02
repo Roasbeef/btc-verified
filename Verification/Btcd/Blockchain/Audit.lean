@@ -94,6 +94,12 @@ run_cmd do
       ``Perennial.BlockchainCheck.Activation.bip16_of_started,
       ``Perennial.BlockchainCheck.Activation.enforceBIP0016_of_enforceSegWit,
       ``Perennial.BlockchainCheck.Activation.witness_bip16_blockFlagWord_of_chain,
+      ``Perennial.BlockchainCheck.ownTxSigHashes_of_body,
+      ``Perennial.BlockchainCheck.ownTxSigHashes_nonnull,
+      ``Perennial.BlockchainCheck.outOf_map,
+      ``Perennial.BlockchainCheck.outOf_inputs,
+      ``Perennial.BlockchainCheck.hashCacheEntry_of_built,
+      ``Perennial.BlockchainCheck.ownHashCache_of_entry,
       ``Perennial.BlockchainCheck.txValidator_typed_pointsto] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax =>

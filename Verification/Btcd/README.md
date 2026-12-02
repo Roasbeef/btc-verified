@@ -348,7 +348,8 @@ a field of the structure `ExecHyps`
   counts as version 0, and for an unwrapped 32-byte version 1 program some
   input counts as version 1. For the node's own call site, `validateInput` in
   `blockchain/scriptval.go`, these facts are proved from the work item and
-  the utxo view, except the hash cache when one is passed
+  the utxo view, except the hash cache when one is passed, for which the
+  entry invariant is proved at both ends but the `HashCache` methods are not
   ([`Blockchain/`](Blockchain/README.md)).
 * **Flag conditions.** `PolicyOff`: the fourteen policy bits of the flag word
   are clear, MINIMALDATA and CONST_SCRIPTCODE among them (the `Exec.Minimal`

@@ -26,7 +26,7 @@ check, in Perennial's concurrent separation logic (`Validator.lean`).
 | `ValidateInputMinimal.lean` | `wpValidateInput_minimal` and `wpValidateTxInputs_minimal`: the accept-only per-input and per-transaction statements. |
 | `ValidateInputStandard.lean` | `wpValidateInput_standard` and `wpValidateTxInputs_standard`: the same under `StandardVerifyFlags`, the mempool's flag word. |
 | `Flags.lean` | The block validator's flag words satisfy `PolicyOff`. |
-| `HashCache.lean` | `NewTxSigHashes(tx, view)` builds a cache for the spend. |
+| `HashCache.lean` | `NewTxSigHashes(tx, view)` builds a cache for the spend; a `HashCache` entry under the spend's txid meets the cache precondition. |
 | `FlagWord.lean` | `blockScriptFlags`, the block validator's flag word, and its properties. |
 | `Activation.lean` | Segwit enforcement implies BIP16 enforcement: the median time past, the header rule, the segwit deployment facts. |
 | `Validator.lean` | The goroutine validator: `newTxValidator`, `sendResult`, `validateHandler`, `Validate`. |
@@ -86,7 +86,7 @@ from:
 | `inputAmount`, `pkScript` are the coin's | both read from the entry `LookupEntry` returns | `entryRep`, in `wpValidateInput` |
 | Previous outputs resolve | the view holds every input's coin | `allResolve_of_coins` |
 | Outpoint not null | `txValidateItems` skips `Index == math.MaxUint32` | proved for the builder's items (`itemIndices`, `mem_itemIndicesBelow`), then `notNull_of_vout` |
-| Hash cache `nil` or built for this spend | `NewTxSigHashes(tx, view)` or the `HashCache` entry keyed by txid | proved for `nil` (`wpValidateInput_noCache`) and for `NewTxSigHashes(tx.MsgTx(), view)` (`wpNewTxSigHashes_view`, `ownHashCache_of_built`); a hypothesis for a `HashCache` entry |
+| Hash cache `nil` or built for this spend | `NewTxSigHashes(tx, view)` or the `HashCache` entry keyed by txid | proved for `nil` (`wpValidateInput_noCache`) and for `NewTxSigHashes(tx.MsgTx(), view)` (`wpNewTxSigHashes_view`, `ownHashCache_of_built`); for a `HashCache` entry, from the entry invariant `hashCacheEntry` (`ownHashCache_of_entry`), which what `AddSigHashes` stores meets (`hashCacheEntry_of_built`) |
 | `PolicyOff` | `checkConnectBlock`'s flag word | `policyOff_blockFlagWord`; discharged in `wpValidateTxInputs_block`, `wpValidateItemsConcurrent_block` |
 | Witness bit only with P2SH | `enforceBIP0016`, `enforceSegWit` | `Activation.witness_bip16_blockFlagWord_of_chain`, from the header rule and `SegwitStateFact`, `SegwitParams`; discharged in the two block-level theorems |
 | Size bounds | not established by the caller | hypotheses `hsiglen`, `hsize` |
@@ -180,6 +180,12 @@ Checked claims:
   timestamps after their parent's median time past, `enforceSegWit` implies
   `t >= 1333238400`, given `SegwitStateFact` and `SegwitParams` (below).
   `mtp_mono`: the median time past does not decrease along such a chain.
+* `hashCacheEntry_of_built`, `ownHashCache_of_entry` (`HashCache.lean`): the
+  cache `NewTxSigHashes` builds from a view whose coins agree with a global
+  assignment of outputs to outpoints is an entry under the transaction's
+  txid (`hashCacheEntry`); an entry under `txid tx.body` meets the cache
+  precondition of `wpValidateInput` for the transaction and the view's
+  coins, when bodies with equal txids are equal.
 
 Assumed for the block-level statements:
 
@@ -207,9 +213,20 @@ Not proved here:
   `txValidateItems` builds them (`wpTxValidateItems`), `newTxValidator` makes
   the validator (`wpNewTxValidator`) and `Validate` checks them
   (`wpTxValidatorValidate`).
-* The hash-cache fact for a cache taken from a `HashCache`. An entry is
-  keyed by txid and built by `NewTxSigHashes` from the transaction and a
-  utxo view, behind a lock.
+* The `HashCache` methods. `AddSigHashes`, `GetSigHashes` and
+  `ContainsHashes` take the embedded `sync.RWMutex` and read or write a map
+  keyed by `chainhash.Hash`, computing the key with `MsgTx.TxHash`. Their
+  triples against the entry invariant `hashCacheEntry` would need the
+  promoted lock methods, a key contract for the `[32]byte` key like
+  `OutPointKeyContract`, and a specification of `TxHash`. What is proved is
+  the invariant's two ends: what `AddSigHashes` stores is an entry
+  (`hashCacheEntry_of_built`, with the view's coins agreeing with a global
+  assignment `outOf`), and an entry found under the spend's txid meets the
+  cache precondition (`ownHashCache_of_entry`, given that bodies with equal
+  txids are equal, a collision-resistance fact about the txid). A cache
+  taken from a `HashCache` therefore needs, beyond the methods: every
+  `AddSigHashes` in the node uses a view whose coins agree with `outOf`, and
+  the txid fact.
 * Termination of `Validate`: the theorem is about its result when it
   returns.
 * The mempool and block template paths beyond one direction. They pass

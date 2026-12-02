@@ -1655,3 +1655,14 @@ time at or after `1333238400`). The median time past is `CalcPastMedianTime`
 elements at or above the median. `wpValidateTxInputs_block` and
 `wpValidateItemsConcurrent_block` take no flag hypothesis.
 
+## 2026-12-01: the hash-cache entry invariant
+
+`Blockchain/HashCache.lean`: `hashCacheEntry` states what an entry of a
+`HashCache` is (a cache built for a transaction whose body has the key as
+txid, with the outputs a global assignment names for its inputs).
+`hashCacheEntry_of_built`: what `AddSigHashes` stores meets it.
+`ownHashCache_of_entry`: an entry under the spend's txid meets the cache
+precondition of `wpValidateInput`, given that bodies with equal txids are
+equal. **Open.** The `HashCache` methods (embedded `RWMutex`, a map keyed by
+`[32]byte`, `MsgTx.TxHash`), `ValidateTransactionScripts` and
+`checkBlockScripts` end to end.
