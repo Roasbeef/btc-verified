@@ -294,10 +294,13 @@ of Core's rule; `verifyScript_mono` makes those decide the rule over all 64
 consensus flag combinations, since every entry's own flags have WITNESS
 imply P2SH (checked). The build keeps a 22-entry asset sample; the full
 asset run takes about an hour and a half and is started by hand, as the test
-file describes. Its last recorded run was on November 29, 2026, before the
-policy layer (commit `119597b` recorded the result in `Tests/ScriptSpend.lean`;
-the spend modes it checks are from `f069e72`). The policy layer leaves the
-consensus rule that run checks unchanged (`verifyScriptWith_none`).
+file describes; `Tests/ScriptSpend/full-run.sh` runs it in parallel shards,
+and its last run was on December 2, 2026
+([record](../../Tests/README.md#the-full-script_assets_testjson-run)). Beyond the
+fixed files, fresh dumps of Core's `feature_taproot.py` agree too: on
+2026-12-02, 5,435 of 5,435 checks over 2,751 entries under each of three
+new seeds, and ten historical mainnet spends verify under their heights'
+flags ([differential runs](../../Tests/README.md#differential-runs-against-bitcoin-core)).
 
 Why it matters: this is the independent rule. A proof about an
 implementation's script engine is a proof that it returns this verdict.

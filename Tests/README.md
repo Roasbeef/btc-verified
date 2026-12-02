@@ -60,3 +60,85 @@ asset entries, 4,252 checks, 4,252 agree with Core; also 1,207 of 1,207
 `tx_valid`/`tx_invalid` rows, and the 9 `BADTX` rows rejected by the stateless
 rules. Wall time 1,993 s (33 minutes) on a 16-core machine that was also
 running other builds (load average near 70).
+
+## Differential runs against Bitcoin Core
+
+The spend rule's agreement with Bitcoin Core otherwise rests on Core's
+checked-in vector files. `script_assets_test.json` is itself one dump of
+Core's `test/functional/feature_taproot.py --dumptests`, which builds
+random Taproot, SegWit and legacy spends, mines them on a regtest node, and
+writes every spend it tries, with a satisfying and (mostly) a failing
+scriptSig and witness, one JSON file per spend. A differential run makes a
+new dump under a fresh random seed and runs every entry through the Lean
+rule, so that Core, not a fixed file, produces the cases.
+
+`Tests/ScriptSpend/core_diff.py` does the whole run for one seed:
+
+1. runs `feature_taproot.py --dumptests --randomseed=SEED` against the
+   given Core tree with `TEST_DUMP_DIR` pointing at a fresh directory;
+2. reads every dump file, checks it has the keys of a
+   `script_assets_test.json` entry and that its flags have WITNESS imply
+   P2SH (which the flag-extreme argument of `AssetTests.lean` needs), and
+   writes the entries in `generate.py`'s tab-separated asset format;
+3. runs `Tests/ScriptSpend/FullRun.lean --assets-only --assets FILE`
+   sharded with `--every N --rem R` over N processes, each entry checked as
+   in `AssetTests.lean`: `success` under the entry's flags (and under every
+   flag when the entry is `final`), `failure` under the entry's flags and
+   under every flag;
+4. prints the entry and check counts and every disagreement, writes
+   `summary.json`, and exits 1 on any disagreement or any shard that does
+   not finish.
+
+Core must be built in place, with the wallet (the test funds its spends
+from it; SQLite is enough). For v28.0, from a checkout of the tag:
+
+    ./autogen.sh
+    ./configure --without-gui --disable-bench --disable-tests \
+        --disable-fuzz-binary --without-bdb --with-sqlite=yes \
+        --without-miniupnpc --without-natpmp --disable-zmq
+    make -j16 -C src bitcoind bitcoin-cli
+
+Then, from the repository root:
+
+    lake build Tests.ScriptSpend.FullRun
+    python3 -I Tests/ScriptSpend/core_diff.py --core CORE --seed SEED \
+        --work DIR --jobs 16
+
+`DIR` (default `$TMPDIR/btclean-core-diff`) gets `seed-SEED/` with the
+dumps, the test's log, the TSV, one log per shard and the summary; keep it
+outside the repository. Nothing from a run is committed. The shards raise
+the stack limit as far as the shell allows (`ulimit -s unlimited`, else
+the hard limit); a shard that overflows exits nonzero and fails the run.
+
+A seed fixes the framework's PRNG, which picks the test's keys, the
+spends, their combination into transactions and the amounts. The spends
+are funded from the node's wallet, which the seed does not fix, so a
+rerun under the same seed gives a dump of the same shape but different
+transactions (checked once: none of 1,362 transactions recurred). A
+disagreement is reproduced from the dump entry itself, not by rerunning
+the seed.
+
+A run with one seed makes 2,751 entries and 5,435 checks; dumping takes
+one to two minutes, and the Lean side took 21 to 25 minutes on 16 cores
+with three seeds running at once. The shards end unevenly: the one holding
+the `tapscript/bigmulti` entry (a witness of about 200 KB) runs well after
+the others finish. Results are logged in
+[`Verification/Btcd/log.md`](../Verification/Btcd/log.md).
+
+Historical mainnet spends run through the same entry point.
+`Tests/ScriptSpend/mainnet_spends.py` holds a short list of real spends
+that hit rules the vectors cover only synthetically (a pre-BIP66
+signature that is not strict DER, hash type 0x00, legacy
+`SIGHASH_SINGLE`, a CHECKSIG of an empty signature in a nonstandard
+scriptPubKey, bare, P2SH and P2WSH multisig, Taproot key and script
+paths). It fetches each spending transaction and every transaction it
+spends from out of an esplora instance, checks each against its txid,
+caches them under `Tests/fixtures/mainnet_spends/`, and writes
+`Tests/fixtures/mainnet_spends.tsv` with each recorded spend as a
+`success` side under the flags Core applies at its height, and the
+non-DER spend once more as a `failure` side under DERSIG:
+
+    python3 -I Tests/ScriptSpend/mainnet_spends.py
+    ulimit -s unlimited
+    lake env lean --tstack=4000000 --run Tests/ScriptSpend/FullRun.lean \
+        --assets-only --assets Tests/fixtures/mainnet_spends.tsv

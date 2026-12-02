@@ -2,6 +2,37 @@
 
 [Current handoff](../../docs/next.md) · [Decisions](decisions.md)
 
+## 2026-12-02: fresh Bitcoin Core Taproot dumps through the spend rule
+
+Bitcoin Core v28.0's `feature_taproot.py --dumptests` was run under three
+new random seeds, and every dumped spend went through the Lean rule with
+`Tests/ScriptSpend/core_diff.py` (issue #20). Every check agrees with Core.
+[Differential runs](../../Tests/README.md#differential-runs-against-bitcoin-core)
+
+| Seed | Entries | Checks | Agree | Final entries | Dump | Lean (16 shards) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2577365751180607262 | 2,751 | 5,435 | 5,435 | 709 | 109 s | 1,473 s |
+| 5006026413241216933 | 2,751 | 5,435 | 5,435 | 707 | 65 s | 1,395 s |
+| 6337051068682585509 | 2,751 | 5,435 | 5,435 | 710 | 115 s | 1,250 s |
+
+| Check | Observation |
+| --- | --- |
+| Core | Tag `v28.0`, commit `110183746150428e6385880c79f8c5733b1361ba`, source tarball from the GitHub API, built in place with autotools (`--without-gui --disable-bench --disable-tests --disable-fuzz-binary --without-bdb --with-sqlite=yes --without-miniupnpc --without-natpmp --disable-zmq`, `make -C src bitcoind bitcoin-cli`); `bitcoind -version` reports v28.0.0. The test script is v28.0's. |
+| Dumps | Each seed gave 2,751 entries (2,751 with a success side, 2,484 with a failure side), each with the keys of a `script_assets_test.json` entry and flags with WITNESS implying P2SH. The three dumps share no transaction; a rerun of the first seed shared none with its first run either, as the node's wallet funds the spends. |
+| Checks | As in `AssetTests.lean`: success under the entry's flags, and under every flag when final; failure under the entry's flags and under every flag. |
+| Stack | `ulimit -s unlimited` was refused in the sandbox, so these shards ran at the default 8 MB stack and all finished; `core_diff.py` now falls back to the hard limit. |
+| Tree | btclean `67d1e06` plus `FullRun.lean`'s `--assets FILE` argument. The three seeds ran concurrently between 23:55 and 00:30 (about 35 minutes wall), so the per-seed times above share the machine. |
+
+Historical mainnet spends (`Tests/ScriptSpend/mainnet_spends.py`): ten
+recorded spends, each fetched with every transaction it spends from and
+checked against its txid, verify under the flags Core applies at their
+heights, and the pre-BIP66 non-strict-DER spend fails under DERSIG: 11
+entries, 12 checks, 12 agree. As a control, flipping one hex digit
+early in the scriptSig or first witness element of eight of the spends
+makes each of the eight fail. No hybrid-key spend, legacy `SIGHASH_SINGLE` spend with its input
+index past the last output, or scriptPubKey containing OP_CODESEPARATOR
+was found in the blocks scanned.
+
 ## 2026-12-01: SHA-256 proved from Go's generic implementation
 
 `Sum256Contract` and the SHA-256 digest object of the sighash contracts are
