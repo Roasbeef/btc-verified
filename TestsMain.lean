@@ -1,4 +1,5 @@
 import Tests.BlockFixtures
+import Tests.SighashJson
 /-!
   # The test driver
 
@@ -17,4 +18,5 @@ def main : IO UInt32 := do
   let sigOps ← checkFixture
     "0000000000000000001c8018d9cb3b742ef25114f27563e3fc4a1902167f9893"
     block481824SigOpChecks
-  return if ok && sigOps then 0 else 1
+  let sighash ← Tests.SighashJson.check
+  return if ok && sigOps && sighash then 0 else 1

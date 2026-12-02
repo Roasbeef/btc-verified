@@ -127,7 +127,7 @@ Checked claims:
   `Sighash.findAndDelete_length_le`: deleting a pattern that never occurs
   changes nothing, and deletion never lengthens a script.
 
-All 500 rows of Bitcoin Core's `sighash.json` and every worked example in
+All 500 rows of Bitcoin Core's `sighash.json` (`v28.0`, run by `lake test`) and every worked example in
 BIP143 agree with these definitions; twelve rows and the BIP143 examples are
 kept as build-time checks.
 

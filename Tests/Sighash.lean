@@ -8,15 +8,15 @@ import BtcLean.Script.Sighash.WitnessV0
   build time with `#guard`.
 
   * **Legacy** — a selection from Bitcoin Core's
-    `src/test/data/sighash.json` (fetched from the `bitcoin/bitcoin` master
-    branch). Each row is a raw transaction, a script code, an input index, a
+    `src/test/data/sighash.json` (Core's `v28.0` tag). Each row is a raw transaction, a script code, an input index, a
     signed 32-bit hash type and the expected hash in display order (byte-reversed
     from the digest). The selection covers every combination of base type
     (`ALL`, `NONE`, `SINGLE`) and `ANYONECANPAY`, with and without an
     `OP_CODESEPARATOR` (`0xab`) in the script code, and unsigned indices above
     zero. The hash types are written as their unsigned 32-bit values.
-    (All 500 rows of that file were also run against `Sighash.legacy` outside
-    the build and agreed; only this selection is kept inline.)
+    (All 500 rows of that file run against `Sighash.legacy` in `lake test`,
+    by `Tests/SighashJson.lean`, from a copy pinned by SHA-256; only this
+    selection is kept inline.)
   * **BIP143** — every worked example in `bip-0143.mediawiki` (fetched from
     the `bitcoin/bips` master branch): native P2WPKH, P2SH-P2WPKH, both
     native P2WSH examples, the six P2SH-P2WSH hash types, and both
