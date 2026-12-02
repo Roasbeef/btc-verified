@@ -1,4 +1,4 @@
-import Txscript.Crypto.Secp.Arith
+import Txscript.Crypto.Secp.Copy
 import Txscript.Crypto.Secp.EcdsaFacts
 
 /-!
@@ -122,8 +122,8 @@ theorem wpAsJacobian (A : SecpArith GF) (p r : Loc) (k : secp256k1.v4.PublicKey)
   iStructNamed Hp
   iStructNamed Hr
   try wp_auto
-  wp_apply (A.fieldSet _ _ J0.X' k.x' dq) $$ [$X $x] as ⟨X, x⟩
-  wp_apply (A.fieldSet _ _ J0.Y' k.y' dq) $$ [$Y $y] as ⟨Y, y⟩
+  wp_apply (wpFieldSet _ _ J0.X' k.x' dq) $$ [$X $x] as ⟨X, x⟩
+  wp_apply (wpFieldSet _ _ J0.Y' k.y' dq) $$ [$Y $y] as ⟨Y, y⟩
   wp_apply (A.fieldSetInt _ J0.Z' (W16 1)) $$ [$Z] as %z ⟨Z, %Hz⟩
   iapply HΦ
   isplitl [x y]

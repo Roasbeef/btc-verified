@@ -6,7 +6,9 @@ import Txscript.Crypto.Secp.Arith
   The x-only key parser, the BIP340 verifier and the taproot tweak call
   operations that the ECDSA leaf does not: the in-place field
   multiplication `Mul`, `AddInt`, `Inverse` (through `JacobianPoint.ToAffine`),
-  `PutBytesUnchecked`, `SetByteSlice`, the scalar `Set` and `Negate`, and `fmt`'s
+  `PutBytesUnchecked`, `SetByteSlice`, the scalar `Set` (proved from its body,
+  `wpScalarSet` in `Copy.lean`, so not a field of `SecpSchnorrArith`) and
+  `Negate`, and `fmt`'s
   `Errorf` and `Sprintf` on their error paths. As in `Arith.lean`, each is a
   Texan triple stating what dcrd documents, with the documented
   precondition, and they are hypotheses (fields of `SecpSchnorrArith`).
@@ -157,8 +159,6 @@ structure SecpSchnorrArith [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalC
   fieldPutBytesUnchecked : FieldPutBytesUncheckedContract GF
   /-- `FieldVal.SetByteSlice` reads at most 32 bytes and reports `x ≥ p`. -/
   fieldSetByteSlice : FieldSetByteSliceContract GF
-  /-- `ModNScalar.Set` copies. -/
-  scalarSet : ScalarSetContract GF
   /-- `ModNScalar.Negate` negates modulo `n`. -/
   scalarNegate : ScalarNegateContract GF
   /-- `fmt.Errorf` returns a non-nil error. -/

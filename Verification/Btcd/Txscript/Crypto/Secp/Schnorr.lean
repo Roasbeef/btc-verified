@@ -261,7 +261,7 @@ theorem wpToAffine (A : SecpArith GF) (B : SecpSchnorrArith GF) (F : SchnorrFact
   iStructNamed Hp
   obtain ⟨hXn, hYn, hZn, hu, hXe, hYe⟩ := hJ
   try wp_auto
-  wp_apply (A.fieldSet zInv_ptr _ _ J.Z' (DFrac.own 1)) $$ [$zInv $Z] as ⟨zInv, Z⟩
+  wp_apply (wpFieldSet zInv_ptr _ _ J.Z' (DFrac.own 1)) $$ [$zInv $Z] as ⟨zInv, Z⟩
   wp_apply (B.fieldInverse zInv_ptr J.Z' (fvMag_mono (by norm_num) (fvNorm_mag hZn)))
     $$ [$zInv] as %zi ⟨zInv, %Hzi⟩
   try wp_auto
@@ -420,10 +420,10 @@ theorem wpSchnorrNewSignature (A : SecpArith GF) (B : SecpSchnorrArith GF)
   try wp_auto
   ihave %Hsn := typedPointsto_not_null _ _ _ $$ sig
   iStructNamed sig
-  wp_apply (A.fieldSet _ r _ vr dqr) $$ [$r $Hr] as ⟨r, Hr⟩
+  wp_apply (wpFieldSet _ r _ vr dqr) $$ [$r $Hr] as ⟨r, Hr⟩
   wp_apply (A.fieldNormalize _ vr hr) $$ [$r] as %vr' ⟨r, %Hvr'⟩
   try wp_auto
-  wp_apply (B.scalarSet _ s _ vs dqs) $$ [$s $Hs] as ⟨s, Hs⟩
+  wp_apply (wpScalarSet _ s _ vs dqs) $$ [$s $Hs] as ⟨s, Hs⟩
   try wp_auto
   iapply HΦ $$ %sig_ptr %vr'
   iframe

@@ -18,11 +18,13 @@ import Txscript.Crypto.Secp.Repr
     third limb may exceed `2^26 - 1` by the final carry); `Add` for a sum of
     magnitudes at most 32, which adds the limbs; the comparisons and the
     parity on normalized values; `SetBytes`/`SetByteSlice`, which do not
-    reduce and report `x ≥ p`; `Set` and `SetInt`;
+    reduce and report `x ≥ p`; `Set` (proved from its body, `wpFieldSet` in
+    `Copy.lean`, so not a field of `SecpArith`) and `SetInt`;
   * the scalar operations (`ModNScalar`), which keep every value below `n`:
     `SetBytes`/`SetByteSlice` reduce modulo `n` and report `x ≥ n`; `Mul2`;
     `InverseValNonConst` returns `a^(n-2) mod n` (`Ecdsa.scalarInv`, the
-    inverse because `n` is prime; dcrd computes it with `math/big`);
+    inverse because `n` is prime; the dcrd fork computes exactly that power
+    with `Square` and `Mul`, in place, which `ScalarMul2Contract` does not cover);
     `PutBytes` writes the 32-byte big-endian encoding; `IsZero`; `Set`;
   * the group operations on Jacobian points (`SecpGroup`):
     `ScalarBaseMultNonConst(k)` represents `k⋅G`; `ScalarMultNonConst(k, Q)`
@@ -292,8 +294,6 @@ structure SecpArith [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
     [secp256k1.v4.FieldVal.TypeAssumptions] [secp256k1.v4.ModNScalar.TypeAssumptions]
     [secp256k1.v4.JacobianPoint.TypeAssumptions] [secp256k1.v4.PublicKey.TypeAssumptions] :
     Prop where
-  /-- `FieldVal.Set` copies. -/
-  fieldSet : FieldSetContract GF
   /-- `FieldVal.SetInt` stores a small integer. -/
   fieldSetInt : FieldSetIntContract GF
   /-- `FieldVal.SetBytes` packs 32 bytes and reports `x ≥ p`. -/
