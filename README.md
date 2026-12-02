@@ -223,8 +223,10 @@ first:
    paths.
 5. The cryptographic leaves: prove them from source or connect them to an
    existing machine-checked implementation. SHA-1 (`crypto/sha1.Sum`) and
-   RIPEMD-160 (`x/crypto/ripemd160`) are proved from Go source; SHA-256 is
-   the remaining assumed hash.
+   RIPEMD-160 (`x/crypto/ripemd160`) are proved from Go source, and so is
+   SHA-256 (`crypto/sha256.Sum256` and the digest object) from Go's generic
+   implementation, given that it is the one executed; the tagged hash is
+   still a contract.
 6. Rungs 3 and 4: the binary framework, then the fork's RISC-V binary against
    the same rule ([issue #7](https://github.com/Roasbeef/btclean/issues/7)).
 

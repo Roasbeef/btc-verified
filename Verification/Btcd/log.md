@@ -2,6 +2,25 @@
 
 [Current handoff](../../docs/next.md) · [Decisions](decisions.md)
 
+## 2026-12-01: SHA-256 proved from Go's generic implementation
+
+`Sum256Contract` and the SHA-256 digest object of the sighash contracts are
+now theorems, under named hypotheses in place of the identification of
+Perennial's opaque `sha256Hash` with FIPS 180-4.
+[SHA-256](Txscript/Crypto/README.md#sha-256)
+
+| Check | Observation |
+| --- | --- |
+| Translation | `generate_sha256.py` runs the pinned Goose with `purego` on Go 1.26.11's `crypto/internal/fips140/sha256` (the digest object, `_K`, `block`, `blockGeneric`), `crypto/internal/fips140deps/byteorder` (`BEPutUint32`, `BEPutUint64`) and the bodies of `crypto/sha256.New` and `Sum256` (namespace `crypto.sha256.generic`, as Perennial's model owns `crypto.sha256.Sum256.impl`). Goose rejects `crypto/internal/fips140`; only the name of `RecordApproved` is declared. The standard-library files are translated unchanged. |
+| Block | `S256Go.wpBlockGeneric`: `blockGeneric(dig, p)` leaves `S256.compressAll h p` in `dig.h`; the 64-round loop computes the schedule as it goes and reads `_K`. `wpBlock`: `block` calls it. |
+| Digest | `wpReset`, `wpNew`, `wpWrite` (including the 64 KiB pieces handed to `block`), `wpCheckSum`, `wpSum` (`Sum(in)` is `append(in, digest...)`), `wpSumNil`, `wpSumInto`; `wpHashNew`, `wpSum256` for `crypto/sha256`. |
+| Bridge | `Sha256Bridge.sha256_bv`: the Go-shaped `S256.sha256` is `BtcLean.Sha256.sha256` on every byte string; `roundConstants_bv` checks `_K`. |
+| Contracts | `sum256Contract_of` (`Sum256Contract`), `sha256NewContract_of` and `digestSumNilContract_of` (for the concrete digest state `sha256Digest`), and `digestWriteSpec`, `wpDigestReset`, `wpDigestSum` for `DoubleHashRaw`-style callers. `ScriptCryptoSha256.residual` and `.contracts` build `ScriptCryptoResidual` and `ScriptCryptoContracts` with `sum256` derived. `ExecHyps` is unchanged. |
+| Hypotheses | `GenericSha256Executed` (the program's `Sum256`, `New` and `block` are the generic Go bodies, not Perennial's primitive or assembly), `RecordApprovedSpec` (the FIPS 140 service indicator), `⊢ sha256K` (`_K`'s initialisation) and `Sha256Code` (the translation runs). |
+| Axioms | `Txscript/Crypto/Hash/Audit.lean`: the standard three only. |
+
+The tagged hash (`ChainhashTaggedHashContract`) remains a contract: its body
+reads the `precomputedTags` map.
 ## 2026-12-01: `ECDSAPubKeyParses` from the key parser contract
 
 `scriptcrypto.ECDSAPubKeyParses` is proved from its body and btcec's

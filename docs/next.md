@@ -25,7 +25,7 @@ The [register of proof preconditions, assumptions and specification alignments](
 
 The node path is proved per input, per transaction and for the block flag word (`wpValidateInput`, `wpValidateTxInputs`, `wpBlockScriptFlags`), with accept-only forms for any flag word and for `StandardVerifyFlags` (`wpValidateInput_standard`, `wpValidateTxInputs_standard`). Previous outputs need not resolve.
 
-**Proved from Go source since November 30:** the opcode table and RIPEMD-160 table initialisation, `binary.Write`, `SerializeNoWitness` and the wire workers, SHA-1 and RIPEMD-160, signature removal and the legacy signature hash inside the loop, the flag word decoding, ECDSA verification (`wpVerify`, `wpECDSAVerifyRS`) and ECDSA key parsing over arithmetic and group contracts, `FieldVal.IsOdd`.
+**Proved from Go source since November 30:** the opcode table and RIPEMD-160 table initialisation, `binary.Write`, `SerializeNoWitness` and the wire workers, SHA-1 and RIPEMD-160, signature removal and the legacy signature hash inside the loop, the flag word decoding, ECDSA verification (`wpVerify`, `wpECDSAVerifyRS`) and ECDSA key parsing over arithmetic and group contracts, `FieldVal.IsOdd`, and SHA-256: the generic block function, the digest object and `Sum256` (`sum256Contract_of`, `ScriptCryptoSha256.residual`; not yet wired into `ExecHyps`).
 
 **Lean rule.** All 21 verification flags (`VerifyFlags`, `verifyScriptWith`, `scriptCheckWith`) and the sigop counts are in the rule. An extended interpreter under `BtcLean/Script/Ext/` adds `OP_CAT`, `OP_CHECKSIGFROMSTACK`, `OP_CHECKCONTRACTVERIFY` and part of `OP_TX`, proved conservative.
 
@@ -38,7 +38,6 @@ The node path is proved per input, per transaction and for the block flag word (
 | Branch | Work | State |
 | --- | --- | --- |
 | `wip-handoff-rest-assumps` | size bounds from one fact (`TxFits`), the FIPS switch, `DoubleHashRaw`, the termination inventory | ported onto `d549910`; rerun the full `GoProof` build, then merge |
-| `wip-handoff-sha256` | SHA-256 block function, digest object and `Sum256` from Go source | ported onto `d549910`; rerun the build, merge, then wire into `ScriptCryptoResidual` and `SighashResidual` |
 | `wip-handoff-node-path` | the concurrent validator; witness bit implies P2SH bit from the block flag computation | validator committed; activation proof in the last commit, unbuilt; port onto `d549910` |
 | `wip-handoff-secp` | Schnorr key parse, signature parse and verification | exploration only |
 | `wip-handoff-ls-syntax` | clause compiler for scalar-state machines | soundness proof in progress |
@@ -73,7 +72,7 @@ The node path is proved per input, per transaction and for the block flag word (
 1. Finish and merge the `wip-handoff-*` branches in the table above, each with a full `lake build GoProof` (or the default build for LeanScript).
 2. Remaining assumptions of the Go-source statement ([issue #10](https://github.com/Roasbeef/btclean/issues/10)):
    - secp256k1: the Schnorr leaves, `secp.ParsePubKey`, then field and scalar arithmetic, the group law, scalar multiplication and the precomputed table. Some dcrd constructs do not translate ([issue #17](https://github.com/Roasbeef/btclean/issues/17)). Curve obligations of the specification are in [issue #5](https://github.com/Roasbeef/btclean/issues/5).
-   - SHA-256: after the merge, the remaining facts are that the generic block function is the one executed, the `_K` table initialisation, and `RecordApproved`. The tagged-hash map initialisation is open.
+   - SHA-256: wire `ScriptCryptoSha256.residual` into `ExecHyps` and the sighash digest contracts into `SighashResidual`. The remaining facts are that the generic block function is the one executed, the `_K` table initialisation, and `RecordApproved`. The tagged-hash map initialisation is open.
    - The free list (`borrow`, `ret`).
    - Node path: the `HashCache` entry; the chain-parameter facts behind "witness implies P2SH".
    - Termination: no total-correctness logic exists for GooseLang at the Perennial pin (decision D20 on `wip-handoff-rest-assumps`).

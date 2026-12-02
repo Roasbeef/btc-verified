@@ -60,7 +60,7 @@ open crypto.sha1 (bytes32)
 /-- **A digest's chaining words `h`, buffer `x` and count `nx` after absorbing `m`**: the words
 are the compression of `m`'s full blocks, and the buffer holds the rest of `m` (fewer than 64
 bytes) in its first `nx` bytes. -/
-def absorbedHX [GooseExts] (h : GoArray w32 8) (x : List w8) (nx : w64) (m : List w8) : Prop :=
+def absorbedHX (h : GoArray w32 8) (x : List w8) (nx : w64) (m : List w8) : Prop :=
   h = stArr (compressAll S256.init m) ∧
   sint.Z nx = (m.length % 64 : Nat) ∧
   x.take (m.length % 64) = m.drop (64 * (m.length / 64))
@@ -71,7 +71,7 @@ def absorbed [GooseExts] (d : Digest) (m : List w8) : Prop :=
   absorbedHX d.h' d.x'.arr d.nx' m ∧ d.len' = W64 m.length ∧ d.is224' = false
 
 /-- Appending fewer bytes than the buffer has room for. -/
-theorem absorbedHX_fill [GooseExts] (h : GoArray w32 8) (x : List w8) (nx : w64) (m c : List w8)
+theorem absorbedHX_fill (h : GoArray w32 8) (x : List w8) (nx : w64) (m c : List w8)
     (H : absorbedHX h x nx m) (hx : x.length = 64) (hc : m.length % 64 + c.length < 64) :
     absorbedHX h (x.take (m.length % 64) ++ (c ++ (x.drop (m.length % 64)).drop c.length))
       (nx + W64 (c.length : Int)) (m ++ c) := by
@@ -90,12 +90,12 @@ theorem absorbedHX_fill [GooseExts] (h : GoArray w32 8) (x : List w8) (nx : w64)
       List.take_zero, List.append_nil, List.drop_append_of_le_length (by omega), Hx]
 
 /-- With `nx = 0`, `m` is a whole number of blocks. -/
-theorem absorbedHX_mod0 [GooseExts] (h : GoArray w32 8) (x : List w8) (m : List w8)
+theorem absorbedHX_mod0 (h : GoArray w32 8) (x : List w8) (m : List w8)
     (H : absorbedHX h x (W64 0) m) : m.length % 64 = 0 := by
   have := H.2.1; simp only [show sint.Z (W64 0) = 0 from rfl] at this; omega
 
 /-- Filling the buffer up to a block, which `block` then compresses. -/
-theorem absorbedHX_fill_block [GooseExts] (hs : St) (x : List w8) (nx : w64) (m c : List w8)
+theorem absorbedHX_fill_block (hs : St) (x : List w8) (nx : w64) (m c : List w8)
     (H : absorbedHX (stArr hs) x nx m) (hc : c.length = 64 - m.length % 64)
     (x'' : List w8) :
     absorbedHX (stArr (compressAll hs (x.take (m.length % 64) ++ c))) x'' (W64 0) (m ++ c) := by
@@ -112,7 +112,7 @@ theorem absorbedHX_fill_block [GooseExts] (hs : St) (x : List w8) (nx : w64) (m 
     symm; apply List.drop_eq_nil_of_le; omega
 
 /-- Compressing whole blocks into a digest with an empty buffer. -/
-theorem absorbedHX_blocks [GooseExts] (hs : St) (x : List w8) (m c : List w8)
+theorem absorbedHX_blocks (hs : St) (x : List w8) (m c : List w8)
     (H : absorbedHX (stArr hs) x (W64 0) m) (hc : c.length % 64 = 0) :
     absorbedHX (stArr (compressAll hs c)) x (W64 0) (m ++ c) := by
   have hm0 := absorbedHX_mod0 _ _ _ H
@@ -126,7 +126,7 @@ theorem absorbedHX_blocks [GooseExts] (hs : St) (x : List w8) (m c : List w8)
     symm; apply List.drop_eq_nil_of_le; omega
 
 /-- Copying the last bytes (fewer than a block) into an empty buffer. -/
-theorem absorbedHX_tail [GooseExts] (h : GoArray w32 8) (x : List w8) (m c : List w8) (n : w64)
+theorem absorbedHX_tail (h : GoArray w32 8) (x : List w8) (m c : List w8) (n : w64)
     (H : absorbedHX h x (W64 0) m) (hc : c.length < 64) (hn : sint.Z n = (c.length : Int)) :
     absorbedHX h (c ++ x.drop c.length) n (m ++ c) := by
   have hm0 := absorbedHX_mod0 _ _ _ H
