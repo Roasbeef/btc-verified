@@ -60,7 +60,7 @@ sys.dont_write_bytecode = True
 from generate import PERENNIAL, run
 
 HERE = Path(__file__).resolve().parent
-FORK = "28648f33465558357f93586cd26b3bf260bf7d2c"
+FORK = "82c9fa45e1fb358ddb3d361e4c963eedc24c20ab"
 TXSCRIPT = "github.com/btcsuite/btcd/txscript/v2"
 SCRIPTCRYPTO = TXSCRIPT + "/internal/scriptcrypto"
 WIRE = "github.com/btcsuite/btcd/wire/v2"

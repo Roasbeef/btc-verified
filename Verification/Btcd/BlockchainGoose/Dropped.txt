@@ -1,4 +1,4 @@
-# Goose declarations dropped from the snapshot at 28648f33465558357f93586cd26b3bf260bf7d2c
+# Goose declarations dropped from the snapshot at 82c9fa45e1fb358ddb3d361e4c963eedc24c20ab
 # Each names a package without a Lean model here, or a dropped declaration.
 github_com.btcsuite.btcd.btcutil.v2: info' (needs pkg_id.crypto.ecdsa)
 github_com.btcsuite.btcd.btcutil.v2: initialize' (needs crypto.ecdsa.initialize')

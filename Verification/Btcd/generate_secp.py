@@ -9,21 +9,23 @@ This generator translates, with the Goose of the pinned Perennial checkout:
 * the declarations of SECP_FILES of `secp256k1/v4` (field and scalar
   arithmetic, the curve, public keys and errors), of `secp256k1/v4/ecdsa`
   (SECP_ECDSA_DECLS: the signature type and its verifier) and of
-  `secp256k1/v4/schnorr` (SECP_SCHNORR_FILES: the error kinds), at the
-  version txscript's go.mod requires, read from the module cache;
+  `secp256k1/v4/schnorr` (SECP_SCHNORR_FILES: the error kinds), as
+  txscript's go.mod replaces it: the Roasbeef/dcrd fork's
+  `secp256k1-goose` branch (v4.4.1 with the changes that let Goose translate
+  the verify path), read from the module cache;
 * the declarations of BTCEC_FILES of `btcec/v2`, of `btcec/v2/ecdsa`
   (BTCEC_ECDSA_DECLS) and of `btcec/v2/schnorr` (BTCEC_SCHNORR_FILES and
-  BTCEC_SCHNORR_DECLS), likewise;
+  BTCEC_SCHNORR_DECLS), at the version txscript's go.mod requires, read from
+  the module cache;
 * the bodies of the seven scriptcrypto functions SCRIPTCRYPTO_BODIES, from the
   fork at the txscript snapshot's commit (`generate_txscript.FORK`).
 
 Not translated, each for the reason given in UNTRANSLATED: Goose's model check
-rejects the bodies of `FieldVal.Set` and `ModNScalar.Set` (a struct copy
-between two memory places) and the initialisers of `jacobianG` and
-`ecdsa.orderAsFieldVal` (a function literal called in a package variable's
-initialiser). Goose then declares the names without bodies or initialisers;
-proofs give the two methods contracts and the variables' values as package
-state.
+rejects the initialisers of `jacobianG` and `ecdsa.orderAsFieldVal` (a call
+in a package variable's initialiser, whose result gc may build in place).
+Goose then declares the two names without initialisers; the named functions
+they call, `makeJacobianG` and `ecdsa.makeOrderAsFieldVal`, are translated,
+and proofs take the variables' values as package state.
 
 A declaration is dropped when it names a package that has no Lean model here
 (neither translated below or by the txscript snapshot, nor a Perennial `Code`
@@ -75,7 +77,8 @@ SCRIPTCRYPTO = "github.com/btcsuite/btcd/txscript/v2/internal/scriptcrypto"
 SECP_FILES = ["field.go", "modnscalar.go", "curve.go", "curve_precompute.go",
               "loadprecomputed.go", "pubkey.go", "error.go"]
 SECP_ECDSA_DECLS = ["Signature", "NewSignature", "Signature.R", "Signature.S",
-                    "Signature.Verify", "modNScalarToField", "orderAsFieldVal"]
+                    "Signature.Verify", "modNScalarToField", "orderAsFieldVal",
+                    "makeOrderAsFieldVal"]
 SECP_SCHNORR_FILES = ["error.go"]
 BTCEC_FILES = ["pubkey.go", "field.go", "modnscalar.go", "curve.go", "error.go"]
 BTCEC_ECDSA_DECLS = ["Signature", "NewSignature"]
@@ -88,10 +91,10 @@ SCRIPTCRYPTO_BODIES = ["ECDSAPubKeyParses", "ECDSAVerifyRS", "SchnorrPubKeyParse
 
 # Declared without a body or an initialiser (see the module doc string).
 UNTRANSLATED = {
-    SECP: {"FieldVal.Set": "struct copy *f = *val between two memory places (Goose model check)",
-           "ModNScalar.Set": "struct copy *s = *val between two memory places (Goose model check)",
-           "jacobianG": "function literal called in the initialiser (Goose model check)"},
-    SECP_ECDSA: {"orderAsFieldVal": "function literal called in the initialiser (Goose model check)"},
+    SECP: {"jacobianG": "makeJacobianG() called in the initialiser; gc may build the result "
+                        "in place (Goose model check)"},
+    SECP_ECDSA: {"orderAsFieldVal": "makeOrderAsFieldVal() called in the initialiser; gc may "
+                                    "build the result in place (Goose model check)"},
 }
 
 # Perennial `Code` modules built in the shared package directory, the only
@@ -156,6 +159,9 @@ def main():
         module = work / "txscript"
         run(["go", "mod", "verify"], module, env)
         translate = translate_lists(module, env, declnames)
+        secp_version = run(["go", "list", "-m", "-f",
+                            "{{with .Replace}}{{.Path}} {{.Version}}{{else}}{{.Path}} "
+                            "{{.Version}}{{end}}", SECP], module, env)
         untranslated = {pkg: dict(names) for pkg, names in UNTRANSLATED.items()}
         while True:
             sources, proof = translate_all(work, module, env, goose, proofgen, translate,
@@ -166,7 +172,7 @@ def main():
                 break
             for pkg, name, why in more:
                 untranslated.setdefault(pkg, {})[name] = "its body names " + why
-    results = snapshot(parsed, dropped, untranslated, proof)
+    results = snapshot(parsed, dropped, untranslated, proof, secp_version)
     for name, text in results.items():
         output = OUT / name
         if args.write:
@@ -442,9 +448,10 @@ def bodies_to_leave_out(parsed, translate, untranslated):
     return out
 
 
-def snapshot(parsed, dropped, untranslated, proof):
+def snapshot(parsed, dropped, untranslated, proof, secp_version):
     results = {}
-    lines = [f"# Goose declarations dropped from the secp256k1 snapshot (fork {FORK})",
+    lines = [f"# Goose declarations dropped from the secp256k1 snapshot (fork {FORK},",
+             f"# secp256k1/v4 from {secp_version})",
              "# Left untranslated (declared without a body or an initialiser):"]
     for pkg in sorted(untranslated):
         for name, why in sorted(untranslated[pkg].items()):
@@ -507,7 +514,7 @@ def snapshot(parsed, dropped, untranslated, proof):
         sections += ["end", "end " + ns]
     sections.append("end\nend Perennial\n")
     results["Proof.lean"] = "\n\n".join(sections)
-    results["../Goose.lean"] = UMBRELLA.format(fork=FORK)
+    results["../Goose.lean"] = UMBRELLA.format(fork=FORK, secp=secp_version)
     return results
 
 
@@ -550,8 +557,9 @@ import Txscript.Crypto.Secp.Goose.Proof
 /-!
   # Goose snapshot of the secp256k1 code under the `scriptcrypto` leaves
 
-  Generated by generate_secp.py: decred's `dcrd/dcrec/secp256k1/v4` and
-  btcec/v2 at the versions txscript's go.mod requires, and the bodies of the
+  Generated by generate_secp.py: decred's `dcrd/dcrec/secp256k1/v4` as
+  {secp},
+  btcec/v2 at the version txscript's go.mod requires, and the bodies of the
   seven `scriptcrypto` functions that call them, from the btcd fork at commit
   {fork}.
 -/
