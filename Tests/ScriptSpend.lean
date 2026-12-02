@@ -35,7 +35,7 @@ import Tests.ScriptSpend.AssetVectors
      the pinned 22-entry sample of `AssetVectors.lean` (9 of them with an
      annex), 42 checks, all agreeing with Core. The full set (2,244 entries)
      runs with `Tests/ScriptSpend/FullRun.lean` (see its header); its last
-     run gave 4,136 checks over all 2,244 entries, all agreeing with Core.
+     run gave 4,252 checks over all 2,244 entries, all agreeing with Core.
 
   Build cost: about 8 minutes, dominated by the asset sample's signature
   and Taproot commitment checks (about 2–4 s per check, interpreted) and

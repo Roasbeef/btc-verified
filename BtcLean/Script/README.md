@@ -285,7 +285,7 @@ next section for the flag-by-flag account): all 1,207 rows of
 `script_tests.json` on both verdict and error name, all 120 rows of
 `tx_valid.json` with Core's check that their flags are maximal, all 84
 script-decided rows of `tx_invalid.json` with Core's check that their flags
-are minimal (190 neighbouring flag sets in all), and 4,136 of 4,136 checks
+are minimal (190 neighbouring flag sets in all), and 4,252 of 4,252 checks
 over all 2,244 entries of `script_assets_test.json`, which cover Taproot
 script paths, annexes and Tapscript signatures. The 9 `BADTX` rows of
 `tx_invalid.json` fail `CheckTransaction`, a non-script rule, and are out of

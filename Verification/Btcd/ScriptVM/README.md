@@ -87,7 +87,7 @@ Agreement of the complete rule with Bitcoin Core v28.0 data: 1,207 of 1,207
 rows of `script_tests.json` (verdict and error name, the 457 policy-flag rows
 included), 120 of 120 rows of `tx_valid.json`, 84 of 84 script-decided rows of
 `tx_invalid.json`, and
-4,136 of 4,136 checks over all 2,244 entries of `script_assets_test.json`
+4,252 of 4,252 checks over all 2,244 entries of `script_assets_test.json`
 (Taproot script paths, annexes and Tapscript signatures). The build keeps a
 22-entry asset sample; the full asset run is manual and takes about an hour and
 a half. What remains before the complete Core v28.0 script rule can be claimed

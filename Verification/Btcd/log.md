@@ -2,6 +2,21 @@
 
 [Current handoff](../../docs/next.md) · [Decisions](decisions.md)
 
+## 2026-12-02: the full asset run counts 4,252 checks, not 4,136
+
+The full `script_assets_test.json` run was repeated with
+`Tests/ScriptSpend/full-run.sh 12`: 2,244 of 2,244 entries and 4,252 of 4,252
+checks agree with Core ([record](../../Tests/README.md#the-full-script_assets_testjson-run)).
+The entries below and the READMEs had quoted 4,136 checks for the November 29
+run over the same file (same sha256). The count was recomputed from the pinned
+file by an independent script: 2,244 success checks under each entry's own
+flags, 184 under all flags, 1,493 failure checks under own flags and 331
+under all flags, 4,252 in total, equal to the sum of the twelve shard logs.
+Neither the counting code (`runAssetRow`), the flag sets, the generator nor
+the file changed between the two runs, and the 4,136 figure could not be
+reproduced; the commit that introduced it (`119597b`) changed prose only. The
+current-state documents now say 4,252. Dated entries below are left as written.
+
 ## 2026-12-02: fresh Bitcoin Core Taproot dumps through the spend rule
 
 Bitcoin Core v28.0's `feature_taproot.py --dumptests` was run under three
