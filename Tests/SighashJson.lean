@@ -1,5 +1,6 @@
 import Tests.PinnedFixture
 import Tests.Sighash
+import Tests.ScriptSpend.TxTests
 import Lean.Data.Json
 /-!
   # All of `sighash.json`
@@ -15,7 +16,11 @@ import Lean.Data.Json
   signature_hash]`. The hash type is a signed 32-bit integer (read as its
   unsigned two's-complement value) and the expected hash is in display order.
   This is the data `SignatureHash` is tested with in Core's
-  `src/test/sighash_tests.cpp`.
+  `src/test/sighash_tests.cpp` (`sighash_from_data`), which also asserts that
+  every row's transaction passes `CheckTransaction`; the run here does the
+  same through the Lean stateless rules (`coreCheckTransaction`). The file is
+  also the 500-row dump of the random `sighash_test`, whose reference
+  implementation produced the expected hashes.
 -/
 
 namespace Tests.SighashJson
@@ -33,7 +38,8 @@ def sha256 : String := "52cf23c2076e7f129c71d5508631d3e5ae3be1b1cb0585c0e23bbb4b
 def expectedRows : Nat := 500
 
 /-- Run the rows of a parsed file: how many test rows there were, and the
-index of every row whose legacy signature hash differs from the expected one. -/
+index of every row whose legacy signature hash differs from the expected one
+or whose transaction fails `CheckTransaction`. -/
 def runRows (rows : Array Json) : Except String (Nat × List Nat) := do
   let mut count := 0
   let mut failures := []
@@ -49,7 +55,10 @@ def runRows (rows : Array Json) : Except String (Nat × List Nat) := do
     count := count + 1
     -- The signed hash type is read as its unsigned two's-complement value.
     let wire := UInt32.ofNat (hashType % 4294967296).toNat
-    unless legacyChecksOut txHex scriptHex index wire expected do
+    let wellFormed := match txOfHex? txHex with
+      | some tx => Tests.ScriptSpend.coreCheckTransaction tx
+      | none => false
+    unless legacyChecksOut txHex scriptHex index wire expected && wellFormed do
       failures := i :: failures
   return (count, failures.reverse)
 
@@ -63,7 +72,7 @@ def check : IO Bool := do
   | .error e => IO.eprintln s!"sighash.json: {e}"; return false
   | .ok (count, failures) =>
     IO.println s!"sighash.json (v28.0, sha256 {sha256}): {count} rows, \
-      {count - failures.length} agree with Sighash.legacy"
+      {count - failures.length} agree with Sighash.legacy and pass CheckTransaction"
     unless failures.isEmpty do IO.eprintln s!"sighash.json: mismatching rows {failures}"
     return count == expectedRows && failures.isEmpty
 
