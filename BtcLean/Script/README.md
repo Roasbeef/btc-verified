@@ -208,7 +208,8 @@ Checked claims:
   `evalQueries` lists, in order, the checker calls a run makes (a `Query`:
   ECDSA signature, key, script code and signature version; Schnorr
   signature, key and code-separator position; a lock time; a sequence).
-  Two checkers that answer alike every query the run asks the first give
+  That it lists exactly those calls is by construction and checked on
+  hand-written cases, not proved. Two checkers that answer alike every query the run asks the first give
   the same result and are asked the same queries; they may differ on every
   other question. The per-layer forms are `checkSignature_congr`,
   `matchSignatures_congr`, `checkMultiSig_congr`, `execute_congr`,

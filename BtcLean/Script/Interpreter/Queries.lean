@@ -11,8 +11,12 @@ import BtcLean.Script.Interpreter.Query
   `OP_CHECKSEQUENCEVERIFY` that reaches the transaction. `evalQueries` lists
   those calls, in order, as `Query` values. Each `…Queries` function follows
   the control flow of the interpreter function it is named after up to its
-  checker calls and stops where that function fails, so a query is listed
-  exactly when the run makes that call. The list depends on the checker
+  checker calls and stops where that function fails, so that a query is
+  listed exactly when the run makes that call. That correspondence is by
+  construction and is checked on hand-written cases in
+  `Tests/ScriptInterpreter.lean`; it is not a theorem. The theorems show
+  the list is enough (agreement on it fixes the result), not that it is the
+  smallest such list. The list depends on the checker
   only through the answers it gives along the way: which key an
   `OP_CHECKMULTISIG` walk tries next depends on whether the last one
   verified, and a failed check can end the run.
