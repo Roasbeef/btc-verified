@@ -4,8 +4,9 @@ Golden vectors, fixtures and Bitcoin Core's own test data, run against the
 Lean definitions. Most checks are `#guard`s that run while the file builds
 (`lake build Tests`); checks that need the network or minutes of runtime run
 under `lake test` or by hand. Files over a few kilobytes are fetched, never
-committed: they are cached under the gitignored `Tests/fixtures/` and every
-read is checked against a SHA-256 written next to the URL that names it.
+committed: they are cached under the gitignored `Tests/fixtures/` and every read by `lake test` and by `Tests/ScriptSpend/full-run.sh` is checked against
+a SHA-256 written next to the URL that names it. Running `FullRun.lean`
+directly reads the cached asset file as it is.
 
 ## Core vector files
 
@@ -141,9 +142,9 @@ spends from out of an esplora instance, checks each against its txid,
 caches them under `Tests/fixtures/mainnet_spends/`, and writes
 `Tests/fixtures/mainnet_spends.tsv` with each recorded spend as a
 `success` side under the flags Core applies at its height, and the
-non-DER spend once more as a `failure` side under DERSIG:
+non-DER spend once more as a `failure` side under DERSIG. Each spend's block
+height is written beside its txid and the script rejects a fetched height
+that differs. It then runs the entries through `FullRun.lean` itself and
+exits non-zero unless the run reports the expected totals:
 
     python3 -I Tests/ScriptSpend/mainnet_spends.py
-    ulimit -s unlimited
-    lake env lean --tstack=4000000 --run Tests/ScriptSpend/FullRun.lean \
-        --assets-only --assets Tests/fixtures/mainnet_spends.tsv

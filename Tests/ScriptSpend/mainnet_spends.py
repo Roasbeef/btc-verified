@@ -39,6 +39,7 @@ Every check must agree, and the counts must be those `main` prints at the end
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import time
 import urllib.request
@@ -189,6 +190,7 @@ def height(txid):
         status = json.loads(fetch(f"/tx/{txid}/status"))
         if not status.get("confirmed"):
             sys.exit(f"{txid}: not confirmed")
+        os.makedirs(CACHE, exist_ok=True)
         with open(path, "w") as f:
             f.write(f"{status['block_height']}\n")
     return int(open(path).read())
@@ -237,16 +239,24 @@ def main():
         entries.append(entry(txid, index, flags(h), f"height {h}, {comment}", "success"))
     for txid, index, flag_text, comment in FAILS:
         entries.append(entry(txid, index, flag_text, comment, "failure"))
-    if len(entries) != EXPECTED_ENTRIES:
-        sys.exit(f"built {len(entries)} entries, expected {EXPECTED_ENTRIES}")
     for u in unpinned:
         print(f"warning: height of {u} is not pinned")
     lines = [asset_line(n, e) for n, e in enumerate(entries)]
     with open(OUT, "w") as f:
         f.write("\n".join(lines) + "\n")
-    print(f"wrote {len(lines)} entries to {OUT}; the run must report "
-          f"'assets: {EXPECTED_ENTRIES} entries, {EXPECTED_CHECKS} checks, "
-          f"{EXPECTED_CHECKS} agree'")
+    print(f"wrote {len(lines)} entries to {OUT}")
+    # Run the entries through the Lean rule and require the exact totals, so
+    # a dropped row or a disagreement fails this script.
+    cmd = ("ulimit -s unlimited 2>/dev/null || ulimit -s \"$(ulimit -Hs)\"; "
+           "lake env lean --tstack=4000000 --run Tests/ScriptSpend/FullRun.lean "
+           f"--assets-only --assets {OUT}")
+    run = subprocess.run(["bash", "-c", cmd], capture_output=True, text=True)
+    sys.stdout.write(run.stdout)
+    want = (f"assets: {EXPECTED_ENTRIES} entries, {EXPECTED_CHECKS} checks, "
+            f"{EXPECTED_CHECKS} agree")
+    if run.returncode != 0 or want not in run.stdout.splitlines():
+        sys.stderr.write(run.stderr)
+        sys.exit(f"expected the run to report '{want}'")
 
 
 if __name__ == "__main__":
