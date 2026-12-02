@@ -9,7 +9,8 @@ import Tests.ScriptPolicy
   `script_assets_test.json` carry no error names at all (a transaction vector
   lists flags, an asset entry has only a `failure` side). Fifteen codes are
   therefore compared against no Core data. Three are the `SCHNORR_SIG*` codes,
-  which another change owns. The other twelve each get at least one
+  which the hand-written spends in `Tests/ScriptSpend.lean` check. The other
+  twelve each get at least one
   deterministic row here: fixed inputs, the
   flags, and the error name Core's `VerifyScript` returns, read from
   `interpreter.cpp` at v28.0 (the line is in each row). The expected names come

@@ -7,8 +7,8 @@ import Tests.GoldenVectors
 
   The first is the flag table `Tests/ScriptSpend/mainnet_spends.py` carried
   before it took its flags from Lean: its `flags(h)` output at the 8 distinct
-  heights of the spends it lists and at both sides of each of the four
-  activation heights (`h - 1` and `h`), 16 heights in all. Each row is the
+  heights of the ten spends it listed then and at both sides of each of the
+  four activation heights (`h - 1` and `h`), 16 heights in all. Each row is the
   Python output verbatim; the comparison is as flag sets, since the Python
   table listed NULLDUMMY after WITNESS rather than in bit order.
 

@@ -225,9 +225,9 @@ height come from the Lean definition `ScriptFlagParams.mainnet`
 `Tests/ScriptSpend/BlockFlags.lean` prints; the script has no flag table of
 its own, and refuses the heights of the two exception blocks.
 `Tests/BlockScriptFlags.lean` checks in the build that the Lean definition
-agrees with the table the script carried before, at the spends' 8 distinct
-heights and on both sides of each of the four activation heights (16 of 16
-heights). Each spend's block
+agrees with the table the script carried before, at the 8 distinct heights of
+the ten spends the list had when the check was written and on both sides of
+each of the four activation heights (16 of 16 heights). Each spend's block
 height is written beside its txid and the script rejects a fetched height
 that differs; the heights were read from two independent explorers
 (blockstream.info and mempool.space), which agreed on every height and block
@@ -248,9 +248,10 @@ Spends added for the three kinds that issue 20 listed as not yet found:
 
 The hybrid key was found through rust-bitcoin issue 2333, and the first
 `SIGHASH_SINGLE` spend through bitcointalk topic 260595 and the
-`kristovatlas/interesting-bitcoin-data` list; the other two are the mainnet
-transactions Core's `tx_valid.json` names beside its `FindAndDelete`
-examples. None of these txids is trusted: the script fetches each and checks
+`kristovatlas/interesting-bitcoin-data` list; the other two are transactions
+that Core's `tx_valid.json` carries as rows beside its `FindAndDelete` examples
+(the file does not name the txids); what the mainnet entry adds is the real
+block's flags. None of these txids is trusted: the script fetches each and checks
 its hash, and the signature of the hybrid spend was also verified with a
 separate ECDSA implementation.
 
@@ -308,7 +309,8 @@ Bitcoin Core v28.0 has 52 script error codes (every enumerator of
 compared. `tx_invalid.json` carries only flags and `script_assets_test.json`
 only a `success` and a `failure` side, so neither names an error. The other 15
 codes are absent from every pinned Core file: the 12 below and the three
-`SCHNORR_SIG*` codes, which are out of this table (another change owns them).
+`SCHNORR_SIG*` codes, which are out of this table (the hand-written spends in
+`Tests/ScriptSpend.lean` check them).
 Ten of the 15 cannot appear in `script_tests.json` at all, because the name
 table in Core's `script_tests.cpp` (`script_errors`) has no entry for them:
 all three `SCHNORR_SIG*` codes, `TAPROOT_WRONG_CONTROL_SIZE`,
