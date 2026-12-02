@@ -102,11 +102,11 @@ SPENDS = [
      "SIGHASH_SINGLE bug: P2PKH input 1 of 2 with 1 output (bitcointalk 260595)"),
     ("5df1375ffe61ac35ca178ebb0cab9ea26dedbd0e96005dfcee7e379fa513232f", 1, 290329,
      "SIGHASH_SINGLE bug: P2SH multisig input 1 of 2 with 1 output "
-     "(`tx_valid.json` carries this transaction as a row, a FindAndDelete example; "
+     "(`tx_valid.json` carries this transaction as a row, a FindAndDelete example, and "
      "this entry adds the real block's flags)"),
     ("ded7ff51d89a4e1ec48162aee5a96447214d93dfb3837946af2301a28f65dbea", 1, 290333,
      "SIGHASH_SINGLE bug: bare 2-of-3 multisig input 1 of 2 with 1 output "
-     "(`tx_valid.json` carries this transaction as a row beside the P2SH one; "
+     "(`tx_valid.json` carries this transaction as a row beside the P2SH one, and "
      "this entry adds the real block's flags)"),
     # BIP 17 (OP_CHECKHASHVERIFY) spends: the scriptPubKey is `<hash> NOP2 DROP`
     # and the scriptSig carries the script, whose first opcode is
