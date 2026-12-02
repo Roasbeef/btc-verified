@@ -20,9 +20,9 @@ import BtcLean.Crypto.Secp256k1.Ecdsa
   follow from the primality of `n`: `scalarInv` is the inverse modulo `n`.
 
   Not proved here: that every point on the curve has order dividing `n`
-  (the curve has `n` points, cofactor 1). That is a point count, which needs
-  more than the group law and this computation (e.g. Hasse's bound); the
-  multiples of `G` are covered by `smul_generator_groupOrder`.
+  (the curve has `n` points, cofactor 1). That is a point count, proved in
+  `Secp256k1.Cofactor` from the order of `G`; here the multiples of `G` are
+  covered by `smul_generator_groupOrder`.
 
   Checked claims:
   - `smul_groupOrder_generator`: `n • G = O`.

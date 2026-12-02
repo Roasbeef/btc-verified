@@ -138,8 +138,12 @@ certificates that the kernel checks (`decide +kernel` over a fuelled
 operations of `ZMod p` under the cast. On-curve points map injectively to
 mathlib's Weierstrass points, and the map carries the hand-written
 chord-and-tangent `add`, `neg` and double-and-add `smul` to mathlib's group
-operations, so the group axioms transfer. Finally, the kernel evaluates
-`n • G = O`.
+operations, so the group axioms transfer. The kernel evaluates
+`n • G = O`. Finally, the curve has exactly `n` points (cofactor 1), without
+Hasse's bound: the group has at most `2p + 1` points (two per `x`, plus `O`),
+`n` divides its order, `2p + 1 < 3n`, and the order is not `2n` because no
+point has order 2 (`-7` is not a cube modulo `p`, one modular power checked
+by the kernel).
 
 Checked claims:
 
@@ -162,24 +166,27 @@ Checked claims:
   `n • G = O`, and `k • G = O` exactly when `n ∣ k`.
 - `Point.smul_groupOrder_sub`: for a point with `n • P = O`, such as any
   multiple of `G`, `((n - e) mod n) • P = -(e • P)`.
+- `natCard_point`: mathlib's point group of the curve over `ZMod p` has
+  exactly `n` elements (from `natCard_point_le`, `|E| ≤ 2p + 1`, and
+  `addOrderOf_ne_two`, which rests on `neg_seven_not_cube`).
+- `Point.smul_groupOrder_of_onCurve`: `n • P = O` for every point `P` on the
+  curve.
+- `Point.exists_smul_generator_eq`: every point on the curve is `k • G` for
+  some `k`.
 - `Ecdsa.mul_scalarInv`: `scalarInv a` is the inverse of `a` modulo `n`.
 
-Not proved: that every point on the curve has order dividing `n`, that is,
-that the curve has exactly `n` points. That is a point count, and needs more
-than the group law and the order of `G`.
-
 Why it matters: the Go-source proofs of btcd's ECDSA and Schnorr checks
-assumed the closure of `add` and the primality of `p` as hypotheses. They
-are now theorems here, and correctness arguments about signatures (that a
-signature made with the private key verifies) can be stated over a real
-group instead of a formula. The Go-source hypothesis structures use them
-(in `Verification/Btcd/Txscript/Crypto/Secp/`): `CurveFacts` is proved from
-`Point.add_onCurve`, `SchnorrFacts.prime` from `fieldPrime_prime`, and
-`SchnorrFacts.smul_neg` from `Point.smul_groupOrder_sub`. What remains an
-assumption there is `SchnorrFacts.smul_order`, `n⋅P = O` for every point
-on the curve, which is the unproved cofactor-1 fact above, tracked in
-[issue 21](https://github.com/Roasbeef/btclean/issues/21).
-[Primality](Secp256k1/Primality.lean) · [Field bridge](Secp256k1/FieldBridge.lean) · [Weierstrass bridge](Secp256k1/Weierstrass.lean) · [Group law](Secp256k1/GroupLaw.lean) · [Order of G](Secp256k1/Order.lean)
+assumed the closure of `add`, the primality of `p` and the cofactor fact as
+hypotheses. They are now theorems here, and correctness arguments about
+signatures (that a signature made with the private key verifies) can be
+stated over a real group instead of a formula. The Go-source hypothesis
+structures use them (in `Verification/Btcd/Txscript/Crypto/Secp/`):
+`CurveFacts` is proved from `Point.add_onCurve`, `SchnorrFacts` from
+`Point.smul_groupOrder_of_onCurve`, `SchnorrFacts.prime` from
+`fieldPrime_prime`, and `SchnorrFacts.smul_neg` from
+`Point.smul_groupOrder_sub`, so those proofs assume no fact about the curve
+([issue 21](https://github.com/Roasbeef/btclean/issues/21)).
+[Primality](Secp256k1/Primality.lean) · [Field bridge](Secp256k1/FieldBridge.lean) · [Weierstrass bridge](Secp256k1/Weierstrass.lean) · [Group law](Secp256k1/GroupLaw.lean) · [Order of G](Secp256k1/Order.lean) · [Cofactor](Secp256k1/Cofactor.lean)
 
 ## ECDSA verification and DER signature parsing
 

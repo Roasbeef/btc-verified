@@ -21,6 +21,7 @@ import BtcLean.Crypto.Secp256k1.FieldBridge
 import BtcLean.Crypto.Secp256k1.Weierstrass
 import BtcLean.Crypto.Secp256k1.GroupLaw
 import BtcLean.Crypto.Secp256k1.Order
+import BtcLean.Crypto.Secp256k1.Cofactor
 import BtcLean.Crypto.Merkle
 import BtcLean.Script.Script
 import BtcLean.Script.Token

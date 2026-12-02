@@ -248,7 +248,8 @@ statement of what stands.
 - [`Crypto/`](BtcLean/Crypto/README.md): Computable SHA-256, SHA-1,
   RIPEMD-160 and HASH160 checked against published test vectors, the secp256k1
   curve with public-key parsing, proved to be an elliptic-curve group over a
-  proved-prime field with a generator of prime order, BIP340 Schnorr verification and ECDSA
+  proved-prime field with a generator of prime order and exactly as many
+  points as that order, BIP340 Schnorr verification and ECDSA
   verification with both DER parsers checked against the official and
   Wycheproof vectors, and Bitcoin's merkle tree with proofs of
   exactly what a merkle root does and does not commit to, including the
