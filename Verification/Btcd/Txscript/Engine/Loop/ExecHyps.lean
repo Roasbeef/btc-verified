@@ -39,7 +39,7 @@ import Txscript.Crypto.Hash.Sha256Contracts
     generic SHA-256 and `chainhash.TaggedHash` are proved from
     (`Hash/Sha256.lean`, `Hash/Sha256Contracts.lean`: the generic
     implementation is the one executed, the FIPS service indicator, `_K`'s
-    initialisation, the code assumptions, `taggedHashUnfold`, `hashType`,
+    initialisation, the code assumptions, `taggedHashUnfold`,
     `newHash : NewHashContract` and `precomputedTags :
     precomputedTagsSha256`).
     `ExecHyps.cryptoStd` builds `ScriptCryptoResidual` with `Sum256`

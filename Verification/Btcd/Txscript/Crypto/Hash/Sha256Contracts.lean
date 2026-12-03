@@ -56,8 +56,6 @@ structure ScriptCryptoSha256 [GooseExts] [GooseSemantics] [GooseInterp] [GoGloba
   sha1Code : crypto.sha1.Assumptions
   /-- `chainhash.TaggedHash` unfolds to its translated body. -/
   taggedHashUnfold : FuncUnfold chainhash.v2.TaggedHash [] chainhash.v2.TaggedHash.impl
-  /-- The type facts of `chainhash.Hash`. -/
-  hashType : chainhash.v2.Hash.TypeAssumptions
   /-- `chainhash.NewHash` on 32 bytes returns a fresh `Hash` holding them. -/
   newHash : NewHashContract GF
   /-- The package variable `chainhash.precomputedTags` holds SHA-256 hashes of its keys. -/
@@ -81,7 +79,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] {hlc : Has
 theorem ScriptCryptoSha256.residual (R : ScriptCryptoSha256 GF) :
     TxscriptCrypto.ScriptCryptoResidual GF :=
   have := R.taggedHashUnfold
-  have := R.hashType
+  have := R.secpSchnorr.hash
   { sum256 := sum256Contract_of R.sha256Code R.sha256Generic R.recordApproved R.sha256K
     godebugFips140NotOnly := R.godebugFips140NotOnly
     fips140Enabled := R.fips140Enabled
