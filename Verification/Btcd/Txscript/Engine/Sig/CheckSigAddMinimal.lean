@@ -34,8 +34,9 @@ open _root_.BtcLean.Script.Interpreter (readNumber)
 stack's minimal flag, `opcodeCheckSigAdd` agrees accept-only with the rule's
 `checkSigAdd`: a success of the model is the rule's success with the same
 state, and a failure of the rule is a failure of the model, under the mode
-correspondence and the checker link. -/
-theorem checkSigAdd_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecState)
+correspondence and the checker link on every query. -/
+private theorem checkSigAdd_agrees_minimal_of_sigLink (ops : SigOps) (env : SigEnv)
+    (ctx : Context) (s : ExecState)
     (hpol : SigPolicyOff env.flags)
     (hmode : env.ModeAgrees ctx.sigVersion) (hlink : SigLink ops ctx.checker ctx.sigVersion) :
     AgreesStrict (checkSigAdd ops env s)
@@ -118,6 +119,21 @@ theorem checkSigAdd_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Context)
       | witnessV0 => rw [hv] at hmode; exact hmode.2.2
       | tapscript => exact absurd hv htap
     simp [checkSigAdd, h3, htap, AgreesStrict]
+
+/-- With every policy bit but MINIMALDATA clear and either value of the data
+stack's minimal flag, `opcodeCheckSigAdd` agrees accept-only with the rule's
+`checkSigAdd`: a success of the model is the rule's success with the same
+state, and a failure of the rule is a failure of the model, under the mode
+correspondence and the checker link on the opcode's queries. -/
+theorem checkSigAdd_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecState)
+    (hpol : SigPolicyOff env.flags) (hmode : env.ModeAgrees ctx.sigVersion)
+    (hlink : SigLinkOn ops ctx.checker ctx.sigVersion
+      (_root_.BtcLean.Script.Interpreter.executeQueries ctx .checkSigAdd s)) :
+    AgreesStrict (checkSigAdd ops env s)
+        (_root_.BtcLean.Script.Interpreter.checkSigAdd ctx s) := by
+  obtain ⟨c, hc, hagree⟩ := hlink.exists_sigLink
+  rw [checkSigAdd_congr hagree]
+  exact checkSigAdd_agrees_minimal_of_sigLink ops env { ctx with checker := c } s hpol hmode hc
 
 end Sig
 end TxscriptEngine

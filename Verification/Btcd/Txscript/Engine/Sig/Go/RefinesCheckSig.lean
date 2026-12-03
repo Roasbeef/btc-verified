@@ -286,7 +286,7 @@ theorem refines_opcodeCheckSig_legacy
     ctx s false hcov.policy.toSigPolicyOff Hrel.flags
     (by rw [Hrel.sigVersion, sigVersion_legacy hcov.taproot hcov.noWitness]
         exact ⟨rfl, rfl, rfl⟩)
-    hcov.script (by rw [Hrel.sigVersion]; exact hsl)
+    hcov.script (by rw [Hrel.sigVersion]; exact hsl.on _)
   simp only [Bool.false_eq_true, ↓reduceIte] at hagree
   iapply HΦ
   unfold ModelPost
@@ -388,7 +388,7 @@ theorem refines_opcodeCheckSigVerify_legacy
     ctx s true hcov.policy.toSigPolicyOff Hrel.flags
     (by rw [Hrel.sigVersion, sigVersion_legacy hcov.taproot hcov.noWitness]
         exact ⟨rfl, rfl, rfl⟩)
-    hcov.script (by rw [Hrel.sigVersion]; exact hsl)
+    hcov.script (by rw [Hrel.sigVersion]; exact hsl.on _)
   simp only [↓reduceIte, checkSigVerify, bind, Except.bind] at hagree
   unfold ModelPost
   revert hagree

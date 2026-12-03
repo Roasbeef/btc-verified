@@ -37,6 +37,10 @@ import Txscript.Engine.Sig.Verifier
   18), because `opcodeCheckMultiSig` propagates that error where the rule
   has none.
 
+  The opcode theorems take `SigLinkOn` (`LinkOn.lean`), the same clauses
+  asked only of the queries the opcode makes; `SigLink.on` derives it from
+  `SigLink`.
+
   `sigLink_ofSpend` proves `SigLink` for the instantiation the contracts
   target (`SigOps.ofSpend`) and the Lean transaction checker
   `SpendContext.signatureChecker` (`Spend/Checker.lean`), Core's

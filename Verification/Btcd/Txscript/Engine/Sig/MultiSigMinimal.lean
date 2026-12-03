@@ -43,8 +43,9 @@ open _root_.BtcLean.Script.Interpreter (encodeBool matchSignatures readNumber)
 the rule's `matchSignatures`: started at the
 signature infos `cur` (after the finished ones `pre`), with at most as many
 signatures as keys, every info satisfying the cache invariant, both fail or
-both return the same verdict. -/
-theorem multiSigLoop_agrees_policyMinimal (ops : SigOps) (env : SigEnv) (ctx : Context)
+both return the same verdict, under the checker link on every query. -/
+private theorem multiSigLoop_agrees_policyMinimal_of_sigLink (ops : SigOps) (env : SigEnv)
+    (ctx : Context)
     (code : List UInt8)
     (hpol : SigPolicyOff env.flags) (hflags : ctx.flags = flagsOf env.flags)
     (hvt : ctx.sigVersion ≠ .tapscript)
@@ -193,8 +194,9 @@ stack's minimal flag, `opcodeCheckMultiSig` (`verify = false`) and
 rule's `checkMultiSig ctx verify`: a success of the model is the rule's
 success with the same state, and a failure of the rule is a failure of the
 model, under the frame links, the mode correspondence and the checker
-link. -/
-theorem checkMultiSig_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecState)
+link on every query. -/
+private theorem checkMultiSig_agrees_minimal_of_sigLink (ops : SigOps) (env : SigEnv)
+    (ctx : Context) (s : ExecState)
     (verify : Bool) (hpol : SigPolicyOff env.flags) (hflags : ctx.flags = flagsOf env.flags)
     (hmode : env.ModeAgrees ctx.sigVersion)
     (hscript : env.script = ctx.script) (hlink : SigLink ops ctx.checker ctx.sigVersion) :
@@ -320,7 +322,7 @@ theorem checkMultiSig_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Contex
                           have hv0' : env.witnessV0Active = false := by rw [hv0, hv]; rfl
                           simp only [hv0', Bool.not_false, ↓reduceIte,
                             removeSignatures_eq_foldl hconst, hsub]
-                          have hl := multiSigLoop_agrees_policyMinimal ops env ctx
+                          have hl := multiSigLoop_agrees_policyMinimal_of_sigLink ops env ctx
                             (code := List.foldl (fun code sig => findAndDelete code
                                 (pushEncoding sig))
                               (_root_.BtcLean.Script.Interpreter.scriptCode ctx
@@ -370,7 +372,7 @@ theorem checkMultiSig_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Contex
                           have hv0' : env.witnessV0Active = true := by rw [hv0, hv]; rfl
                           simp only [hv0', Bool.not_true, Bool.false_eq_true, ↓reduceIte, hsub,
                             reduceCtorEq]
-                          have hl := multiSigLoop_agrees_policyMinimal ops env ctx
+                          have hl := multiSigLoop_agrees_policyMinimal_of_sigLink ops env ctx
                             (code := _root_.BtcLean.Script.Interpreter.scriptCode ctx
                               ⟨top :: tail, a, c, o + n.toNat, p, cs, w⟩) hpol hflags htap hv0 hlink
                             (tail.take n.toNat) [] ((tail2.take m.toNat).map ParsedSigInfo.fresh)
@@ -417,6 +419,48 @@ theorem checkMultiSig_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Contex
                       cases verify <;> simp [hk2, hnone, AgreesStrict]
             · have hnone : tail[n.toNat]? = none := List.getElem?_eq_none (by omega)
               cases verify <;> simp [hk1, hnone, AgreesStrict]
+
+/-- With every policy bit but MINIMALDATA clear, the Go key walk agrees with
+the rule's `matchSignatures`: started at the signature infos `cur` (after
+the finished ones `pre`), with at most as many signatures as keys, every
+info satisfying the cache invariant, and the checker link on the walk's
+queries, both fail or both return the same verdict. -/
+theorem multiSigLoop_agrees_policyMinimal (ops : SigOps) (env : SigEnv) (ctx : Context)
+    (code : List UInt8)
+    (hpol : SigPolicyOff env.flags) (hflags : ctx.flags = flagsOf env.flags)
+    (hvt : ctx.sigVersion ≠ .tapscript)
+    (hv0 : env.witnessV0Active = decide (ctx.sigVersion = .witnessV0)) :
+    ∀ (keys : List (List UInt8)) (pre cur : List ParsedSigInfo),
+      (∀ i ∈ cur, CacheGood ops env i) → cur.length ≤ keys.length →
+      SigLinkOn ops ctx.checker ctx.sigVersion
+        (_root_.BtcLean.Script.Interpreter.matchSignaturesQueries ctx code
+          (cur.map (·.signature)) keys) →
+      Agrees (multiSigLoop ops env code keys (pre ++ cur) pre.length cur.length (keys.length + 1))
+        (matchSignatures ctx code (cur.map (·.signature)) keys) := by
+  intro keys pre cur hgood hlen hlink
+  obtain ⟨c, hc, hagree⟩ := hlink.exists_sigLink
+  rw [(_root_.BtcLean.Script.Interpreter.matchSignatures_congr hagree).1]
+  exact multiSigLoop_agrees_policyMinimal_of_sigLink ops env { ctx with checker := c } code hpol
+    hflags hvt hv0 hc keys pre cur hgood hlen
+
+/-- With every policy bit but MINIMALDATA clear and either value of the data
+stack's minimal flag, `opcodeCheckMultiSig` (`verify = false`) and
+`opcodeCheckMultiSigVerify` (`verify = true`) agree accept-only with the
+rule's `checkMultiSig ctx verify`: a success of the model is the rule's
+success with the same state, and a failure of the rule is a failure of the
+model, under the frame links, the mode correspondence and the checker link
+on the opcode's queries. -/
+theorem checkMultiSig_agrees_minimal (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecState)
+    (verify : Bool) (hpol : SigPolicyOff env.flags) (hflags : ctx.flags = flagsOf env.flags)
+    (hmode : env.ModeAgrees ctx.sigVersion) (hscript : env.script = ctx.script)
+    (hlink : SigLinkOn ops ctx.checker ctx.sigVersion
+      (_root_.BtcLean.Script.Interpreter.executeQueries ctx (.checkMultiSig verify) s)) :
+    AgreesStrict (if verify then checkMultiSigVerify ops env s else checkMultiSig ops env s)
+      (_root_.BtcLean.Script.Interpreter.checkMultiSig ctx verify s) := by
+  obtain ⟨c, hc, hagree⟩ := hlink.exists_sigLink
+  rw [checkMultiSig_congr hagree]
+  exact checkMultiSig_agrees_minimal_of_sigLink ops env { ctx with checker := c } s verify hpol
+    hflags hmode hscript hc
 
 end Sig
 end TxscriptEngine

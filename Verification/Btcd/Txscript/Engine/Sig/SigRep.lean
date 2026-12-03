@@ -55,7 +55,9 @@ import Txscript.Engine.Sig.Link
     transaction, spent outputs (one per input), index (naming an input) and
     amount are the spend's, and in tapscript the annex and tapleaf hash are
     the taproot context's. It is read off the ownership because which
-    checker the extras represent depends on the mode.
+    checker the extras represent depends on the mode. The handler triples
+    restrict the link to the opcode's queries (`SigLink.on`), which is what
+    the verdict theorems take.
   * `view_agree`: `X.own` yields, without being consumed, that every
     resolved entry of `prevOutEntries` is its input's spent output. With
     previous outputs that need not resolve, the handler theorems without the

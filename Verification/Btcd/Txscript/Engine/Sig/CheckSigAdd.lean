@@ -1,4 +1,4 @@
-import Txscript.Engine.Sig.Link
+import Txscript.Engine.Sig.LinkOn
 
 /-!
   # `OP_CHECKSIGADD`: the fork's order against the rule
@@ -33,7 +33,10 @@ import Txscript.Engine.Sig.Link
   `checkSigAdd_agrees` proves verdict and state agreement for every
   consensus flag word under `PolicyOff` (the unknown-key-type
   discouragement is the only policy bit read), `env.dstackMinimal = false`,
-  `env.ModeAgrees ctx.sigVersion` and `SigLink ops ctx.checker ctx.sigVersion`.
+  `env.ModeAgrees ctx.sigVersion` and the checker link on the opcode's
+  queries, `SigLinkOn ops ctx.checker ctx.sigVersion (executeQueries ctx
+  .checkSigAdd s)` (`LinkOn.lean`), restated from the link on every query
+  as in `CheckSig.lean`.
 
   Checked claims:
   * `checkSigAdd_agrees`: `opcodeCheckSigAdd` agrees with the rule's
@@ -64,8 +67,9 @@ def checkSigAdd (ops : SigOps) (env : SigEnv) (s : ExecState) : Except SigError 
 
 /-- `opcodeCheckSigAdd` agrees with the rule's `checkSigAdd`: both fail, or
 both succeed with the same state, under `PolicyOff`, MINIMALDATA off on the
-data stack, the mode correspondence and the checker link. -/
-theorem checkSigAdd_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecState)
+data stack, the mode correspondence and the checker link on every query. -/
+private theorem checkSigAdd_agrees_of_sigLink (ops : SigOps) (env : SigEnv) (ctx : Context)
+    (s : ExecState)
     (hpol : PolicyOff env.flags) (hmin : env.dstackMinimal = false)
     (hmode : env.ModeAgrees ctx.sigVersion) (hlink : SigLink ops ctx.checker ctx.sigVersion) :
     Agrees (checkSigAdd ops env s) (_root_.BtcLean.Script.Interpreter.checkSigAdd ctx s) := by
@@ -144,6 +148,20 @@ theorem checkSigAdd_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : Ex
       | witnessV0 => rw [hv] at hmode; exact hmode.2.2
       | tapscript => exact absurd hv htap
     simp [checkSigAdd, h3, htap, Agrees]
+
+/-- `opcodeCheckSigAdd` agrees with the rule's `checkSigAdd`: both fail, or
+both succeed with the same state, under `PolicyOff`, MINIMALDATA off on the
+data stack, the mode correspondence and the checker link on the opcode's
+queries. -/
+theorem checkSigAdd_agrees (ops : SigOps) (env : SigEnv) (ctx : Context) (s : ExecState)
+    (hpol : PolicyOff env.flags) (hmin : env.dstackMinimal = false)
+    (hmode : env.ModeAgrees ctx.sigVersion)
+    (hlink : SigLinkOn ops ctx.checker ctx.sigVersion
+      (_root_.BtcLean.Script.Interpreter.executeQueries ctx .checkSigAdd s)) :
+    Agrees (checkSigAdd ops env s) (_root_.BtcLean.Script.Interpreter.checkSigAdd ctx s) := by
+  obtain ⟨c, hc, hagree⟩ := hlink.exists_sigLink
+  rw [checkSigAdd_congr hagree]
+  exact checkSigAdd_agrees_of_sigLink ops env { ctx with checker := c } s hpol hmin hmode hc
 
 end Sig
 end TxscriptEngine

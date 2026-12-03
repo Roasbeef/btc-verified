@@ -656,11 +656,12 @@ theorem checkMultiSigVerify_clear (ops : SigOps) (env : SigEnv) (s : ExecState) 
 accept-only with the rule's `checkSig ctx verify`: a model success is the
 rule's success with the same state, and a rule failure is a model failure,
 for every value of the policy bits, under the frame links, the mode
-correspondence and the checker link. -/
+correspondence and the checker link on the opcode's queries. -/
 theorem checkSig_agrees_any (ops : SigOps) (env : SigEnv) (ctx : _root_.BtcLean.Script.Context)
     (s : ExecState) (verify : Bool) (hflags : ctx.flags = flagsOf env.flags)
     (hmode : env.ModeAgrees ctx.sigVersion) (hscript : env.script = ctx.script)
-    (hlink : SigLink ops ctx.checker ctx.sigVersion) :
+    (hlink : SigLinkOn ops ctx.checker ctx.sigVersion
+      (_root_.BtcLean.Script.Interpreter.executeQueries ctx (.checkSig verify) s)) :
     AgreesStrict (if verify then checkSigVerify ops env s else checkSig ops env s)
       (_root_.BtcLean.Script.Interpreter.checkSig ctx verify s) := by
   have h := checkSig_agrees ops env.clear ctx s verify (sigPolicyOff_sigClear env.flags)
@@ -674,11 +675,13 @@ theorem checkSig_agrees_any (ops : SigOps) (env : SigEnv) (ctx : _root_.BtcLean.
 /-- **`OP_CHECKMULTISIG(VERIFY)` under any flag word.** The Go-order model
 agrees accept-only with the rule's `checkMultiSig ctx verify` for every value
 of the policy bits, under the frame links, the mode correspondence and the
-checker link. -/
+checker link on the opcode's queries. -/
 theorem checkMultiSig_agrees_any (ops : SigOps) (env : SigEnv)
     (ctx : _root_.BtcLean.Script.Context) (s : ExecState) (verify : Bool)
     (hflags : ctx.flags = flagsOf env.flags) (hmode : env.ModeAgrees ctx.sigVersion)
-    (hscript : env.script = ctx.script) (hlink : SigLink ops ctx.checker ctx.sigVersion) :
+    (hscript : env.script = ctx.script)
+    (hlink : SigLinkOn ops ctx.checker ctx.sigVersion
+      (_root_.BtcLean.Script.Interpreter.executeQueries ctx (.checkMultiSig verify) s)) :
     AgreesStrict (if verify then checkMultiSigVerify ops env s else checkMultiSig ops env s)
       (_root_.BtcLean.Script.Interpreter.checkMultiSig ctx verify s) := by
   have h := checkMultiSig_agrees_minimal ops env.clear ctx s verify
@@ -693,10 +696,12 @@ theorem checkMultiSig_agrees_any (ops : SigOps) (env : SigEnv)
 /-- **`OP_CHECKSIGADD` under any flag word.** The Go-order model agrees
 accept-only with the rule's `checkSigAdd` for every value of the policy bits
 and of the data stack's minimal flag, under the mode correspondence and the
-checker link. -/
+checker link on the opcode's queries. -/
 theorem checkSigAdd_agrees_any (ops : SigOps) (env : SigEnv)
     (ctx : _root_.BtcLean.Script.Context) (s : ExecState)
-    (hmode : env.ModeAgrees ctx.sigVersion) (hlink : SigLink ops ctx.checker ctx.sigVersion) :
+    (hmode : env.ModeAgrees ctx.sigVersion)
+    (hlink : SigLinkOn ops ctx.checker ctx.sigVersion
+      (_root_.BtcLean.Script.Interpreter.executeQueries ctx .checkSigAdd s)) :
     AgreesStrict (checkSigAdd ops env s) (_root_.BtcLean.Script.Interpreter.checkSigAdd ctx s) :=
   (checkSigAdd_agrees_minimal ops env.clear ctx s (sigPolicyOff_sigClear env.flags) hmode
     hlink).of_okMono (checkSigAdd_clear ops env s)

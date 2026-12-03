@@ -166,7 +166,7 @@ theorem refines_opcodeCheckSig_witnessV0_minimal
     (by rw [Hrel.sigVersion, sigVersion_witnessV0 hcov.taproot hcov.program hcov.version
           hcov.scriptIdxWitness]
         exact ⟨rfl, rfl, rfl⟩)
-    hcov.script (by rw [Hrel.sigVersion]; exact hsl)
+    hcov.script (by rw [Hrel.sigVersion]; exact hsl.on _)
   simp only [Bool.false_eq_true, ↓reduceIte] at hagree
   iapply HΦ
   unfold ModelPost
@@ -289,7 +289,7 @@ theorem refines_opcodeCheckSigVerify_witnessV0_minimal
     (by rw [Hrel.sigVersion, sigVersion_witnessV0 hcov.taproot hcov.program hcov.version
           hcov.scriptIdxWitness]
         exact ⟨rfl, rfl, rfl⟩)
-    hcov.script (by rw [Hrel.sigVersion]; exact hsl)
+    hcov.script (by rw [Hrel.sigVersion]; exact hsl.on _)
   simp only [↓reduceIte, checkSigVerify, bind, Except.bind] at hagree
   unfold ModelPost
   revert hagree

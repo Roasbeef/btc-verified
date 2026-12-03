@@ -186,7 +186,7 @@ theorem refines_opcodeCheckMultiSig_witnessV0
   ispecialize Hx $$ Hscr
   have hagree := checkMultiSig_agrees (SigOps.ofSpend sc annex leaf)
     (witnessV0Env F.mode (S.view F.extra)) ctx s false hcov.policy Hrel.flags hmin hmode
-    hcov.script (by rw [Hrel.sigVersion]; exact hsl)
+    hcov.script (by rw [Hrel.sigVersion]; exact hsl.on _)
   simp only [Bool.false_eq_true, ↓reduceIte] at hagree
   iapply HΦ
   unfold MultiSigPost
@@ -294,7 +294,7 @@ theorem refines_opcodeCheckMultiSigVerify_witnessV0
   ispecialize Hx $$ Hscr
   have hagree := checkMultiSig_agrees (SigOps.ofSpend sc annex leaf)
     (witnessV0Env F.mode (S.view F.extra)) ctx s true hcov.policy Hrel.flags hmin hmode
-    hcov.script (by rw [Hrel.sigVersion]; exact hsl)
+    hcov.script (by rw [Hrel.sigVersion]; exact hsl.on _)
   simp only [↓reduceIte, checkMultiSigVerify, bind, Except.bind] at hagree
   unfold MultiSigPost
   revert hagree

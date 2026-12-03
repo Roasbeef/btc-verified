@@ -233,7 +233,7 @@ theorem refines_opcodeCheckSig_tapscript
     ⟨F.mode.flags, F.mode.dstackMinimal, false, false, true, toU8 (S.view F.extra).scriptBytes⟩
     ctx s false hcov.policy.toSigPolicyOff Hrel.flags
     (by rw [Hrel.sigVersion, sigVersion_tapscript hcov.taproot]; exact ⟨rfl, rfl, rfl⟩)
-    hcov.script (by rw [Hrel.sigVersion]; exact hsl)
+    hcov.script (by rw [Hrel.sigVersion]; exact hsl.on _)
   simp only [Bool.false_eq_true, ↓reduceIte] at hagree
   iapply HΦ
   unfold TapModelPost
@@ -339,7 +339,7 @@ theorem refines_opcodeCheckSigVerify_tapscript
     ⟨F.mode.flags, F.mode.dstackMinimal, false, false, true, toU8 (S.view F.extra).scriptBytes⟩
     ctx s true hcov.policy.toSigPolicyOff Hrel.flags
     (by rw [Hrel.sigVersion, sigVersion_tapscript hcov.taproot]; exact ⟨rfl, rfl, rfl⟩)
-    hcov.script (by rw [Hrel.sigVersion]; exact hsl)
+    hcov.script (by rw [Hrel.sigVersion]; exact hsl.on _)
   simp only [↓reduceIte, checkSigVerify, bind, Except.bind] at hagree
   unfold TapModelPost
   revert hagree

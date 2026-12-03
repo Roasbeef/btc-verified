@@ -177,7 +177,7 @@ theorem refines_opcodeCheckSigAdd_minimal
     ⟨F.mode.flags, F.mode.dstackMinimal, false, false, true, toU8 (S.view F.extra).scriptBytes⟩
     ctx s
     (by rw [Hrel.sigVersion, sigVersion_tapscript hcov.taproot]; exact ⟨rfl, rfl, rfl⟩)
-    (by rw [Hrel.sigVersion]; exact hsl)
+    (by rw [Hrel.sigVersion]; exact hsl.on _)
   iapply HΦ
   unfold TapModelPost
   revert hagree
