@@ -1951,3 +1951,85 @@ helper returns some 32 bytes and gives its argument back, finding 35) in
 place of `SecpArith.scalarInverseValNonConst`; `SecpEcdsaHyps` gains
 `inverseFermat_unfold`, the translated body of `inverseFermat`.
 
+
+## 2026-12-02: the named initialisers proved; the byte-point table computed and proved
+
+**Forks.** Roasbeef/dcrd `secp256k1-goose` gains two commits on `8d142b5d`.
+`61b34b6d` (`secp256k1: Build G and the order as a field value where they are
+used.`) removes the package variables `jacobianG` and `ecdsa.orderAsFieldVal`:
+`Signature.Verify` and `RecoverCompact` call `makeOrderAsFieldVal()` where they
+add `n` to `r`, and `scalarBaseMultNonConstSlow` calls `makeJacobianG()`. New
+tests: `TestGooseVerifyROverflow` (signatures whose nonce point has `x > n`,
+built by solving for the public key; `Verify` accepts them, rejects a changed
+`r` or hash, and `RecoverCompact` with the overflow bit recovers the key) and
+`TestGooseScalarBaseMultSlow` (the slow path against the table on the edge and
+1,000 random scalars). `0331d2c0` (`secp256k1: Compute the byte point table on
+first use.`) replaces the base64, zlib-compressed table constant with
+`computeBytePoints` (`computeWindow`, `windowToAffine`) under the same
+`sync.Once`; `compress/zlib` and `encoding/base64` leave the package, the
+constant moves to `compressedbytepoints_test.go` (written by `genprecomps.go`),
+and `TestGooseBytePointsEquiv` checks all 8,192 entries of the computed table,
+and the table `s256BytePoints` returns, against the old loader's output limb for
+limb. The btcd fork's `script-verify-goose` gains `4024e569`, which moves every
+replace to `v4.0.0-20261203000656-0331d2c0bbe5`. In a clean clone (fetched
+through the Go proxy, `GOFLAGS=-mod=readonly`) the root module builds and the
+btcec, txscript (the verdict corpus: 6,735 spends, `TestVerdictCorpus` and
+`TestVerdictCorpusSharedCache`) and blockchain tests pass. Both branches were
+pushed fast-forward.
+
+A first version of the table code converted each entry with its own
+`ToAffine`: 8,191 field inversions, about 100 ms against 6 ms to decode the
+constant. `windowToAffine` uses one inversion per window (Montgomery's trick);
+a later restructuring keeps the running sum in a local so that every step
+touches one entry, which is what the proof below needs.
+
+**Benchmarks.** Apple M4 Max, Go 1.27.3, `benchstat`. `before` is the dcrd fork
+at `8d142b5d`, `after` at `0331d2c0`; the test binaries were built once and run
+interleaved, ten rounds of `-test.count 1` each, so load changes hit both
+sides alike. Load average 7 to 11 on 16 cores during the interleaved runs and
+about 17 during the table benchmark, so read the ratios.
+
+| Benchmark | before | after |
+| --- | --- | --- |
+| `SigVerify` (ECDSA) | 81.37 µs ± 2% | 81.50 µs ± 1% (~, p = 0.58) |
+| `RecoverCompact` | 97.20 µs ± 8% | 97.19 µs ± 6% (~) |
+| `SigVerify` (Schnorr, dcrd) | 87.77 µs ± 2% | 87.84 µs ± 6% (~) |
+| `ScalarBaseMultNonConst` | 12.85 µs ± 26% | 12.87 µs ± 2% (~) |
+| `ScalarBaseMultNonConstSlow` (tinygo path) | 64.11 µs ± 1% | 64.02 µs ± 8% (~) |
+
+| One-time table cost (`-count=10`) | time | allocated |
+| --- | --- | --- |
+| decode the constant (old loader, kept in the test) | 3.99 ms ± 4% | 2.24 MiB, 97 allocations |
+| `computeBytePoints` | 6.63 ms ± 23% | 0.94 MiB, 1 allocation |
+
+The ecdsa test binary shrinks from 5.98 MB to 5.24 MB, the schnorr one from
+5.93 MB to 5.17 MB.
+
+**Snapshot.** The generators pin `4024e569`. `generate_secp.py` no longer lists
+`jacobianG` and `orderAsFieldVal` as untranslated, nor `orderAsFieldVal` among
+the ECDSA declarations. The secp256k1 snapshot gains `computeBytePoints`,
+`computeWindow`, `windowToAffine`, `loadBytePoints`, the named
+`s256BytePoints` and the two package variables behind it (`import
+Perennial.Code.sync`), and `Dropped.txt` no longer lists the table constant's
+or the two variables' initialisers. The txscript and blockchain snapshots
+change only the recorded commit.
+
+**Proved.** `Crypto/Secp/Init.lean`: `wpMakeJacobianG` (a point with
+normalized coordinates and `Z = 1` representing `Point.generator`) and
+`wpMakeOrderAsFieldVal` (`n`, normalized), from their bodies and the `SetBytes`
+and `SetInt` contracts. `wpVerify` steps through the call to
+`makeOrderAsFieldVal`, and `SecpEcdsaHyps.orderAsFieldVal` (package state) is
+replaced by `makeOrderAsFieldVal_unfold` (the translated body).
+`Crypto/Secp/Table.lean`: `wpComputeBytePoints` (from a zero table, entry `i`
+of window `w` is Go's affine form of `(i·256^(31-w))⋅G`, entry 0 is
+`X = Y = 0`, `Z = 1`), `wpComputeWindow`, `wpWindowToAffine` (prefix products
+of the `Z` values and one backward pass; `prodZ`, `affine_of_zinv`),
+`wpToAffineZ`, `wpJacobianSet`, `window_ne_infinity`. Relative to
+`AddNonConstContract` and the field contracts, which stay assumed; the group
+facts are `smul_add`, `smul_one`, `smul_mul`.
+
+**Assumed, unchanged.** `ScalarBaseMultNonConst` is still
+`SecpGroup.scalarBaseMult`: connecting the table theorem to it needs the
+`sync.Once` behind `s256BytePoints` and a contract for the aliased
+`AddNonConst(result, pt, result)` that reads entry 0 as the point at infinity
+(finding 41).

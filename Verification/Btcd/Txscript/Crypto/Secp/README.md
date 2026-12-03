@@ -9,8 +9,8 @@ all seven are now proved from the hypothesis structures `SecpEcdsaHyps`,
 `SecpSchnorrHyps` and `SecpTaprootHyps`.
 
 Versions: btcec/v2 v2.5.0 (the version `txscript/go.mod` of the fork at
-`528b8f3f` requires, read from the Go module cache), secp256k1/v4 from the
-Roasbeef/dcrd fork at `8d142b5d` (v4.4.1 and four commits that let Goose
+`4024e569` requires, read from the Go module cache), secp256k1/v4 from the
+Roasbeef/dcrd fork at `0331d2c0` (v4.4.1 and six commits that let Goose
 translate the verify path; the fork's go.mod files replace v4.4.1 with it, see
 [Patched dcrd](#patched-dcrd)), Go 1.26.11, Goose of the pinned Perennial
 commit.
@@ -38,8 +38,8 @@ ECDSAVerifyRS
      │  Fermat fallback), Mul2 ×2 (155)
      ├─ PublicKey.AsJacobian (5: FieldVal.Set ×2, SetInt)
      ├─ ScalarBaseMultNonConst ── scalarBaseMultNonConstFast (18)
-     │    ├─ s256BytePoints (loadprecomputed.go: base64 + zlib decode of the
-     │    │   precomputed table, behind sync.Once)
+     │    ├─ s256BytePoints (loadprecomputed.go: computeBytePoints behind
+     │    │   sync.Once; computeWindow, windowToAffine, AddNonConst, ToAffine)
      │    ├─ ModNScalar.Bytes
      │    └─ AddNonConst ×32
      ├─ ScalarMultNonConst (164)
@@ -54,7 +54,7 @@ ECDSAVerifyRS
      │    └─ DoubleNonConst ── doubleZ1EqualsOne (47), doubleGeneric (47)
      ├─ FieldVal.IsZero ×3, SquareVal (214), Mul2 (261), Normalize (100), Equals
      ├─ modNScalarToField (7: ModNScalar.PutBytes, FieldVal.SetBytes)
-     └─ FieldVal.IsGtOrEqPrimeMinusOrder (62), Add (18), orderAsFieldVal
+     └─ FieldVal.IsGtOrEqPrimeMinusOrder (62), Add (18), makeOrderAsFieldVal (12)
 ```
 
 Field operations (`FieldVal`, 10 limbs of 26 bits, the top one of 22 bits,
@@ -120,14 +120,18 @@ never reached from the engine.
 
 The verify paths read package variables set by initialisers: `endoBeta`,
 `endoNegLambda`, `endoNegB1`, `endoNegB2`, `endoZ1`, `endoZ2` (from
-`hexToFieldVal`/`hexToModNScalar`, which decode hex strings),
-`ecdsa.orderAsFieldVal` (`n` as a field value), and the precomputed table of
+`hexToFieldVal`/`hexToModNScalar`, which decode hex strings), and the
+`sync.Once` and the pointer behind `s256BytePoints`, the precomputed table of
 `scalarBaseMultNonConstFast`: 32 x 256 affine points `bytePoints[i][b] =
-(b·256^(31-i))·G`, decoded on first use from the base64, zlib-compressed
-string `compressedBytePoints` (700 KB of Go source). The build used here
-has no `tinygo` tag, so `curve_precompute.go` selects the table path; the
-`tinygo` build would instead compute `k·G` with `ScalarMultNonConst` on the
-generator.
+(b·256^(31-i))·G`. Since dcrd fork commit `0331d2c0` the table is computed on
+first use by the translated `computeBytePoints` (finding 41) instead of being
+decoded from a base64, zlib-compressed string constant (700 KB of Go source,
+now only in a test file). Since `61b34b6d`, `n` as a field value and `G` are
+built where they are used by `makeOrderAsFieldVal` and `makeJacobianG`; the
+package variables `ecdsa.orderAsFieldVal` and `jacobianG` are gone (finding
+40). The build used here has no `tinygo` tag, so `curve_precompute.go`
+selects the table path; the `tinygo` build would instead compute `k·G` with
+`ScalarMultNonConst` on the generator.
 
 ## What Goose translates
 
@@ -144,21 +148,23 @@ own model check rejects nothing else. Left without a body:
 | Declaration | Why | Consequence |
 | --- | --- | --- |
 | `FieldVal.String`, `ModNScalar.String`, `hexToFieldVal`, `hexToModNScalar` | `encoding/hex` | not on a verify path; the `endo*` constants become package state |
-| `jacobianG`, `ecdsa.orderAsFieldVal` initialisers | a call in a variable's initialiser, whose result gc may build in place (Goose's model check rejects it); the called functions `makeJacobianG` and `makeOrderAsFieldVal` are translated | package state |
-| package initialisation (`initialize'`) | `compress/zlib`, `encoding/base64`, `crypto/elliptic`, `math/big` | the `endo*` constants, `orderAsFieldVal` and the byte-point table are package state |
+| `inverseCandidate` | `math/big` | assumed only to return 32 bytes (finding 35) |
+| package initialisation (`initialize'`) | the generator never translates package initialisation | the `endo*` constants are package state; the zero values of `s256BytePointsOnce` and `s256BytePointsData` are what connecting the table proof to `s256BytePoints` would assume (finding 41) |
 
 ### Patched dcrd
 
-dcrd v4.4.1 had three more constructs Goose rejects on the verify path. The
+dcrd v4.4.1 had more constructs Goose rejects on the verify path. The
 btcd fork builds against the Roasbeef/dcrd fork (branch `secp256k1-goose`, at
-`8d142b5d`) that changes them, each with a test against the code it replaces
-(`goose_equiv_test.go`; finding 34 describes the patches as a whole):
+`0331d2c0`) that changes them, each with a test against the code it replaces
+(`goose_equiv_test.go`; finding 34 describes the patches as a whole, findings
+40 and 41 the last two):
 
 | Change | Was | Effect here |
 | --- | --- | --- |
 | `FieldVal.Set`, `ModNScalar.Set` copy through a local (`v := *val; *f = v`) | `*f = *val`, a struct copy between two memory places | translated; proved from their bodies (`wpFieldSet`, `wpScalarSet`, [Copy.lean](Copy.lean)), no longer contracts |
 | `ModNScalar.InverseValNonConst` takes a candidate from `inverseCandidate` (`math/big.Int.ModInverse`, as before), keeps it when `w·a = 1` (`inverseValChecked`), and otherwise computes `a^(n-2)` (`inverseFermat`, every `Mul2` into a temporary); the same result for every input, 0 included | `math/big.Int.ModInverse`, unchecked | `inverseValChecked` and `inverseFermat` translated and proved (`wpInverseValNonConst`, [ScalarInverse.lean](ScalarInverse.lean)); `inverseCandidate` untranslated, assumed only to return 32 bytes (`InverseCandidateContract`) |
-| `jacobianG` and `ecdsa.orderAsFieldVal` are set by `makeJacobianG()` and `makeOrderAsFieldVal()` from the bytes of `Gx`, `Gy` and `n` | a called function literal over the `math/big` curve parameters | the two functions are translated; the variables are still package state |
+| `G` and `n` as a field value are built by `makeJacobianG()` and `makeOrderAsFieldVal()` from the bytes of `Gx`, `Gy` and `n`, where they are used (`61b34b6d`; `af55f957` first set the package variables `jacobianG` and `ecdsa.orderAsFieldVal` with them) | package variables set by called function literals over the `math/big` curve parameters | both functions proved from their bodies (`wpMakeJacobianG`, `wpMakeOrderAsFieldVal`, [Init.lean](Init.lean)); no package variable left to assume |
+| the byte-point table is computed on first use by `computeBytePoints` (`computeWindow`, `windowToAffine`) under the same `sync.Once` (`0331d2c0`); the old constant stays in a test file, and the computed table is compared with it entry for entry | a base64, zlib-compressed string constant decoded on first use | translated; the table is proved relative to `AddNonConst` and the field contracts (`wpComputeBytePoints`, [Table.lean](Table.lean)) |
 
 A type's `TypeAssumptions` lists its whole method set, including methods in
 files that are not translated (`PublicKey.ToECDSA` names `crypto/ecdsa`);
@@ -192,8 +198,8 @@ since `p < 2n`), `smul_onCurve` (from `CurveFacts`).
   `JacobianPoint`, `PublicKey` and `ecdsa.Signature` (with their method
   bodies), and the bodies of `scriptcrypto.ECDSAVerifyRS` and
   `ECDSAPubKeyParses`, btcec's
-  `ParsePubKey` and `ecdsa.NewSignature`, dcrd's `ecdsa.NewSignature` and
-  `modNScalarToField`;
+  `ParsePubKey` and `ecdsa.NewSignature`, dcrd's `ecdsa.NewSignature`,
+  `modNScalarToField` and `makeOrderAsFieldVal`;
 * `SecpArith` ([Arith.lean](Arith.lean)), one contract per operation:
   `FieldVal.SetInt`, `SetBytes`, `IsZero`, `Equals`, `IsGtOrEqPrimeMinusOrder`, `Normalize` (magnitude at most 32),
   `SquareVal` and `Mul2` (magnitude at most 8, result of magnitude 2), `Add`
@@ -208,7 +214,8 @@ since `p < 2n`), `smul_onCurve` (from `CurveFacts`).
   invertible with `X ≡ x·Z²`, `Y ≡ y·Z³`);
 * `ParsePubKeyContract`: `secp256k1.ParsePubKey` returns a key representing
   the `parseSec1` point, or a non-nil error;
-* package state: `ecdsa.orderAsFieldVal` holds `n`, normalized;
+* no package state: `Signature.Verify` builds `n` as a field value with
+  `makeOrderAsFieldVal`, proved from its body (`wpMakeOrderAsFieldVal`);
 * `CurveFacts`, no longer assumed: `Point.add` keeps points on the curve.
   `curveFacts` ([Math.lean](Math.lean)) proves it from `Point.add_onCurve`
   in `BtcLean/Crypto/Secp256k1/`, and `SecpEcdsaHyps.curve` is that theorem.
@@ -300,14 +307,40 @@ checked by kernel evaluation), with `ModNScalar.Equals`, `Zero` and `SetInt`
 from their bodies. `SecpArith` holds `InverseCandidateContract` in place of
 `ScalarInverseValNonConstContract`: the `math/big` helper returns some 32
 bytes and gives its argument back, nothing about their value.
-`makeJacobianG` and `makeOrderAsFieldVal` are translated but not proved, and
-`jacobianG` and `orderAsFieldVal` stay package state, since package
-initialisation is not translated; and the
+`makeJacobianG` and `makeOrderAsFieldVal` are proved from their bodies
+(`wpMakeJacobianG`: a point with normalized coordinates and `Z = 1`
+representing `Point.generator`; `wpMakeOrderAsFieldVal`: `n`, normalized;
+[Init.lean](Init.lean)), and the dcrd fork calls them where the values are
+used, so no package variable stands in for them. The
 limb lemmas of [Limbs.lean](Limbs.lean) (`limbsNat_inj`: a normalized value
 is its canonical representation; `limbsNat_eq_zero_iff`; `limbsNat_mod_two`)
 are what the comparisons need. `Arith.lean` also states `FieldSetByteSliceContract` and `FieldIsOddContract`;
 the first is assumed through `SecpSchnorrArith`, the second is proved
 (`wpFieldIsOdd`).
+
+**Precomputed table.** The byte-point table is proved from the translated
+code ([Table.lean](Table.lean)), relative to `AddNonConstContract` and the
+field contracts (`Mul`, `Mul2`, `SquareVal`, `Inverse`, `Normalize`, `SetInt`,
+`SetBytes`), which stay assumed:
+
+| Go | Theorem | Result |
+| --- | --- | --- |
+| `computeBytePoints(t)` on a zero table | `wpComputeBytePoints` | `TableRep`: entry `i` of window `w` is Go's affine form (normalized coordinates, `Z = 1`) of `(i·256^(31-w))⋅G`; entry `0` is `X = Y = 0`, `Z = 1` |
+| `computeWindow(w, &B)` on a zero window | `wpComputeWindow` | `WindowRep`: entry `i` is Go's affine form of `i⋅B`, for `B` on the curve with no multiple `1⋅B` to `255⋅B` at infinity |
+| `windowToAffine(w)` | `wpWindowToAffine` | entries 2 to 255 in Go's affine form of the points they represented (one inversion: prefix products of the `Z` values, `prodZ`, and a backward pass); entries 0 and 1 unchanged |
+| `JacobianPoint.ToAffine`, `JacobianPoint.Set` | `wpToAffineZ`, `wpJacobianSet` | Go's affine form, `Z = 1` included; a copy |
+
+The group facts are `smul_add`, `smul_one` and `smul_mul` of
+`BtcLean/Crypto/Secp256k1/GroupLaw.lean`; no multiple in the table is the
+point at infinity because it is positive and below `n`
+(`window_ne_infinity`, through `smul_generator_eq_infinity_iff`). The theorem
+is not yet connected to the verify path: `ScalarBaseMultNonConst` is still
+`SecpGroup.scalarBaseMult`. Connecting it needs (1) `s256BytePoints`'s
+`sync.Once` (Perennial proves `Once.Do` from `isOnce`, which needs the zero
+values the untranslated package initialisation leaves) and (2) a contract for
+`AddNonConst(result, pt, result)` with the result aliasing the first argument
+and for entry 0 read as the point at infinity, neither covered by
+`AddNonConstContract` (finding 41).
 
 ## Plan
 
@@ -320,5 +353,7 @@ the first is assumed through `SecpSchnorrArith`, the second is proved
    `modnscalar.go`: the limb representation, magnitudes and normalisation.
 3. **Group law and scalar multiplication.** Jacobian addition and doubling
    against `Point.add`/`Point.double`, the windowed and GLV scalar
-   multiplications against `Point.smul`, with the precomputed table as
-   package state.
+   multiplications against `Point.smul`. The precomputed table is proved
+   relative to `AddNonConst` (`wpComputeBytePoints`); the lookups in
+   `scalarBaseMultNonConstFast` and the `sync.Once` behind `s256BytePoints`
+   are what remains between it and `ScalarBaseMultContract`.
