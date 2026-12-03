@@ -1,4 +1,5 @@
 import Txscript.Engine.Sig.CheckSig
+import Txscript.Engine.Sig.LinkOn
 import Txscript.Engine.Sig.CheckSigAdd
 import Txscript.Engine.Sig.MultiSig
 import Txscript.Engine.Sig.SigRep
@@ -37,6 +38,11 @@ run_cmd do
       ``Perennial.TxscriptEngine.Sig.sigLink_ofSpend,
       ``Perennial.TxscriptEngine.Sig.sigLink_ofSpend_of_ne_tapscript,
       ``Perennial.TxscriptEngine.Sig.parseTaprootSigAndPubKey_zero_hashType,
+      ``Perennial.TxscriptEngine.Sig.SigLink.on,
+      ``Perennial.TxscriptEngine.Sig.SigLinkOn.exists_sigLink,
+      ``Perennial.TxscriptEngine.Sig.checkSig_congr,
+      ``Perennial.TxscriptEngine.Sig.checkSigAdd_congr,
+      ``Perennial.TxscriptEngine.Sig.checkMultiSig_congr,
       ``Perennial.TxscriptEngine.Sig.checkSig_core,
       ``Perennial.TxscriptEngine.Sig.checkSig_agrees,
       ``Perennial.TxscriptEngine.Sig.removeSignatures_eq_foldl,
