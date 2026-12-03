@@ -15,7 +15,13 @@ Translated:
   not;
 * of `crypto/internal/fips140deps/byteorder`: `BEPutUint32` and
   `BEPutUint64`, which `checkSum` calls;
-* of `crypto/sha256`: the bodies of `New` and `Sum256`.
+* of `crypto/sha256`: the bodies of `New` and `Sum256`;
+* `spendPathVarsInit`, a function the generator adds to
+  `crypto/internal/fips140/sha256` through a Goose overlay (the toolchain's
+  source tree is never written): `_K = ...`, the initialiser expression of
+  the package variable `_K` copied verbatim (as `generate_txscript.py` does
+  for the RIPEMD-160 tables). Goose translates it like any other function,
+  so the proofs run the store that the package initialiser performs.
 
 Not translated:
 * `crypto/internal/fips140`: Goose rejects the package (`getIndicator` and
@@ -35,6 +41,9 @@ Post-processing, all of it mechanical:
   `crypto.sha256.New`.
 * Goose's `module`, `public import` and `@[expose] public section` header
   becomes the plain header of the other snapshots.
+* The allocation step of `_K`, copied verbatim from the dropped
+  `initialize'` of `crypto/internal/fips140/sha256`, is emitted as
+  `spendPathAlloc` in that package's namespace.
 
 Outputs (under `Verification/Btcd/`):
 * `Txscript/Crypto/Hash/Sha256Goose.lean`: the translation;
@@ -46,6 +55,7 @@ Without `--write` the outputs are compared with the committed files.
 """
 
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -55,6 +65,7 @@ import tempfile
 
 sys.dont_write_bytecode = True
 from generate import PERENNIAL, run
+from generate_txscript import INITEXPRS_GO
 
 HERE = Path(__file__).resolve().parent
 GO = "go1.26.11"
@@ -66,7 +77,11 @@ FIPS_DECLS = ["Digest", "size", "size224", "blockSize", "maxAsmIters", "maxAsmSi
               "init0_224", "init1_224", "init2_224", "init3_224", "init4_224", "init5_224",
               "init6_224", "init7_224", "_K", "Digest.Reset", "New", "New224", "Digest.Size",
               "Digest.BlockSize", "Digest.Write", "Digest.Sum", "Digest.checkSum",
-              "blockGeneric", "block"]
+              "blockGeneric", "block", "spendPathVarsInit"]
+# The package variables of `crypto/internal/fips140/sha256` whose initialiser
+# expressions `spendPathVarsInit` stores, by file, and the file it is in.
+INIT_VARS = {"sha256block.go": ["_K"]}
+INIT_FILE = "spendpath_init.go"
 BYTEORDER_DECLS = ["BEPutUint32", "BEPutUint64"]
 SHA256_DECLS = ["New", "Sum256"]
 SHA256_KEPT = ["New.impl", "Sum256.impl"]
@@ -198,7 +213,7 @@ def code_module(sources):
     parts.append("namespace pkg_id\n" + "\n".join(pkg_id(src, ns)) + "\nend pkg_id\n")
     parts.append(f"namespace {ns}\n\n"
                  + "\n\n".join(drop_unmodelled(paragraphs(namespace_body(src, ns))))
-                 + f"\n\nend {ns}\n")
+                 + "\n\n" + alloc_def(src) + f"\n\nend {ns}\n")
     # crypto/sha256: the two bodies, in `crypto.sha256.generic`.
     src = sources[SHA256]
     ns = SHA256.replace("/", ".")
@@ -216,6 +231,53 @@ def code_module(sources):
         if unmodelled in text:
             raise SystemExit("the translation names " + unmodelled)
     return text
+
+
+def alloc_def(source):
+    """`spendPathAlloc`: the `go.GlobalAlloc` steps of the INIT_VARS variables,
+    copied from Goose's `initialize'` of `crypto/internal/fips140/sha256`."""
+    names = [n for group in INIT_VARS.values() for n in group]
+    lines = []
+    for var in names:
+        found = [ln.strip() for ln in source.splitlines() if f"(go.GlobalAlloc {var} " in ln]
+        if len(found) != 1:
+            raise SystemExit(f"no single allocation of {var}")
+        m = re.search(r"\(App \(Val \(go\.GlobalAlloc .*\)\) \(Val #\(\)\)\)", found[0])
+        if not m:
+            raise SystemExit(f"unexpected allocation line for {var}")
+        lines.append(m.group(0))
+    body = "".join(f"  (Seq {ln}\n" for ln in lines) + "  (Val #())" + ")" * len(lines)
+    noun = "variable" if len(names) == 1 else "variables"
+    return (f"/-- The allocation of the package {noun} {', '.join(f'`{n}`' for n in names)}, "
+            "as Goose's\n"
+            "`initialize'` performs it (generate_sha256.py). -/\n"
+            "noncomputable def spendPathAlloc [GooseExts] [GoGlobalContext] : val :=\n"
+            f"  (LamV BAnon\n{body})")
+
+
+def write_overlay(work, env):
+    """Write INIT_FILE, `spendPathVarsInit`, and the Goose overlay that adds
+    it to `crypto/internal/fips140/sha256` in the toolchain's source tree;
+    return the overlay's path."""
+    package = Path(run(["go", "env", "GOROOT"], work, env)) / "src" / FIPS
+    src = work / "initexprs-src"
+    src.mkdir()
+    (src / "main.go").write_text(INITEXPRS_GO)
+    (src / "go.mod").write_text("module initexprs\n\ngo 1.24\n")
+    initexprs = work / "initexprs"
+    run(["go", "build", "-o", str(initexprs), "."], src, env)
+    stmts = []
+    for path, names in INIT_VARS.items():
+        values = json.loads(run([str(initexprs), path, *names], package, env))
+        stmts += [f"\t{n} = {values[n]}" for n in names]
+    init = work / INIT_FILE
+    init.write_text("package sha256\n\n"
+                    "// spendPathVarsInit stores the initial values of package variables the\n"
+                    "// spend path reads (generated by generate_sha256.py).\n"
+                    "func spendPathVarsInit() {\n" + "\n".join(stmts) + "\n}\n")
+    overlay = work / "overlay.json"
+    overlay.write_text(json.dumps({"Replace": {str(package / INIT_FILE): str(init)}}))
+    return overlay
 
 
 def proof_module(source):
@@ -256,10 +318,20 @@ def main():
             path = config / (package + ".toml")
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("translate = [" + ", ".join(f'"{n}"' for n in names) + "]\n")
-        run([str(goose), "-tags", "purego", "-dir", str(module), "-configdir", str(config),
-             "-out", str(work / "generated"), FIPS, BYTEORDER, SHA256], module, env)
-        run([str(proofgen), "-tags", "purego", "-dir", str(module), "-configdir", str(config),
-             "-out", str(work / "proof"), FIPS], module, env)
+        overlay = write_overlay(work, env)
+        # The go command refuses an overlay of a file beneath GOMODCACHE, where
+        # GOTOOLCHAIN puts the toolchain; Goose's `go list` therefore runs the
+        # toolchain's own `go` directly, with an empty module cache (the
+        # translation module has no dependencies).
+        goroot = run(["go", "env", "GOROOT"], work, env)
+        (work / "modcache").mkdir()
+        genv = dict(env, GOTOOLCHAIN="local", GOROOT=goroot, GOMODCACHE=str(work / "modcache"),
+                    PATH=str(Path(goroot) / "bin") + os.pathsep + env.get("PATH", ""))
+        run([str(goose), "-tags", "purego", "-overlay", str(overlay), "-dir", str(module),
+             "-configdir", str(config), "-out", str(work / "generated"), FIPS, BYTEORDER, SHA256],
+            module, genv)
+        run([str(proofgen), "-tags", "purego", "-overlay", str(overlay), "-dir", str(module),
+             "-configdir", str(config), "-out", str(work / "proof"), FIPS], module, genv)
         sources = {pkg: (work / "generated" / (pkg + ".lean")).read_text()
                    for pkg in [FIPS, BYTEORDER, SHA256]}
         proof = (work / "proof" / (FIPS + ".lean")).read_text()
