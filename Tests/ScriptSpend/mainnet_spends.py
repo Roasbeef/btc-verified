@@ -36,7 +36,9 @@ Usage (from the repository root):
         --assets-only --assets Tests/fixtures/mainnet_spends.tsv
 
 Every check must agree, and the counts must be those `main` prints at the end
-(`assets: N entries, M checks, M agree`).
+(`assets: N entries, M checks, M agree`). The hybrid-key spend gets one more
+run, with `--hybrid-only --hybrid-key TXID:INDEX` added, that prints
+`hybrid key: K checks, K agree`.
 """
 
 import hashlib
@@ -87,12 +89,11 @@ SPENDS = [
      "Taproot script path (CHECKSIG then an OP_FALSE OP_IF envelope)"),
     # Hybrid-encoded public key. The 1-of-2 redeem script holds the compressed key
     # 03 78d430... and the 65-byte key 07 78d430... a15180...; both encode one
-    # point (the hybrid y is odd, as prefix 07 requires), and the recorded
-    # signature verifies under that point (checked with a separate ECDSA
-    # implementation). So the spend verifies whether or not hybrid keys are
-    # accepted: it shows a hybrid key present in an accepted mainnet script, and
-    # hybrid acceptance itself rests on the `script_tests.json` "hybrid pubkey"
-    # rows. Found in rust-bitcoin issue 2333.
+    # point (the hybrid y is odd, as prefix 07 requires). Either key verifies the
+    # recorded signature, so the spend passing does not by itself show that hybrid
+    # keys are accepted. `HYBRID_SPEND` below is the direct check: `FullRun.lean`
+    # asks the Lean rule's own ECDSA checker about the signature under the hybrid
+    # key alone. Found in rust-bitcoin issue 2333.
     ("71d5c755efc891cd9273e4e889358d5f897f1e0e0e01dca7549c51d707f9fe49", 0, 329370,
      "P2SH 1-of-2 multisig whose second key is hybrid-encoded (prefix 07)"),
     # The SIGHASH_SINGLE bug: the input's index is not below the output count, so
@@ -280,6 +281,12 @@ def entry(txid, index, flag_text, comment, side):
                    "witness": [w.hex() for w in witnesses[index]]}}
 
 
+# The spend whose hybrid key is checked on its own, as `txid:index`, and the
+# number of checks `hybridKeyChecks` (`AssetTests.lean`) makes on it.
+HYBRID_SPEND = f"{SPENDS[10][0]}:{SPENDS[10][1]}"
+assert "hybrid-encoded" in SPENDS[10][3]
+EXPECTED_HYBRID_CHECKS = 5
+
 # The run must produce exactly these: one success check per spend, and for
 # each failing spend the check under its own flags plus the one under every
 # flag (`runAssetRow` in `AssetTests.lean`; `final` is false in `generate.py`'s
@@ -321,6 +328,17 @@ def main():
     sys.stdout.write(run.stdout)
     want = (f"assets: {EXPECTED_ENTRIES} entries, {EXPECTED_CHECKS} checks, "
             f"{EXPECTED_CHECKS} agree")
+    if run.returncode != 0 or want not in run.stdout.splitlines():
+        sys.stderr.write(run.stderr)
+        sys.exit(f"expected the run to report '{want}'")
+    # The hybrid key of the one spend, checked alone through the Lean rule's
+    # ECDSA checker (`FullRun.lean --hybrid-key`).
+    cmd = ("ulimit -s unlimited 2>/dev/null || ulimit -s \"$(ulimit -Hs)\"; "
+           "lake env lean --tstack=4000000 --run Tests/ScriptSpend/FullRun.lean "
+           f"--assets-only --hybrid-only --assets {OUT} --hybrid-key {HYBRID_SPEND}")
+    run = subprocess.run(["bash", "-c", cmd], capture_output=True, text=True)
+    sys.stdout.write(run.stdout)
+    want = f"hybrid key: {EXPECTED_HYBRID_CHECKS} checks, {EXPECTED_HYBRID_CHECKS} agree"
     if run.returncode != 0 or want not in run.stdout.splitlines():
         sys.stderr.write(run.stderr)
         sys.exit(f"expected the run to report '{want}'")

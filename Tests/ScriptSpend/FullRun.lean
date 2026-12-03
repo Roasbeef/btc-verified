@@ -25,6 +25,9 @@ import Tests.ScriptSpend.AssetTests
   modulo `N`) or `--from K` (start at asset index `K`) to run part of the
   asset set, e.g. in parallel. `Tests/ScriptSpend/full-run.sh` does all of
   this: it fetches the pinned files, builds, and runs the shards in parallel.
+  Pass `--hybrid-key TXID:INDEX` to run `hybridKeyChecks` on that entry of the
+  asset file (`mainnet_spends.py` does, for the hybrid-key spend), and
+  `--hybrid-only` with it to skip the asset entries.
   Pass `--assets FILE` to read the asset entries from `FILE` in place of the
   default fixture (`Tests/ScriptSpend/core_diff.py` passes its fresh
   `feature_taproot.py` dumps this way).
@@ -84,6 +87,19 @@ def runAssets (path : String) (every rem start : Nat) : IO Unit := do
       (← IO.getStdout).flush
   IO.println s!"assets: {rows.length} entries, {checks} checks, {agree} agree"
 
+/-- Run `hybridKeyChecks` on the one entry whose comment starts with
+`SPEND: ` (`txid:index`) and print the totals. -/
+def runHybridKey (path spend : String) : IO Unit := do
+  let rows := (parseAssetRows (← IO.FS.readFile path)).filter fun r =>
+    r.2.2.2.2.2.2.2.2.2.2.startsWith (spend ++ ": ")
+  match rows with
+  | [row] =>
+    let checks := hybridKeyChecks row
+    for (label, ok) in checks do
+      if !ok then IO.println s!"hybrid key MISMATCH {spend}: {label}"
+    IO.println s!"hybrid key: {checks.length} checks, {(checks.filter (·.2)).length} agree"
+  | _ => IO.println s!"hybrid key MISMATCH {spend}: {rows.length} entries match, expected 1"
+
 /-- The text following a flag on the command line. -/
 def argText (args : List String) (flag : String) : Option String :=
   match args.dropWhile (· ≠ flag) with
@@ -103,7 +119,9 @@ def main (args : List String) : IO Unit := do
   if !args.contains "--assets-only" then
     runScriptTests
     runTxTests
-  if !args.contains "--no-assets" then
+  if let some spend := argText args "--hybrid-key" then
+    runHybridKey ((argText args "--assets").getD "Tests/fixtures/script_assets_test.tsv") spend
+  if !args.contains "--no-assets" && !args.contains "--hybrid-only" then
     runAssets ((argText args "--assets").getD "Tests/fixtures/script_assets_test.tsv")
       ((argValue args "--every").getD 1) ((argValue args "--rem").getD 0)
       ((argValue args "--from").getD 0)

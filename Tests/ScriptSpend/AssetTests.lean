@@ -23,6 +23,12 @@ import Tests.ScriptSpend.Harness
   `Tests/ScriptSpend.lean`), a failure under the entry's flags is a failure
   under each combination above them. This is the only vector source for
   annexes and tapscript signatures.
+
+  `hybridKeyChecks` is a different kind of check on one entry: it takes a P2SH
+  1-of-2 spend whose redeem script holds the same point as a compressed and as
+  a hybrid-encoded key, and asks the Script rule's own ECDSA checker
+  (`SpendContext.checkEcdsa`, the function `OP_CHECKSIG` and
+  `OP_CHECKMULTISIG` call) about the recorded signature under each key alone.
 -/
 
 namespace Tests.ScriptSpend
@@ -78,5 +84,58 @@ def runAssetRow (row : AssetRow) : List (Nat × String × String × String) :=
 def assetCheckAgrees (check : Nat × String × String × String) : Bool :=
   let (_, side, _, result) := check
   if side == "success" then result == "OK" else result != "OK" && !result.startsWith "TEST_ERROR"
+
+/-- The data pushed by each opcode of a script, in order, or `none` if the
+script does not tokenize. `fuel` bounds the number of opcodes. -/
+def pushedData : Nat → List UInt8 → Option (List (List UInt8))
+  | _, [] => some []
+  | 0, _ => none
+  | fuel + 1, op :: rest => do
+    let (token, rest') ← Token.read op rest
+    let tail ← pushedData fuel rest'
+    pure (token.data :: tail)
+
+/-- Direct checks of the recorded signature of a P2SH 1-of-2 spend whose
+redeem script holds one point twice, compressed and hybrid-encoded: each
+check's label and whether it came out as intended. The signature, the 33-byte
+and the 65-byte key are read out of the entry's own scriptSig and redeem
+script, and every verdict is `SpendContext.checkEcdsa`, which computes the
+real legacy signature hash of the entry's input over the redeem script.
+The checks, in order: the redeem script holds exactly one 33-byte key and one
+65-byte key with prefix `06` or `07`; the signature verifies under the hybrid
+key alone; under the compressed key alone; it does not verify under the
+hybrid key with the other hybrid prefix (a parity mismatch); and it does not
+verify under the hybrid key over a different script code (the signature hash
+is the one that was signed). -/
+def hybridKeyChecks (row : AssetRow) : List (String × Bool) :=
+  let (_, txHex, prevoutHexes, index, _, _, sSig, sWit, _, _, _) := row
+  match decodeTxExact (hex txHex), prevoutHexes.mapM (decodeTxOutExact ∘ hex),
+      parseWitness sWit with
+  | some tx, some prevouts, some witness =>
+    match withInput tx index (hex sSig) witness with
+    | none => [("withInput", false)]
+    | some tx =>
+      let ctx : SpendContext := ⟨prevouts, index, tx⟩
+      match eval .all .base (ctx.signatureChecker none none) 0 (hex sSig) [] with
+      | .ok (redeem :: sig :: _) =>
+        match pushedData redeem.length redeem with
+        | none => [("redeem script tokenizes", false)]
+        | some pushes =>
+          match pushes.filter (·.length = 33), pushes.filter (·.length = 65) with
+          | [compressed], [hybrid] =>
+            let flipped := (if hybrid.head? = some 0x06 then 0x07 else 0x06) :: hybrid.tail
+            [("redeem script holds one 33-byte key and one 65-byte hybrid key",
+                hybrid.head? = some 0x06 || hybrid.head? = some 0x07),
+              ("verifies under the hybrid key alone",
+                ctx.checkEcdsa sig hybrid redeem .base),
+              ("verifies under the compressed key alone",
+                ctx.checkEcdsa sig compressed redeem .base),
+              ("does not verify under the hybrid key with the other prefix",
+                !ctx.checkEcdsa sig flipped redeem .base),
+              ("does not verify over a different script code",
+                !ctx.checkEcdsa sig hybrid (redeem ++ [0x61]) .base)]
+          | _, _ => [("redeem script holds one 33-byte key and one 65-byte key", false)]
+      | _ => [("scriptSig pushes a redeem script and a signature", false)]
+  | _, _, _ => [("decode", false)]
 
 end Tests.ScriptSpend

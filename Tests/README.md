@@ -264,7 +264,7 @@ that differs; the heights were read from two independent explorers
 (blockstream.info and mempool.space), which agreed on every height and block
 hash. It then runs the entries through `FullRun.lean` itself and
 exits non-zero unless the run reports the expected totals, which are written
-as literals in the script: 18 entries and 19 checks, all agreeing. A run from
+as literals in the script: 18 entries and 19 checks, all agreeing, and then 5 of 5 direct checks on the hybrid-key spend (below). A run from
 an empty cache exited 0 on December 2, 2026.
 
     python3 -I Tests/ScriptSpend/mainnet_spends.py
@@ -273,7 +273,7 @@ Spends added for the three kinds that issue 20 listed as not yet found:
 
 | Kind | Found | Spend (input) | Height |
 | --- | --- | --- | --- |
-| Hybrid-encoded public key | yes | `71d5c755efc891cd9273e4e889358d5f897f1e0e0e01dca7549c51d707f9fe49` (0), P2SH 1-of-2 whose second key is 65 bytes with prefix `07`, the same point as the first (compressed) key, so the spend verifies under either key; it shows a hybrid key present in an accepted mainnet script | 329,370 |
+| Hybrid-encoded public key | yes | `71d5c755efc891cd9273e4e889358d5f897f1e0e0e01dca7549c51d707f9fe49` (0), P2SH 1-of-2 whose second key is 65 bytes with prefix `07`, the same point as the first (compressed) key, so the spend verifies under either key and its passing alone does not show hybrid acceptance; the direct check below verifies the recorded signature under the hybrid key alone | 329,370 |
 | `SIGHASH_SINGLE`, input index past the last output | yes, three | `315ac7d4c26d69668129cc352851d9389b4a6868f1509c6c8b66bead11e2619f` (1), `5df1375ffe61ac35ca178ebb0cab9ea26dedbd0e96005dfcee7e379fa513232f` (1), `ded7ff51d89a4e1ec48162aee5a96447214d93dfb3837946af2301a28f65dbea` (1); each has 2 inputs and 1 output and a hash-type-3 signature on input 1 | 247,939; 290,329; 290,333 |
 | Spend of a legacy scriptPubKey that contains `OP_CODESEPARATOR` | no | none added (the segwit v0 witness-script case below is a different corner) | |
 
@@ -283,8 +283,8 @@ The hybrid key was found through rust-bitcoin issue 2333, and the first
 that Core's `tx_valid.json` carries as rows beside its `FindAndDelete` examples
 (the file does not name the txids); what the mainnet entry adds is the real
 block's flags. None of these txids is trusted: the script fetches each and checks
-its hash, and the signature of the hybrid spend was also verified with a
-separate ECDSA implementation.
+its hash. The signature of the hybrid spend was also verified once with a
+separate ECDSA implementation, a manual check that is not rerun.
 
 A fourth addition is a different corner: `4d932e00d5e20e31211136651f1665309a11908e438bb4c30799154d26812491`
 (inputs 0 and 1, height 164,676) spends two BIP 17 style outputs
@@ -327,8 +327,35 @@ corner is covered only by synthetic vectors, which are these rows:
 - The hand-written cases of `Tests/ScriptInterpreter.lean` and
   `Tests/ScriptPolicy.lean`.
 
-Hybrid-key acceptance itself rests on the synthetic rows, not on the mainnet
-spend (which verifies under its compressed key as well):
+The hybrid spend's redeem script is a 1-of-2 over one point written twice,
+as a 33-byte compressed key and as a 65-byte key with prefix `07`, so the
+spend passing under `CHECKMULTISIG` would hold even if the hybrid key were
+rejected. `mainnet_spends.py` therefore also runs
+`Tests/ScriptSpend/FullRun.lean --hybrid-only --hybrid-key TXID:INDEX`
+(`hybridKeyChecks` in `Tests/ScriptSpend/AssetTests.lean`), which reads the
+signature and both keys out of the entry's own scriptSig and redeem script
+and calls `SpendContext.checkEcdsa`, the ECDSA checker `OP_CHECKSIG` and
+`OP_CHECKMULTISIG` use (public-key parsing, the real legacy signature hash of
+that input over the redeem script, and the verification), 5 checks, all of
+which must come out as intended:
+
+1. the redeem script holds exactly one 33-byte and one 65-byte key, and the
+   65-byte key has prefix `06` or `07`;
+2. the recorded signature verifies under the hybrid key alone;
+3. it verifies under the compressed key alone;
+4. it does not verify under the hybrid key with the other hybrid prefix (a
+   parity mismatch, which the Lean key parser rejects as Core's does);
+5. it does not verify under the hybrid key over a different script code, so
+   the signature hash in use is the one that was signed.
+
+What this shows: the Lean rule accepts this mainnet signature under the hybrid
+key alone, and rejects a parity-mismatched hybrid prefix. What it does not
+show: it runs the checker on the spend's signature hash directly, not as a
+whole-spend verdict of a script rewritten to the hybrid key only (that script
+would have a different script code and so a different signature hash), and it
+runs with the `Flags.all` set only to read the scriptSig's pushes, not to
+decide acceptance. Hybrid acceptance under consensus flags without
+`STRICTENC` also rests on the synthetic rows:
 `script_tests.json` array positions 1078 to 1086 (9 rows, each named
 "hybrid pubkey" in its comment).
 
