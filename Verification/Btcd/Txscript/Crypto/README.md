@@ -42,7 +42,7 @@ Functions outside `scriptcrypto` that the present bodies call:
 | Go function | Assumed | Lean definition | Why assumed |
 | --- | --- | --- | --- |
 | `crypto/sha256.Sum256` | returns SHA-256 | `Sha256.sha256` | Perennial's trusted primitive is the opaque `sha256Hash`; the contract identifies it with FIPS 180-4. Proved from Go's generic SHA-256 under named hypotheses, which replace it ([SHA-256](#sha-256)) |
-| `chainhash.TaggedHash` | returns a fresh pointer to the BIP340 tagged hash of the tag and the concatenated messages | `taggedHashBytes` | Proved from its translated body and Go's generic SHA-256, given `NewHashContract` and that the `precomputedTags` cache holds SHA-256 hashes ([SHA-256](#sha-256)) |
+| `chainhash.TaggedHash` | returns a fresh pointer to the BIP340 tagged hash of the tag and the concatenated messages | `taggedHashBytes` | Proved from the translated bodies of `TaggedHash` and `NewHash` and Go's generic SHA-256, given that the `precomputedTags` cache holds SHA-256 hashes, which the translated package initialisation is proved to establish ([SHA-256](#sha-256)) |
 `crypto/internal/fips140only.Enforced` is no longer assumed to return
 `false`. [Fips140.lean](Hash/Fips140.lean) proves it from Perennial's
 translations of `crypto/internal/fips140only` and `crypto/fips140`
@@ -170,7 +170,10 @@ and `blockGeneric`; of `crypto/internal/fips140deps/byteorder` the two
 `BEPut` functions; of `crypto/sha256` the bodies of `New` and `Sum256`, put in
 the namespace `crypto.sha256.generic` because Perennial's model already
 defines `crypto.sha256.Sum256.impl`. The Go files are translated as they are
-in the toolchain; nothing is vendored or edited. `crypto/internal/fips140` is
+in the toolchain; nothing is vendored or edited. One function is added through
+a Goose overlay: `spendPathVarsInit`, the statement `_K = <initialiser>` with
+the literal copied verbatim, with `spendPathAlloc`, the allocation of `_K`
+copied from Goose's `initialize'`. `crypto/internal/fips140` is
 rejected by Goose (two `go:linkname` declarations without a body), so the
 module declares only the name of `RecordApproved`. The proofgen instances of
 `Digest` are in [`Hash/Sha256GooseProof.lean`](Hash/Sha256GooseProof.lean).
@@ -202,9 +205,11 @@ for a caller such as `chainhash.DoubleHashRaw`.
 `ScriptCryptoSha256.residual` builds `ScriptCryptoResidual` (what
 `ExecHyps.cryptoStd` takes) and `ScriptCryptoSha256.contracts` builds
 `ScriptCryptoContracts`, each with `sum256` and `chainhashTaggedHash`
-derived ([Sha256Contracts.lean](Hash/Sha256Contracts.lean)). `ExecHyps`
-takes `ScriptCryptoSha256` (field `cryptoSha`), and builds the digest
-object of the sighash contracts from it (`ExecHyps.sighashStd`).
+derived ([Sha256Contracts.lean](Hash/Sha256Contracts.lean)), from
+`ScriptCryptoSha256` and the two package-state facts `sha256K` and
+`precomputedTagsSha256`. `ExecHyps` takes `ScriptCryptoSha256` (field
+`cryptoSha`) and the package state from `globals`, and builds the digest
+object of the sighash contracts from them (`ExecHyps.sighashStd`).
 
 What these theorems assume instead of the contract, each a hypothesis:
 
@@ -224,11 +229,14 @@ What these theorems assume instead of the contract, each a hypothesis:
 * `RecordApprovedSpec`: `crypto/internal/fips140.RecordApproved()`, the
   FIPS 140 service indicator `Sum` sets, returns and touches no memory the
   proof owns.
-* `⊢ sha256K`: the package variable `_K` holds its initialiser's values
-  (package initialisation; the package's `initialize'` is not in the
-  snapshot). `sha256K_eq_roundConstants` states it with BtcLean's FIPS
-  180-4 `Sha256.roundConstants` in place of the transcription `S256.goK`
-  (finding 37).
+* `⊢ sha256K`: the package variable `_K` holds its initialiser's values.
+  This is package state, established like the RIPEMD-160 tables:
+  `TxscriptInit.wpSha256VarsInit` ([HashInit.lean](../Init/HashInit.lean))
+  proves that the translated store leaves `_K` holding `S256.goK`, and
+  `wpSpendPathInit` puts `sha256K` in `SpendPathGlobals`, from which
+  `ExecHyps.sha256K` takes it. `sha256K_eq_roundConstants` states it with
+  BtcLean's FIPS 180-4 `Sha256.roundConstants` in place of `S256.goK`
+  (finding 37, closed).
 * `Sha256Code`: Goose's translation is the code that runs (`FuncUnfold`,
   `MethodUnfold` and type facts).
 
@@ -238,21 +246,26 @@ proves `ChainhashTaggedHashContract` from the translated body of
 `TaggedHash`: the lookup of `string(tag)` in the package map
 `precomputedTags`, `Sum256(tag)` on a miss, a `sha256.New()` digest written
 with the tag hash twice and each message in a range loop, `Sum(nil)` and
-`NewHash`. Beside the SHA-256 hypotheses above it assumes two facts the
-snapshot does not supply (finding 39):
+`NewHash`. Beside the SHA-256 hypotheses above it uses (finding 39,
+closed):
 
 * `precomputedTagsSha256`: the package variable `precomputedTags` holds,
-  read-only, a map each of whose entries is the SHA-256 of its key.
-  chainhash's package initialiser is not in the snapshot. The proof uses
-  only this invariant, so it holds whichever tags the cache holds.
+  read-only, a map each of whose entries is the SHA-256 of its key. The
+  proof uses only this invariant, so it holds whichever tags the cache
+  holds. It is package state: `generate_txscript.py` translates chainhash's
+  initialiser of the seven tags and the map literal as `spendPathVarsInit`,
+  and `TxscriptInit.wpChainhashVarsInit` proves that the store leaves the
+  invariant, each entry computed by `Sum256` and proved by `wpSum256`, so no
+  digest is evaluated. `wpSpendPathInit` puts it in `SpendPathGlobals`.
 * `NewHashContract`: `chainhash.NewHash` on a 32-byte slice returns a fresh
-  `Hash` holding those bytes. Its body and that of `Hash.SetBytes` are not
-  in the snapshot. The error is not constrained, since `TaggedHash`
-  discards it.
+  `Hash` holding those bytes. `newHashContract_of` proves it from the
+  translated bodies of `NewHash` and `Hash.SetBytes` (`wpHashSetBytes`:
+  the length check passes, `copy` stores the bytes, the error is nil).
 
-`ScriptCryptoSha256` holds these two, the `FuncUnfold` of `TaggedHash` and
-the type facts of `chainhash.Hash` in place of the contract, and
-`ScriptCryptoSha256.residual` derives the contract.
+`ScriptCryptoSha256` holds the `FuncUnfold`s of `TaggedHash` and `NewHash`
+(the type facts of `chainhash.Hash`, which now include `SetBytes`'s
+`MethodUnfold`, come from `secpSchnorr`), and `ScriptCryptoSha256.residual`
+derives the contract from it and the two package-state facts.
 
 ## secp256k1 leaves
 

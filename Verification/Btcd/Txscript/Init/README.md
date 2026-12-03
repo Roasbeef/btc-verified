@@ -14,6 +14,7 @@ assumptions of the top-level theorem, and why.
 | `SigDepsResidual.lean` | `SigDepsResidual`: the fields of `SigDeps` with no proof; `SigDeps` built from them with `errors.As` and `checkSignature` proved. |
 | `SpendPathState.lean` | `SpendPathState`: the pointers and slices the package initialisation allocates. |
 | `OpcodeInit.lean` | The opcode table's initialisation `spendPathOpcodeInit`: one statement shape proved once, the 256 statements by induction, the resulting array against `opcodeTableVal`. |
+| `HashInit.lean` | The initialisation of SHA-256's `_K` and of chainhash's tags and tag cache `precomputedTags`: `wpSha256Alloc`, `wpSha256VarsInit`, `wpChainhashVarsInit`. |
 | `SpendPath.lean` | `spendPathInit`, the spend path's package initialisation, and its triple `wpSpendPathInit`; what its postcondition `SpendPathGlobals` gives. |
 | `Audit.lean` | Axiom audit (`lake build Txscript.Init.Audit`). |
 
@@ -99,12 +100,19 @@ the parts the spend path needs, without a fork change:
 * `TxscriptGoose/Alloc.lean`: per package, `spendPathAlloc`, the
   allocation steps of the variables below, copied from Goose's
   `initialize'`.
-* `spendPathVarsInit` (txscript, scriptcrypto, ripemd160) and
+* `spendPathVarsInit` (txscript, scriptcrypto, ripemd160, chainhash) and
   `spendPathSuccessInit` (txscript): Go functions the generator writes into
   its translated copies of the module and of `golang.org/x/crypto` (never
   into the fork or the module cache) with the variables' initialiser
   expressions copied verbatim from the source. Goose translates them like
-  any other function.
+  any other function. Chainhash's stores the seven tags and then the map
+  literal of `precomputedTags`, whose values are `sha256.Sum256` of each tag,
+  in the order of `hash.go`'s `var` block.
+* `generate_sha256.py` does the same for Go's
+  `crypto/internal/fips140/sha256`: `spendPathVarsInit` (`_K = ...`, the
+  round-constant literal copied verbatim), added to the toolchain's package
+  through a Goose `-overlay` rather than a copy, and `spendPathAlloc`, the
+  allocation of `_K` (both in `Crypto/Hash/Sha256Goose.lean`).
 * `spendPathOpcodeInit` (txscript): the opcode table's literal
   `[256]opcode{K: {K, "NAME", LEN}, ...}` lists all 256 keys (the generator
   checks the count), so the generator writes it as one assignment
@@ -115,13 +123,18 @@ the parts the spend path needs, without a fork change:
   assignments leave the array the literal denotes.
 
 `spendPathInit` (`SpendPath.lean`) is the allocation of `binary.LittleEndian`
-(Perennial's `encoding/binary` initialiser, that one step), the five
-`spendPathAlloc`s and the five proved store functions. `wpSpendPathInit`:
+(Perennial's `encoding/binary` initialiser, that one step), the six
+`spendPathAlloc`s and the seven proved store functions, SHA-256's first and
+chainhash's second, as Go orders the initialisers of imported packages.
+Chainhash's store calls `sha256.Sum256`, so `wpSpendPathInit` takes the
+hypotheses of the SHA-256 proofs (`Sha256Code`, `GenericSha256Executed`,
+`RecordApprovedSpec`). `wpSpendPathInit`:
 from nothing, it returns with `SpendPathGlobals`, read-only, which gives
 `ownSigGlobals`, `ownTapGlobals`, `isSuccessTable`, `isOpcodeTable` at the
 address of `opcodeArray`, the BIP341 tags, the group and half orders, the
 six `errors.New` errors with the two tweak errors at different pointers,
-the address of wire's `littleEndian` and the four RIPEMD-160 tables. `ExecHyps.witnessGlobals`
+the address of wire's `littleEndian`, the four RIPEMD-160 tables, `_K`
+(`sha256K`) and the tag cache (`precomputedTagsSha256`). `ExecHyps.witnessGlobals`
 (`Engine/Loop/ExecHyps.lean`) derives from it the whole package state the
 top-level theorems used to take in their precondition
 (`Setup.ownWitnessGlobals`).
@@ -146,9 +159,11 @@ module builds in about 20 seconds.
 | `successOpcodes` (`isSuccessTable`) | `[256]bool` literal | proved (`wpTxscriptSuccessInit`) |
 | `halfOrder` (txscript), `groupOrder`, `halfOrder` (scriptcrypto) | `[32]byte` literals | proved (`wpTxscriptVarsInit`, `wpScriptcryptoVarsInit`) |
 | six `errors.New` errors | `errors.New(...)` | proved, with `wpErrorsNew` |
-| `chainhash.TagTapLeaf`, `TagTapBranch`, `TagTapSighash` | `[]byte("...")` | proved (`wpTxscriptVarsInit`) |
+| `chainhash.TagTapLeaf`, `TagTapBranch`, `TagTapSighash` and the four other tags | `[]byte("...")` | proved (`wpChainhashVarsInit`) |
+| `chainhash.precomputedTags` (`precomputedTagsSha256`) | `map[string]Hash{string(Tag): sha256.Sum256(Tag), ...}`, seven entries | proved: each entry is the SHA-256 of its key (`wpChainhashVarsInit`, with `wpSum256`) |
 | `binary.LittleEndian`, `wire.littleEndian` | `struct{}` values | allocated by `spendPathInit` |
 | `_n`, `_r`, `n_`, `r_` of `x/crypto/ripemd160` (`ripemdTables`) | `[80]uint` literals | proved (`wpRipemdVarsInit`) |
+| `_K` of `crypto/internal/fips140/sha256` (`sha256K`) | `[...]uint32` literal of 64 words | proved (`wpSha256VarsInit`) |
 
 No fork change was made: every variable above has a route through the
 generator. The RIPEMD-160 tables live in `golang.org/x/crypto`, not in the
@@ -158,7 +173,15 @@ at the copy with a `replace` directive after `go mod verify`, and writes
 ripemd160's `spendPathVarsInit` there, so the module cache is never
 written. `ripemdTables` was a field of `ScriptCryptoContracts`; it now
 follows from `ExecHyps.globals` (`SpendPathGlobals.ripemd`), and
-`ExecHyps` takes `ScriptCryptoResidual`, the structure without it.
+`ExecHyps` takes `ScriptCryptoResidual`, the structure without it. `_K`
+lives in the toolchain's standard library, which is never written either:
+the generator hands Goose an overlay that adds the store function's file to
+the package, and runs the toolchain's own `go` with an empty module cache,
+since the go command refuses an overlay of a file beneath `GOMODCACHE`,
+where `GOTOOLCHAIN` installs the toolchain. `sha256K` and
+`precomputedTagsSha256` were fields of `ScriptCryptoSha256` (findings 37
+and 39); they now follow from `ExecHyps.globals`
+(`SpendPathGlobals.sha256K`, `.precomputedTags`).
 
 Checked claims:
 
@@ -172,6 +195,13 @@ Checked claims:
   RIPEMD-160 tables holding their initialisers' values.
 * `wpScriptcryptoVarsInit`, `wpTxscriptVarsInit`, `wpTxscriptSuccessInit`:
   the generated store functions leave the stated values.
+* `wpSha256Alloc`, `wpSha256VarsInit` (`HashInit.lean`): the allocation
+  leaves `_K` zero, and the generated store leaves it holding `S256.goK`.
+* `tagCache_insert`, `wpChainhashVarsInit` (`HashInit.lean`): inserting a
+  key with its SHA-256 keeps every entry the SHA-256 of its key; with `_K`
+  stored and the SHA-256 hypotheses, chainhash's generated store leaves the
+  three BIP341 tags holding their strings and `precomputedTags` holding a
+  map each of whose entries is the SHA-256 of its key.
 * `wpEntryStmt`, `wpEntryStmts`, `spendPathOpcodeInit_impl`,
   `opcodeEntries_fields`, `opcodeEntries_table`, `wpTxscriptOpcodeInit`
   (`OpcodeInit.lean`): one statement of the opcode table's initialisation,
@@ -181,10 +211,12 @@ Checked claims:
   and its address in `opcodeArrayRef`.
 * `wpSpendPathInit`: `spendPathInit()` establishes `SpendPathGlobals`.
 * `SpendPathGlobals.sig`, `.tap`, `.pure`, `.pure_of`, `.opcodeTable`,
-  `.witness`, `.ripemd`: the globals give `ownSigGlobals`, `ownTapGlobals`, the
+  `.witness`, `.ripemd`, `.sha256K`, `.precomputedTags`: the globals give
+  `ownSigGlobals`, `ownTapGlobals`, the
   different tweak-error pointers, the address of wire's `littleEndian`,
   the opcode table and the tables, tags and tweak errors of
-  `Setup.ownWitnessGlobals`, and the RIPEMD-160 tables (`ripemdTables`).
+  `Setup.ownWitnessGlobals`, the RIPEMD-160 tables (`ripemdTables`), `_K`
+  (`sha256K`) and the tag cache (`precomputedTagsSha256`).
 
 Why it matters: the assumptions the Go-source statement takes about package
 state and the standard library are few and named, and the ones that follow
