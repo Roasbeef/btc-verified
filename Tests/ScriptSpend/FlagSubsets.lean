@@ -29,7 +29,10 @@ import Tests.ScriptSpend.ScriptTests
 
   Checked claims (run by `lake test` over all rows, and at build time over a
   sample, in `Tests/ScriptSpend.lean` and `TestsMain.lean`):
-  * every derived flag set of every row gives the row's verdict.
+  * every derived flag set of every row gives the row's verdict;
+  * the own flags of every one of the 1,207 rows are a
+    `VerifyFlags.ValidCombination` (`invalidOwnFlagRows` is empty), the
+    hypothesis `verifyScriptWith_mono` needs for the fail direction.
 -/
 
 namespace Tests.ScriptSpend
@@ -112,6 +115,13 @@ def familySummary (rows : List ScriptRow) : Nat × Nat × Nat × Nat × List (Na
 /-- The rows of `script_tests.json` that run (every one). -/
 def familyRows : List ScriptRow := scriptRows.filter fun r => (scriptRowExclusion r).isNone
 
+/-- The indices of the rows whose own flags (as `rowFlags` decodes them) are not a
+`VerifyFlags.ValidCombination`. `verifyScriptWith_mono` needs that of a failing
+row's own flags to turn "passes under fewer flags" into "fails under more". -/
+def invalidOwnFlagRows (rows : List ScriptRow) : List Nat :=
+  (rows.filter fun row => !decide (rowFlags (flagNames row.2.2.2.2.2.1)).ValidCombination).map
+    (·.1)
+
 /-- Run the family over every row (`lake test`) and compare the totals with
 the pinned ones, so that a dropped row, an empty family or a changed skip rule
 fails. -/
@@ -122,7 +132,11 @@ def checkFamily : IO Bool := do
     {bad.length} disagree"
   for (index, word) in bad do
     IO.println s!"  MISMATCH row {index}: flag word {word}"
-  return familyRows.length == 1207 && bad.isEmpty &&
+  let invalid := invalidOwnFlagRows familyRows
+  IO.println s!"script_tests rows whose own flags are not a valid combination: {invalid.length}"
+  for index in invalid do
+    IO.println s!"  INVALID OWN FLAGS row {index}"
+  return familyRows.length == 1207 && bad.isEmpty && invalid.isEmpty &&
     (all, checked, skipped, same) == (38624, 20678, 3238, 14708)
 
 end Tests.ScriptSpend

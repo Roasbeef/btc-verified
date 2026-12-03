@@ -134,8 +134,9 @@ set verifies under every smaller one whose `WITNESS` implies `P2SH` and
 `CLEANSTACK` implies both (`VerifyFlags.ValidCombination`), for every spend
 and every flag pair, not only these rows. Core's pass direction is that
 statement, and its fail direction is its contrapositive for a row whose own
-flags are a valid combination. `verifyScript_mono` is the same statement for
-consensus flags only. So the test adds no claim beyond the theorem. What it
+flags are a valid combination; `lake test` checks that all 1,207 rows' own flags
+are (`invalidOwnFlagRows` is empty, asserted). `verifyScript_mono` is the same
+statement for consensus flags only. So the test adds no claim beyond the theorem. What it
 adds is the run: Core's test shape (the flag-word decoding, the skip rule and
 the untouched high bits) exercised on every real row, with the derived sets
 being ones whose `ValidCombination` hypothesis holds. It is not a proof for
