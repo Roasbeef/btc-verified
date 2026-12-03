@@ -218,9 +218,8 @@ Checked claims:
 - `verifyLegacy_congr_queries`, `verifyLegacyStacks_congr_queries` and
   `executeWitnessScript_congr_queries`: the same for the two spend steps
   that take a checker, the scriptSig-then-scriptPubKey rule and one witness
-  script. `verifyScript` and `scriptCheck` are not covered: they build
-  their checkers from the `SpendContext` and check the Taproot key path
-  outside any checker.
+  script. The whole spend rule, `verifyScript` and `scriptCheck`, is
+  covered in the next section (`verifyScript_congr_queries`).
 - `Interpreter.matchSignatures_eq_ok_true_iff`: when no signature encoding
   check aborts it, the `OP_CHECKMULTISIG` walk succeeds exactly when the
   signatures verify, one for one and in order, under some subsequence of
@@ -299,6 +298,26 @@ Checked claims:
   spends in `Tests/ScriptSpend.lean` check all three names on both paths.
 - `scriptCheck_of_length_ne`: a coin list whose length differs from the
   input count is rejected.
+- `verifyScript_congr_queries` and `scriptCheck_congr_queries`: the spend
+  consults its transaction only through four checks (ECDSA; Schnorr under
+  the annex and, in tapscript, the leaf's BIP342 extension, which the
+  Taproot key path asks with no extension; lock time; sequence).
+  `SpendChecker` is those four as one value, and `verifyScriptBy` and
+  `scriptCheckBy` are the rule over any of them, equal by `rfl` to
+  `verifyScript` and `scriptCheck` at the transaction's own checks
+  (`verifyScript_eq_verifyScriptBy`, `scriptCheck_eq_scriptCheckBy`).
+  `verifyScriptQueries` and `scriptCheckQueries` list, in order, the
+  `SpendQuery` calls of every script run of the spend and the key-path
+  Schnorr check, for every spend kind: bare, P2SH, P2WPKH, P2WSH, both
+  P2SH-wrapped, the Taproot key path and tapscript leaves. The spend
+  verdict and the script judgment equal those under any spend checker that
+  answers alike every query the spend asks the transaction's checks. For two
+  arbitrary spend checkers that agree on the queries the first is asked,
+  `verifyScriptBy_congr_queries` and `scriptCheckBy_congr_queries` give the
+  same verdict and `verifyScriptQueries_congr` and
+  `scriptCheckQueries_congr` the same queries. That the lists hold only
+  calls the rule really makes is by construction and checked on cases in
+  `Tests/ScriptSpendQueries.lean` (one spend of every kind), not proved.
 - `findAndDelete_eq_sighash_findAndDelete` and
   `isValidSignatureEncoding_eq_der`: the interpreter's copies of pattern
   deletion and the BIP66 check equal the signature-hash and DER definitions
@@ -393,9 +412,9 @@ prove accept-only statements, be strengthened to exact statements under any
 flag word.
 [Flags](Interpreter/VerifyFlags.lean) · [Interpreter rules](Interpreter/PolicyStep.lean) · [Spend rules](Spend/PolicyVerifyScript.lean) · [Proofs](Spend/SoftFork.lean) · [Vectors](../../Tests/ScriptSpend.lean) · [Cases](../../Tests/ScriptPolicy.lean) · [Bitcoin Core v28.0 flags](https://github.com/bitcoin/bitcoin/blob/v28.0/src/script/interpreter.h#L45-L149)
 
-What remains: the query-level congruence (`eval_congr_queries`) stops at
-the spend steps that take a checker; `verifyScript` itself has no
-query-level form yet. `toNat_ofNat_opcodePosition` bounds the
+What remains: the query lists of `evalQueries` and `verifyScriptQueries`
+are shown sufficient, not exact (that they hold only calls the rule really
+makes). `toNat_ofNat_opcodePosition` bounds the
 opcode position by the script length (so it cannot wrap for any script
 shorter than `2 ^ 32` bytes) but no theorem yet ties the Taproot input index
 to the transaction size limit. The Lean-rule residuals are tracked in
