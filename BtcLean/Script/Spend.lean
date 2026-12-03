@@ -5,6 +5,8 @@ import BtcLean.Script.Spend.WitnessProgram
 import BtcLean.Script.Spend.VerifyScript
 import BtcLean.Script.Spend.ScriptCheck
 import BtcLean.Script.Spend.Queries
+import BtcLean.Script.Spend.SpendChecker
+import BtcLean.Script.Spend.VerifyScriptBy
 import BtcLean.Script.Spend.Properties
 import BtcLean.Script.Spend.Reconcile
 import BtcLean.Script.Spend.PolicyWitnessProgram
@@ -35,6 +37,10 @@ import BtcLean.Script.Spend.SoftFork
   * `ScriptCheck` — `scriptCheck`, the consensus layer's `ScriptCheck`;
   * `Queries` — the legacy rule and a witness script depend on their
     checker only through the queries they ask;
+  * `SpendChecker` — the four checks a spend asks of its transaction as
+    one value;
+  * `VerifyScriptBy` — the spend rule over any `SpendChecker`, equal to
+    `verifyScript` and `scriptCheck` at the transaction's own checks;
   * `Properties` — the flags-off rule, version 0 lengths, upgradable
     versions, the Taproot key path and `OP_SUCCESSx` leaves;
   * `Reconcile` — the duplicate `FindAndDelete` and BIP66 definitions are
