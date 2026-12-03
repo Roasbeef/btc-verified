@@ -10,8 +10,8 @@ import TxscriptGoose.Types
   imports, then stores the variables' initial values. The snapshot drops the
   `initialize'` functions (`Dropped.txt`). `spendPathAlloc` keeps, for each
   package, the allocation steps of the variables the spend path reads,
-  verbatim; the `spendPath…Init` functions (txscript, scriptcrypto, ripemd160) hold
-  their stores.
+  verbatim; the `spendPath…Init` functions (txscript, scriptcrypto, ripemd160,
+  chainhash) hold their stores.
 -/
 
 set_option autoImplicit false
@@ -33,14 +33,19 @@ end github_com.btcsuite.btcd.wire.v2
 
 namespace github_com.btcsuite.btcd.chainhash.v2
 
-/-- The allocation of the package variables TagTapSighash, TagTapLeaf, TagTapBranch, as
+/-- The allocation of the package variables TagBIP0340Challenge, TagBIP0340Aux, TagBIP0340Nonce, TagTapSighash, TagTapLeaf, TagTapBranch, TagTapTweak, precomputedTags, as
 Goose's `initialize'` performs it. -/
 noncomputable def spendPathAlloc [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
+  (Seq (App (Val (go.GlobalAlloc TagBIP0340Challenge (go.GoType.SliceType go.byte))) (Val #()))
+  (Seq (App (Val (go.GlobalAlloc TagBIP0340Aux (go.GoType.SliceType go.byte))) (Val #()))
+  (Seq (App (Val (go.GlobalAlloc TagBIP0340Nonce (go.GoType.SliceType go.byte))) (Val #()))
   (Seq (App (Val (go.GlobalAlloc TagTapSighash (go.GoType.SliceType go.byte))) (Val #()))
   (Seq (App (Val (go.GlobalAlloc TagTapLeaf (go.GoType.SliceType go.byte))) (Val #()))
   (Seq (App (Val (go.GlobalAlloc TagTapBranch (go.GoType.SliceType go.byte))) (Val #()))
-  (Val #())))))
+  (Seq (App (Val (go.GlobalAlloc TagTapTweak (go.GoType.SliceType go.byte))) (Val #()))
+  (Seq (App (Val (go.GlobalAlloc precomputedTags (go.GoType.MapType go.string Hash.ty))) (Val #()))
+  (Val #()))))))))))
 
 end github_com.btcsuite.btcd.chainhash.v2
 

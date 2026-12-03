@@ -27,27 +27,29 @@ import Txscript.Sighash.Writer
 
   This module proves the contract from that body, Go's generic SHA-256
   (`Sha256.lean`: `wpSum256`, `wpHashNew`, `digestWriteSpec`,
-  `digestSumNilContract_of`) and two facts the snapshot cannot supply:
+  `digestSumNilContract_of`), the translated bodies of `NewHash` and
+  `Hash.SetBytes`, and the tag cache's invariant:
 
   * `precomputedTagsSha256`, **the tag cache holds SHA-256 hashes**: the
     package variable `precomputedTags` holds, read-only, a map each of whose
     entries is the SHA-256 of its key. Go fills it in the package
-    initialiser with `sha256.Sum256` of each BIP340 and BIP341 tag;
-    chainhash's `initialize'` is not in the snapshot (it needs
-    `encoding/json`, `TxscriptGoose/Dropped.txt`), so the map's contents are
-    package state, like the other package variables. The proof uses only
-    that every entry is the hash of its key, so it holds for any set of
-    cached tags, the empty map included.
+    initialiser with `sha256.Sum256` of each BIP340 and BIP341 tag; the
+    generated store function chainhash's `spendPathVarsInit` does the same,
+    and `TxscriptInit.wpChainhashVarsInit` proves that it leaves this
+    invariant. The proof here uses only the invariant, not which tags are
+    cached.
   * `NewHashContract`: `chainhash.NewHash` on a 32-byte slice returns a
-    pointer to a fresh `Hash` holding those bytes. Its body (and that of the
-    `SetBytes` method it calls) is not in the snapshot, whose generator keeps
-    the bodies of chainhash's hash functions only. `TaggedHash` ignores the
-    error, so the contract says nothing about it.
+    pointer to a fresh `Hash` holding those bytes. `newHashContract_of`
+    proves it from the bodies of `NewHash` and `SetBytes` (`wpHashSetBytes`).
+    `TaggedHash` ignores the error, so the contract says nothing about it.
 
   Checked claims:
+  * `wpHashSetBytes`: `(*Hash).SetBytes` of a 32-byte slice stores the bytes
+    and returns a nil error.
+  * `newHashContract_of`: `NewHashContract` from the body of `NewHash`.
   * `chainhashTaggedHashContract_of`: `TxscriptCrypto.ChainhashTaggedHashContract`
-    from the body of `TaggedHash`, the SHA-256 hypotheses,
-    `NewHashContract` and `precomputedTagsSha256`.
+    from the bodies of `TaggedHash` and `NewHash`, the SHA-256 hypotheses
+    and `precomputedTagsSha256`.
 -/
 
 namespace Perennial
@@ -76,6 +78,45 @@ def NewHashContract : Prop :=
     {{ (p : Loc) (err : GoInterface), RET (PairV #p #err);
         p ↦ (array.mk 32 bs : chainhash.v2.Hash) ∗ s ↦*{dq} bs }}
 
+/-- `(*Hash).SetBytes(s)` on a pointer to a `chainhash.Hash` and a slice holding 32 bytes `bs`
+stores `bs` in the hash, returns a nil error and gives the slice back. -/
+theorem wpHashSetBytes [chainhash.v2.Hash.TypeAssumptions] (p : Loc) (old : chainhash.v2.Hash)
+    (s : GoSlice) (bs : List w8) (dq : DFrac) (hlen : bs.length = 32) :
+    {{ (p ↦ old ∗ s ↦*{dq} bs : IProp GF) }}
+      (App (Val (p @!! go.GoType.PointerType chainhash.v2.Hash.ty @!! go!"SetBytes")) (Val #s))
+    {{ RET #GoInterface.nil; p ↦ (array.mk 32 bs : chainhash.v2.Hash) ∗ s ↦*{dq} bs }} := by
+  wp_start as ⟨Hp, Hs⟩
+  ihave %Hl := ownSlice_len $$ Hs
+  have hs : s.len = W64 32 := by word
+  wp_auto
+  wp_if_destruct
+  · obtain ⟨arr⟩ := old
+    ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hp
+    ihave %Hal := array_len _ _ _ _ $$ Hp
+    ihave Hsl := crypto.sha1.slice_of_array_int (V := w8) p 32 (by decide) arr _ (W64 32)
+      (by decide) $$ Hp
+    rw [TxscriptSighash.slice_full_array]
+    wp_apply wp_slice_copy (V := w8) _ arr _ bs dq $$ [Hsl Hs] as %n ⟨-, Hsl, Hs⟩
+    · iframe
+    have harr : arr.length = bs.length := by omega
+    rw [harr, List.take_length, List.drop_of_length_le (le_of_eq harr), List.append_nil]
+    ihave Hp := crypto.sha1.array_of_slice_int (V := w8) p 32 (by decide) bs _ (W64 32) Hnn $$ Hsl
+    iapply HΦ
+    iframe
+  · exact absurd hs Hif
+
+/-- Given the translated body of `chainhash.NewHash` and the type facts of `chainhash.Hash`,
+`NewHashContract` holds. -/
+theorem newHashContract_of [FuncUnfold chainhash.v2.NewHash [] chainhash.v2.NewHash.impl]
+    [chainhash.v2.Hash.TypeAssumptions] : NewHashContract GF := by
+  intro s bs dq hlen
+  wp_start as Hs
+  wp_auto
+  wp_apply (wpHashSetBytes sh_ptr _ s bs dq hlen) $$ [sh Hs] as ⟨sh, Hs⟩
+  · iframe
+  iapply HΦ
+  iframe
+
 /-- **The tag cache holds SHA-256 hashes.** The package variable `chainhash.precomputedTags`
 holds, read-only, a map each of whose entries is the SHA-256 of its key. -/
 noncomputable def precomputedTagsSha256 : IProp GF :=
@@ -83,19 +124,25 @@ noncomputable def precomputedTagsSha256 : IProp GF :=
     globalAddr chainhash.v2.precomputedTags ↦□ mref ∗ mref ↦$□ m ∗
     ⌜∀ k h, m !! k = some h → h = array.mk 32 (S256.sha256 k)⌝)
 
+/-- `precomputedTagsSha256` is persistent. -/
+instance instPersistentPrecomputedTagsSha256 : Persistent (precomputedTagsSha256 (GF := GF)) := by
+  unfold precomputedTagsSha256; infer_instance
+
 /-- **`chainhash.TaggedHash` is the BIP340 tagged hash** (`ChainhashTaggedHashContract`): given
-the translated body of `TaggedHash`, the type facts of `chainhash.Hash`, that the generic SHA-256
-is the one executed, the FIPS service indicator's specification, `_K`'s initialisation, the
-SHA-256 code assumptions, `NewHashContract` and that the tag cache holds SHA-256 hashes,
+the translated bodies of `TaggedHash` and `NewHash`, the type facts of `chainhash.Hash`, that the
+generic SHA-256 is the one executed, the FIPS service indicator's specification, `_K`'s
+initialisation, the SHA-256 code assumptions and that the tag cache holds SHA-256 hashes,
 `TaggedHash(tag, msgs...)` returns a fresh `chainhash.Hash` holding
 `SHA-256(SHA-256(tag) ‖ SHA-256(tag) ‖ m₁ ‖ … ‖ mₖ)` and gives every slice back. -/
 theorem chainhashTaggedHashContract_of
     [FuncUnfold chainhash.v2.TaggedHash [] chainhash.v2.TaggedHash.impl]
+    [FuncUnfold chainhash.v2.NewHash [] chainhash.v2.NewHash.impl]
     [chainhash.v2.Hash.TypeAssumptions]
     (K : Sha256Code) (E : GenericSha256Executed)
     (hR : RecordApprovedSpec (GF := GF) (hG := hG)) (hK : ⊢ sha256K (GF := GF))
-    (hN : NewHashContract GF) (hT : ⊢ precomputedTagsSha256 (GF := GF)) :
+    (hT : ⊢ precomputedTagsSha256 (GF := GF)) :
     TxscriptCrypto.ChainhashTaggedHashContract GF := by
+  have hN := newHashContract_of (GF := GF)
   have := K.new_unfold; have := K.blockGeneric_unfold; have := K.digest_type
   have := K.hash_type; have := K.bits; have := K.byteorder
   have := E.sum256_unfold; have := E.hashNew_unfold; have := E.block_unfold

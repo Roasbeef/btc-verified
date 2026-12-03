@@ -1,5 +1,6 @@
 import Perennial.Golang.Defn
 import Perennial.Code.crypto.sha256
+import Perennial.Code.fmt
 import Perennial.Code.hash
 import Perennial.Code.io
 
@@ -30,24 +31,19 @@ noncomputable def Hash.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] Hash.ty
 
-opaque HashSize [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def HashSize [GooseExts] [GoGlobalContext] : val :=
+  #(32 : Int)
 
 opaque MaxHashStringSize [GooseExts] [GoGlobalContext] : val
 
 noncomputable def TagBIP0340Challenge [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/btcsuite/btcd/chainhash/v2.TagBIP0340Challenge"
 
-opaque TagBIP0340Challenge.init [GooseExts] [GoGlobalContext] : val
-
 noncomputable def TagBIP0340Aux [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/btcsuite/btcd/chainhash/v2.TagBIP0340Aux"
 
-opaque TagBIP0340Aux.init [GooseExts] [GoGlobalContext] : val
-
 noncomputable def TagBIP0340Nonce [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/btcsuite/btcd/chainhash/v2.TagBIP0340Nonce"
-
-opaque TagBIP0340Nonce.init [GooseExts] [GoGlobalContext] : val
 
 noncomputable def TagTapSighash [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/btcsuite/btcd/chainhash/v2.TagTapSighash"
@@ -61,12 +57,8 @@ noncomputable def TagTapBranch [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def TagTapTweak [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/btcsuite/btcd/chainhash/v2.TagTapTweak"
 
-opaque TagTapTweak.init [GooseExts] [GoGlobalContext] : val
-
 noncomputable def precomputedTags [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/btcsuite/btcd/chainhash/v2.precomputedTags"
-
-opaque precomputedTags.init [GooseExts] [GoGlobalContext] : val
 
 noncomputable def ErrHashStrSize [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/btcsuite/btcd/chainhash/v2.ErrHashStrSize"
@@ -116,6 +108,97 @@ noncomputable def DoubleHashH [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def DoubleHashRaw [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/btcsuite/btcd/chainhash/v2.DoubleHashRaw"
+
+noncomputable def spendPathVarsInit [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/btcsuite/btcd/chainhash/v2.spendPathVarsInit"
+
+/-- SetBytes sets the bytes which represent the hash.  An error is returned if
+    the number of bytes passed in is not HashSize.
+
+    go: hash.go:98:19 -/
+noncomputable def Hash.SetBytes.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "hash"
+  (Lam "newHash"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "hash" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Hash.ty)))) (Var "hash"))
+  (Let "newHash" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "newHash"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "newHash"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")))
+  (Let "nhlen" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Hash.ty)))) (Var "hash"))
+  (App (Val (GoInstruction (Slice Hash.ty))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 32)))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "newHash"))
+  (App (App (App (Val (GoInstruction (FuncResolve go.copy [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "nhlen")) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val HashSize))))))
+  (Let "$r0" (Let "$a0" (Val #(go!"invalid hash length of %v, want %v"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.int go.any))) (App (Val (GoInstruction (GoLoad go.int))) (Var "nhlen")))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.int go.any))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val HashSize)))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "nhlen") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
+/-- NewHash returns a new Hash from a byte slice.  An error is returned if
+    the number of bytes passed in is not HashSize.
+
+    go: hash.go:148:6 -/
+noncomputable def NewHash.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "newHash"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Hash.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Hash.ty)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "newHash" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "newHash"))
+  (Let "sh" (App (Val (GoInstruction (GoAlloc Hash.ty))) (App (Val (GoInstruction (GoZeroVal Hash.ty))) (Val #())))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "newHash"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Hash.ty) go!"SetBytes"))) (Var "sh")) (Var "$a0")))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Var "sh")
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Hash.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Hash.ty)))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Hash.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Hash.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))
 
 /-- TaggedHash implements the tagged hash scheme described in BIP-340. We use
     sha-256 to bind a message hash to a specific context using a tag:
@@ -306,6 +389,67 @@ noncomputable def DoubleHashRaw.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.hash.Hash.ty))) (Pair (Var "h") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad Hash.ty))) (Var "$res0")))))
 
+/-- spendPathVarsInit stores the initial values of package variables the spend
+    path reads (generated by generate_txscript.py).
+
+    go: spendpath_init.go:9:6 -/
+noncomputable def spendPathVarsInit.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (App (Val (GoInstruction (Convert go.string (go.GoType.SliceType go.byte)))) (Val #(go!"BIP0340/challenge")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.string (go.GoType.SliceType go.byte)))) (Val #(go!"BIP0340/aux")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.string (go.GoType.SliceType go.byte)))) (Val #(go!"BIP0340/nonce")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.string (go.GoType.SliceType go.byte)))) (Val #(go!"TapSighash")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.string (go.GoType.SliceType go.byte)))) (Val #(go!"TapLeaf")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.string (go.GoType.SliceType go.byte)))) (Val #(go!"TapBranch")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.string (go.GoType.SliceType go.byte)))) (Val #(go!"TapTweak")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$k0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GlobalVarAddr TagBIP0340Challenge))) (Val #()))))
+  (Let "$v1" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GlobalVarAddr TagBIP0340Challenge))) (Val #())))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.crypto.sha256.Sum256 []))) (Val #())) (Var "$a0")))
+  (Let "$k2" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GlobalVarAddr TagBIP0340Aux))) (Val #()))))
+  (Let "$v3" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GlobalVarAddr TagBIP0340Aux))) (Val #())))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.crypto.sha256.Sum256 []))) (Val #())) (Var "$a0")))
+  (Let "$k4" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GlobalVarAddr TagBIP0340Nonce))) (Val #()))))
+  (Let "$v5" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GlobalVarAddr TagBIP0340Nonce))) (Val #())))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.crypto.sha256.Sum256 []))) (Val #())) (Var "$a0")))
+  (Let "$k6" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GlobalVarAddr TagTapSighash))) (Val #()))))
+  (Let "$v7" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GlobalVarAddr TagTapSighash))) (Val #())))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.crypto.sha256.Sum256 []))) (Val #())) (Var "$a0")))
+  (Let "$k8" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GlobalVarAddr TagTapLeaf))) (Val #()))))
+  (Let "$v9" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GlobalVarAddr TagTapLeaf))) (Val #())))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.crypto.sha256.Sum256 []))) (Val #())) (Var "$a0")))
+  (Let "$k10" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GlobalVarAddr TagTapBranch))) (Val #()))))
+  (Let "$v11" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GlobalVarAddr TagTapBranch))) (Val #())))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.crypto.sha256.Sum256 []))) (Val #())) (Var "$a0")))
+  (Let "$k12" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GlobalVarAddr TagTapTweak))) (Val #()))))
+  (Let "$v13" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GlobalVarAddr TagTapTweak))) (Val #())))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.crypto.sha256.Sum256 []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.MapType go.string Hash.ty)))) (LiteralValue [(KeyedElement (some (KeyExpression go.string (Var "$k0"))) (ElementExpression (go.GoType.ArrayType 32 go.byte) (Var "$v1"))), (KeyedElement (some (KeyExpression go.string (Var "$k2"))) (ElementExpression (go.GoType.ArrayType 32 go.byte) (Var "$v3"))), (KeyedElement (some (KeyExpression go.string (Var "$k4"))) (ElementExpression (go.GoType.ArrayType 32 go.byte) (Var "$v5"))), (KeyedElement (some (KeyExpression go.string (Var "$k6"))) (ElementExpression (go.GoType.ArrayType 32 go.byte) (Var "$v7"))), (KeyedElement (some (KeyExpression go.string (Var "$k8"))) (ElementExpression (go.GoType.ArrayType 32 go.byte) (Var "$v9"))), (KeyedElement (some (KeyExpression go.string (Var "$k10"))) (ElementExpression (go.GoType.ArrayType 32 go.byte) (Var "$v11"))), (KeyedElement (some (KeyExpression go.string (Var "$k12"))) (ElementExpression (go.GoType.ArrayType 32 go.byte) (Var "$v13")))]))))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.MapType go.string Hash.ty)))) (Pair (App (Val (GoInstruction (GlobalVarAddr precomputedTags))) (Val #())) (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GlobalVarAddr TagTapTweak))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GlobalVarAddr TagTapBranch))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GlobalVarAddr TagTapLeaf))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GlobalVarAddr TagTapSighash))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GlobalVarAddr TagBIP0340Nonce))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GlobalVarAddr TagBIP0340Aux))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GlobalVarAddr TagBIP0340Challenge))) (Val #())) (Var "$r0")))))))
+  (Val #())))
+
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
 abbrev Hash [GooseExts] : Type := (GoArray w8 32)
@@ -317,10 +461,12 @@ class Hash.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSem
   underlying : go.UnderlyingDirectedEq Hash.ty Hash.underlying
   method_set : go.MethodSetIs Hash.ty [(go!"MarshalJSON", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Hash.ty) [(go!"CloneBytes", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"IsEqual", (some (go.signature.Signature [(go.GoType.PointerType Hash.ty)] false [go.bool]))), (go!"MarshalJSON", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"SetBytes", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"UnmarshalJSON", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error])))]
+  ptr_SetBytes_unfold : MethodUnfold (go.GoType.PointerType Hash.ty) go!"SetBytes" Hash.SetBytes.impl
 
 attribute [instance] Hash.TypeAssumptions.underlying
   Hash.TypeAssumptions.method_set
   Hash.TypeAssumptions.ptr_method_set
+  Hash.TypeAssumptions.ptr_SetBytes_unfold
 
 end github_com.btcsuite.btcd.chainhash.v2
 

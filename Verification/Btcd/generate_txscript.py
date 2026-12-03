@@ -90,7 +90,9 @@ SPEND_PATH_DECLS = {
 # functions and methods), the body of `VarIntSerializeSize`, which
 # `TxWitness.SerializeSize` calls, and the serialization workers the
 # sighash code reaches through `WriteTxOut`, `WriteOutPoint` and
-# `WriteVarBytes`, with wire's package variable `littleEndian` they use.
+# `WriteVarBytes`, with wire's package variable `littleEndian` they use; and
+# the bodies of `chainhash.NewHash` and `Hash.SetBytes`, which `TaggedHash`
+# calls, with the constant `HashSize` that `SetBytes` compares against.
 WIRE_DECLS = ["OutPoint", "TxIn", "TxOut", "TxWitness", "MsgTx", "MsgTx.SerializeNoWitness",
               "MsgTx.TxHash", "TxWitness.SerializeSize", "WriteOutPoint", "WriteTxOut",
               "WriteVarBytes", "VarIntSerializeSize", "WriteVarIntBuf", "WriteVarBytesBuf",
@@ -98,7 +100,8 @@ WIRE_DECLS = ["OutPoint", "TxIn", "TxOut", "TxWitness", "MsgTx", "MsgTx.Serializ
               "WitnessEncoding", "TxFlagMarker", "WitnessFlag", "MsgTx.BtcEncode",
               "MsgTx.btcEncode", "writeTxInBuf", "MessageEncoding"]
 CHAINHASH_DECLS = ["Hash", "DoubleHashH", "DoubleHashRaw", "HashB", "HashH", "TaggedHash",
-                   "TagTapBranch", "TagTapLeaf", "TagTapSighash"]
+                   "TagTapBranch", "TagTapLeaf", "TagTapSighash", "HashSize", "NewHash",
+                   "Hash.SetBytes"]
 # The non-test Go files of the cryptographic boundary package.
 SCRIPTCRYPTO_FILES = ["internal/scriptcrypto/scriptcrypto.go", "internal/scriptcrypto/ecdsalax.go"]
 # RIPEMD-160, which scriptcrypto's `Ripemd160` calls: every top-level
@@ -217,9 +220,10 @@ func main() {
 # the calls into the initialisers of imported packages that make each
 # package's own `initialize'` untranslatable here. `opcodeArrayRef` is set by
 # `tokenizer.go`'s `init`, whose body is checked to be exactly that
-# assignment. The `chainhash` tags are exported, so txscript's
-# `spendPathVarsInit` assigns them, from `chainhash/v2`'s own initialiser
-# expressions. The two 256-entry tables get functions of their own. The
+# assignment. chainhash's `spendPathVarsInit` stores the seven tags and then
+# the tag cache `precomputedTags`, whose map literal hashes each tag with
+# `sha256.Sum256`, in the order of `hash.go`'s `var` block. The two 256-entry
+# tables get functions of their own. The
 # opcode table's literal `[256]opcode{K: {...}, ...}` lists every one of its
 # 256 keys (checked), so `spendPathOpcodeInit` stores it entry by entry,
 # `opcodeArray[K] = opcode{...}` with each key and element copied verbatim,
@@ -239,13 +243,22 @@ INIT_FUNCS = {
             "internal/scriptcrypto/ecdsalax.go": ["halfOrder"]}},
     RIPEMD160: {
         "spendPathVarsInit": {"ripemd160block.go": ["_n", "_r", "n_", "r_"]}},
+    CHAINHASH: {
+        "spendPathVarsInit": {
+            "hash.go": ["TagBIP0340Challenge", "TagBIP0340Aux", "TagBIP0340Nonce",
+                        "TagTapSighash", "TagTapLeaf", "TagTapBranch", "TagTapTweak",
+                        "precomputedTags"]}},
 }
-CHAINHASH_INIT_VARS = {"hash.go": ["TagTapSighash", "TagTapLeaf", "TagTapBranch"]}
+# The imports of each generated `spendpath_init.go`.
+INIT_IMPORTS = {TXSCRIPT: ['"errors"'], SCRIPTCRYPTO: ['"errors"'], RIPEMD160: [],
+                CHAINHASH: ['"crypto/sha256"']}
 # The allocations, copied from each package's Goose `initialize'`, of the
 # variables `spendPathVarsInit` writes and of wire's `littleEndian`, emitted as
 # one `spendPathAlloc` per package (`TxscriptGoose/Alloc.lean`).
 ALLOC_VARS = [("Wire", ["littleEndian"]),
-              ("Chainhash", ["TagTapSighash", "TagTapLeaf", "TagTapBranch"]),
+              ("Chainhash", ["TagBIP0340Challenge", "TagBIP0340Aux", "TagBIP0340Nonce",
+                             "TagTapSighash", "TagTapLeaf", "TagTapBranch", "TagTapTweak",
+                             "precomputedTags"]),
               ("Scriptcrypto", ["groupOrder", "halfOrder", "ErrTapTweakOutOfRange",
                                 "ErrTapTweakInfinity"]),
               ("Txscript", ["opcodeArray", "opcodeArrayRef", "successOpcodes", "halfOrder",
@@ -463,9 +476,12 @@ def main():
         spend = sorted(set(spend) | set(INIT_FUNCS[TXSCRIPT]))
         crypto = sorted(set(crypto) | set(INIT_FUNCS[SCRIPTCRYPTO]))
         ripemd = sorted(set(ripemd) | set(INIT_FUNCS[RIPEMD160]))
+        chainhash = sorted(set(CHAINHASH_DECLS) | set(INIT_FUNCS[CHAINHASH])
+                           | {n for files in INIT_FUNCS[CHAINHASH].values()
+                              for names in files.values() for n in names})
         config = work / "config"
         for package, names in [(TXSCRIPT, spend), (SCRIPTCRYPTO, crypto), (WIRE, WIRE_DECLS),
-                               (CHAINHASH, CHAINHASH_DECLS), (HEX, HEX_DECLS),
+                               (CHAINHASH, chainhash), (HEX, HEX_DECLS),
                                (RIPEMD160, ripemd)]:
             path = config / (package.replace(".", "_") + ".toml")
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -518,7 +534,7 @@ def replace_xcrypto(module, env, work):
 
 def write_init_functions(module, env, initexprs, ripemd_dir):
     """Write the functions of INIT_FUNCS into the translated copies of
-    txscript, scriptcrypto and ripemd160: the initialiser expressions,
+    txscript, scriptcrypto, ripemd160 and chainhash: the initialiser expressions,
     copied verbatim (see INIT_FUNCS)."""
     def exprs(directory, path, names):
         return json.loads(run([str(initexprs), path, *names], directory, env))
@@ -528,10 +544,11 @@ def write_init_functions(module, env, initexprs, ripemd_dir):
     chainhash_dir = Path(run(["go", "list", "-m", "-f", "{{.Dir}}", CHAINHASH], module, env))
     dirs = {TXSCRIPT: (module, module, "txscript"),
             SCRIPTCRYPTO: (module, module / "internal/scriptcrypto", "scriptcrypto"),
-            RIPEMD160: (ripemd_dir, ripemd_dir, "ripemd160")}
+            RIPEMD160: (ripemd_dir, ripemd_dir, "ripemd160"),
+            CHAINHASH: (chainhash_dir, chainhash_dir, "chainhash")}
     for package, funcs in INIT_FUNCS.items():
         source, directory, name = dirs[package]
-        imports = [] if package == RIPEMD160 else ['"errors"']
+        imports = INIT_IMPORTS[package]
         text = []
         for func, files in funcs.items():
             stmts = []
@@ -543,11 +560,6 @@ def write_init_functions(module, env, initexprs, ripemd_dir):
                 stmts += [f"\t{n} = {values[n]}" for n in names]
             if func == "spendPathOpcodeInit":
                 stmts.append("\topcodeArrayRef = &opcodeArray")
-            if package == TXSCRIPT and func == "spendPathVarsInit":
-                for path, names in CHAINHASH_INIT_VARS.items():
-                    values = exprs(chainhash_dir, path, names)
-                    stmts += [f"\tchainhash.{n} = {values[n]}" for n in names]
-                imports.append('"github.com/btcsuite/btcd/chainhash/v2"')
             text.append(f"// {func} stores the initial values of package variables the spend\n"
                         "// path reads (generated by generate_txscript.py).\n"
                         f"func {func}() {{\n" + "\n".join(stmts) + "\n}\n")
@@ -837,8 +849,8 @@ ALLOC_HEADER = """import TxscriptGoose.Types
   imports, then stores the variables' initial values. The snapshot drops the
   `initialize'` functions (`Dropped.txt`). `spendPathAlloc` keeps, for each
   package, the allocation steps of the variables the spend path reads,
-  verbatim; the `spendPath…Init` functions (txscript, scriptcrypto, ripemd160) hold
-  their stores.
+  verbatim; the `spendPath…Init` functions (txscript, scriptcrypto, ripemd160,
+  chainhash) hold their stores.
 -/
 
 set_option autoImplicit false

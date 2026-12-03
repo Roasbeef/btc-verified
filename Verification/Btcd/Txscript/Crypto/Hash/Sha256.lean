@@ -41,12 +41,14 @@ import Txscript.Crypto.Hash.Sha256Equiv
     `crypto/internal/fips140.RecordApproved()` returns and touches no
     memory the proof owns (it sets a per-goroutine flag through
     `go:linkname`ed runtime functions; Goose rejects the package).
-  * `⊢ sha256K`: the package variable `_K` holds its initialiser's values
-    (package initialisation; the translation does not include the
-    package's `initialize'`). `sha256K_eq_roundConstants` restates it with
-    BtcLean's FIPS 180-4 round constants `Sha256.roundConstants` in place
-    of the transcription `S256.goK`, so what stays assumed is only that the
-    variable holds those 64 words.
+  * `⊢ sha256K`: the package variable `_K` holds its initialiser's values,
+    read-only. This is package state, not an assumption of the whole proof:
+    `generate_sha256.py` copies `_K`'s initialiser into a translated store
+    function, `TxscriptInit.wpSha256VarsInit` proves that it leaves `_K`
+    holding `S256.goK`, and `TxscriptInit.wpSpendPathInit` establishes
+    `sha256K` as part of `SpendPathGlobals`, from which `ExecHyps` takes it.
+    `sha256K_eq_roundConstants` restates it with BtcLean's FIPS 180-4 round
+    constants `Sha256.roundConstants` in place of `S256.goK`.
   * `Sha256Code`: Goose's translation of the rest is the code that runs
     (`FuncUnfold`/`MethodUnfold` and type facts, as for RIPEMD-160).
 
