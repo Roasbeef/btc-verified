@@ -14,7 +14,8 @@ import Lean
   `ripemdTables`, the code assumptions `crypto.sha1.Assumptions` and
   `Ripemd160Code`; for SHA-256 `GenericSha256Executed`,
   `RecordApprovedSpec`, the initialisation of `_K` (`sha256K`) and
-  `Sha256Code`) are hypotheses in each theorem's type, never axioms.
+  `Sha256Code`; for `chainhash.TaggedHash` `NewHashContract` and the tag
+  cache `precomputedTagsSha256`) are hypotheses in each theorem's type, never axioms.
 -/
 
 open Lean Elab Command in
@@ -72,6 +73,7 @@ run_cmd do
       ``Perennial.TxscriptHash.S256Go.digestWriteSpec,
       ``Perennial.TxscriptHash.S256Go.wpDigestReset,
       ``Perennial.TxscriptHash.S256Go.wpDigestSum,
+      ``Perennial.TxscriptHash.S256Go.chainhashTaggedHashContract_of,
       ``Perennial.TxscriptHash.S256Go.ScriptCryptoSha256.residual,
       ``Perennial.TxscriptHash.S256Go.ScriptCryptoSha256.contracts] do
     let axioms ← liftCoreM (collectAxioms name)

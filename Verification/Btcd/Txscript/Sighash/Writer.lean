@@ -61,6 +61,7 @@ instance (priority := high) slice_array_under (n : Int) (elem_type : go.GoType) 
         else Panic "slice bounds out of range") :=
   ⟨go.slice_array_step n elem_type p low high⟩
 
+omit [bytes.Buffer.TypeAssumptions] [bytes.readOp.TypeAssumptions] in
 /-- The full slice `a[:]` of an array at `p` of length `n`, as `Slice` computes
 it, is the slice at `p` of length and capacity `n`. -/
 theorem slice_full_array (p : Loc) (n : Int) :
@@ -69,6 +70,7 @@ theorem slice_full_array (p : Loc) (n : Int) :
   rw [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0,
     show W64 n - W64 0 = W64 n by word]
 
+omit [bytes.Buffer.TypeAssumptions] [bytes.readOp.TypeAssumptions] in
 /-- An array points-to at any fraction is a points-to of the full slice of the
 array at that fraction (Perennial's `slice_array`, for any fraction). -/
 theorem slice_array_dq {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V]
@@ -144,6 +146,7 @@ theorem writeSpec_prefix (ii : GoInterfaceOk) (S : List w8 → IProp GF) (bs : L
   rw [hnat]
   iframe
 
+omit [bytes.Buffer.TypeAssumptions] [bytes.readOp.TypeAssumptions] in
 /-- Given a writer, writing a slice `d` owned at any fraction appends its bytes;
 `writeSpec` as a triple. -/
 theorem writeSpec_write (ii : GoInterfaceOk) (S : List w8 → IProp GF) (bs : List w8)
