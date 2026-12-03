@@ -15,12 +15,11 @@ import BtcLean.Script.Interpreter.Queries
   * `executeWitnessScript`: the queries of the script run, when the
     tapscript pre-scan and the initial stack limits let it start.
 
-  `verifyScript` and `scriptCheck` are not covered. They take a
-  `SpendContext`, not a checker, and build three checkers from it (one with
-  no annex or tapleaf hash for legacy, P2SH and witness v0 scripts, one per
-  tapscript leaf), and the Taproot key path calls
-  `SpendContext.checkSchnorrSignature` directly, outside any checker. A
-  query-level statement for them needs those checkers as parameters first.
+  `verifyScript` and `scriptCheck` take a `SpendContext`, not a checker:
+  they build their checkers from it, and the Taproot key path calls
+  `SpendContext.checkSchnorrSignature` outside any checker.
+  `Spend.SpendQueries` covers them over a `SpendChecker`, using the
+  theorems here for each script run.
 
   Checked claims:
   * `verifyLegacyStacks_congr_queries`, `verifyLegacy_congr_queries`,
