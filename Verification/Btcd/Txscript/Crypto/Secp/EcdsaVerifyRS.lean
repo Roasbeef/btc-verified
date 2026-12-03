@@ -10,7 +10,7 @@ import Txscript.Crypto.Secp.Hyps
   on `r` and `s`, btcec's `ecdsa.NewSignature`, dcrd's `Signature.Verify`) is
   proved to meet `ECDSAVerifyRSContract` from `SecpEcdsaHyps`: the translated
   code, the field, scalar and group contracts, the key parser as
-  `parseSec1`, the package variable `orderAsFieldVal`, and `CurveFacts`.
+  `parseSec1`, the translated `makeOrderAsFieldVal`, and `CurveFacts`.
 
   Checked claims:
   * `wpECDSAVerifyRS`: for a 32-byte hash and `r`, `s` in `[1, n - 1]`, the
@@ -51,20 +51,20 @@ theorem wpECDSAVerifyRS (A : SecpArith GF) (G : SecpGroup GF) (F : CurveFacts)
     [FuncUnfold secp256k1.v4.ecdsa.NewSignature [] secp256k1.v4.ecdsa.NewSignature.impl]
     [FuncUnfold secp256k1.v4.ecdsa.modNScalarToField [] secp256k1.v4.ecdsa.modNScalarToField.impl]
     [FuncUnfold secp256k1.v4.inverseFermat [] secp256k1.v4.inverseFermat.impl]
-    (ord : secp256k1.v4.FieldVal) (hord : FvNorm ord) (hordv : fvNat ord = groupOrder)
+    [FuncUnfold secp256k1.v4.ecdsa.makeOrderAsFieldVal []
+      secp256k1.v4.ecdsa.makeOrderAsFieldVal.impl]
     (spk shash : GoSlice) (pubKey hash : List w8) (r s : GoArray w8 32) (dq : DFrac)
     (hlen : hash.length = 32) (hrl : r.arr.length = 32) (hsl : s.arr.length = 32)
     (hr1 : 1 ≤ natOfBytes (toU8 r.arr)) (hrn : natOfBytes (toU8 r.arr) < groupOrder)
     (hs1 : 1 ≤ natOfBytes (toU8 s.arr)) (hsn : natOfBytes (toU8 s.arr) < groupOrder) :
-    {{ (spk ↦*{dq} pubKey ∗ shash ↦*{dq} hash ∗
-        globalAddr secp256k1.v4.ecdsa.orderAsFieldVal ↦□ ord : IProp GF) }}
+    {{ (spk ↦*{dq} pubKey ∗ shash ↦*{dq} hash : IProp GF) }}
       (App (App (App (App (Val #(functions
         github_com.btcsuite.btcd.txscript.v2.internal.scriptcrypto.ECDSAVerifyRS []))
         (Val #spk)) (Val #shash)) (Val #r)) (Val #s))
     {{ RET #(ecdsaVerifyRS (toU8 pubKey) (toU8 hash) (natOfBytes (toU8 r.arr))
           (natOfBytes (toU8 s.arr)));
         spk ↦*{dq} pubKey ∗ shash ↦*{dq} hash }} := by
-  wp_start as ⟨Hpk, Hh, #Hord⟩
+  wp_start as ⟨Hpk, Hh⟩
   wp_auto
   wp_apply (wpBtcecParsePubKey Hp spk pubKey dq) $$ [$Hpk] as %key %err ⟨Hpk, Hk⟩
   cases hP : parseSec1 (toU8 pubKey) with
@@ -102,8 +102,8 @@ theorem wpECDSAVerifyRS (A : SecpArith GF) (G : SecpGroup GF) (F : CurveFacts)
     try wp_auto
     wp_apply (wpBtcecNewSignature rs_ptr ss_ptr rv sv (DFrac.own 1) (DFrac.own 1)) $$ [$rs $ss]
       as %sig ⟨rs, ss, Hsig⟩
-    wp_apply (wpVerify A G F sig key ⟨rv, sv⟩ k P shash hash (DFrac.own 1) (DFrac.own 1) dq ord
-      Hrv.1 Hsv.1 hk (parseSec1_onCurve hP) hord hordv) $$ [$Hsig $Hkey $Hh $Hord]
+    wp_apply (wpVerify A G F sig key ⟨rv, sv⟩ k P shash hash (DFrac.own 1) (DFrac.own 1) dq
+      Hrv.1 Hsv.1 hk (parseSec1_onCurve hP)) $$ [$Hsig $Hkey $Hh]
       as ⟨Hsig, Hkey, Hh⟩
     have htake : hash.take 32 = hash := List.take_of_length_le (by omega)
     simp only [htake, hrv, hsv]
@@ -131,12 +131,11 @@ theorem ecdsaVerifyRSContract_of [GooseExts] [GooseSemantics] [GooseInterp] [GoG
   have := H.newSignature_unfold
   have := H.modNScalarToField_unfold
   have := H.inverseFermat_unfold
-  obtain ⟨ord, hord, hordv, Hord⟩ := H.orderAsFieldVal
+  have := H.makeOrderAsFieldVal_unfold
   intro spk shash pubKey hash r s dq hlen hrl hsl hr1 hrn hs1 hsn
   wp_start_folded as ⟨Hpk, Hh⟩
-  ihave #Hg := Hord
-  wp_apply (wpECDSAVerifyRS H.arith H.group H.curve H.parsePubKey ord hord hordv spk shash
-    pubKey hash r s dq hlen hrl hsl hr1 hrn hs1 hsn) $$ [$Hpk $Hh $Hg] as ⟨Hpk, Hh⟩
+  wp_apply (wpECDSAVerifyRS H.arith H.group H.curve H.parsePubKey spk shash
+    pubKey hash r s dq hlen hrl hsl hr1 hrn hs1 hsn) $$ [$Hpk $Hh] as ⟨Hpk, Hh⟩
   iapply HΦ
   iframe
 

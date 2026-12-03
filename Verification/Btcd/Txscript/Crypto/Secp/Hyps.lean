@@ -9,15 +9,17 @@ import Txscript.Crypto.Secp.Arith
 
   * the translated code is the code that runs: the bodies of
     `scriptcrypto.ECDSAVerifyRS` and `ECDSAPubKeyParses`, btcec's `ParsePubKey` and
-    `ecdsa.NewSignature` wrappers, secp256k1/v4's `ecdsa.NewSignature` and
-    `modNScalarToField`, and the type assumptions of `FieldVal`,
+    `ecdsa.NewSignature` wrappers, secp256k1/v4's `ecdsa.NewSignature`,
+    `modNScalarToField` and `makeOrderAsFieldVal`, and the type assumptions of `FieldVal`,
     `ModNScalar`, `JacobianPoint`, `PublicKey` and `ecdsa.Signature` (which
     carry the bodies of their methods, `Signature.Verify` and
     `PublicKey.AsJacobian` among them), as Goose translates them;
   * the field, scalar and group contracts (`SecpArith`, `SecpGroup`);
   * the key parser `secp256k1.ParsePubKey` as `parseSec1` (`ParsePubKeyContract`);
-  * package state: `ecdsa.orderAsFieldVal` holds `n` as a normalized field
-    value (its initialiser is not translated);
+  * no package state: `Signature.Verify` builds `n` as a field value with the
+    translated `makeOrderAsFieldVal` (`wpMakeOrderAsFieldVal`), so the former
+    assumption that the package variable `ecdsa.orderAsFieldVal` holds it is
+    gone;
   * `CurveFacts`, no longer a field: `Point.add` keeps points on the curve,
     and `curveFacts` proves it from `Point.add_onCurve`.
 -/
@@ -63,6 +65,10 @@ structure SecpEcdsaHyps [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalCont
   unfolds to its body. -/
   [inverseFermat_unfold : FuncUnfold secp256k1.v4.inverseFermat []
     secp256k1.v4.inverseFermat.impl]
+  /-- secp256k1/v4's `ecdsa.makeOrderAsFieldVal` (`n` as a field value)
+  unfolds to its body. -/
+  [makeOrderAsFieldVal_unfold : FuncUnfold secp256k1.v4.ecdsa.makeOrderAsFieldVal []
+    secp256k1.v4.ecdsa.makeOrderAsFieldVal.impl]
   /-- secp256k1/v4's `ecdsa.modNScalarToField` unfolds to its body. -/
   [modNScalarToField_unfold : FuncUnfold secp256k1.v4.ecdsa.modNScalarToField []
     secp256k1.v4.ecdsa.modNScalarToField.impl]
@@ -72,9 +78,6 @@ structure SecpEcdsaHyps [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalCont
   group : SecpGroup GF
   /-- `secp256k1.ParsePubKey` is `parseSec1`. -/
   parsePubKey : ParsePubKeyContract GF
-  /-- The package variable `ecdsa.orderAsFieldVal` holds `n`, normalized. -/
-  orderAsFieldVal : ∃ v : secp256k1.v4.FieldVal, FvNorm v ∧ fvNat v = groupOrder ∧
-    (⊢ (globalAddr secp256k1.v4.ecdsa.orderAsFieldVal ↦□ v : IProp GF))
 
 /-- `Point.add` keeps points on the curve: proved in `BtcLean`, not assumed. -/
 theorem SecpEcdsaHyps.curve [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]

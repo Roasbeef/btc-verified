@@ -1,4 +1,4 @@
-import Txscript.Crypto.Secp.EcdsaVerify
+import Txscript.Crypto.Secp.Arith
 
 /-!
   # The generator and the group order as Go values, from their bodies
@@ -101,8 +101,10 @@ theorem wpMakeJacobianG (A : SecpArith GF)
   try wp_auto
   wp_apply (A.fieldSetInt _ _ (W16 1)) $$ [$Z] as %z ⟨Z, %Hz⟩
   try wp_auto
-  ihave G := jac_combine G_ptr (secp256k1.v4.JacobianPoint.mk x y z) Hgn $$ [X Y Z]
-  · iframe
+  ihave G : G_ptr ↦ secp256k1.v4.JacobianPoint.mk x y z $$ [X Y Z]
+  · iapply typedPointsto_combine _ _ _ Hgn
+    simp only [TypedPointsto.typedPointstoDef]
+    iframe
   wp_auto
   iapply HΦ
   ipureintro

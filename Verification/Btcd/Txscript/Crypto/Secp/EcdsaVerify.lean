@@ -1,5 +1,6 @@
 import Txscript.Crypto.Secp.ScalarInverse
 import Txscript.Crypto.Secp.EcdsaFacts
+import Txscript.Crypto.Secp.Init
 
 /-!
   # dcrd's ECDSA verifier against `Ecdsa.verify`
@@ -7,8 +8,9 @@ import Txscript.Crypto.Secp.EcdsaFacts
   The protocol layer of the ECDSA leaf. secp256k1/v4's `Signature.Verify`
   (`ecdsa/signature.go`) is proved to return the Lean rule's `Ecdsa.verify`
   on the point its public key represents, from the field, scalar and group
-  contracts of `Arith.lean`, `CurveFacts` and the package variable
-  `orderAsFieldVal`; with it the wrappers it is reached through.
+  contracts of `Arith.lean`, `CurveFacts` and the translated
+  `makeOrderAsFieldVal` (`wpMakeOrderAsFieldVal`, which the dcrd fork calls
+  where it adds `n` to `r`); with it the wrappers it is reached through.
 
   The proof follows the body: the zero checks on `r` and `s`; `e` from the
   hash reduced modulo `n`; `w = s⁻¹`, `u₁ = e·w`, `u₂ = r·w`; `R = u₁G + u₂Q`
@@ -141,23 +143,23 @@ set_option maxHeartbeats 1000000 in
 scalars and a public key representing a point `P` on the curve, returns
 `Ecdsa.verify P z r s` with `z` the first (at most) 32 bytes of the hash, read
 big-endian; given the field, scalar and group contracts, `CurveFacts`, and the
-package variable `orderAsFieldVal` holding `n`. -/
+translated `makeOrderAsFieldVal`, which returns `n`. -/
 theorem wpVerify (A : SecpArith GF) (G : SecpGroup GF) (F : CurveFacts)
     [FuncUnfold secp256k1.v4.ecdsa.modNScalarToField [] secp256k1.v4.ecdsa.modNScalarToField.impl]
     [FuncUnfold secp256k1.v4.inverseFermat [] secp256k1.v4.inverseFermat.impl]
+    [FuncUnfold secp256k1.v4.ecdsa.makeOrderAsFieldVal []
+      secp256k1.v4.ecdsa.makeOrderAsFieldVal.impl]
     (sig pk : Loc) (sv : secp256k1.v4.ecdsa.Signature) (k : secp256k1.v4.PublicKey) (P : Point)
-    (sh : GoSlice) (hash : List w8) (dq dqk dqh : DFrac) (ord : secp256k1.v4.FieldVal)
-    (hr : MsValid sv.r') (hs : MsValid sv.s') (hk : PubKeyRep k P) (hP : P.OnCurve)
-    (hord : FvNorm ord) (hordv : fvNat ord = groupOrder) :
-    {{ (sig ↦{dq} sv ∗ pk ↦{dqk} k ∗ sh ↦*{dqh} hash ∗
-        globalAddr secp256k1.v4.ecdsa.orderAsFieldVal ↦□ ord : IProp GF) }}
+    (sh : GoSlice) (hash : List w8) (dq dqk dqh : DFrac)
+    (hr : MsValid sv.r') (hs : MsValid sv.s') (hk : PubKeyRep k P) (hP : P.OnCurve) :
+    {{ (sig ↦{dq} sv ∗ pk ↦{dqk} k ∗ sh ↦*{dqh} hash : IProp GF) }}
       (App (App (Val #(methods (go.GoType.PointerType secp256k1.v4.ecdsa.Signature.ty)
         go!"Verify" #sig)) (Val #sh)) (Val #pk))
     {{ RET #(Ecdsa.verify P (natOfBytes (toU8 (hash.take 32))) (msNat sv.r') (msNat sv.s'));
         sig ↦{dq} sv ∗ pk ↦{dqk} k ∗ sh ↦*{dqh} hash }} := by
   generalize hb : Ecdsa.verify P (natOfBytes (toU8 (hash.take 32))) (msNat sv.r')
     (msNat sv.s') = b
-  wp_start as ⟨Hsig, Hpk, Hh, #Hord⟩
+  wp_start as ⟨Hsig, Hpk, Hh⟩
   ihave %Hsn := typedPointsto_not_null _ _ _ $$ Hsig
   iStructNamed Hsig
   try wp_auto
@@ -304,8 +306,12 @@ theorem wpVerify (A : SecpArith GF) (G : SecpGroup GF) (F : CurveFacts)
           · simp only [hc2, _root_.decide_false, Bool.not_false, Bool.true_and] at key
             simp only [hc2, _root_.decide_false]
             try wp_auto
-            wp_apply (A.fieldAdd sigRModP_ptr _ rf ord DFrac.discard 1 1 (fvNorm_mag Hrf.1)
-              (fvNorm_mag hord) (by norm_num)) $$ [$sigRModP $Hord] as %rs ⟨sigRModP, -, %Hrs⟩
+            wp_apply (wpMakeOrderAsFieldVal A) as %ord %Hordv
+            obtain ⟨hord, hordv⟩ := Hordv
+            try wp_auto
+            wp_apply (A.fieldAdd sigRModP_ptr _ rf ord (DFrac.own 1) 1 1 (fvNorm_mag Hrf.1)
+              (fvNorm_mag hord) (by norm_num)) $$ [$sigRModP $orderAsFieldVal]
+              as %rs ⟨sigRModP, -, %Hrs⟩
             try wp_auto
             wp_apply (A.fieldMul2 nres sigRModP_ptr nz _ rs zv (DFrac.own 1) (DFrac.own 1)
               (fvMag_mono (by norm_num) Hrs.1) (fvMag_mono (by norm_num) Hzv.1))
@@ -393,8 +399,12 @@ theorem wpVerify (A : SecpArith GF) (G : SecpGroup GF) (F : CurveFacts)
         · simp only [hc2, _root_.decide_false, Bool.not_false, Bool.true_and] at key
           simp only [hc2, _root_.decide_false]
           try wp_auto
-          wp_apply (A.fieldAdd sigRModP_ptr _ rf ord DFrac.discard 1 1 (fvNorm_mag Hrf.1)
-            (fvNorm_mag hord) (by norm_num)) $$ [$sigRModP $Hord] as %rs ⟨sigRModP, -, %Hrs⟩
+          wp_apply (wpMakeOrderAsFieldVal A) as %ord %Hordv
+          obtain ⟨hord, hordv⟩ := Hordv
+          try wp_auto
+          wp_apply (A.fieldAdd sigRModP_ptr _ rf ord (DFrac.own 1) 1 1 (fvNorm_mag Hrf.1)
+            (fvNorm_mag hord) (by norm_num)) $$ [$sigRModP $orderAsFieldVal]
+            as %rs ⟨sigRModP, -, %Hrs⟩
           try wp_auto
           wp_apply (A.fieldMul2 nres sigRModP_ptr nz _ rs zv (DFrac.own 1) (DFrac.own 1)
             (fvMag_mono (by norm_num) Hrs.1) (fvMag_mono (by norm_num) Hzv.1))

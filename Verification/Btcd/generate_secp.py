@@ -20,15 +20,16 @@ This generator translates, with the Goose of the pinned Perennial checkout:
 * the bodies of the seven scriptcrypto functions SCRIPTCRYPTO_BODIES, from the
   fork at the txscript snapshot's commit (`generate_txscript.FORK`).
 
-Not translated, each for the reason given in UNTRANSLATED: Goose's model check
-rejects the initialisers of `jacobianG` and `ecdsa.orderAsFieldVal` (a call
-in a package variable's initialiser, whose result gc may build in place).
-Goose then declares the two names without initialisers; the named functions
-they call, `makeJacobianG` and `ecdsa.makeOrderAsFieldVal`, are translated,
-and proofs take the variables' values as package state. `inverseCandidate`
+Not translated, for the reason given in UNTRANSLATED: `inverseCandidate`
 computes a candidate scalar inverse with `math/big`, which has no model; it is
 declared without a body, and the proofs assume only that it returns 32 bytes,
-since the translated `inverseValChecked` checks the candidate.
+since the translated `inverseValChecked` checks the candidate. The dcrd fork
+has no package variable whose initialiser calls a function on the verify
+path any more (Goose's model check rejects one): `makeJacobianG` and
+`ecdsa.makeOrderAsFieldVal` are called where their values are needed, and
+the precomputed byte-point table is computed by the translated
+`computeBytePoints` under a `sync.Once` rather than decoded from a
+compressed constant.
 
 A declaration is dropped when it names a package that has no Lean model here
 (neither translated below or by the txscript snapshot, nor a Perennial `Code`
@@ -75,13 +76,13 @@ SCRIPTCRYPTO = "github.com/btcsuite/btcd/txscript/v2/internal/scriptcrypto"
 
 # secp256k1/v4: the field (10x26-bit limbs), the scalars modulo n (8x32-bit
 # limbs), the Jacobian group law, scalar multiplication with its precomputed
-# table, public keys and the error type. Not translated: the `math/big`
+# table (computed on first use by `computeBytePoints`), public keys and the
+# error type. Not translated: the `math/big`
 # adaptor, nonces, private keys, ECDH and the table generator.
 SECP_FILES = ["field.go", "modnscalar.go", "curve.go", "curve_precompute.go",
               "loadprecomputed.go", "pubkey.go", "error.go"]
 SECP_ECDSA_DECLS = ["Signature", "NewSignature", "Signature.R", "Signature.S",
-                    "Signature.Verify", "modNScalarToField", "orderAsFieldVal",
-                    "makeOrderAsFieldVal"]
+                    "Signature.Verify", "modNScalarToField", "makeOrderAsFieldVal"]
 SECP_SCHNORR_FILES = ["error.go"]
 BTCEC_FILES = ["pubkey.go", "field.go", "modnscalar.go", "curve.go", "error.go"]
 BTCEC_ECDSA_DECLS = ["Signature", "NewSignature"]
@@ -94,13 +95,9 @@ SCRIPTCRYPTO_BODIES = ["ECDSAPubKeyParses", "ECDSAVerifyRS", "SchnorrPubKeyParse
 
 # Declared without a body or an initialiser (see the module doc string).
 UNTRANSLATED = {
-    SECP: {"jacobianG": "makeJacobianG() called in the initialiser; gc may build the result "
-                        "in place (Goose model check)",
-           "inverseCandidate": "math/big ModInverse, which has no model here; its result is "
+    SECP: {"inverseCandidate": "math/big ModInverse, which has no model here; its result is "
                                "checked by inverseValChecked, so its contract claims only that "
                                "it returns 32 bytes"},
-    SECP_ECDSA: {"orderAsFieldVal": "makeOrderAsFieldVal() called in the initialiser; gc may "
-                                    "build the result in place (Goose model check)"},
 }
 
 # Perennial `Code` modules built in the shared package directory, the only
