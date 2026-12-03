@@ -127,7 +127,9 @@ instantiation must provide:
   (`ownMsgTx`, `ownPrevOuts` of `Sighash/Repr.lean`); and the statement,
   read off the ownership, that `X.checker` is answered under the mode's
   signature version by the Lean transaction checker of one spend
-  (`SigLink`). It states no triple.
+  (`SigLink`), which the handler triples restrict to the opcode's queries
+  (`SigLink.on`, `SigLinkOn`) for the verdict theorems. It states no
+  triple.
 
 `Setup/` instantiates `ExtrasRep`, `LockTimeRep`, `SigRep` and the two
 hash-cache views over the real `Engine` struct (`Setup/README.md`).

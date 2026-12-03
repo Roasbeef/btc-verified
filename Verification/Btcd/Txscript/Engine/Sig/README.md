@@ -18,6 +18,7 @@ triples that show the Go handlers return the models are in [`Go/`](Go/README.md)
 | `Ops.lean` | `SigOps` and its Lean instantiation `SigOps.ofSpend`. |
 | `VerifyResult.lean`, `Verifier.lean` | `verifyResult`, `sigVerifier` and its constructors and `Verify`. |
 | `Link.lean` | `SigLink`: the call sequences answer the Lean checker; `sigLink_ofSpend`. |
+| `LinkOn.lean` | `SigLinkOn`: `SigLink` on a list of checker queries; `SigLink.on`, `SigLinkOn.exists_sigLink`, and the rule's opcode congruences. |
 | `CheckSig.lean` | `OP_CHECKSIG(VERIFY)`. |
 | `MultiSig.lean`, `ParsedSigInfo.lean` | `OP_CHECKMULTISIG(VERIFY)`. |
 | `CheckSigAdd.lean` | `OP_CHECKSIGADD`. |
@@ -30,11 +31,21 @@ Checked claims:
   true), `checkSigAdd_agrees`: the model and the rule both fail, or both
   succeed with the same state, for every consensus flag word, under
   `PolicyOff` (`checkSig_agrees`: `SigPolicyOff`), `ctx.flags = flagsOf env.flags`, `env.script = ctx.script`,
-  `env.ModeAgrees ctx.sigVersion`, `SigLink ops ctx.checker ctx.sigVersion`
+  `env.ModeAgrees ctx.sigVersion`, the checker link on the opcode's queries
+  `SigLinkOn ops ctx.checker ctx.sigVersion (executeQueries ctx op s)`
   (whose Schnorr clause is asked only of tapscript), and for the
-  `PopInt` users `env.dstackMinimal = false`.
+  `PopInt` users `env.dstackMinimal = false`. The same holds for the
+  accept-only forms (`…_minimal`, `…_any`).
 * `multiSigLoop_agrees`: the key walk with its parse cache agrees with
-  `matchSignatures`.
+  `matchSignatures`, under the checker link on the walk's queries
+  (`matchSignaturesQueries`).
+* `SigLink.on`: the link on every query is the link on any query list.
+  `SigLinkOn.exists_sigLink`: a checker linked on a list answers it alike
+  with a checker linked on every query. `checkSig_congr`,
+  `checkSigAdd_congr`, `checkMultiSig_congr`: the rule's signature opcodes
+  give the same result under two checkers that agree on the opcode's
+  queries (from `execute_congr`). Each verdict theorem is proved under
+  `SigLink` and restated under `SigLinkOn` with these three.
 * `sigLink_ofSpend`: `SigLink` holds for the Lean instantiation and the Lean
   transaction checker of the same spend, under every signature version (its
   Schnorr clause compares whether the rule's check succeeds, not the error

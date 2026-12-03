@@ -167,7 +167,10 @@ no build was run for this documentation change.
   inspections in `Rearrange/`, 10 pushes, hashes and lock-time handlers in
   `Push/`, and 20 earlier ones). The five signature opcodes have Go-order
   models proved equal to the rule
-  ([`Engine/Sig/`](Txscript/Engine/Sig/README.md)) and `SigHandlerRefines`
+  ([`Engine/Sig/`](Txscript/Engine/Sig/README.md)), given that the fork's
+  signature calls answer the rule's checker on the queries that opcode
+  asks (`SigLinkOn`; the Lean transaction checker is answered on every
+  query, `sigLink_ofSpend`), and `SigHandlerRefines`
   theorems against the Go source in the legacy, witness v0 and tapscript
   modes (`OP_CHECKSIG(VERIFY)`, `OP_CHECKSIGADD`,
   `OP_CHECKMULTISIG(VERIFY)`; [Go triples](Txscript/Engine/Sig/Go/README.md)).
