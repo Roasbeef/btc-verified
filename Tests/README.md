@@ -113,7 +113,7 @@ Core (v28.0, `script_tests.cpp:115-138`) draws 16 values of
 `InsecureRandBits(16)` and re-verifies the row under `flags & ~extra` if the
 row expects `OK`, or `flags | extra` otherwise, expecting the same pass or fail
 verdict (not the same error). So only flag bits 0 to 15 are touched (not
-`CONST_SCRIPTCODE`, `TAPROOT` or the three `DISCOURAGE_*` flags), and a
+`CONST_SCRIPTCODE`, `TAPROOT` or the three `DISCOURAGE_*` flags above bit 15), and a
 combination is skipped, not repaired, if `CLEANSTACK` lacks `P2SH` or `WITNESS`
 or `WITNESS` lacks `P2SH`. The Lean run gives each of the 1,207 rows 32
 derived masks: the 16 single-bit masks (every single flag removed or added),

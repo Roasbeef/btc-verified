@@ -215,11 +215,11 @@ What these theorems assume instead of the contract, each a hypothesis:
   primitive, and `crypto/internal/fips140/sha256.block` is
   `sha256block_noasm.go`'s, which calls `blockGeneric`. A build without
   `purego` on amd64, arm64, 386, loong64, ppc64, ppc64le, riscv64 or s390x
-  links a `block` that can call assembly; in the Go 1.26.9 sources read for
+  links a `block` that can call assembly; in the Go 1.26.11 sources read for
   this change, amd64's `block` calls `blockSHANI` or `blockAVX2` when the CPU
   has those features and `blockGeneric` otherwise, and arm64's, ppc64x's
   and s390x's choose likewise; on 386, loong64 and riscv64 it is assembly. Which body runs is decided by the build
-  tags and, on those two architectures, by package variables set from CPU
+  tags and, where there is a fallback, by package variables set from CPU
   features, neither of which the translation models (finding 38).
 * `RecordApprovedSpec`: `crypto/internal/fips140.RecordApproved()`, the
   FIPS 140 service indicator `Sum` sets, returns and touches no memory the
@@ -266,7 +266,7 @@ proves `ECDSAVerifyRSContract` from `SecpEcdsaHyps`
 `Signature.Verify`, contracts for the field, scalar and group operations
 stated over `fieldPrime`, `groupOrder` and `Secp256k1.Point`
 ([Secp/Arith.lean](Secp/Arith.lean)), `secp256k1.ParsePubKey` as `parseSec1`,
-the package variable `orderAsFieldVal`, and `CurveFacts` (`Point.add` keeps
+the translated `makeOrderAsFieldVal`, and `CurveFacts` (`Point.add` keeps
 points on the curve). The verification algorithm itself (the scalar
 inversion, `u₁G + u₂Q`, the infinity test on Jacobian coordinates, and the
 `r·Z²` and `(r + n)·Z²` comparisons that stand for `x mod n = r`) is proved.

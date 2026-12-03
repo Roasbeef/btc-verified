@@ -34,10 +34,14 @@ import Txscript.Crypto.Hash.Sha256Contracts
     `globals`); `ExecHyps.tapDeps` builds `Sig.TapSigDeps`.
   * `cryptoSha`: the cryptographic hypotheses
     (`TxscriptHash.S256Go.ScriptCryptoSha256`): every field of
-    `ScriptCryptoResidual` but `Sum256Contract`, and in its place the
-    hypotheses Go's generic SHA-256 is proved from (`Hash/Sha256.lean`:
-    the generic implementation is the one executed, the FIPS service
-    indicator, `_K`'s initialisation, the code assumptions).
+    `ScriptCryptoResidual` but `Sum256Contract` and
+    `ChainhashTaggedHashContract`, and in their place the hypotheses Go's
+    generic SHA-256 and `chainhash.TaggedHash` are proved from
+    (`Hash/Sha256.lean`, `Hash/Sha256Contracts.lean`: the generic
+    implementation is the one executed, the FIPS service indicator, `_K`'s
+    initialisation, the code assumptions, `taggedHashUnfold`, `hashType`,
+    `newHash : NewHashContract` and `precomputedTags :
+    precomputedTagsSha256`).
     `ExecHyps.cryptoStd` builds `ScriptCryptoResidual` with `Sum256`
     proved, and `ExecHyps.crypto` the full `ScriptCryptoContracts`, with
     the RIPEMD-160 tables from `globals`.
@@ -340,8 +344,9 @@ structure ExecHyps where
   globals : ⊢ TxscriptInit.SpendPathGlobals GF state
   /-- The signature cache's method returns what `verifySigCheck` returns. -/
   sigCache : Sig.SigCacheMethodContract (GF := GF)
-  /-- The cryptographic hypotheses, with `crypto/sha256.Sum256` proved from Go's generic
-  SHA-256 (`ExecHyps.cryptoStd`); the RIPEMD-160 tables come from `globals`
+  /-- The cryptographic hypotheses, with `crypto/sha256.Sum256` and `chainhash.TaggedHash`
+  proved from Go's generic SHA-256 and the hypotheses of `ScriptCryptoSha256`
+  (`ExecHyps.cryptoStd`); the RIPEMD-160 tables come from `globals`
   (`ExecHyps.crypto`). -/
   cryptoSha : TxscriptHash.S256Go.ScriptCryptoSha256 GF
   /-- `wire.binaryFreeList.Borrow`, a sighash contract with no proof. -/
@@ -356,8 +361,8 @@ structure ExecHyps where
   /-- The signature parse check is the rule's. -/
   schnorrSig : ops.schnorrSignatureParses = _root_.BtcLean.Btcd.ScriptCrypto.schnorrSigParses
 
-/-- The cryptographic contracts but the RIPEMD-160 tables, with `crypto/sha256.Sum256` proved
-from `cryptoSha` (`TxscriptHash.S256Go.ScriptCryptoSha256.residual`). -/
+/-- The cryptographic contracts but the RIPEMD-160 tables, with `crypto/sha256.Sum256` and
+`chainhash.TaggedHash` proved from `cryptoSha` (`TxscriptHash.S256Go.ScriptCryptoSha256.residual`). -/
 theorem ExecHyps.cryptoStd (H : ExecHyps GF) : TxscriptCrypto.ScriptCryptoResidual GF :=
   H.cryptoSha.residual
 

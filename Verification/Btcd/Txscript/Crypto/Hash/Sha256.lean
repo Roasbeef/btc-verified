@@ -34,7 +34,7 @@ import Txscript.Crypto.Hash.Sha256Equiv
     `purego` tag links `sha256block_asm.go` and a per-architecture file
     instead, whose `block` may call assembly (on amd64 the SHA-NI or AVX2
     routine when the CPU has the feature, `blockGeneric` otherwise, in the
-    Go 1.26.9 sources); this hypothesis says that is not the code that
+    Go 1.26.11 sources); this hypothesis says that is not the code that
     runs, or computes the same. It cannot be proved from the translation
     (finding 38).
   * `RecordApprovedSpec`, the FIPS 140 service indicator:
