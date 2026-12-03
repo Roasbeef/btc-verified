@@ -35,9 +35,9 @@ import Txscript.Crypto.Hash.Fips140
     translate, and reads the `precomputedTags` map, whose initializer is
     opaque. `ChainhashTaggedHashContract` states its documented result; it
     is a field of the structures here, and `Hash/TaggedHash.lean` proves it
-    (`chainhashTaggedHashContract_of`) from the body, Go's generic SHA-256,
-    `NewHashContract` and the tag cache's invariant, so `ExecHyps` does not
-    assume it.
+    (`chainhashTaggedHashContract_of`) from the bodies of `TaggedHash` and
+    `NewHash`, Go's generic SHA-256 and the tag cache's invariant (package
+    state), so `ExecHyps` does not assume it.
 
   Two contracts stated here are *proved* in `Hash/` and are no longer fields:
   `Sha1SumContract` (`crypto/sha1.Sum`, from Perennial's translation of

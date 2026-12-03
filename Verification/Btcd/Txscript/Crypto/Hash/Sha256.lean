@@ -42,8 +42,9 @@ import Txscript.Crypto.Hash.Sha256Equiv
     memory the proof owns (it sets a per-goroutine flag through
     `go:linkname`ed runtime functions; Goose rejects the package).
   * `⊢ sha256K`: the package variable `_K` holds its initialiser's values,
-    read-only. This is package state, not an assumption of the whole proof:
-    `generate_sha256.py` copies `_K`'s initialiser into a translated store
+    read-only. This is package state: it is assumed only as part of
+    `ExecHyps.globals`, which `wpSpendPathInit` shows the translated
+    initialisation establishes. `generate_sha256.py` copies `_K`'s initialiser into a translated store
     function, `TxscriptInit.wpSha256VarsInit` proves that it leaves `_K`
     holding `S256.goK`, and `TxscriptInit.wpSpendPathInit` establishes
     `sha256K` as part of `SpendPathGlobals`, from which `ExecHyps` takes it.

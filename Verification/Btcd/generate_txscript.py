@@ -222,7 +222,9 @@ func main() {
 # `tokenizer.go`'s `init`, whose body is checked to be exactly that
 # assignment. chainhash's `spendPathVarsInit` stores the seven tags and then
 # the tag cache `precomputedTags`, whose map literal hashes each tag with
-# `sha256.Sum256`, in the order of `hash.go`'s `var` block. The two 256-entry
+# `sha256.Sum256`. The order of the variables below and the `crypto/sha256`
+# import in `INIT_IMPORTS` are a typed list that matches `hash.go`'s `var` block
+# and imports today; they are not read from it. The two 256-entry
 # tables get functions of their own. The
 # opcode table's literal `[256]opcode{K: {...}, ...}` lists every one of its
 # 256 keys (checked), so `spendPathOpcodeInit` stores it entry by entry,
