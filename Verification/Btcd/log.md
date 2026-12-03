@@ -2,6 +2,22 @@
 
 [Current handoff](../../docs/next.md) · [Decisions](decisions.md)
 
+## 2026-12-02: SHA-256 wired into `ExecHyps`; `TaggedHash` proved
+
+The top-level theorems no longer assume that any hash computes its
+specification. Branch `sha256-wiring`, on `master` at `cc3fc75`.
+[SHA-256](Txscript/Crypto/README.md#sha-256) · Findings 37 to 39
+
+| Check | Observation |
+| --- | --- |
+| `ExecHyps` before | `state`, `globals`, `sigCache`, `cryptoStd : ScriptCryptoResidual` (with `sum256 : Sum256Contract` and `chainhashTaggedHash : ChainhashTaggedHashContract`), `sighashStd : SighashResidual` (`digest`, `sha256New`, `digestSumNil`, `borrow`, `ret`), `ops`, `schnorrPubKey`, `schnorrSig`. |
+| `ExecHyps` after | `state`, `globals`, `sigCache`, `cryptoSha : ScriptCryptoSha256`, `borrow`, `ret`, `ops`, `schnorrPubKey`, `schnorrSig`. `ExecHyps.cryptoStd` (theorem) and `ExecHyps.sighashStd` (definition, digest predicate `sha256Digest`, `ExecHyps.sighashStd_digest`) are derived, so every downstream use is unchanged. |
+| `ScriptCryptoSha256` | In place of `Sum256Contract` and `ChainhashTaggedHashContract`: `sha256Generic`, `recordApproved`, `sha256K`, `sha256Code`, `taggedHashUnfold`, `hashType`, `newHash`, `precomputedTags`; the other fields are those of `ScriptCryptoResidual`. |
+| Tagged hash | `chainhashTaggedHashContract_of` (`Hash/TaggedHash.lean`) from the translated body: map lookup, `Sum256` fallback, two writes of the tag hash, the range loop over the messages, `Sum(nil)`, `NewHash`. |
+| `_K` | `sha256K_eq_roundConstants`: the hypothesis says `_K` holds BtcLean's `Sha256.roundConstants`. A one-off script compared the `_K` literal of Go 1.26.9's `sha256block.go` with `S256.goK`: 64 of 64 equal (Go 1.26.11 is not installed here). |
+| Block function | Read in Go 1.26.9: amd64's `block` uses SHA-NI or AVX2 when present and `blockGeneric` otherwise; Perennial's `crypto/sha1` is `sha1block_generic.go`'s, so SHA-1 carries the same assumption. Not provable from the translation (finding 38). |
+| Gates | `lake build GoProof` passed after each of the four code commits. |
+
 ## 2026-12-02: the full asset run counts 4,252 checks, not 4,136
 
 The full `script_assets_test.json` run was repeated with

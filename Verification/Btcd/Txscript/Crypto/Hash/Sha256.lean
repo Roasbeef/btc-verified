@@ -32,9 +32,11 @@ import Txscript.Crypto.Hash.Sha256Equiv
     `sha256block_noasm.go`, which calls `blockGeneric`. On amd64, arm64,
     386, loong64, ppc64, ppc64le, riscv64 and s390x a build without the
     `purego` tag links `sha256block_asm.go` and a per-architecture file
-    instead, whose `block` dispatches to assembly (on amd64 to the SHA-NI,
-    AVX2 or plain assembly routine by CPU feature); this hypothesis says
-    that is not the code that runs, or computes the same.
+    instead, whose `block` may call assembly (on amd64 the SHA-NI or AVX2
+    routine when the CPU has the feature, `blockGeneric` otherwise, in the
+    Go 1.26.9 sources); this hypothesis says that is not the code that
+    runs, or computes the same. It cannot be proved from the translation
+    (finding 38).
   * `RecordApprovedSpec`, the FIPS 140 service indicator:
     `crypto/internal/fips140.RecordApproved()` returns and touches no
     memory the proof owns (it sets a per-goroutine flag through

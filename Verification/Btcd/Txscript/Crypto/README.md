@@ -42,7 +42,7 @@ Functions outside `scriptcrypto` that the present bodies call:
 | Go function | Assumed | Lean definition | Why assumed |
 | --- | --- | --- | --- |
 | `crypto/sha256.Sum256` | returns SHA-256 | `Sha256.sha256` | Perennial's trusted primitive is the opaque `sha256Hash`; the contract identifies it with FIPS 180-4. Proved from Go's generic SHA-256 under named hypotheses, which replace it ([SHA-256](#sha-256)) |
-| `chainhash.TaggedHash` | returns a fresh pointer to the BIP340 tagged hash of the tag and the concatenated messages | `taggedHashBytes` | calls `sha256.New` and `hash.Hash`, which Perennial does not translate, and the `precomputedTags` cache |
+| `chainhash.TaggedHash` | returns a fresh pointer to the BIP340 tagged hash of the tag and the concatenated messages | `taggedHashBytes` | Proved from its translated body and Go's generic SHA-256, given `NewHashContract` and that the `precomputedTags` cache holds SHA-256 hashes ([SHA-256](#sha-256)) |
 `crypto/internal/fips140only.Enforced` is no longer assumed to return
 `false`. [Fips140.lean](Hash/Fips140.lean) proves it from Perennial's
 translations of `crypto/internal/fips140only` and `crypto/fips140`
@@ -201,7 +201,10 @@ gives `DigestSumNilContract`, and `digestWriteSpec`, `wpDigestReset` and
 for a caller such as `chainhash.DoubleHashRaw`.
 `ScriptCryptoSha256.residual` builds `ScriptCryptoResidual` (what
 `ExecHyps.cryptoStd` takes) and `ScriptCryptoSha256.contracts` builds
-`ScriptCryptoContracts`, each with `sum256` derived ([Sha256Contracts.lean](Hash/Sha256Contracts.lean)).
+`ScriptCryptoContracts`, each with `sum256` and `chainhashTaggedHash`
+derived ([Sha256Contracts.lean](Hash/Sha256Contracts.lean)). `ExecHyps`
+takes `ScriptCryptoSha256` (field `cryptoSha`), and builds the digest
+object of the sighash contracts from it (`ExecHyps.sighashStd`).
 
 What these theorems assume instead of the contract, each a hypothesis:
 
@@ -212,18 +215,44 @@ What these theorems assume instead of the contract, each a hypothesis:
   primitive, and `crypto/internal/fips140/sha256.block` is
   `sha256block_noasm.go`'s, which calls `blockGeneric`. A build without
   `purego` on amd64, arm64, 386, loong64, ppc64, ppc64le, riscv64 or s390x
-  links a `block` that calls assembly (on amd64 SHA-NI, AVX2 or plain
-  assembly by CPU feature); that code is the binary rung's concern.
+  links a `block` that can call assembly; in the Go 1.26.9 sources read for
+  this change, amd64's `block` calls `blockSHANI` or `blockAVX2` when the CPU
+  has those features and `blockGeneric` otherwise, and arm64's, ppc64x's
+  and s390x's choose likewise; on 386, loong64 and riscv64 it is assembly. Which body runs is decided by the build
+  tags and, on those two architectures, by package variables set from CPU
+  features, neither of which the translation models (finding 38).
 * `RecordApprovedSpec`: `crypto/internal/fips140.RecordApproved()`, the
   FIPS 140 service indicator `Sum` sets, returns and touches no memory the
   proof owns.
 * `⊢ sha256K`: the package variable `_K` holds its initialiser's values
-  (package initialisation, as for the RIPEMD-160 tables).
+  (package initialisation; the package's `initialize'` is not in the
+  snapshot). `sha256K_eq_roundConstants` states it with BtcLean's FIPS
+  180-4 `Sha256.roundConstants` in place of the transcription `S256.goK`
+  (finding 37).
 * `Sha256Code`: Goose's translation is the code that runs (`FuncUnfold`,
   `MethodUnfold` and type facts).
 
-The tagged hash (`ChainhashTaggedHashContract`) is still a contract: its body
-also reads the `precomputedTags` map, whose initialisation is not modelled.
+**`chainhash.TaggedHash` is the BIP340 tagged hash.**
+`chainhashTaggedHashContract_of` ([TaggedHash.lean](Hash/TaggedHash.lean))
+proves `ChainhashTaggedHashContract` from the translated body of
+`TaggedHash`: the lookup of `string(tag)` in the package map
+`precomputedTags`, `Sum256(tag)` on a miss, a `sha256.New()` digest written
+with the tag hash twice and each message in a range loop, `Sum(nil)` and
+`NewHash`. Beside the SHA-256 hypotheses above it assumes two facts the
+snapshot does not supply (finding 39):
+
+* `precomputedTagsSha256`: the package variable `precomputedTags` holds,
+  read-only, a map each of whose entries is the SHA-256 of its key.
+  chainhash's package initialiser is not in the snapshot. The proof uses
+  only this invariant, so it holds whichever tags the cache holds.
+* `NewHashContract`: `chainhash.NewHash` on a 32-byte slice returns a fresh
+  `Hash` holding those bytes. Its body and that of `Hash.SetBytes` are not
+  in the snapshot. The error is not constrained, since `TaggedHash`
+  discards it.
+
+`ScriptCryptoSha256` holds these two, the `FuncUnfold` of `TaggedHash` and
+the type facts of `chainhash.Hash` in place of the contract, and
+`ScriptCryptoSha256.residual` derives the contract.
 
 ## secp256k1 leaves
 

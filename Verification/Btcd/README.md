@@ -265,8 +265,9 @@ The theorems assume the following. Each item is a hypothesis of the theorem or
 a field of the structure `ExecHyps`
 ([`ExecHyps.lean`](Txscript/Engine/Loop/ExecHyps.lean)); none is an axiom.
 
-* **Cryptographic contracts.** `ScriptCryptoResidual` (field
-  `ExecHyps.cryptoStd`): for the seven boundary functions named above, the
+* **Cryptographic contracts.** `ScriptCryptoSha256` (field
+  `ExecHyps.cryptoSha`; `ExecHyps.cryptoStd` builds `ScriptCryptoResidual`
+  from it): for the seven boundary functions named above, the
   structures `SecpEcdsaHyps` (the translated secp256k1/v4 and btcec code
   under `ECDSAVerifyRS` and `ECDSAPubKeyParses`, contracts for its field,
   scalar and group operations (the scalar inverse is proved; only its
@@ -280,10 +281,14 @@ a field of the structure `ExecHyps`
   `BtcLean`) and `SecpTaprootHyps` (the bodies of `TaprootOutputKey`,
   `taprootOutputKeyFromTweak`, `TapTweakHash`, `TaggedHash` and btcec's and
   secp256k1/v4's `NewPublicKey`, and the package variable `TagTapTweak`), from which the seven contracts are proved
-  ([secp256k1 leaves](Txscript/Crypto/Secp/README.md)); and
-  `crypto/sha256.Sum256` and
-  `chainhash.TaggedHash`, each assumed to return what its Lean specification
-  says; one fact about the process environment, `GodebugFips140NotOnly`
+  ([secp256k1 leaves](Txscript/Crypto/Secp/README.md)); the hypotheses
+  Go's generic SHA-256 is proved from (below); for `chainhash.TaggedHash`,
+  whose contract is proved from its translated body
+  (`chainhashTaggedHashContract_of`), its `FuncUnfold`, the type facts of
+  `chainhash.Hash`, `NewHashContract` (`NewHash` on 32 bytes returns a
+  fresh `Hash` holding them; no body in the snapshot) and
+  `precomputedTagsSha256` (the package map `precomputedTags` holds SHA-256
+  hashes of its keys; package state, finding 39); one fact about the process environment, `GodebugFips140NotOnly`
   (the run's `fips140` GODEBUG setting is not `only`), from which, with the
   package state of `crypto/fips140` that its initialiser leaves
   (`Fips140EnabledInit`, `wpFips140EnabledInit`),
@@ -295,24 +300,31 @@ a field of the structure `ExecHyps`
   package state, proved with the rest of it (`wpSpendPathInit`, below), and
   `ExecHyps.crypto` builds the full `ScriptCryptoContracts` from both. From these, `crypto/sha1.Sum` and
   `scriptcrypto.Ripemd160` are proved to compute `Sha1.sha1` and
-  `Ripemd160.ripemd160` (`Txscript/Crypto/Hash/`), so the only hash still
-  assumed is SHA-256 (with double SHA-256 and the tagged hash built on it).
-  `Sum256Contract` and the digest object's contracts are also proved from
-  Go's generic SHA-256 (`Txscript/Crypto/Hash/Sha256.lean`) under the named
-  hypothesis that the generic implementation is the one executed
-  (`GenericSha256Executed`), the FIPS service indicator's specification,
-  `_K`'s initialisation and the code assumptions;
-  `ScriptCryptoSha256.residual` and `.contracts` build `ScriptCryptoResidual`
-  and `ScriptCryptoContracts` from them.
-  `ExecHyps` still takes the contract. The Taproot key path's two parse checks (`schnorrPubKey`,
+  `Ripemd160.ripemd160` (`Txscript/Crypto/Hash/`). `Sum256Contract`, the
+  tagged hash and the digest object's contracts are proved from Go's
+  generic SHA-256 (`Txscript/Crypto/Hash/Sha256.lean`), so no hash is
+  assumed to compute its specification. What the SHA-256 proofs assume
+  instead: that the generic implementation is the one executed
+  (`GenericSha256Executed`; its `block` field is not provable from the
+  translation, finding 38, and the SHA-1 proof assumes the same of SHA-1's
+  `block` inside `crypto.sha1.Assumptions`), the FIPS service indicator's
+  specification (`RecordApprovedSpec`), `_K`'s initialisation (`sha256K`,
+  package state, stated with BtcLean's FIPS 180-4 constants by
+  `sha256K_eq_roundConstants`, finding 37) and the code assumptions
+  (`Sha256Code`). `ScriptCryptoSha256.residual` and `.contracts` build
+  `ScriptCryptoResidual` and `ScriptCryptoContracts` from them, and
+  `ExecHyps` takes `ScriptCryptoSha256`. The Taproot key path's two parse checks (`schnorrPubKey`,
   `schnorrSig`) are assumed to be the rule's.
 * **Standard-library and package-state facts still assumed.** `ExecHyps`
   carries only the parts of the contract structures that have no proof, and
   builds the structures with the proved parts
   (`ExecHyps.deps`, `ExecHyps.tapDeps`, `ExecHyps.sighash`,
   `ExecHyps.taproot`):
-  * `SighashResidual`: the SHA-256 digest object and `hash.Hash` methods
-    and the free-list `Borrow` and `Return`. `chainhash.DoubleHashRaw` is
+  * The free list's `Borrow` and `Return` (fields `ExecHyps.borrow` and
+    `ExecHyps.ret`). `ExecHyps.sighashStd` builds `SighashResidual` from
+    them, with the SHA-256 digest object (`crypto/sha256.New`,
+    `Sum(nil)`) proved from `cryptoSha` and `sha256Digest` as its digest
+    predicate (`ExecHyps.sighashStd_digest`). `chainhash.DoubleHashRaw` is
     proved from the digest object and `Sum256`
     (`Sighash/StdDoubleHashRaw.lean`, for the body of fork commit
     `28648f33`, which computes the second hash with `Sum256`). The

@@ -33,7 +33,11 @@ import Txscript.Crypto.Hash.Fips140
   * `chainhash.TaggedHash`: its body is in the snapshot, but it calls
     `crypto/sha256.New` and the `hash.Hash` methods, which Perennial does not
     translate, and reads the `precomputedTags` map, whose initializer is
-    opaque. `ChainhashTaggedHashContract` assumes its documented result.
+    opaque. `ChainhashTaggedHashContract` states its documented result; it
+    is a field of the structures here, and `Hash/TaggedHash.lean` proves it
+    (`chainhashTaggedHashContract_of`) from the body, Go's generic SHA-256,
+    `NewHashContract` and the tag cache's invariant, so `ExecHyps` does not
+    assume it.
 
   Two contracts stated here are *proved* in `Hash/` and are no longer fields:
   `Sha1SumContract` (`crypto/sha1.Sum`, from Perennial's translation of
@@ -169,9 +173,9 @@ Cross-check. Go (`chainhash/hash.go`): looks the tag up in
 `precomputedTags` (a cache of `sha256(tag)` for the BIP340/341 tags, filled
 at package init), else computes `sha256.Sum256(tag)`; writes the tag hash
 twice and each message into one `sha256.New()` digest; `NewHash` copies the
-32-byte sum into a fresh `Hash`. Assumed: the cache entries are the SHA-256 of
-their keys, and `sha256.New`/`Write`/`Sum` compute SHA-256 (Perennial does
-not translate them). -/
+32-byte sum into a fresh `Hash`. `Hash/TaggedHash.lean` proves this contract
+from the body, given that the cache entries are the SHA-256 of their keys and
+`NewHash`'s copy (`chainhashTaggedHashContract_of`). -/
 def ChainhashTaggedHashContract : Prop :=
   ∀ (stag smsgs : GoSlice) (tag : List w8) (slices : List GoSlice) (msgs : List (List w8))
     (dqTag dqMsgs dqMsg : DFrac),
