@@ -6,6 +6,7 @@ import Txscript.Crypto.Secp.Schnorr
 import Txscript.Crypto.Secp.Taproot
 import Txscript.Crypto.Secp.ScalarInverse
 import Txscript.Crypto.Secp.Init
+import Txscript.Crypto.Secp.Table
 import Lean
 
 /-!
@@ -94,7 +95,18 @@ run_cmd do
       ``Perennial.TxscriptSecp.gyBytes_natOfBytes,
       ``Perennial.TxscriptSecp.orderBytes_natOfBytes,
       ``Perennial.TxscriptSecp.wpMakeJacobianG,
-      ``Perennial.TxscriptSecp.wpMakeOrderAsFieldVal] do
+      ``Perennial.TxscriptSecp.wpMakeOrderAsFieldVal,
+      ``Perennial.TxscriptSecp.affine_of_zinv,
+      ``Perennial.TxscriptSecp.jacRep_affine_inj,
+      ``Perennial.TxscriptSecp.prodZ_succ,
+      ``Perennial.TxscriptSecp.prodZ_isUnit,
+      ``Perennial.TxscriptSecp.window_ne_infinity,
+      ``Perennial.TxscriptSecp.tableInv_step,
+      ``Perennial.TxscriptSecp.wpJacobianSet,
+      ``Perennial.TxscriptSecp.wpToAffineZ,
+      ``Perennial.TxscriptSecp.wpWindowToAffine,
+      ``Perennial.TxscriptSecp.wpComputeWindow,
+      ``Perennial.TxscriptSecp.wpComputeBytePoints] do
     let axioms ← liftCoreM (collectAxioms name)
     let extra := axioms.filter fun ax => !allowed.contains ax
     unless extra.isEmpty do
