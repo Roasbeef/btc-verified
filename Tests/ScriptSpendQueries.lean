@@ -93,6 +93,8 @@ def checkSigScript : List UInt8 := pushEncoding key ++ [0xac]
 -- Without P2SH the redeem script never runs.
 #guard spendQueries testChecker (pushEncoding key ++ pushEncoding checkSigScript)
   (payToScriptHash checkSigScript) [] (flags := { testFlags with p2sh := false }) == []
+#guard spendResult testChecker (pushEncoding key ++ pushEncoding checkSigScript)
+  (payToScriptHash checkSigScript) [] (flags := { testFlags with p2sh := false }) == "OK"
 
 /-! ## Witness version 0 -/
 
@@ -131,6 +133,8 @@ def keyHashQuery : SpendQuery :=
 -- Without WITNESS the program is never run.
 #guard spendQueries testChecker [] keyHashOutput [witnessKey, witnessKey]
   (flags := { testFlags with witness := false }) == []
+#guard spendResult testChecker [] keyHashOutput [witnessKey, witnessKey]
+  (flags := { testFlags with witness := false }) == "OK"
 -- P2SH-wrapped P2WPKH and P2WSH: the redeem script asks nothing, the
 -- program asks as a native one does.
 #guard spendQueries testChecker (pushEncoding keyHashOutput) (payToScriptHash keyHashOutput)
@@ -163,9 +167,13 @@ def annex : List UInt8 := [0x50, 1]
 -- Without TAPROOT a version 1 program asks nothing.
 #guard spendQueries testChecker [] ([0x51, 0x20] ++ outputKey) [keyPathSig]
   (flags := { testFlags with taproot := false }) == []
+#guard spendResult testChecker [] ([0x51, 0x20] ++ outputKey) [keyPathSig]
+  (flags := { testFlags with taproot := false }) == "OK"
 -- A P2SH-wrapped version 1 program asks nothing.
 #guard spendQueries testChecker (pushEncoding ([0x51, 0x20] ++ outputKey))
   (payToScriptHash ([0x51, 0x20] ++ outputKey)) [keyPathSig] == []
+#guard spendResult testChecker (pushEncoding ([0x51, 0x20] ++ outputKey))
+  (payToScriptHash ([0x51, 0x20] ++ outputKey)) [keyPathSig] == "OK"
 
 /-- The x-only generator, a key that lifts. -/
 def generatorKey : List UInt8 :=
