@@ -35,7 +35,7 @@ import BtcLean.Script.Interpreter.EvalStrategy
   strategy runs to the rule under `sc` and asks the hand-written query list
   under `sc`. The query lists of `Spend.Queries` and `Spend.SpendQueries`
   are therefore exactly the questions of a computation that reaches the
-  transaction only by asking them. As for scripts, this is not a minimality
+  spend checker only by asking them. As for scripts, this is not a minimality
   claim: an asked question's answer can be discarded.
 
   Checked claims:

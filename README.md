@@ -271,7 +271,7 @@ statement of what stands.
   Core's script, transaction and Taproot test vectors, Core's static
   count of signature operations with its bounds and standard-template values,
   and the block-level rule that runs that spend rule over every input of a
-  block.
+  block's non-coinbase transactions, given the coins they spend.
   A separate rule set in `Script/Ext/` models proposed opcodes (`OP_CAT`,
   `OP_CHECKSIGFROMSTACK`, `OP_CHECKCONTRACTVERIFY`, part of `OP_TX`), which
   are not consensus; the consensus rule is unchanged.

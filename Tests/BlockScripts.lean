@@ -19,10 +19,9 @@ import Tests.ScriptSpend.Harness
   Cases:
   * the block with the coin the payment really spends passes;
   * the block with the payment paired with a different P2PK coin (block
-    170's own coinbase output) fails, because the signature does not verify
-    under that key;
+    170's own coinbase output) fails its script check;
   * a coin list of the wrong length for the payment fails without running a
-    script, and so does a coin-list list one entry short;
+    script, and so does a list with no coin list for the payment;
   * the coinbase is skipped: its coin list is empty, under which
     `scriptCheck` rejects it, and the block still passes; giving it a coin
     list makes no difference.

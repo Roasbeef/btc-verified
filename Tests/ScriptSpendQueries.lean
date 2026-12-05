@@ -6,8 +6,8 @@ import BtcLean.Script.Spend.SpendQueries
 
   `verifyScriptQueries` and `scriptCheckQueries`
   (`BtcLean/Script/Spend/SpendQueries.lean`) list the checks a spend asks
-  of its transaction. That each listed query is one the rule really asks is
-  by construction, not a theorem; these cases pin the list down for one
+  of its transaction. `Spend.SpendStrategy` proves each list is the path of
+  a strategy equal to the rule; these cases pin the list down for one
   spend of every kind the rule covers (bare legacy, P2SH, P2WPKH, P2WSH,
   P2SH-wrapped P2WPKH and P2WSH, the Taproot key path with and without an
   annex, a tapscript leaf), for spends that ask nothing, for a list that

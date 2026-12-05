@@ -25,7 +25,7 @@ import Mathlib.Data.List.Forall2
   determines. Unlike `blockSigOpCostRule`, which sums over `List.zipWith`
   and so ignores transactions without a coin list, this rule pairs the two
   lists with `List.Forall₂`: a coin list per transaction is part of the
-  requirement, so a short coin list cannot leave a transaction unchecked.
+  requirement, so a missing coin list cannot leave a transaction unchecked.
 
   A transaction is skipped when it has the coinbase shape `Tx.Coinbase`,
   Core's `IsCoinBase`, which is the test `ConnectBlock` itself applies. In a
