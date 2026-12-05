@@ -43,6 +43,7 @@ import BtcLean.Script.Interpreter.CoreOpcodeTable
 import BtcLean.Script.Interpreter.CoreOpcodeClass
 import BtcLean.Script.Interpreter.CoreOpcodeCheck
 import BtcLean.Script.Interpreter.Strategy
+import BtcLean.Script.Interpreter.EvalStrategy
 import BtcLean.Script.OpSuccess
 import BtcLean.Script.SigOps
 import BtcLean.Transaction.OutPoint
