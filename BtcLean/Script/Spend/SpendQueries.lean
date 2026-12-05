@@ -30,9 +30,16 @@ import BtcLean.Script.Spend.VerifyScriptBy
   program, Taproot with the flag off, a non-tapscript leaf version, a failed
   control block or commitment) ask nothing.
 
-  As for `evalQueries`, that a listed query is one the rule really asks is by
-  construction and checked on cases in `Tests/ScriptSpendQueries.lean`; it is
-  not a theorem. The theorems show the list is enough.
+  As for `evalQueries`, `Spend.SpendStrategy` proves that each list holds
+  exactly the queries the rule asks: it restates each step as a `Strategy`
+  over `SpendQuery`, with no access to the spend checker except asking, and
+  proves that under any spend checker's answers it runs to the `…By` form
+  and asks exactly the `…Queries` list (`run_scriptCheckStrategy`,
+  `path_scriptCheckStrategy`, and the same pair for each step). The strategy
+  is the rule's own control flow restated and proved equal to it, so this
+  is not a minimality claim, and minimality is false: a spend whose script
+  runs `OP_CHECKSIG OP_DROP` asks a signature query whose answer does not
+  change the verdict. The theorems in this module show the list is enough.
 
   Checked claims:
   * `verifyTaprootBy_congr_queries`, `verifyWitnessProgramBy_congr_queries`,

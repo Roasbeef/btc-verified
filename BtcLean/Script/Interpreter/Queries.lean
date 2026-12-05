@@ -12,11 +12,18 @@ import BtcLean.Script.Interpreter.Query
   those calls, in order, as `Query` values. Each `…Queries` function follows
   the control flow of the interpreter function it is named after up to its
   checker calls and stops where that function fails, so that a query is
-  listed exactly when the run makes that call. That correspondence is by
-  construction and is checked on hand-written cases in
-  `Tests/ScriptInterpreter.lean`; it is not a theorem. The theorems show
-  the list is enough (agreement on it fixes the result), not that it is the
-  smallest such list. The list depends on the checker
+  listed exactly when the run makes that call. `Interpreter.EvalStrategy`
+  proves this correspondence: it restates the run as a `Strategy` whose
+  only access to the checker is asking a `Query` and continuing with the
+  answer, and proves that under any checker's answers the strategy runs to
+  `eval` and asks exactly `evalQueries` (`run_evalStrategy`,
+  `path_evalStrategy`, and the same pair for each layer below). The
+  strategy is the interpreter's own control flow restated and proved equal
+  to it, so the claim is that the list is exactly that strategy's sequence
+  of questions. It is not a minimality claim, and minimality is false: in
+  `OP_CHECKSIG OP_DROP` the signature query is asked and its answer is
+  discarded. The theorems in this module show the list is enough
+  (agreement on it fixes the result). The list depends on the checker
   only through the answers it gives along the way: which key an
   `OP_CHECKMULTISIG` walk tries next depends on whether the last one
   verified, and a failed check can end the run.
