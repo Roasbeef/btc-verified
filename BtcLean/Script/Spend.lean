@@ -16,6 +16,7 @@ import BtcLean.Script.Spend.PolicyVerifyScript
 import BtcLean.Script.Spend.PolicyScriptCheck
 import BtcLean.Script.Spend.PolicyOff
 import BtcLean.Script.Spend.SoftFork
+import BtcLean.Script.Spend.Block
 
 /-!
   # Spend verification
@@ -53,7 +54,9 @@ import BtcLean.Script.Spend.SoftFork
     spend verdict under every flag (`verifyScriptWith`, `scriptCheckWith`);
   * `PolicyOff` — with every policy flag off they are the consensus rule;
   * `SoftFork` — every flag only adds failures, given Core's flag
-    assertions.
+    assertions;
+  * `Block` — `scriptCheck` under the block's flags as the judgment of the
+    block script rule in `Consensus/BlockScripts.lean`.
 
   Checked claims are listed in the submodules.
 -/
