@@ -75,6 +75,7 @@ import BtcLean.Consensus.TxContextual
 import BtcLean.Consensus.Activation.LockTime
 import BtcLean.Consensus.ApplyChecked
 import BtcLean.Consensus.BlockSigOps
+import BtcLean.Consensus.BlockScripts
 import BtcLean.BitVM.BitCommitment
 import BtcLean.Impl.BitcoinCore.Merkle
 import BtcLean.Impl.Btcd.Finality
