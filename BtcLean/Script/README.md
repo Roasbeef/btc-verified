@@ -208,13 +208,28 @@ Checked claims:
   `evalQueries` lists, in order, the checker calls a run makes (a `Query`:
   ECDSA signature, key, script code and signature version; Schnorr
   signature, key and code-separator position; a lock time; a sequence).
-  That it lists exactly those calls is by construction and checked on
-  hand-written cases, not proved. Two checkers that answer alike every query the run asks the first give
+  Two checkers that answer alike every query the run asks the first give
   the same result and are asked the same queries; they may differ on every
   other question. The per-layer forms are `checkSignature_congr`,
   `matchSignatures_congr`, `checkMultiSig_congr`, `execute_congr`,
   `step_congr` and `run_congr`. `Interpreter.eval_congr_checker`, agreement
   on every question, is the corollary.
+- `run_evalStrategy` and `path_evalStrategy`: `evalStrategy` restates `eval`
+  as a `Strategy` (a query tree, `Interpreter/Strategy.lean`), a computation
+  that can reach the checker only by asking a query. Running it under a
+  checker's answers equals `eval` under that checker, and its `path`, the
+  questions it asks in order, equals `evalQueries`. The per-layer forms
+  (`run_executeStrategy`, `path_executeStrategy`, `run_stepStrategy`,
+  `path_stepStrategy`, `run_runStrategy`, `path_runStrategy` and the
+  signature-opcode ones) carry the induction. So `evalQueries` is exactly
+  the path of a strategy proved equal to `eval`. This is not a minimality
+  claim: `OP_CHECKSIG OP_DROP` asks a query whose answer changes nothing,
+  and the list still contains it.
+  `Strategy.run_congr` and `Strategy.path_congr` are the generic form of the
+  congruence: answer functions that agree on the questions one of them is
+  asked give the same value and the same questions
+  (`Strategy.run_bind`, `Strategy.path_bind`, `Strategy.run_translate` and
+  `Strategy.path_translate` compose strategies).
 - `verifyLegacy_congr_queries`, `verifyLegacyStacks_congr_queries` and
   `executeWitnessScript_congr_queries`: the same for the two spend steps
   that take a checker, the scriptSig-then-scriptPubKey rule and one witness
@@ -315,9 +330,25 @@ Checked claims:
   arbitrary spend checkers that agree on the queries the first is asked,
   `verifyScriptBy_congr_queries` and `scriptCheckBy_congr_queries` give the
   same verdict and `verifyScriptQueries_congr` and
-  `scriptCheckQueries_congr` the same queries. That the lists hold only
-  calls the rule really makes is by construction and checked on cases in
-  `Tests/ScriptSpendQueries.lean` (one spend of every kind), not proved.
+  `scriptCheckQueries_congr` the same queries. Cases are in
+  `Tests/ScriptSpendQueries.lean` (one spend of every kind).
+- `run_verifyScriptStrategy`, `path_verifyScriptStrategy`,
+  `run_scriptCheckStrategy` and `path_scriptCheckStrategy`:
+  `verifyScriptStrategy` and `scriptCheckStrategy` restate the spend rule as
+  a strategy over `SpendQuery` that can reach a spend checker only by
+  asking. Under any spend checker, running it equals `verifyScriptBy` and
+  `scriptCheckBy`, and its `path` equals `verifyScriptQueries` and
+  `scriptCheckQueries`. At the transaction's own checks,
+  `run_verifyScriptStrategy_spendChecker` and
+  `run_scriptCheckStrategy_spendChecker` give `verifyScript` and
+  `scriptCheck`. The per-step forms are in `Spend/SpendStrategy.lean`
+  (`run_verifyTaprootStrategy`, `run_verifyWitnessProgramStrategy`,
+  `run_verifyPayToScriptHashStrategy` and their `path_` versions, with
+  `SpendQuery.run_liftStrategy` and `SpendQuery.path_liftStrategy` for the
+  step from interpreter queries to spend queries). The limit is the same:
+  each list is exactly the path of a strategy proved equal to the rule, not
+  the smallest list that suffices, and an answer a script never uses is
+  still asked.
 - `findAndDelete_eq_sighash_findAndDelete` and
   `isValidSignatureEncoding_eq_der`: the interpreter's copies of pattern
   deletion and the BIP66 check equal the signature-hash and DER definitions
@@ -348,6 +379,43 @@ flags ([differential runs](../../Tests/README.md#differential-runs-against-bitco
 Why it matters: this is the independent rule. A proof about an
 implementation's script engine is a proof that it returns this verdict.
 [Spend modes](Spend/) · [Vectors and full run](../../Tests/ScriptSpend/) · [Bitcoin Core v28.0 `VerifyScript`](https://github.com/bitcoin/bitcoin/blob/v28.0/src/script/interpreter.cpp#L1967)
+
+## The script rule of a block
+
+`Spend/Block.lean` composes the block's flags with `scriptCheck`.
+`connectBlockScriptsRule p height` is the `ConnectBlock` script rule for a
+block at `height` under the flag parameters `p`, over the pair (coins spent
+by each transaction, block): the generic block rule
+(`Consensus/BlockScripts.lean`, `blockScriptsRule`) instantiated with
+`scriptCheck` under `p.blockScriptFlags height` at the header's hash. The
+coins each transaction spends and the height are inputs: they are not
+computed from a UTXO set, and no function derives them yet (issue #22).
+
+Checked claims:
+
+- `connectBlockScriptsRule_holds_iff`: the rule holds exactly when there is
+  one coin list per transaction and, for every non-coinbase transaction paired
+  with its coin list, every input index passes `scriptCheck` under the flags
+  of the block's height and header hash.
+- `mainnet_connectBlockScriptsRule_holds_iff_of_ne`: on mainnet, for a block
+  whose hash is neither exception hash, this is the generic rule with
+  `scriptCheck` under `heightFlags height`.
+- `mainnet_connectBlockScriptsRule_holds_iff_of_segwit_le`: from height
+  481,824 on, under the same hash condition, it is the generic rule with
+  every consensus flag (`Flags.all`).
+- `connectBlockScriptsRule_check_eq_false_of_length_ne`: a non-coinbase
+  transaction with at least one input and a coin list of the wrong length
+  fails the block.
+
+The evidence is one block, mainnet block 170, with its real spent coin
+(`Tests/BlockScripts.lean`). It is not linked to btcd's `checkBlockScripts`,
+and the flag parameters have no version-bits state or testnet and signet
+values.
+
+Why it matters: this is the block-level script requirement as one rule that
+the block fold can conjoin with the others. It shows which flags and which
+coins a block's inputs are checked under.
+[Block rule](Spend/Block.lean) · [Generic rule](../Consensus/BlockScripts.lean) · [Block 170](../../Tests/BlockScripts.lean) · [Bitcoin Core v28.0 `ConnectBlock`](https://github.com/bitcoin/bitcoin/blob/v28.0/src/validation.cpp#L2659)
 
 ## Every script verification flag
 
@@ -412,9 +480,7 @@ prove accept-only statements, be strengthened to exact statements under any
 flag word.
 [Flags](Interpreter/VerifyFlags.lean) · [Interpreter rules](Interpreter/PolicyStep.lean) · [Spend rules](Spend/PolicyVerifyScript.lean) · [Proofs](Spend/SoftFork.lean) · [Vectors](../../Tests/ScriptSpend.lean) · [Cases](../../Tests/ScriptPolicy.lean) · [Bitcoin Core v28.0 flags](https://github.com/bitcoin/bitcoin/blob/v28.0/src/script/interpreter.h#L45-L149)
 
-What remains: the query lists of `evalQueries` and `verifyScriptQueries`
-are shown sufficient, not exact (that they hold only calls the rule really
-makes). `toNat_ofNat_opcodePosition` bounds the
+What remains: `toNat_ofNat_opcodePosition` bounds the
 opcode position by the script length (so it cannot wrap for any script
 shorter than `2 ^ 32` bytes) but no theorem yet ties the Taproot input index
 to the transaction size limit. The Lean-rule residuals are tracked in

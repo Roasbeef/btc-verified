@@ -99,6 +99,9 @@ with the flag table `Tests/ScriptSpend/mainnet_spends.py` used to carry, at
 
 Why it matters: the script rule `scriptCheck` takes a flag set, and this is
 the function that names which set a mainnet block uses, so a block-level
-script judgment can be stated from a block's height and hash. Not done here:
-wiring it into a block validation function (`checkBlockScripts` end to end),
-version-bits deployment state, and testnet or signet parameters.
+script judgment can be stated from a block's height and hash;
+`connectBlockScriptsRule` in `Script/Spend/Block.lean` does so, with the coins
+each transaction spends as an input
+([the block script rule](../../Script/README.md#the-script-rule-of-a-block)).
+Not done here: a link to btcd's `checkBlockScripts`, version-bits deployment
+state, and testnet or signet parameters.

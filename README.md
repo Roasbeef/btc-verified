@@ -268,8 +268,10 @@ statement of what stands.
   separator positions and when a Tapscript success opcode ends validation, plus
   an independent spend rule, with signature hashes, interpreter and spend
   modes, under every consensus and policy flag, that agrees with Bitcoin
-  Core's script, transaction and Taproot test vectors, and Core's static
-  count of signature operations with its bounds and standard-template values.
+  Core's script, transaction and Taproot test vectors, Core's static
+  count of signature operations with its bounds and standard-template values,
+  and the block-level rule that runs that spend rule over every input of a
+  block.
   A separate rule set in `Script/Ext/` models proposed opcodes (`OP_CAT`,
   `OP_CHECKSIGFROMSTACK`, `OP_CHECKCONTRACTVERIFY`, part of `OP_TX`), which
   are not consensus; the consensus rule is unchanged.
@@ -279,7 +281,7 @@ statement of what stands.
 - [`Consensus/`](BtcLean/Consensus/README.md): The reusable transaction
   requirements, composable height-activated checks, the script flags
   Bitcoin Core applies to each mainnet block, the block
-  signature-operation limit, and guarded transition step that
+  signature-operation limit, the block's script rule, and guarded transition step that
   block-extension validity composes, with proofs connecting executable
   decisions to the facts the ledger accounting needs.
 - [`Impl/`](BtcLean/Impl/README.md): Bitcoin Core’s merkle-root algorithm

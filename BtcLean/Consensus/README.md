@@ -278,3 +278,30 @@ Checked claims:
 Why it matters: the limit is a block-validity condition no transaction
 premise implies; stating it as a `Rule` lets the block fold carry it with
 the same order and conjunction laws as every other requirement.
+
+## Block script rule
+
+`BlockScripts.lean` states the script loop of Core's `ConnectBlock` as a
+block-wide `Rule` ([Bitcoin Core v28.0, `validation.cpp` lines
+2659–2664](https://github.com/bitcoin/bitcoin/blob/v28.0/src/validation.cpp#L2659-L2664)):
+every transaction that is not a coinbase has all its inputs checked against
+the coins it spends. As with `BlockSigOps.lean`, the judgment is a
+parameter (`ScriptCheck`), and the coins each transaction spends are an
+input, a list parallel to the transactions, not computed from a UTXO set.
+Unlike `blockSigOpCostRule`, the rule pairs the two lists with
+`List.Forall₂`, so a coin list per transaction is part of the requirement.
+The [script layer](../Script/README.md#the-script-rule-of-a-block) supplies
+`scriptCheck` and the block's flags.
+
+Checked claims:
+
+- `inputScriptsCheck_iff`: the Bool checker over input indices accepts
+  exactly when every input passes the judgment.
+- `blockScriptsRule_holds_iff`: the rule holds exactly when there is one coin
+  list per transaction and every input of every non-coinbase transaction
+  passes the judgment with that transaction's coin list.
+
+Why it matters: the block fold (#37) needs the script requirement as a
+`Rule` it can carry with the order and conjunction laws of the others; this
+fixes its form and the pairing of transactions with coin lists. The coin
+lists themselves, derived from the UTXO fold, remain to be done (issue #22).

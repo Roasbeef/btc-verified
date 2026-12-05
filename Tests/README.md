@@ -238,6 +238,13 @@ the `tapscript/bigmulti` entry (a witness of about 200 KB) runs well after
 the others finish. Results are logged in
 [`Verification/Btcd/log.md`](../Verification/Btcd/log.md).
 
+`Tests/BlockScripts.lean` runs `connectBlockScriptsRule` on mainnet block 170
+(the first Bitcoin payment) in the build, with the block's raw bytes and the
+block-9 coinbase it spends, both already in `Tests/GoldenVectors.lean`;
+nothing is fetched. The block with the real coin passes, the same block with
+a different coin for the payment fails, a coin list of the wrong length
+fails, and the coinbase is skipped. This is one block, not a SegWit-era one.
+
 Historical mainnet spends run through the same entry point.
 `Tests/ScriptSpend/mainnet_spends.py` holds a list of 17 real spends
 that hit rules the vectors cover only synthetically (a pre-BIP66
